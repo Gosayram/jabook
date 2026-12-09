@@ -925,6 +925,10 @@ public class TorrentSessionManager
                         }
 
                         torrents.clear()
+                        // Drop the last live snapshot too (TorrentManager.shutdown persisted it):
+                        // the UI merges it over DB rows, so a stale entry kept deleted torrents
+                        // on screen and could be re-saved by the next session's first sync.
+                        _downloadsFlow.value = emptyMap()
                         val captured = session
                         // Null under the monitor BEFORE releasing it: pairs with
                         // nativeAddTorrent() so no native add can start after this

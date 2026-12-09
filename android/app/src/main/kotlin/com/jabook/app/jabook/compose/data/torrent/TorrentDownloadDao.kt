@@ -97,8 +97,13 @@ public interface TorrentDownloadDao {
     )
 
     /**
-     * Update all live-synced columns for one download, deliberately excluding
+     * Update the live-synced columns for one download, deliberately excluding
      * resumeData so periodic progress syncs cannot erase the resume BLOB.
+     *
+     * addedTime/completedTime/pauseReason are not live state: the state builder
+     * stamps addedTime = now and 0/null for the others on every 1 s sync, which
+     * reordered the list and dropped the completion time. topicId is unknown to a
+     * session restored after a restart, so a null must not erase the stored link.
      */
     @Query(
         """
@@ -106,9 +111,8 @@ public interface TorrentDownloadDao {
             name = :name, state = :state, progress = :progress,
             totalSize = :totalSize, downloadedSize = :downloadedSize,
             uploadedSize = :uploadedSize, savePath = :savePath, files = :files,
-            errorMessage = :errorMessage, addedTime = :addedTime,
-            completedTime = :completedTime, pauseReason = :pauseReason,
-            topicId = :topicId
+            errorMessage = :errorMessage,
+            topicId = COALESCE(:topicId, topicId)
         WHERE hash = :hash
         """,
     )
@@ -123,9 +127,6 @@ public interface TorrentDownloadDao {
         savePath: String,
         files: List<TorrentFile>,
         errorMessage: String?,
-        addedTime: Long,
-        completedTime: Long,
-        pauseReason: PauseReason?,
         topicId: String?,
     )
 
@@ -148,9 +149,6 @@ public interface TorrentDownloadDao {
                 savePath = e.savePath,
                 files = e.files,
                 errorMessage = e.errorMessage,
-                addedTime = e.addedTime,
-                completedTime = e.completedTime,
-                pauseReason = e.pauseReason,
                 topicId = e.topicId,
             )
         }
