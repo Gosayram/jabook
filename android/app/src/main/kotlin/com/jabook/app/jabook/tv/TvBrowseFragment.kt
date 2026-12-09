@@ -73,6 +73,8 @@ public class TvBrowseFragment : BrowseSupportFragment() {
                 if (item is Book) {
                     // Launch player for selected book
                     launchPlayer(item)
+                } else if (item === EMPTY_STATE_ITEM) {
+                    openMainApp()
                 }
             }
 
@@ -137,10 +139,44 @@ public class TvBrowseFragment : BrowseSupportFragment() {
     }
 
     private fun showEmptyState() {
-        // Show empty state row (replaces any existing rows)
+        // A focusable message card: an empty row left the d-pad with nothing to land on.
         val header = HeaderItem(getString(R.string.library))
-        val emptyAdapter = ArrayObjectAdapter(TvCardPresenter())
+        val emptyAdapter = ArrayObjectAdapter(EmptyStatePresenter())
+        emptyAdapter.add(EMPTY_STATE_ITEM)
         rowsAdapter.setItems(listOf(ListRow(header, emptyAdapter)), BookRowDiffCallback())
+    }
+
+    /** Opens the full app, where books are searched and downloaded. */
+    private fun openMainApp() {
+        startActivity(
+            android.content.Intent(requireContext(), com.jabook.app.jabook.compose.ComposeMainActivity::class.java),
+        )
+    }
+
+    private class EmptyStatePresenter : Presenter() {
+        override fun onCreateViewHolder(parent: android.view.ViewGroup): ViewHolder {
+            val density = parent.resources.displayMetrics.density
+            val padding = (24 * density).toInt()
+            val view =
+                android.widget.TextView(parent.context).apply {
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    setPadding(padding, padding, padding, padding)
+                    maxWidth = (420 * density).toInt()
+                    setTextAppearance(android.R.style.TextAppearance_Material_Medium)
+                    setBackgroundResource(R.drawable.tv_empty_card_background)
+                }
+            return ViewHolder(view)
+        }
+
+        override fun onBindViewHolder(
+            viewHolder: ViewHolder,
+            item: Any?,
+        ) {
+            (viewHolder.view as android.widget.TextView).setText(R.string.noBooksInLibrary)
+        }
+
+        override fun onUnbindViewHolder(viewHolder: ViewHolder) = Unit
     }
 
     /**
@@ -174,3 +210,6 @@ public class TvBrowseFragment : BrowseSupportFragment() {
         startActivity(intent)
     }
 }
+
+/** Placeholder row item for the empty library; identity-compared in the click listener. */
+private val EMPTY_STATE_ITEM = Any()
