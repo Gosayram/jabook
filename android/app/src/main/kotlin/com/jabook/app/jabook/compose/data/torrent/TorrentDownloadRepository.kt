@@ -65,6 +65,18 @@ public class TorrentDownloadRepository
             }
         }
 
+        /** Records (or clears with null) a user pause so a restart keeps the torrent paused. */
+        public suspend fun setPauseReason(
+            hash: String,
+            reason: PauseReason?,
+        ) {
+            try {
+                dao.updatePauseReason(hash, reason)
+            } catch (e: Exception) {
+                logger.e({ "Failed to save pause reason for $hash" }, e)
+            }
+        }
+
         /**
          * Delete download
          */

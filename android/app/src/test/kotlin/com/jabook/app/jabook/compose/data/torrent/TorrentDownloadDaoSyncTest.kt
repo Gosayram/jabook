@@ -55,6 +55,17 @@ class TorrentDownloadDaoSyncTest {
             assertEquals(1_000L, row.addedTime)
         }
 
+    @Test
+    fun `user pause reason survives live syncs`() =
+        runBlocking {
+            dao.upsertSyncFields(listOf(entity(topicId = null, addedTime = 1L, progress = 0.1f)))
+            dao.updatePauseReason(HASH, PauseReason.USER_PAUSED)
+
+            dao.upsertSyncFields(listOf(entity(topicId = null, addedTime = 1L, progress = 0.2f)))
+
+            assertEquals(PauseReason.USER_PAUSED, checkNotNull(dao.getActiveDownloads().single()).pauseReason)
+        }
+
     private fun entity(
         topicId: String?,
         addedTime: Long,

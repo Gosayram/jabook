@@ -102,6 +102,9 @@ public class TorrentSessionManager
         // from re-adding a just-added torrent via a second code path.
         private val pendingAdds = ConcurrentHashMap.newKeySet<String>()
 
+        // Restored hashes the user had paused; handleAddTorrent keeps them paused.
+        private val restoreAsPaused = ConcurrentHashMap.newKeySet<String>()
+
         // File selections stashed by addTorrent() until metadata arrives — priorities
         // cannot be applied earlier because a magnet has no file list. Cleared on
         // removal and on application so failed magnets don't leak entries.
@@ -1031,6 +1034,7 @@ public class TorrentSessionManager
                     active.forEach { row ->
                         try {
                             if (torrents.containsKey(row.hash) || pendingAdds.contains(row.hash)) return@forEach
+                            if (row.pauseReason == PauseReason.USER_PAUSED) restoreAsPaused.add(row.hash)
                             val resumeBytes = resumeDataByHash[row.hash]
                             if (resumeBytes != null) {
                                 val byteVector = Vectors.bytes2byte_vector(resumeBytes)
@@ -1305,7 +1309,10 @@ public class TorrentSessionManager
                                 true // Assume running if method not available
                             }
 
-                        if (sessionRunning) {
+                        if (restoreAsPaused.remove(hash)) {
+                            // The user paused it before the restart: keep it paused.
+                            handle.pause()
+                        } else if (sessionRunning) {
                             handle.resume()
                             logger.d { "Torrent resumed after add: $hash" }
                         } else {

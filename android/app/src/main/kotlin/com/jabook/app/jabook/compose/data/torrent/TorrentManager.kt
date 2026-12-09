@@ -173,6 +173,7 @@ public class TorrentManager
          */
         public fun pauseTorrent(hash: String) {
             session.pauseTorrent(hash)
+            scope.launch { repository.setPauseReason(hash, PauseReason.USER_PAUSED) }
         }
 
         /**
@@ -180,6 +181,7 @@ public class TorrentManager
          */
         public fun resumeTorrent(hash: String) {
             session.resumeTorrent(hash)
+            scope.launch { repository.setPauseReason(hash, null) }
             startDownloadService()
         }
 
@@ -198,6 +200,8 @@ public class TorrentManager
          */
         public fun pauseAll() {
             session.pauseAll()
+            val hashes = downloadsFlow.value.keys
+            scope.launch { hashes.forEach { repository.setPauseReason(it, PauseReason.USER_PAUSED) } }
         }
 
         /**
@@ -205,6 +209,8 @@ public class TorrentManager
          */
         public fun resumeAll() {
             session.resumeAll()
+            val hashes = downloadsFlow.value.keys
+            scope.launch { hashes.forEach { repository.setPauseReason(it, null) } }
             startDownloadService()
         }
 
@@ -455,7 +461,7 @@ public class TorrentManager
                     networkPausedTorrents.addAll(active)
 
                     logger.i { "Pausing ${active.size} torrents (network restricted)" }
-                    active.forEach { pauseTorrent(it) }
+                    active.forEach { session.pauseTorrent(it) }
 
                     // Debounce toasts: on flappy networks the pause/resume toggles
                     // repeatedly — don't spam the user with one toast per transition.

@@ -170,6 +170,13 @@ public interface TorrentDownloadDao {
         state: TorrentState,
     )
 
+    /** Persists why a torrent is paused (null = not paused by the user) so restore can honor it. */
+    @Query("UPDATE torrent_downloads SET pauseReason = :reason WHERE hash = :hash")
+    public suspend fun updatePauseReason(
+        hash: String,
+        reason: PauseReason?,
+    )
+
     /**
      * Returns all non-completed/non-error/non-stopped downloads regardless of
      * resume data, for re-adding on session init. STOPPED torrents were explicitly

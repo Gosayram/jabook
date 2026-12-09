@@ -27,8 +27,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyBlocking
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 
@@ -37,6 +39,7 @@ class TorrentManagerNetworkConstraintTest {
     private val downloads = MutableStateFlow<Map<String, TorrentDownload>>(emptyMap())
     private val network = MutableStateFlow(NetworkType.CELLULAR)
     private val session = mock<TorrentSession>().also { whenever(it.downloadsFlow).thenReturn(downloads) }
+    private val repository = mock<TorrentDownloadRepository>()
 
     @Test
     fun `torrent added while on cellular with wifi-only is paused`() {
@@ -62,6 +65,18 @@ class TorrentManagerNetworkConstraintTest {
 
         verify(session, timeout(5_000)).resumeTorrent(HASH)
         assertFalse(manager.isWaitingForNetwork(downloads.value))
+        // A network pause is not a user pause: nothing must keep it paused after a restart.
+        verifyBlocking(repository, never()) { setPauseReason(HASH, PauseReason.USER_PAUSED) }
+    }
+
+    @Test
+    fun `user pause is persisted so a restart keeps the torrent paused`() {
+        val manager = newManager()
+
+        manager.pauseTorrent(HASH)
+
+        verify(session).pauseTorrent(HASH)
+        verifyBlocking(repository, timeout(5_000)) { setPauseReason(HASH, PauseReason.USER_PAUSED) }
     }
 
     private fun newManager(): TorrentManager {
@@ -74,7 +89,7 @@ class TorrentManagerNetworkConstraintTest {
         return TorrentManager(
             context = ApplicationProvider.getApplicationContext<Context>(),
             session = session,
-            repository = mock(),
+            repository = repository,
             settingsRepository = settings,
             networkMonitor = networkMonitor,
             loggerFactory = NoOpLoggerFactory,
