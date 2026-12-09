@@ -86,7 +86,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.logger.LoggerFactoryImpl
@@ -761,7 +760,7 @@ private fun DownloadStatusBadge(
     // ponytail: DownloadStatusBadge labelSmallEmphasized ceiling — swap to EmphasizedTypography.labelSmall when card badge needs emphasis
     Text(
         text = stringResource(labelRes),
-        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+        style = MaterialTheme.typography.labelSmall,
         color = contentColor,
         modifier =
             modifier
@@ -788,7 +787,7 @@ private fun DownloadProgressBadge(
         // ponytail: progress badge emphasized ceiling — EmphasizedTypography.labelSmall when proven
         Text(
             text = stringResource(R.string.downloadProgressBadge, clampedPercent),
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onPrimaryContainer,
             modifier =
                 Modifier

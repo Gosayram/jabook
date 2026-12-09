@@ -42,9 +42,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.compose.core.theme.MotionTokens
+import com.jabook.app.jabook.compose.core.util.rememberReduceMotion
 
 /** Shimmer sweep duration — intentionally slow for visual sweep effect. */
 private const val SHIMMER_DURATION_MS = 1200
@@ -57,6 +59,10 @@ private const val SHIMMER_DURATION_MS = 1200
  */
 @Composable
 public fun rememberShimmerBrush(): Brush {
+    // "Remove animations" in system settings: a static placeholder, no endless sweep.
+    if (rememberReduceMotion()) {
+        return SolidColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+    }
     val transition = rememberInfiniteTransition(label = "shimmer_transition")
     val shift =
         transition.animateFloat(
