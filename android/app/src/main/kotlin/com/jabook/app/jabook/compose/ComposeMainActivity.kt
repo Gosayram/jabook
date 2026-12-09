@@ -46,7 +46,6 @@ import com.jabook.app.jabook.audio.MediaControllerExtensions
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.data.preferences.SettingsRepository
 import com.jabook.app.jabook.compose.data.torrent.MagnetUriValidationPolicy
-import com.jabook.app.jabook.compose.data.torrent.TorrentManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -72,9 +71,6 @@ public class ComposeMainActivity : AppCompatActivity() {
 
     @Inject
     public lateinit var settingsRepository: SettingsRepository
-
-    @Inject
-    public lateinit var torrentManager: TorrentManager
 
     private val logger by lazy { loggerFactory.get("ComposeMainActivity") }
 
@@ -109,6 +105,14 @@ public class ComposeMainActivity : AppCompatActivity() {
                 "/auth",
                 "/rutracker",
             )
+
+        /** Deep link handled by the Downloads destination (`DownloadsRoute.magnetLink`). */
+        internal fun magnetConfirmationDeepLink(magnetUrl: String): Uri =
+            Uri
+                .parse("jabook://downloads")
+                .buildUpon()
+                .appendQueryParameter("magnetLink", magnetUrl)
+                .build()
 
         /** Splash must never pin the screen longer than this, whatever the UI gates do. */
         private const val SPLASH_WATCHDOG_TIMEOUT_MS = 2_500L
@@ -233,44 +237,16 @@ public class ComposeMainActivity : AppCompatActivity() {
     }
 
     /**
-     * Handles magnet: links by starting the download service.
+     * Opens Downloads with the add-torrent confirmation for a magnet: link.
+     *
+     * Never starts a download directly: the activity is BROWSABLE, so any web page
+     * could otherwise make the app join an arbitrary swarm and fill the disk.
      *
      * @param uri The magnet URI
      */
     private fun handleMagnetLink(uri: Uri) {
-        val magnetUrl = uri.toString()
-        logger.d { "Handling magnet link: $magnetUrl" }
-
-        // getExternalFilesDir returns null when external storage is unavailable
-        // (unmounted/locked) — interpolating it would literally build "null/..."
-        val externalDir = getExternalFilesDir(null)
-        if (externalDir == null) {
-            logger.w { "External storage unavailable, cannot start torrent download" }
-            Toast
-                .makeText(
-                    this,
-                    getString(R.string.downloadFailed, getString(R.string.downloadFailedLabel)),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            return
-        }
-        val savePath = "$externalDir/JabookAudio/downloads"
-
-        lifecycleScope.launch {
-            runCatching {
-                // addMagnetLink does disk work (mkdirs/canWrite) + native session calls — off Main
-                withContext(Dispatchers.IO) { torrentManager.addMagnetLink(magnetUrl, savePath) }
-            }.onSuccess {
-                Toast.makeText(this@ComposeMainActivity, getString(R.string.downloadStarted), Toast.LENGTH_SHORT).show()
-            }.onFailure { logger.e({ "Failed to start torrent download" }, it) }
-        }
-
-        logger.i { "Started torrent download: $magnetUrl" }
-
-        // Navigate to downloads screen by creating a deep link intent
-        // that JabookApp will handle
-        val downloadsIntent = Intent(Intent.ACTION_VIEW, Uri.parse("jabook://downloads"))
-        deepLinkIntent = downloadsIntent
+        logger.d { "Handling magnet link: $uri" }
+        deepLinkIntent = Intent(Intent.ACTION_VIEW, magnetConfirmationDeepLink(uri.toString()))
     }
 
     /**

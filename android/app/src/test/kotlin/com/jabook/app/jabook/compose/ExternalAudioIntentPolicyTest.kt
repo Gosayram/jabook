@@ -89,4 +89,29 @@ class ExternalAudioIntentPolicyTest {
 
         assertEquals(first, second)
     }
+
+    @Test
+    fun `extractAudioUris ignores magnet and app links whose name ends in an audio extension`() {
+        val links =
+            listOf(
+                "magnet:?xt=urn:btih:${"a".repeat(40)}&dn=Book.m4b",
+                "jabook://webview?url=https://example.org/x.mp3",
+            )
+
+        for (link in links) {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(link))
+            assertTrue("$link must reach the deep-link handler", ExternalAudioIntentPolicy.extractAudioUris(intent).isEmpty())
+        }
+    }
+
+    @Test
+    fun `extractAudioUris drops shared streams that are not local content`() {
+        val intent =
+            Intent(Intent.ACTION_SEND).apply {
+                type = "audio/mpeg"
+                putExtra(Intent.EXTRA_STREAM, Uri.parse("jabook://settings"))
+            }
+
+        assertTrue(ExternalAudioIntentPolicy.extractAudioUris(intent).isEmpty())
+    }
 }

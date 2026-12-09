@@ -20,7 +20,13 @@ import android.net.Uri
 internal object ExternalAudioIntentPolicy {
     private const val EXTERNAL_GROUP_PREFIX = "external-share:"
 
-    internal fun extractAudioUris(intent: Intent?): List<Uri> {
+    // Only local content is playable; a magnet:/jabook: link whose name merely ends in
+    // ".m4b" must fall through to the deep-link handler, not the player.
+    private val PLAYABLE_SCHEMES = setOf("content", "file")
+
+    internal fun extractAudioUris(intent: Intent?): List<Uri> = extractCandidates(intent).filter { it.scheme in PLAYABLE_SCHEMES }
+
+    private fun extractCandidates(intent: Intent?): List<Uri> {
         if (intent == null) {
             return emptyList()
         }

@@ -15,6 +15,7 @@
 package com.jabook.app.jabook.compose
 
 import android.net.Uri
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,5 +33,16 @@ class ComposeMainActivityDeepLinkPolicyTest {
         assertFalse(ComposeMainActivity.isAllowedJabookDeepLink(Uri.parse("jabook://debug"), isDebugBuild = false))
         assertFalse(ComposeMainActivity.isAllowedJabookDeepLink(Uri.parse("https://migration")))
         assertFalse(ComposeMainActivity.isAllowedJabookDeepLink(Uri.parse("jabook://unknown")))
+    }
+
+    @Test
+    fun `magnet confirmation deep link round-trips the full magnet URI`() {
+        val magnet = "magnet:?xt=urn:btih:${"a".repeat(40)}&dn=Book%20One&tr=udp://t.example:80"
+
+        val link = ComposeMainActivity.magnetConfirmationDeepLink(magnet)
+
+        assertTrue(ComposeMainActivity.isAllowedJabookDeepLink(link))
+        assertEquals("downloads", link.host)
+        assertEquals(magnet, link.getQueryParameter("magnetLink"))
     }
 }

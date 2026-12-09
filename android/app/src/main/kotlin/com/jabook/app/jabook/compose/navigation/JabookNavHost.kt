@@ -447,6 +447,8 @@ public fun JabookNavHost(
             deepLinks =
                 listOf(
                     androidx.navigation.navDeepLink { uriPattern = "jabook://downloads" },
+                    // External magnet: links land here so the user confirms before any download.
+                    androidx.navigation.navDeepLink { uriPattern = "jabook://downloads?magnetLink={magnetLink}" },
                 ),
         ) {
             com.jabook.app.jabook.compose.feature.torrent.TorrentDownloadsScreen(

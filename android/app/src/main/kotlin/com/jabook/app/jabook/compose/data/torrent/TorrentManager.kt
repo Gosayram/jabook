@@ -154,32 +154,6 @@ public class TorrentManager
         }
 
         /**
-         * Add torrent from magnet link (compatibility alias for addTorrent).
-         * Returns the info hash on success, or throws on failure.
-         *
-         * @param magnetUri Magnet link to add
-         * @param savePath Directory to save files
-         * @param sequential Enable sequential download for streaming
-         * @return Info hash of the added torrent
-         */
-        public fun addMagnetLink(
-            magnetUri: String,
-            savePath: String,
-            sequential: Boolean = true,
-        ): String {
-            val result = addTorrent(magnetUri, savePath)
-            if (result.isSuccess) {
-                val hash = result.getOrThrow()
-                if (sequential) {
-                    enableStreaming(hash)
-                }
-                return hash
-            } else {
-                throw result.exceptionOrNull() ?: IllegalStateException("Failed to add magnet link")
-            }
-        }
-
-        /**
          * Remove torrent
          */
         public fun removeTorrent(
