@@ -195,6 +195,35 @@ class JabookMigrationMatrixTest {
         db.insert("cached_topics", SQLiteDatabase.CONFLICT_FAIL, values)
     }
 
+    /**
+     * [validateAgainst] only checks names. This opens each old DB through the real
+     * Room builder with the production migration list, so Room's own validation
+     * (column types, NOT NULL, defaults, primary/foreign keys, indices) runs — the
+     * check that crashes the app at launch when a migration drifts from the entities.
+     */
+    @Test
+    fun `room accepts the schema after migrating from every exported version`() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        for (version in 30..37) {
+            val name = "room_matrix_v$version.db"
+            context.deleteDatabase(name)
+            createSchemaAt(version, name).close()
+            val database =
+                androidx.room.Room
+                    .databaseBuilder(context, com.jabook.app.jabook.compose.data.local.JabookDatabase::class.java, name)
+                    .addMigrations(*com.jabook.app.jabook.compose.di.DatabaseModule.configuredMigrations.toTypedArray())
+                    .build()
+            try {
+                database.openHelper.writableDatabase // runs migrations, then Room validation
+            } catch (e: IllegalStateException) {
+                throw AssertionError("Room rejected the schema migrated from v$version: ${e.message}", e)
+            } finally {
+                database.close()
+                context.deleteDatabase(name)
+            }
+        }
+    }
+
     private fun matrix(
         startVersion: Int,
         seedSearchHistory: Boolean = false,
@@ -220,12 +249,15 @@ class JabookMigrationMatrixTest {
      * (entity createSql + index createSql with ${TABLE_NAME} substitution),
      * minus the room-testing dependency.
      */
-    private fun createSchemaAt(version: Int): SupportSQLiteDatabase {
+    private fun createSchemaAt(
+        version: Int,
+        fileName: String? = null,
+    ): SupportSQLiteDatabase {
         val schema = readSchema(version)
         val config =
             SupportSQLiteOpenHelper.Configuration
                 .builder(ApplicationProvider.getApplicationContext())
-                .name(null)
+                .name(fileName)
                 .callback(
                     object : SupportSQLiteOpenHelper.Callback(version) {
                         override fun onCreate(db: SupportSQLiteDatabase) {
