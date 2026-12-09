@@ -502,9 +502,9 @@ public fun JabookNavHost(
                     navController.navigateUp()
                 },
                 onNavigateToTopic = { topicId ->
-                    navController.navigate(TopicRoute(topicId = topicId)) {
-                        launchSingleTop = true
-                    }
+                    // No launchSingleTop: it matches by destination, so topic→topic would
+                    // replace this entry's args and Back would skip the source topic.
+                    if (topicId != route.topicId) navController.navigate(TopicRoute(topicId = topicId))
                 },
             )
         }
