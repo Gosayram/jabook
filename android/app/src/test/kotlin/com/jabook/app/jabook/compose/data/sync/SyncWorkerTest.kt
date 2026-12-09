@@ -24,7 +24,6 @@ import com.jabook.app.jabook.compose.core.logger.Logger
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.data.indexing.ForumCatalog
 import com.jabook.app.jabook.compose.data.local.dao.BooksDao
-import com.jabook.app.jabook.compose.data.local.dao.OfflineSearchDao
 import com.jabook.app.jabook.compose.data.network.NetworkMonitor
 import com.jabook.app.jabook.compose.data.network.NetworkType
 import com.jabook.app.jabook.compose.data.preferences.SettingsRepository
@@ -53,7 +52,6 @@ import kotlin.test.assertFailsWith
 @org.junit.experimental.categories.Category(com.jabook.app.jabook.test.SlowTest::class)
 class SyncWorkerTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val offlineSearchDao: OfflineSearchDao = mock()
     private val torrentDownloadRepository: TorrentDownloadRepository = mock()
     private val booksDao: BooksDao = mock()
     private val rutrackerRepository: RutrackerRepository = mock()
@@ -75,7 +73,7 @@ class SyncWorkerTest {
             whenever(networkMonitor.networkType).thenReturn(flowOf(NetworkType.WIFI))
             whenever(torrentDownloadRepository.getAll()).thenReturn(emptyList())
             whenever(booksDao.getAllBooks()).thenReturn(emptyList())
-            whenever(offlineSearchDao.clearOldCache(org.mockito.kotlin.any())).thenThrow(
+            whenever(torrentDownloadRepository.getAll()).thenThrow(
                 IllegalStateException("boom"),
             )
 
@@ -92,7 +90,7 @@ class SyncWorkerTest {
             whenever(networkMonitor.networkType).thenReturn(flowOf(NetworkType.WIFI))
             whenever(torrentDownloadRepository.getAll()).thenReturn(emptyList())
             whenever(booksDao.getAllBooks()).thenReturn(emptyList())
-            whenever(offlineSearchDao.clearOldCache(org.mockito.kotlin.any())).thenThrow(
+            whenever(torrentDownloadRepository.getAll()).thenThrow(
                 IllegalStateException("boom"),
             )
 
@@ -109,7 +107,7 @@ class SyncWorkerTest {
             whenever(networkMonitor.networkType).thenReturn(flowOf(NetworkType.WIFI))
             whenever(torrentDownloadRepository.getAll()).thenReturn(emptyList())
             whenever(booksDao.getAllBooks()).thenReturn(emptyList())
-            whenever(offlineSearchDao.clearOldCache(org.mockito.kotlin.any())).thenThrow(CancellationException("cancelled"))
+            whenever(torrentDownloadRepository.getAll()).thenThrow(CancellationException("cancelled"))
 
             assertFailsWith<CancellationException> {
                 buildWorker(runAttemptCount = 0).doWork()
@@ -209,7 +207,6 @@ class SyncWorkerTest {
                     return SyncWorker(
                         appContext = appContext,
                         params = workerParameters,
-                        offlineSearchDao = offlineSearchDao,
                         torrentDownloadRepository = torrentDownloadRepository,
                         booksDao = booksDao,
                         rutrackerRepository = rutrackerRepository,

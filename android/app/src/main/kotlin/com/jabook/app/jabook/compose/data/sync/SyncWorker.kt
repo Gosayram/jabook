@@ -49,7 +49,6 @@ public class SyncWorker
     constructor(
         @dagger.assisted.Assisted appContext: Context,
         @dagger.assisted.Assisted params: WorkerParameters,
-        private val offlineSearchDao: com.jabook.app.jabook.compose.data.local.dao.OfflineSearchDao,
         private val torrentDownloadRepository: com.jabook.app.jabook.compose.data.torrent.TorrentDownloadRepository,
         private val booksDao: com.jabook.app.jabook.compose.data.local.dao.BooksDao,
         private val rutrackerRepository: com.jabook.app.jabook.compose.data.repository.RutrackerRepository,
@@ -63,7 +62,6 @@ public class SyncWorker
 
         public companion object {
             public const val WORK_NAME: String = "sync_work"
-            private const val CACHE_TTL_DAYS = 7L
             private const val MAX_COVER_BYTES = 5L * 1024 * 1024
         }
 
@@ -78,9 +76,6 @@ public class SyncWorker
 
                 // Sync cover images
                 syncCoverImages()
-
-                // Clean up old data
-                cleanupOldData()
 
                 // Refresh the forum display-name cache (best effort — never
                 // fails the sync; the table keeps its last good contents).
@@ -309,11 +304,5 @@ public class SyncWorker
                 booksDao.applyMetadataSync(coverPathUpdates)
                 logger.i { "Applied ${coverPathUpdates.size} batched cover-path updates" }
             }
-        }
-
-        private suspend fun cleanupOldData() {
-            logger.d { "Cleaning up old search cache" }
-            val threshold = System.currentTimeMillis() - (CACHE_TTL_DAYS * 24 * 60 * 60 * 1000) // 7 days ago
-            offlineSearchDao.clearOldCache(threshold)
         }
     }

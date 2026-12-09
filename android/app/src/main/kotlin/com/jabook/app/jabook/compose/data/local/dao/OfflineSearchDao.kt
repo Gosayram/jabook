@@ -119,12 +119,6 @@ public interface OfflineSearchDao {
     public suspend fun getTopicById(topicId: String): CachedTopicEntity?
 
     /**
-     * Clear old cache entries (optional maintenance).
-     */
-    @Query("DELETE FROM cached_topics WHERE timestamp < :threshold")
-    public suspend fun clearOldCache(threshold: Long)
-
-    /**
      * Delete all cached topics.
      */
     @Query("DELETE FROM cached_topics")
