@@ -48,8 +48,14 @@ jobs:
             exit 1
           fi
 
-      - name: Format Kotlin code
-        run: make fmt-kotlin
+      # No `make fmt-kotlin` here: it rewrites sources (so ktlintCheck could never fail)
+      # and regenerates verification-metadata.xml (so a tampered artifact would pass).
+      - name: Create .env from repository variables
+        env:
+          RUTRACKER_DEFAULT_MIRRORS: ${{ vars.RUTRACKER_DEFAULT_MIRRORS }}
+          RUTRACKER_BASE_URL: ${{ vars.RUTRACKER_BASE_URL }}
+          RUTRACKER_COVER_CDN: ${{ vars.RUTRACKER_COVER_CDN }}
+        run: ./scripts/write-ci-env.sh
 
       - name: Lint Kotlin code
         run: make lint-kotlin

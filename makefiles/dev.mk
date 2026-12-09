@@ -8,7 +8,7 @@
 clean: ## Clean build artifacts
 	@echo "Cleaning Android build artifacts..."
 	@cd android && ./gradlew clean
-	@rm -rf android/build android/app/build debug-info/
+	@rm -rf android/build android/app/build build/app debug-info/
 	@echo "✅ Cleaned build artifacts"
 
 .PHONY: compile
@@ -127,20 +127,11 @@ lint-kotlin: audit-main-thread-queries ## Lint Kotlin code (ktlint + detekt chec
 	@(cd android && ./gradlew --dependency-verification=strict help --no-daemon 2>&1); \
 	EXIT_CODE=$$?; \
 	if [ $$EXIT_CODE -ne 0 ]; then \
-		echo "⚠️  Dependency verification failed. Trying auto-regeneration..."; \
-		$(MAKE) refresh-verification-metadata; \
-		REFRESH_EXIT_CODE=$$?; \
-		if [ $$REFRESH_EXIT_CODE -ne 0 ]; then \
-			echo "❌ Auto-regeneration failed (exit $$REFRESH_EXIT_CODE). Run 'make refresh-verification-metadata' manually."; \
-			exit $$REFRESH_EXIT_CODE; \
-		fi; \
-		(cd android && ./gradlew --dependency-verification=strict help --no-daemon 2>&1); \
-		EXIT_CODE=$$?; \
-		if [ $$EXIT_CODE -ne 0 ]; then \
-			echo "❌ Dependency verification is still failing after auto-regeneration."; \
-			echo "Run 'make refresh-verification-metadata' and inspect android/build/reports/dependency-verification/*"; \
-			exit $$EXIT_CODE; \
-		fi; \
+		echo "❌ Dependency verification failed: an artifact does not match verification-metadata.xml."; \
+		echo "   Never auto-regenerate here — that would accept a tampered artifact. Inspect"; \
+		echo "   android/build/reports/dependency-verification/*; for a deliberate dependency change"; \
+		echo "   run 'make refresh-verification-metadata' and review the diff before committing."; \
+		exit $$EXIT_CODE; \
 	fi; \
 	echo "✅ Dependency verification passed"
 	@(cd android && ./gradlew :app:ktlintCheck :app:detektMain --no-daemon); \
@@ -366,7 +357,7 @@ test-coverage: ## Generate test coverage report (JaCoCo, both flavors for full c
 	@(cd android && ./gradlew :app:testBetaDebugUnitTest :app:testProdDebugUnitTest :app:jacocoTestReport); \
 	EXIT_CODE=$$?; \
 	if [ $$EXIT_CODE -eq 0 ]; then \
-		echo "✅ Test coverage report generated at android/app/build/reports/jacoco/jacocoTestReport/html/index.html"; \
+		echo "✅ Test coverage report generated at build/app/reports/jacoco/jacocoTestReport/html/index.html"; \
 	else \
 		echo "❌ Test coverage report generation failed with exit code $$EXIT_CODE"; \
 	fi; \

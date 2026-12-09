@@ -1,5 +1,12 @@
 # Contributing to JaBook
 
+## Setup
+
+The build fails at configuration time without the RuTracker settings: copy `.env-example` to `.env`
+in the repository root and fill in `RUTRACKER_DEFAULT_MIRRORS`, `RUTRACKER_BASE_URL` and
+`RUTRACKER_COVER_CDN`. CI reads the same keys from repository variables (Settings → Secrets and
+variables → Actions → Variables) via `scripts/write-ci-env.sh`.
+
 ## Before Opening a PR
 
 Run the required quality gates from repository root:

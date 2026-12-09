@@ -6,7 +6,7 @@
 
 .PHONY: run
 run: ## Install and run dev debug APK on connected device
-	@APK_PATH="android/app/build/outputs/apk/dev/debug/app-dev-debug.apk"; \
+	@APK_PATH="build/app/outputs/apk/dev/debug/app-dev-debug.apk"; \
 	if [ ! -f "$$APK_PATH" ]; then \
 		echo "Error: APK not found at $$APK_PATH"; \
 		echo "Please build the APK first using: make build-dev"; \

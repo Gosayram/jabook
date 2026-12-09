@@ -92,10 +92,10 @@ android-lint: ## Run Android Lint via Gradle
 	EXIT_CODE=$$?; \
 	if [ $$EXIT_CODE -eq 0 ]; then \
 		echo "✅ Android Lint passed"; \
-		echo "   Report: android/app/build/reports/lint-results-betaDebug.html"; \
+		echo "   Report: build/app/reports/lint-results-betaDebug.html"; \
 	else \
 		echo "❌ Android Lint found issues (exit code $$EXIT_CODE)"; \
-		echo "   Report: android/app/build/reports/lint-results-betaDebug.html"; \
+		echo "   Report: build/app/reports/lint-results-betaDebug.html"; \
 	fi; \
 	exit $$EXIT_CODE
 
@@ -108,8 +108,8 @@ retrace: ## Deobfuscate R8 stack trace (STACKTRACE=file.txt)
 	fi; \
 	MAPPING_FILE="$(MAPPING)"; \
 	if [ -z "$$MAPPING_FILE" ]; then \
-		MAPPING_FILE=$$(ls android/app/build/outputs/mapping/prodRelease/mapping.txt 2>/dev/null || \
-			ls android/app/build/outputs/mapping/betaRelease/mapping.txt 2>/dev/null || echo ""); \
+		MAPPING_FILE=$$(ls build/app/outputs/mapping/prodRelease/mapping.txt 2>/dev/null || \
+			ls build/app/outputs/mapping/betaRelease/mapping.txt 2>/dev/null || echo ""); \
 	fi; \
 	if [ -z "$$MAPPING_FILE" ]; then \
 		echo "❌ No mapping.txt found. Build a release APK first to generate R8 mapping."; \
@@ -149,5 +149,5 @@ r8-check: ## Verify R8 keep rules (proguard-rules.pro)
 	$(R8) --version 2>/dev/null; \
 	echo ""; \
 	echo "ℹ️  Full R8 validation requires a complete build (make build-prod)"; \
-	echo "   Mapping: android/app/build/outputs/mapping/prodRelease/mapping.txt"; \
+	echo "   Mapping: build/app/outputs/mapping/prodRelease/mapping.txt"; \
 	echo "✅ Rules file looks valid"
