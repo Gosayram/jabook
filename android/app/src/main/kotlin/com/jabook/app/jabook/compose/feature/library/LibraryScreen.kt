@@ -476,10 +476,10 @@ public fun LibraryScreen(
                             is LibraryUiState.Success -> {
                                 val books = (uiState as LibraryUiState.Success).books
                                 val filteredBooks =
-                                    remember(books, activeQuickFilter, searchQuery) {
+                                    remember(books, activeQuickFilter, searchQuery, context) {
                                         books
                                             .filterBy(activeQuickFilter)
-                                            .filterByQuery(searchQuery)
+                                            .filterByQuery(searchQuery, context)
                                     }
                                 val discoveryUiState =
                                     remember(books, listeningMood, context) {
@@ -757,10 +757,10 @@ public fun LibraryScreen(
                                     is LibraryUiState.Success -> {
                                         val books = (uiState as LibraryUiState.Success).books
                                         val filteredBooks =
-                                            remember(books, activeQuickFilter, searchQuery) {
+                                            remember(books, activeQuickFilter, searchQuery, context) {
                                                 books
                                                     .filterBy(activeQuickFilter)
-                                                    .filterByQuery(searchQuery)
+                                                    .filterByQuery(searchQuery, context)
                                             }
                                         val discoveryUiState =
                                             remember(books, listeningMood, context) {
@@ -1308,12 +1308,17 @@ private fun List<Book>.filterBy(filter: LibraryQuickFilter): List<Book> =
         LibraryQuickFilter.DOWNLOADED -> filter { it.isDownloaded }
     }
 
-private fun List<Book>.filterByQuery(query: String): List<Book> {
+internal fun List<Book>.filterByQuery(
+    query: String,
+    context: android.content.Context,
+): List<Book> {
     val normalizedQuery = query.trim()
     if (normalizedQuery.isBlank()) return this
     return filter { book ->
         book.title.contains(normalizedQuery, ignoreCase = true) ||
-            book.author.contains(normalizedQuery, ignoreCase = true)
+            book.author.contains(normalizedQuery, ignoreCase = true) ||
+            // A Discover genre tile searches by its title; match it with the same rule that built the tile.
+            inferGenreFromBook(book, context).equals(normalizedQuery, ignoreCase = true)
     }
 }
 
