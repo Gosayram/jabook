@@ -311,6 +311,19 @@ class JabookDatabaseMigrationTest {
         return false
     }
 
+    private fun isNotNull(
+        table: String,
+        column: String,
+    ): Boolean =
+        db.query("PRAGMA table_info($table)").use {
+            while (it.moveToNext()) {
+                if (it.getString(it.getColumnIndexOrThrow("name")) == column) {
+                    return@use it.getInt(it.getColumnIndexOrThrow("notnull")) == 1
+                }
+            }
+            error("Column $table.$column not found")
+        }
+
     private fun hasTrigger(name: String): Boolean {
         val cursor = db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='$name'")
         cursor.use { return it.moveToFirst() }
@@ -441,6 +454,7 @@ class JabookDatabaseMigrationTest {
         MIGRATION_16_17.migrate(db)
 
         assertTrue(hasColumn("scan_paths", "last_scan_timestamp"))
+        assertTrue(isNotNull("scan_paths", "last_scan_timestamp"))
         val cursor = db.query("SELECT path, last_scan_timestamp FROM scan_paths WHERE path = '/music'")
         cursor.use {
             assertTrue(it.moveToFirst())
@@ -886,6 +900,25 @@ class JabookDatabaseMigrationTest {
     }
 
     @Test
+    fun `migration 24 to 25 adds year and narrator_meta missing from pre-June-2026 books tables`() {
+        createBooksTable()
+        db.execSQL("INSERT INTO books (id, title, author) VALUES ('b1', 'Book', 'Author')")
+        assertFalse(hasColumn("books", "year"))
+
+        MIGRATION_24_25.migrate(db)
+        MIGRATION_24_25.migrate(db) // idempotent: DBs created after the columns were added already have them
+
+        assertTrue(hasColumn("books", "year"))
+        assertTrue(hasColumn("books", "narrator_meta"))
+        db.query("SELECT title, year, narrator_meta FROM books WHERE id = 'b1'").use {
+            assertTrue(it.moveToFirst())
+            assertEquals("Book", it.getString(0))
+            assertTrue(it.isNull(1))
+            assertTrue(it.isNull(2))
+        }
+    }
+
+    @Test
     fun `migration 24 to 25 version contract is correct`() {
         assertEquals(24, MIGRATION_24_25.startVersion)
         assertEquals(25, MIGRATION_24_25.endVersion)
@@ -1027,6 +1060,7 @@ class JabookDatabaseMigrationTest {
         MIGRATION_28_29.migrate(db)
 
         assertTrue(hasColumn("bookmarks", "normalized_position"))
+        assertTrue(isNotNull("bookmarks", "normalized_position"))
         db
             .query(
                 """

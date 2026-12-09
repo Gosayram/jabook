@@ -26,5 +26,10 @@ public val MIGRATION_24_25: Migration =
             db.execSQL("DROP TRIGGER IF EXISTS topics_fts_au")
             db.execSQL("DROP TABLE IF EXISTS topics_fts")
             createTopicsFts5Index(db)
+
+            // year/narrator_meta were added to BookEntity at v24 without a migration;
+            // pre-June-2026 DBs lack them and fail Room validation after the chain.
+            if (!db.hasColumn("books", "year")) db.addColumn("books", "year", "TEXT")
+            if (!db.hasColumn("books", "narrator_meta")) db.addColumn("books", "narrator_meta", "TEXT")
         }
     }

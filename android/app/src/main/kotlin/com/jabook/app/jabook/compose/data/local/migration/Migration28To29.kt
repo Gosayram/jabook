@@ -27,7 +27,7 @@ public val MIGRATION_28_29: Migration =
     object : Migration(28, 29) {
         override fun migrate(db: SupportSQLiteDatabase) {
             if (!db.hasColumn("bookmarks", "normalized_position")) {
-                db.addColumn("bookmarks", "normalized_position", "REAL", default = "0.0")
+                db.addColumn("bookmarks", "normalized_position", "REAL NOT NULL", default = "0.0")
             }
         }
     }

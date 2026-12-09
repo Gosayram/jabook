@@ -28,7 +28,7 @@ public val MIGRATION_16_17: Migration =
     object : Migration(16, 17) {
         override fun migrate(db: SupportSQLiteDatabase) {
             if (!db.hasColumn("scan_paths", "last_scan_timestamp")) {
-                db.addColumn("scan_paths", "last_scan_timestamp", "INTEGER", default = "0")
+                db.addColumn("scan_paths", "last_scan_timestamp", "INTEGER NOT NULL", default = "0")
             }
         }
     }
