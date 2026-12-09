@@ -105,12 +105,6 @@ public class ForumIndexer
         // Forum ID → display name mapping (populated at start of indexForums)
         private val forumNames = mutableMapOf<String, String>()
 
-        // One silent re-login attempt per indexing run (reset in indexForums).
-        // Atomic: N forum coroutines race for the single attempt via getAndSet.
-        private val reloginAttempted =
-            java.util.concurrent.atomic
-                .AtomicBoolean(false)
-
         /**
          * Resolve a human-readable forum name from ID.
          * Falls back to "Forum {id}" if not mapped.
@@ -409,7 +403,13 @@ public class ForumIndexer
 
                     // Session-expiry self-healing state: one silent re-login per
                     // run; forums that can't resume are PAUSED with cursors kept.
-                    reloginAttempted.set(false)
+                    // One silent re-login per run, shared: every forum that hits the
+                    // wall awaits the same attempt instead of pausing because another
+                    // forum "already tried".
+                    val reloginStarted =
+                        java.util.concurrent.atomic
+                            .AtomicBoolean(false)
+                    val reloginResult = kotlinx.coroutines.CompletableDeferred<Boolean>()
                     val authExpired =
                         java.util.concurrent.atomic
                             .AtomicBoolean(false)
@@ -438,6 +438,17 @@ public class ForumIndexer
                             logger.w { "Silent re-login failed: ${e.javaClass.simpleName}" }
                             false
                         }
+                    }
+
+                    suspend fun reloginOnce(): Boolean {
+                        if (reloginStarted.compareAndSet(false, true)) {
+                            try {
+                                reloginResult.complete(attemptSilentRelogin())
+                            } finally {
+                                reloginResult.complete(false) // no-op unless the attempt threw
+                            }
+                        }
+                        return reloginResult.await()
                     }
 
                     fun pauseForumForAuth(forumId: String) {
@@ -476,17 +487,19 @@ public class ForumIndexer
                             )
                         } catch (e: SessionExpiredException) {
                             logger.w { "Auth wall on forum $forumId page ${e.page} — session expired mid-run" }
-                            val canRetry = !reloginAttempted.getAndSet(true) && attemptSilentRelogin()
-                            if (canRetry) {
+                            if (reloginOnce()) {
                                 logger.i { "Retrying forum $forumId from page ${e.page} after re-login" }
                                 try {
+                                    // Resume at the walled page, keeping the original page limit:
+                                    // restarting at startPage re-reads just-indexed pages, which the
+                                    // depth window then mistakes for the "all known" boundary.
                                     indexForum(
                                         forumId = forumId,
                                         indexVersion = currentIndexVersion,
                                         daysWindow = daysWindow,
                                         phase = phase,
-                                        startPage = startPage,
-                                        maxPages = maxPages,
+                                        startPage = e.page,
+                                        maxPages = startPage + maxPages - e.page,
                                         rateLimitRetries = rateLimitCounter,
                                         persistCursor = persistCursor,
                                         onProgress = onCrawlProgress,
@@ -616,6 +629,9 @@ public class ForumIndexer
                                                     // immediately stop too; skip it.
                                                     recordRateLimitStop(forumId, result.nextUncrawledPage)
                                                     freshFailedForums.add(forumId)
+                                                } else if (result.failure != null) {
+                                                    recordForumFailure(forumId, result.nextUncrawledPage, result.failure)
+                                                    freshFailedForums.add(forumId)
                                                 }
                                             } else {
                                                 // PAUSED for auth — skip backfill like a failure would
@@ -677,10 +693,11 @@ public class ForumIndexer
                                             if (result != null) {
                                                 forumTopicCounts.merge(forumId, result.topicsIndexed, Int::plus)
                                                 topicsIndexedAtomic.addAndGet(result.topicsIndexed)
-                                                if (result.rateLimited) {
-                                                    recordRateLimitStop(forumId, result.nextUncrawledPage)
-                                                } else {
-                                                    finishForum(forumId)
+                                                when {
+                                                    result.rateLimited -> recordRateLimitStop(forumId, result.nextUncrawledPage)
+                                                    result.failure != null ->
+                                                        recordForumFailure(forumId, result.nextUncrawledPage, result.failure)
+                                                    else -> finishForum(forumId)
                                                 }
                                             }
                                             // result == null → forum PAUSED for auth (already marked)
@@ -873,6 +890,7 @@ public class ForumIndexer
             var hasMorePages: Boolean = true
             var boundaryReached: Boolean = false
             var rateLimited: Boolean = false
+            var failure: Exception? = null
             val entitiesBuffer = mutableListOf<CachedTopicEntity>() // Buffer for intra-page batching
             var lastPageSignature: String? = null
             var repeatedSignatureCount: Int = 0
@@ -925,10 +943,15 @@ public class ForumIndexer
                         logger.w {
                             "Failed to fetch forum $forumId page $page: HTTP ${response.code()} (took ${fetchTime}ms)"
                         }
+                        failure = IllegalStateException("HTTP ${response.code()}")
                         break
                     }
 
-                    val body = response.body() ?: break
+                    val body = response.body()
+                    if (body == null) {
+                        failure = IllegalStateException("Empty response body")
+                        break
+                    }
                     // Read body bytes ONCE — parser needs them, health check needs them
                     val rawBytes = RutrackerParser.readCappedBody(body)
                     val contentType = body.contentType()?.toString()
@@ -1064,15 +1087,11 @@ public class ForumIndexer
                         e is java.net.UnknownHostException ||
                             e is java.net.ConnectException ||
                             e is java.net.SocketTimeoutException
-                    if (isNetworkError) {
-                        val errorMsg = buildErrorMessage(forumId, page, e)
-                        logger.w { errorMsg }
-                        hasMorePages = false
-                    } else {
-                        val errorMsg = buildErrorMessage(forumId, page, e)
-                        logger.e({ errorMsg }, e)
-                        hasMorePages = false
-                    }
+                    val errorMsg = buildErrorMessage(forumId, page, e)
+                    if (isNetworkError) logger.w { errorMsg } else logger.e({ errorMsg }, e)
+                    // Report it: a swallowed failure would mark the forum INDEXED.
+                    failure = e
+                    hasMorePages = false
                 }
             }
 
@@ -1093,6 +1112,7 @@ public class ForumIndexer
                 boundaryHit = boundaryReached,
                 nextUncrawledPage = page,
                 rateLimited = rateLimited,
+                failure = failure,
             )
         }
 
@@ -1361,4 +1381,6 @@ private data class ForumCrawlResult(
     val boundaryHit: Boolean,
     val nextUncrawledPage: Int,
     val rateLimited: Boolean = false,
+    /** Set when the crawl stopped on an error (HTTP, network, block page); cursor kept. */
+    val failure: Exception? = null,
 )
