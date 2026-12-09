@@ -284,8 +284,9 @@ public class LoudnessNormalizer(
             val targetGain = targetRms / avgRms
             // Smooth gain changes to avoid artifacts
             gainMultiplier = gainMultiplier * 0.9f + targetGain * 0.1f
-            // Limit gain to reasonable range (0.1x to 10x)
-            gainMultiplier = gainMultiplier.coerceIn(0.1f, 10.0f)
+            // Cap at 4x: at 10x a breath (RMS ~0.005) ramped gain to the cap within a few
+            // hundred ms and the next word came out blasted.
+            gainMultiplier = gainMultiplier.coerceIn(0.1f, MAX_GAIN)
         }
 
         // Reset input position and apply gain
@@ -324,7 +325,9 @@ public class LoudnessNormalizer(
             for (ch in 0 until channels) {
                 val sample = input.short
                 val normalized = sample * invMaxValue // Faster than division
-                val amplified = (normalized * gain).coerceIn(-1.0f, 1.0f)
+                // Soft knee instead of coerceIn: peaks of normal speech at the target gain
+                // otherwise hard-clip at full scale.
+                val amplified = softLimit(normalized * gain)
                 val outputSample = (amplified * maxValue).toInt().toShort()
                 output.putShort(outputSample)
             }
@@ -371,6 +374,7 @@ public class LoudnessNormalizer(
     }
 
     public companion object {
+        private const val MAX_GAIN = 4.0f
         private val EMPTY_BUFFER = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
     }
 }

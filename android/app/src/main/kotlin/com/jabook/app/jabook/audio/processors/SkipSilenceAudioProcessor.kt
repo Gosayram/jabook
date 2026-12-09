@@ -152,9 +152,12 @@ public class SkipSilenceAudioProcessor(
             return EMPTY_BUFFER
         }
 
+        // The retain ring carries dropped silence across buffers and is flushed into this
+        // output when speech resumes, so it must fit the ring on top of the input.
+        val requiredBytes = queuedInputBytes + retainCapacity
         val out =
-            if (existingOutputBuffer == null || existingOutputBuffer.capacity() < queuedInputBytes) {
-                ByteBuffer.allocateDirect(queuedInputBytes).order(ByteOrder.nativeOrder()).also {
+            if (existingOutputBuffer == null || existingOutputBuffer.capacity() < requiredBytes) {
+                ByteBuffer.allocateDirect(requiredBytes).order(ByteOrder.nativeOrder()).also {
                     outputBuffer = it
                 }
             } else {
@@ -171,10 +174,9 @@ public class SkipSilenceAudioProcessor(
         // SPEED_UP mode must NOT flush here: retained frames are restored in-order by the
         // speech-detection branch in processBuffer; flushing at end-of-buffer would restore
         // time-reordered audio and cancel the speed-up entirely.
-        if (wasDroppingSilence && mode != SkipSilenceMode.SPEED_UP) {
-            flushRetainRing(out)
-            wasDroppingSilence = false
-        }
+        // No end-of-buffer flush: decoder buffers (~26 ms) are shorter than the retain
+        // window, so flushing here returned every dropped frame and skipped nothing.
+        // The ring is flushed only when speech resumes (processBuffer).
 
         queuedInputBuffer?.clear()
         queuedInputBytes = 0

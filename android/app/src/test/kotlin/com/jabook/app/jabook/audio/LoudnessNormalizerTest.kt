@@ -94,14 +94,31 @@ class LoudnessNormalizerTest {
     }
 
     @Test
-    fun `setReplayGain clamps high gain to ten and clips`() {
+    fun `setReplayGain clamps high gain and soft-limits instead of hard clipping`() {
         normalizer.setReplayGain(40f)
         normalizer.queueInput(pcm16Buffer(5_000))
 
         val output = normalizer.getOutput()
-        val sample = output.order(ByteOrder.nativeOrder()).short
+        val sample = output.order(ByteOrder.nativeOrder()).short.toInt()
 
-        assertEquals(Short.MAX_VALUE, sample)
+        // 5000 * 10 is far over full scale: the soft knee keeps it loud but below the rail.
+        assertTrue("sample=$sample", sample in (0.8 * Short.MAX_VALUE).toInt() until Short.MAX_VALUE.toInt())
+    }
+
+    @Test
+    fun `quiet breath does not ramp gain past four times`() {
+        // ~0.005 RMS (a breath) for a few seconds would previously drive gain to 10x.
+        repeat(200) {
+            normalizer.queueInput(pcm16Buffer(*IntArray(441) { 164 }))
+            val consumed = normalizer.getOutput()
+            consumed.position(consumed.limit())
+        }
+
+        normalizer.queueInput(pcm16Buffer(1_000))
+        val output = normalizer.getOutput().order(ByteOrder.nativeOrder())
+        val sample = output.short.toInt()
+
+        assertTrue("next word must not be blasted, got $sample", sample <= 4_000)
     }
 
     @Test

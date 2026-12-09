@@ -176,18 +176,6 @@ public class VolumeBoostProcessor(
         applyBoostWithLimiter(input, output, samples, channels)
     }
 
-    // ponytail: asymptotic soft-knee limiter threshold 0.8, maxOver 0.2 — matches Rhythm reference
-    private fun softLimit(sample: Float): Float {
-        if (sample == 0f) return 0f
-        val absValue = kotlin.math.abs(sample)
-        val threshold = 0.8f
-        if (absValue <= threshold) return sample
-        val over = absValue - threshold
-        val maxOver = 0.2f
-        val limited = threshold + over / (1f + over / maxOver)
-        return kotlin.math.sign(sample) * limited
-    }
-
     /**
      * Applies volume boost with asymptotic soft limiter.
      * Optimized: pre-compute constants.
@@ -240,4 +228,17 @@ public class VolumeBoostProcessor(
     public companion object {
         private val EMPTY_BUFFER = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
     }
+}
+
+// ponytail: asymptotic soft-knee limiter threshold 0.8, maxOver 0.2 — matches Rhythm reference.
+// Shared with LoudnessNormalizer so gain never hard-clips at full scale.
+internal fun softLimit(sample: Float): Float {
+    if (sample == 0f) return 0f
+    val absValue = kotlin.math.abs(sample)
+    val threshold = 0.8f
+    if (absValue <= threshold) return sample
+    val over = absValue - threshold
+    val maxOver = 0.2f
+    val limited = threshold + over / (1f + over / maxOver)
+    return kotlin.math.sign(sample) * limited
 }
