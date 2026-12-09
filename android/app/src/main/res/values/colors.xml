@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches the Compose theme background (NeutralColors.Neutral50) so the splash does not flash. -->
+    <color name="splash_background">#FFFAFAFA</color>
+</resources>
