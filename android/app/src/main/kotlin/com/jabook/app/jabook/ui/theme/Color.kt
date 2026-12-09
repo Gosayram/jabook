@@ -57,8 +57,10 @@ public val beta_light_surface: Color = NeutralColors.Neutral100
 public val beta_light_onSurface: Color = Color(0xFF1A1C1E)
 public val beta_light_surfaceVariant: Color = NeutralColors.Neutral200
 public val beta_light_onSurfaceVariant: Color = Color(0xFF44474E)
-public val beta_light_primary: Color = BetaPrimaryColor
-public val beta_light_onPrimary: Color = Color(0xFF003300) // Dark green text on neon
+
+// Neon lime is ~1.2:1 on light surfaces; light theme uses the same hue at tone 40 (6:1), like prod gold.
+public val beta_light_primary: Color = Color(0xFF2E6B00)
+public val beta_light_onPrimary: Color = Color(0xFFFFFFFF)
 public val beta_light_primaryContainer: Color = Color(0xFFB8F5A2)
 public val beta_light_onPrimaryContainer: Color = Color(0xFF002200)
 public val beta_light_secondary: Color = Color(0xFF00B4D8) // Electric Blue

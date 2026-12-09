@@ -43,7 +43,7 @@ import com.materialkolor.hct.Hct
 import com.materialkolor.scheme.SchemeContent
 
 // Beta Light Color Scheme (Cyber-Premium Tech)
-private val BetaLightColorScheme =
+internal val BetaLightColorScheme =
     lightColorScheme(
         primary = beta_light_primary,
         onPrimary = beta_light_onPrimary,
@@ -97,7 +97,7 @@ private val BetaLightColorScheme =
     )
 
 // Beta Dark Color Scheme (Cyber-Premium Tech)
-private val BetaDarkColorScheme =
+internal val BetaDarkColorScheme =
     darkColorScheme(
         primary = beta_dark_primary,
         onPrimary = beta_dark_onPrimary,
@@ -150,7 +150,7 @@ private val BetaDarkColorScheme =
     )
 
 // Prod Light Color Scheme (Royal Premium)
-private val ProdLightColorScheme =
+internal val ProdLightColorScheme =
     lightColorScheme(
         primary = prod_light_primary,
         onPrimary = prod_light_onPrimary,
@@ -203,7 +203,7 @@ private val ProdLightColorScheme =
     )
 
 // Prod Dark Color Scheme (Royal Premium)
-private val ProdDarkColorScheme =
+internal val ProdDarkColorScheme =
     darkColorScheme(
         primary = prod_dark_primary,
         onPrimary = prod_dark_onPrimary,
