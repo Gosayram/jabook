@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Timer
@@ -236,8 +237,12 @@ public fun SleepTimerSheet(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
-                                .clickable { onAutoSleepToggle(!autoSleepEnabled) }
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                                // One TalkBack stop announcing "switch, on/off" instead of a row plus a separate Switch.
+                                .toggleable(
+                                    value = autoSleepEnabled,
+                                    role = androidx.compose.ui.semantics.Role.Switch,
+                                    onValueChange = onAutoSleepToggle,
+                                ).padding(horizontal = 16.dp, vertical = 8.dp),
                     ) {
                         Icon(
                             Icons.Filled.Bedtime,
@@ -258,7 +263,7 @@ public fun SleepTimerSheet(
                         }
                         Switch(
                             checked = autoSleepEnabled,
-                            onCheckedChange = onAutoSleepToggle,
+                            onCheckedChange = null,
                         )
                     }
 

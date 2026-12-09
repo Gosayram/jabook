@@ -214,7 +214,7 @@ private fun FileNodeItem(
             ) {
                 Icon(
                     imageVector = if (isExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
-                    contentDescription = null,
+                    contentDescription = stringResource(if (isExpanded) R.string.collapse else R.string.expand),
                 )
             }
         } else {
