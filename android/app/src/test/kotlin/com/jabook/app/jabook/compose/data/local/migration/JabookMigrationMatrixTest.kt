@@ -21,6 +21,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
+import com.jabook.app.jabook.compose.data.local.JabookDatabase
+import com.jabook.app.jabook.compose.di.DatabaseModule
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -208,10 +210,11 @@ class JabookMigrationMatrixTest {
             val name = "room_matrix_v$version.db"
             context.deleteDatabase(name)
             createSchemaAt(version, name).close()
+            val productionMigrations = DatabaseModule.configuredMigrations.toTypedArray()
             val database =
                 androidx.room.Room
-                    .databaseBuilder(context, com.jabook.app.jabook.compose.data.local.JabookDatabase::class.java, name)
-                    .addMigrations(*com.jabook.app.jabook.compose.di.DatabaseModule.configuredMigrations.toTypedArray())
+                    .databaseBuilder(context, JabookDatabase::class.java, name)
+                    .addMigrations(*productionMigrations)
                     .build()
             try {
                 database.openHelper.writableDatabase // runs migrations, then Room validation
