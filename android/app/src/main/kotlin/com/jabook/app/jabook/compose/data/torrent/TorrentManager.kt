@@ -38,9 +38,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -421,15 +424,27 @@ public class TorrentManager
                     }
             }
 
-        private val networkPausedTorrents = mutableSetOf<String>()
+        private val networkPausedTorrents: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        @Volatile
         private var pausedByNetwork = false
+
+        /**
+         * True while downloads in [downloads] are held back only by the network policy.
+         * The download service must stay alive then: stopping it cancels the network
+         * observer, and nothing would resume them when Wi-Fi returns.
+         */
+        public fun isWaitingForNetwork(downloads: Map<String, TorrentDownload>): Boolean =
+            pausedByNetwork && networkPausedTorrents.any { it in downloads }
 
         private fun observeNetworkConstraints(): Job =
             scope.launch {
                 combine(
                     settingsRepository.userPreferences,
                     networkMonitor.networkType,
-                ) { prefs: UserPreferences, net: NetworkType ->
+                    // Re-check on added/restored torrents too, not only on network changes.
+                    downloadsFlow.map { it.keys }.distinctUntilChanged(),
+                ) { prefs: UserPreferences, net: NetworkType, _: Set<String> ->
                     Pair(prefs.wifiOnlyDownload, net)
                 }.collect { (wifiOnly, net) ->
                     handleNetworkChange(wifiOnly, net)
@@ -447,30 +462,31 @@ public class TorrentManager
                 )
 
             if (isRestricted) {
-                if (!pausedByNetwork) {
-                    val currentDownloads = downloadsFlow.value
+                val currentDownloads = downloadsFlow.value
+                // Forget removed torrents so they can't keep the service waiting forever.
+                networkPausedTorrents.retainAll(currentDownloads.keys)
 
-                    // Identify active downloads to pause
-                    val active =
-                        currentDownloads.values
-                            .filter {
-                                it.state != TorrentState.PAUSED &&
-                                    it.state != TorrentState.ERROR &&
-                                    it.state != TorrentState.STOPPED
-                            }.map { it.hash }
+                // Active downloads not yet held back — includes ones added or restored
+                // after the restriction started (they are resumed on add).
+                val active =
+                    currentDownloads.values
+                        .filter {
+                            it.state != TorrentState.PAUSED &&
+                                it.state != TorrentState.ERROR &&
+                                it.state != TorrentState.STOPPED &&
+                                it.hash !in networkPausedTorrents
+                        }.map { it.hash }
 
-                    if (active.isNotEmpty()) {
-                        networkPausedTorrents.clear()
-                        networkPausedTorrents.addAll(active)
+                if (active.isNotEmpty()) {
+                    networkPausedTorrents.addAll(active)
 
-                        logger.i { "Pausing ${active.size} torrents (network restricted)" }
-                        active.forEach { pauseTorrent(it) }
-                        pausedByNetwork = true
+                    logger.i { "Pausing ${active.size} torrents (network restricted)" }
+                    active.forEach { pauseTorrent(it) }
 
-                        // Debounce toasts: on flappy networks the pause/resume toggles
-                        // repeatedly — don't spam the user with one toast per transition.
-                        showNetworkToast(context, R.string.downloadsPausedWifiRequired)
-                    }
+                    // Debounce toasts: on flappy networks the pause/resume toggles
+                    // repeatedly — don't spam the user with one toast per transition.
+                    if (!pausedByNetwork) showNetworkToast(context, R.string.downloadsPausedWifiRequired)
+                    pausedByNetwork = true
                 }
             } else {
                 // WiFi, Ethernet, or restriction disabled

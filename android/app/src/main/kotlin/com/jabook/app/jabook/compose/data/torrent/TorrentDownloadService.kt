@@ -249,7 +249,9 @@ public class TorrentDownloadService : Service() {
                     // (Doze would otherwise stall long downloads mid-FGS).
                     acquireWakeLock()
                 }
-                if (hasObservedActiveDownload && !hasActiveDownloads) {
+                // Network-paused downloads still need us: stopping cancels the network
+                // observer, and nothing would resume them when Wi-Fi returns.
+                if (hasObservedActiveDownload && !hasActiveDownloads && !torrentManager.isWaitingForNetwork(downloads)) {
                     logger.i { "No active downloads, stopping service" }
                     stopSelf()
                 }
