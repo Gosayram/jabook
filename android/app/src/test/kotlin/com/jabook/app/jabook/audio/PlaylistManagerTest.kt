@@ -23,9 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -33,12 +31,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.any
-import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
-import org.mockito.kotlin.times
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 
@@ -147,37 +140,4 @@ class PlaylistManagerTest {
             sorted,
         )
     }
-
-    @Test
-    fun `optimizeMemoryUsage is no-op for small playlist window`() =
-        testScope.runTest {
-            whenever(exoPlayer.mediaItemCount).thenReturn(8)
-
-            playlistManager.optimizeMemoryUsage(currentTrackIndex = 3, keepWindow = 5)
-            advanceUntilIdle()
-
-            verify(exoPlayer, never()).removeMediaItem(any())
-        }
-
-    @Test
-    fun `optimizeMemoryUsage removes distant tracks in descending index order`() =
-        testScope.runTest {
-            whenever(exoPlayer.mediaItemCount).thenReturn(20)
-            whenever(exoPlayer.getMediaItemAt(any())).thenReturn(mock())
-            playlistManager.setPlaylist(
-                filePaths = (0 until 20).map { "/storage/book/$it.mp3" },
-                metadata = null,
-            )
-            advanceUntilIdle()
-
-            playlistManager.optimizeMemoryUsage(currentTrackIndex = 10, keepWindow = 2)
-            advanceUntilIdle()
-
-            val removedCaptor = argumentCaptor<Int>()
-            // Expect removing everything outside [8..12].
-            val expectedDescending = (0..7).toList().plus(13..19).sortedDescending()
-            verify(exoPlayer, times(expectedDescending.size)).removeMediaItem(removedCaptor.capture())
-            val allRemoved = removedCaptor.allValues
-            assertEquals(expectedDescending, allRemoved)
-        }
 }

@@ -1146,6 +1146,17 @@ public class AudioPlayerLibrarySessionCallback(
      * This is called by the system when user wants to resume playback from a previous session.
      * Based on Media3 DemoMediaLibrarySessionCallback example.
      */
+    private suspend fun lastSavedPosition(
+        groupPath: String,
+    ): com.jabook.app.jabook.audio.data.local.database.entity.PlaybackPositionEntity? {
+        if (!service.isPlaybackPositionRepositoryInitialized()) return null
+        val result =
+            service.playbackPositionRepository
+                .getPosition(groupPath)
+                .firstOrNull { it !is com.jabook.app.jabook.audio.core.result.Result.Loading }
+        return (result as? com.jabook.app.jabook.audio.core.result.Result.Success)?.data
+    }
+
     @OptIn(UnstableApi::class) // onPlaybackResumption callback + MediaItemsWithStartPosition
     override fun onPlaybackResumption(
         mediaSession: MediaSession,
@@ -1176,7 +1187,13 @@ public class AudioPlayerLibrarySessionCallback(
                         "tracks=${persistedState.filePaths.size}, index=${persistedState.currentIndex}",
                 )
 
+                // The snapshot is written once per setPlaylist; Room holds the live progress.
+                val saved = lastSavedPosition(persistedState.groupPath)
+                val resumeIndex = saved?.trackIndex ?: persistedState.currentIndex
+                val resumePosition = saved?.position ?: persistedState.currentPosition
+
                 val playlist = mutableListOf<MediaItem>()
+                val keptItems = mutableListOf<PlaylistItem>()
                 for ((index, item) in persistedState.playlistItems.withIndex()) {
                     val filePath = item.path
                     val file = File(filePath)
@@ -1189,7 +1206,7 @@ public class AudioPlayerLibrarySessionCallback(
                         metadataBuilder.setTitle(title)
 
                         // If this is the current item, add extra metadata if available
-                        if (index == persistedState.currentIndex) {
+                        if (index == resumeIndex) {
                             // Add completion extras
                             val durationMs = getDurationForFile(filePath) ?: 0L
                             if (durationMs > 0) {
@@ -1203,7 +1220,7 @@ public class AudioPlayerLibrarySessionCallback(
                                         0.0,
                                         kotlin.math.min(
                                             1.0,
-                                            persistedState.currentPosition.toDouble() / durationMs,
+                                            resumePosition.toDouble() / durationMs,
                                         ),
                                     )
                                 extras.putDouble(
@@ -1240,6 +1257,7 @@ public class AudioPlayerLibrarySessionCallback(
                             }
                         }
 
+                        keptItems.add(item)
                         playlist.add(
                             MediaItem
                                 .Builder()
@@ -1268,9 +1286,9 @@ public class AudioPlayerLibrarySessionCallback(
                 }
 
                 if (playlist.isNotEmpty()) {
-                    var correctedIndex = persistedState.currentIndex
-                    if (persistedState.currentIndex in persistedState.playlistItems.indices) {
-                        val currentMediaId = persistedState.playlistItems[persistedState.currentIndex].mediaId
+                    var correctedIndex = resumeIndex
+                    if (resumeIndex in persistedState.playlistItems.indices) {
+                        val currentMediaId = persistedState.playlistItems[resumeIndex].mediaId
                         val newIndex = playlist.indexOfFirst { it.mediaId == currentMediaId }
                         if (newIndex >= 0) {
                             correctedIndex = newIndex
@@ -1292,7 +1310,7 @@ public class AudioPlayerLibrarySessionCallback(
                         return@future MediaSession.MediaItemsWithStartPosition(
                             listOf(playlist[correctedIndex]),
                             0,
-                            persistedState.currentPosition,
+                            resumePosition,
                         )
                     }
 
@@ -1308,10 +1326,20 @@ public class AudioPlayerLibrarySessionCallback(
                         )
                     }
 
+                    // Rebind the session's book so position savers (keyed by currentGroupPath) work
+                    // for this resumed session; items mirror the restored queue (missing files skipped).
+                    service.playlistManager?.apply {
+                        currentFilePaths = keptItems.map(PlaylistItem::path)
+                        currentPlaylistItems = keptItems
+                        currentMetadata = persistedState.metadata
+                        currentGroupPath = persistedState.groupPath
+                        actualTrackIndex = correctedIndex
+                    }
+
                     return@future MediaSession.MediaItemsWithStartPosition(
                         playlist,
                         correctedIndex,
-                        persistedState.currentPosition,
+                        resumePosition,
                     )
                 }
             }

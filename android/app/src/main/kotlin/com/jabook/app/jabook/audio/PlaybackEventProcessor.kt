@@ -56,7 +56,6 @@ internal class PlaybackEventProcessor(
     private val updateLastPlayedTimestamp: ((String) -> Unit)?,
     private val getCurrentBookId: (() -> String?)?,
     private val preloadNextTrack: ((Int) -> Unit)?,
-    private val optimizeMemoryUsage: ((Int) -> Unit)?,
     private val getCrossfadeHandler: (() -> CrossfadeHandler?)?,
     private val playerErrorHandler: PlayerErrorHandler,
     private val bookCompletionTracker: BookCompletionTracker,
@@ -277,11 +276,6 @@ internal class PlaybackEventProcessor(
                 LogUtils.d("AudioPlayerService", "Preloading next track $nextIndex")
                 preloadNextTrack?.invoke(nextIndex)
             }
-        }
-
-        // Optimize memory for large playlists
-        if (totalTracks > 50) {
-            optimizeMemoryUsage?.invoke(currentIndex)
         }
 
         // Restart position check on last track while playing

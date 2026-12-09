@@ -410,6 +410,51 @@ class AudioPlayerLibrarySessionCallbackTest {
         }
 
     @Test
+    fun `onPlaybackResumption prefers the last saved position and rebinds the playlist for saving`() =
+        runTest {
+            whenever(service.isBookCompleted).thenReturn(false)
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val chapters = (1..8).map { File(context.cacheDir, "resume_saved_$it.mp3").apply { writeText("x") } }
+            val paths = chapters.map { it.absolutePath }
+            // Snapshot is written once when the book is opened (chapter 3, 0:10)...
+            whenever(persistenceManager.retrievePersistedPlayerState()).thenReturn(
+                PlayerPersistenceManager.PersistedPlayerState(
+                    groupPath = "book://saved",
+                    filePaths = paths,
+                    currentIndex = 2,
+                    currentPosition = 10_000L,
+                    metadata = mapOf("title" to "Saved Book"),
+                ),
+            )
+            // ...while the periodic saver kept the real progress (chapter 7, 1:05) in Room.
+            val repository = mock<com.jabook.app.jabook.audio.data.repository.PlaybackPositionRepository>()
+            whenever(repository.getPosition("book://saved")).thenReturn(
+                flowOf(
+                    com.jabook.app.jabook.audio.core.result.Result.Success(
+                        com.jabook.app.jabook.audio.data.local.database.entity.PlaybackPositionEntity(
+                            bookId = "book://saved",
+                            trackIndex = 6,
+                            position = 65_000L,
+                            lastUpdated = 1L,
+                        ),
+                    ),
+                ),
+            )
+            whenever(service.isPlaybackPositionRepositoryInitialized()).thenReturn(true)
+            whenever(service.playbackPositionRepository).thenReturn(repository)
+            val playlistManager = mock<PlaylistManager>()
+            whenever(service.playlistManager).thenReturn(playlistManager)
+
+            val result = callback.onPlaybackResumption(session, controller, true).get(1, TimeUnit.SECONDS)
+
+            assertEquals(6, result.startIndex)
+            assertEquals(65_000L, result.startPositionMs)
+            // Without these the periodic saver sees no book id and drops every later save.
+            verify(playlistManager).currentGroupPath = "book://saved"
+            verify(playlistManager).currentFilePaths = paths
+        }
+
+    @Test
     fun `onPlaybackResumption marks the current embedded chapter by index`() =
         runTest {
             whenever(service.isBookCompleted).thenReturn(false)

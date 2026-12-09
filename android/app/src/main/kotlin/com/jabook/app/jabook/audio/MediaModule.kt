@@ -149,8 +149,6 @@ public object MediaModule {
                     .also {
                         // #10: Delegate playlist preloading to Media3 so LoadControl throttles
                         // preload contention with active playback (vs custom LRU re-fetch).
-                        // AdaptivePlaylistMemoryOptimizer is kept for window sizing (±1..10
-                        // based on availMem); this call enables the official preload path.
                         // ponytail: 30s target covers gapless chapter transition without
                         // bloating RAM; bump if chapters routinely exceed buffer.
                         it.setPreloadConfiguration(

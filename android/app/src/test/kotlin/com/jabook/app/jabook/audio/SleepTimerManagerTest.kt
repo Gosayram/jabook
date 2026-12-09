@@ -84,6 +84,32 @@ class SleepTimerManagerTest {
         }
 
     @Test
+    fun `fixed timer expiry with fader pauses playback while player is still playing`() =
+        runTest(testDispatcher) {
+            val player = mock<ExoPlayer>()
+            // Fade-out only lowers volume: the player still reports playing when the fade completes.
+            whenever(player.isPlaying).thenReturn(true)
+            var broadcast: Intent? = null
+            val fader = AudioFader(VolumeWriteCoordinator()).apply { fadeDurationMs = 0L }
+            val manager =
+                SleepTimerManager(
+                    context = context,
+                    packageName = context.packageName,
+                    playerServiceScope = this,
+                    getActivePlayer = { player },
+                    sendBroadcast = { broadcast = it },
+                    audioFader = fader,
+                )
+            manager.setSleepTimerMinutes(30)
+
+            manager.expireFixedTimerForTesting()
+
+            verify(player).playWhenReady = false
+            assertFalse(manager.isSleepTimerActive())
+            assertEquals(SleepTimerManager.ACTION_SLEEP_TIMER_EXPIRED, broadcast?.action)
+        }
+
+    @Test
     fun `restoreTimerState keeps paused remaining time after process death`() =
         runTest(testDispatcher) {
             val player = mock<ExoPlayer>()

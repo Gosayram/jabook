@@ -710,8 +710,9 @@ internal class SleepTimerManager(
         val player = getActivePlayer()
         if (audioFader != null) {
             audioFader.fadeOut(player) {
-                // Skip if user resumed mid-fade (or the timer was replaced).
-                if (isCurrentFixedTimer(callbackGeneration) && !player.isPlaying) {
+                // Fade only lowers volume, so the player is still playing here. A user resume
+                // mid-fade cancels the animation and this callback never runs.
+                if (isCurrentFixedTimer(callbackGeneration)) {
                     player.playWhenReady = false
                     cancelSleepTimer()
                     sendTimerExpiredEvent()
@@ -722,6 +723,11 @@ internal class SleepTimerManager(
             cancelSleepTimer()
             sendTimerExpiredEvent()
         }
+    }
+
+    /** Runs the countdown's finish path immediately; the real countdown uses wall-clock time. */
+    internal fun expireFixedTimerForTesting() {
+        expireFixedTimer(timerGeneration.get(), "Sleep timer expired (test)")
     }
 
     private fun isCurrentFixedTimer(callbackGeneration: Long): Boolean =

@@ -157,10 +157,6 @@ internal class PlayerConfigurator(
                         // Preload next track for smooth transition (inspired by Easybook)
                         service.playlistManager?.preloadNextTrack(nextIndex)
                     },
-                    optimizeMemoryUsage = { currentIndex ->
-                        // Optimize memory usage for large playlists (inspired by Easybook)
-                        service.playlistManager?.optimizeMemoryUsage(currentIndex)
-                    },
                     updateAudioVisualizer = { audioSessionId ->
                         // Update audio visualizer when session ID changes (following Rhythm pattern)
                         service.audioVisualizerManager?.initialize(audioSessionId)
