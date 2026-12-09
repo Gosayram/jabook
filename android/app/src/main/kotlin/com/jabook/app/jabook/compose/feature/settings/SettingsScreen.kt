@@ -1505,7 +1505,9 @@ public fun SettingsScreen(
                             indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Error ->
                                 stringResource(
                                     R.string.errorWithMessage,
-                                    (indexingProgress as com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Error).message,
+                                    (indexingProgress as com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Error)
+                                        .message
+                                        .ifBlank { stringResource(R.string.unknownError) },
                                 )
                             else -> stringResource(R.string.indexReadyToStart)
                         },

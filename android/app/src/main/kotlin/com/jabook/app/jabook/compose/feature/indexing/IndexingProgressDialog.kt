@@ -270,7 +270,7 @@ public fun IndexingProgressDialog(
                             if (progress.errorReason == IndexingProgress.ERROR_REASON_AUTH_EXPIRED) {
                                 stringResource(R.string.indexingSessionExpired)
                             } else {
-                                progress.message
+                                progress.message.ifBlank { stringResource(R.string.unknownError) }
                             }
                         Text(
                             text = displayMessage,

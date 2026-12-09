@@ -470,7 +470,7 @@ public class LufsAnalysisWorker
                 .createNotificationChannel(
                     NotificationChannel(
                         NOTIFICATION_CHANNEL_ID,
-                        "Анализ громкости",
+                        applicationContext.getString(com.jabook.app.jabook.R.string.notificationChannelLoudness),
                         NotificationManager.IMPORTANCE_LOW,
                     ),
                 )

@@ -14,9 +14,12 @@
 
 package com.jabook.app.jabook.audio
 
+import android.content.Context
+import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.repository.BookmarkRepository
 import com.jabook.app.jabook.util.LogUtils
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
@@ -39,6 +42,7 @@ import kotlin.math.abs
 public class AutoBookmarkTrigger
     @Inject
     constructor(
+        @param:ApplicationContext private val context: Context,
         private val bookmarkRepository: BookmarkRepository,
     ) {
         /**
@@ -122,12 +126,12 @@ public class AutoBookmarkTrigger
             chapterIndex: Int,
         ): String =
             when (reason) {
-                AutoBookmarkReason.CHAPTER_START -> "Глава ${chapterIndex + 1}"
-                AutoBookmarkReason.SLEEP_TIMER_STOP -> "Остановился здесь"
-                AutoBookmarkReason.PHONE_CALL_INTERRUPTED -> "Прервал звонок"
-                AutoBookmarkReason.HEADPHONES_REMOVED -> "Снял наушники"
-                AutoBookmarkReason.LONG_PAUSE_RESUME -> "Возобновление после паузы"
-                AutoBookmarkReason.MANUAL -> "Закладка"
+                AutoBookmarkReason.CHAPTER_START -> context.getString(R.string.chapterFallback, chapterIndex + 1)
+                AutoBookmarkReason.SLEEP_TIMER_STOP -> context.getString(R.string.autoBookmarkSleepTimer)
+                AutoBookmarkReason.PHONE_CALL_INTERRUPTED -> context.getString(R.string.autoBookmarkPhoneCall)
+                AutoBookmarkReason.HEADPHONES_REMOVED -> context.getString(R.string.autoBookmarkHeadphones)
+                AutoBookmarkReason.LONG_PAUSE_RESUME -> context.getString(R.string.autoBookmarkLongPause)
+                AutoBookmarkReason.MANUAL -> context.getString(R.string.autoBookmarkManual)
             }
 
         public companion object {

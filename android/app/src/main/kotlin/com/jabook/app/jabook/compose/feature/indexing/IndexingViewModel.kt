@@ -153,7 +153,8 @@ public class IndexingViewModel
                         logger.w { "Indexing requires authentication" }
                         _indexingProgress.value =
                             IndexingProgress.Error(
-                                message = "Требуется авторизация для индексации форумов. Пожалуйста, войдите в аккаунт.",
+                                message = "Authentication required",
+                                errorReason = IndexingProgress.ERROR_REASON_AUTH_EXPIRED,
                             )
                     } catch (e: com.jabook.app.jabook.compose.data.indexing.IndexingInProgressException) {
                         logger.i { "Indexing already in progress elsewhere; direct run skipped" }
@@ -164,7 +165,7 @@ public class IndexingViewModel
                         logger.e({ "Indexing failed" }, e)
                         _indexingProgress.value =
                             IndexingProgress.Error(
-                                message = e.message ?: "Unknown error",
+                                message = e.message.orEmpty(),
                             )
                     } finally {
                         _isIndexing.value = false
@@ -398,11 +399,11 @@ public class IndexingViewModel
                                         )
                                     }
                                     latestTerminal?.state == WorkInfo.State.FAILED -> {
-                                        val errorMsg = latestTerminal.outputData.getString("error_message") ?: "Unknown error"
+                                        val errorMsg = latestTerminal.outputData.getString("error_message").orEmpty()
                                         IndexingProgress.Error(errorMsg)
                                     }
                                     else -> {
-                                        IndexingProgress.Error("Индексация не завершилась успешно")
+                                        IndexingProgress.Error("")
                                     }
                                 }
                         }

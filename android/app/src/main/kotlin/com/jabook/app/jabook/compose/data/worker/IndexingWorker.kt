@@ -324,7 +324,7 @@ public class IndexingWorker
                 .createNotificationChannel(
                     NotificationChannel(
                         NOTIFICATION_CHANNEL_ID,
-                        "Индексация",
+                        applicationContext.getString(com.jabook.app.jabook.R.string.notificationChannelIndexing),
                         NotificationManager.IMPORTANCE_LOW,
                     ),
                 )

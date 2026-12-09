@@ -3212,4 +3212,11 @@
     <string name="statsBufferStreaming">%1$s (streaming)</string>
     <string name="statsBufferLocal">%1$s (local)</string>
     <string name="playerShareByFormat">%1$s by %2$s</string>
+    <string name="autoBookmarkSleepTimer">Stopped here</string>
+    <string name="autoBookmarkPhoneCall">Interrupted by a call</string>
+    <string name="autoBookmarkHeadphones">Headphones removed</string>
+    <string name="autoBookmarkLongPause">Resumed after a pause</string>
+    <string name="autoBookmarkManual">Bookmark</string>
+    <string name="notificationChannelLoudness">Loudness analysis</string>
+    <string name="notificationChannelIndexing">Indexing</string>
 </resources>

@@ -3256,4 +3256,11 @@
     <string name="statsBufferStreaming">%1$s (стрим)</string>
     <string name="statsBufferLocal">%1$s (локально)</string>
     <string name="playerShareByFormat">%1$s — %2$s</string>
+    <string name="autoBookmarkSleepTimer">Остановился здесь</string>
+    <string name="autoBookmarkPhoneCall">Прервал звонок</string>
+    <string name="autoBookmarkHeadphones">Снял наушники</string>
+    <string name="autoBookmarkLongPause">Возобновление после паузы</string>
+    <string name="autoBookmarkManual">Закладка</string>
+    <string name="notificationChannelLoudness">Анализ громкости</string>
+    <string name="notificationChannelIndexing">Индексация</string>
 </resources>

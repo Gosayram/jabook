@@ -14,6 +14,7 @@
 
 package com.jabook.app.jabook.audio
 
+import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,7 +33,7 @@ class AutoBookmarkTriggerTest {
     @Before
     fun setUp() {
         repository = mock()
-        trigger = AutoBookmarkTrigger(repository)
+        trigger = AutoBookmarkTrigger(ApplicationProvider.getApplicationContext(), repository)
     }
 
     // --- shouldAutoBookmark ---
