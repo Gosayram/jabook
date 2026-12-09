@@ -428,23 +428,8 @@ public class PlayerWidgetProvider : AppWidgetProvider() {
             )
         }
 
-        // Update play/pause button
-        val playPauseIcon =
-            if (isPlaying) {
-                R.drawable.ic_pause
-            } else {
-                R.drawable.ic_play
-            }
-        views.setImageViewResource(R.id.widget_play_pause, playPauseIcon)
-
-        // Get repeat mode
         val repeatMode = controller.repeatMode
-
-        // Update repeat button state (if present in layout)
-        safeUpdateView(views, R.id.widget_repeat) {
-            val repeatIcon = getRepeatIcon(repeatMode)
-            views.setImageViewResource(R.id.widget_repeat, repeatIcon)
-        }
+        applyPlaybackButtons(context, views, isPlaying, repeatMode)
 
         // Get book ID from service if not in metadata
         val currentBookIdFromService =
@@ -558,23 +543,7 @@ public class PlayerWidgetProvider : AppWidgetProvider() {
                 )
             }
 
-            // Update play/pause button
-            val playPauseIcon =
-                if (isPlaying) {
-                    R.drawable.ic_pause
-                } else {
-                    R.drawable.ic_play
-                }
-            views.setImageViewResource(R.id.widget_play_pause, playPauseIcon)
-
-            // Get repeat mode and speed from service
-            val repeatMode = service.getRepeatMode()
-
-            // Update repeat button state (if present in layout)
-            safeUpdateView(views, R.id.widget_repeat) {
-                val repeatIcon = getRepeatIcon(repeatMode)
-                views.setImageViewResource(R.id.widget_repeat, repeatIcon)
-            }
+            applyPlaybackButtons(context, views, isPlaying, service.getRepeatMode())
 
             // Set up click intents
             setupClickIntents(context, views, currentBookId, appWidgetId)
@@ -753,9 +722,27 @@ public class PlayerWidgetProvider : AppWidgetProvider() {
             false
         }
 
-    /**
-     * Gets repeat icon based on repeat mode.
-     */
+    /** Icon and TalkBack label must change together, or the label keeps saying "Play" while playing. */
+    private fun applyPlaybackButtons(
+        context: Context,
+        views: RemoteViews,
+        isPlaying: Boolean,
+        repeatMode: Int,
+    ) {
+        views.setImageViewResource(R.id.widget_play_pause, if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
+        views.setContentDescription(R.id.widget_play_pause, context.getString(if (isPlaying) R.string.pause else R.string.play))
+        // RemoteViews actions on ids missing from the smaller layouts are ignored at apply time.
+        views.setImageViewResource(R.id.widget_repeat, getRepeatIcon(repeatMode))
+        views.setContentDescription(R.id.widget_repeat, context.getString(getRepeatLabel(repeatMode)))
+    }
+
+    private fun getRepeatLabel(repeatMode: Int): Int =
+        when (repeatMode) {
+            Player.REPEAT_MODE_ONE -> R.string.repeatTrack
+            Player.REPEAT_MODE_ALL -> R.string.repeatPlaylist
+            else -> R.string.noRepeat
+        }
+
     private fun getRepeatIcon(repeatMode: Int): Int =
         when (repeatMode) {
             Player.REPEAT_MODE_ONE -> R.drawable.ic_repeat_one
