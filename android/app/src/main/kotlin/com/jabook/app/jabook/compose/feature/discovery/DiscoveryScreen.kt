@@ -25,15 +25,24 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.LocalCafe
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
@@ -47,6 +56,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -73,15 +83,16 @@ public data class DiscoveryUiState(
 )
 
 public enum class ListeningMood(
-    public val emoji: String,
+    // Vector icons, not emoji: emoji glyphs differ per OEM font and ignore the theme.
+    public val icon: ImageVector,
     @param:androidx.annotation.StringRes public val labelRes: Int,
 ) {
-    WALKING("🚶", R.string.moodWalking),
-    DRIVING("🚗", R.string.moodDriving),
-    SLEEPING("🛌", R.string.moodSleeping),
-    WORKOUT("🏃", R.string.moodWorkout),
-    RELAXING("☕", R.string.moodRelaxing),
-    WORKING("💼", R.string.moodWorking),
+    WALKING(Icons.AutoMirrored.Filled.DirectionsWalk, R.string.moodWalking),
+    DRIVING(Icons.Filled.DirectionsCar, R.string.moodDriving),
+    SLEEPING(Icons.Filled.Bedtime, R.string.moodSleeping),
+    WORKOUT(Icons.Filled.FitnessCenter, R.string.moodWorkout),
+    RELAXING(Icons.Filled.LocalCafe, R.string.moodRelaxing),
+    WORKING(Icons.Filled.Work, R.string.moodWorking),
 }
 
 @Immutable
@@ -178,7 +189,9 @@ private fun ListeningMoodChips(
             FilterChip(
                 selected = selectedMood == mood,
                 onClick = { onMoodChange(mood) },
-                label = { Text("${mood.emoji} ${stringResource(mood.labelRes)}") },
+                label = { Text(stringResource(mood.labelRes)) },
+                // Decorative: the label already names the mood.
+                leadingIcon = { Icon(mood.icon, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) },
                 colors =
                     FilterChipDefaults.filterChipColors(
                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,

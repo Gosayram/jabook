@@ -391,10 +391,11 @@ private fun GridBookCard(
                                 RoundedCornerShape(4.dp),
                             ).padding(horizontal = 6.dp, vertical = 2.dp),
                 ) {
-                    Text(
-                        text = "✓",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = stringResource(R.string.completed),
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(14.dp),
                     )
                 }
             }

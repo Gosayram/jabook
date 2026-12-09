@@ -2622,8 +2622,8 @@
     <!-- Раздел отладки - RuTracker -->
     <string name="rutrackerTab">RuTracker</string>
     <string name="authStatusTitle">Статус авторизации</string>
-    <string name="authenticated">✅ Авторизован</string>
-    <string name="notAuthenticated">❌ Не авторизован</string>
+    <string name="authenticated">Авторизован</string>
+    <string name="notAuthenticated">Не авторизован</string>
     <string name="lastErrorPrefix">Последняя ошибка: %s</string>
     <string name="validationResultsTitle">Результаты проверки</string>
     <string name="profilePageCheck">Страница профиля: %s</string>
