@@ -235,7 +235,9 @@ public class TorrentDownloadsViewModel
         ) {
             viewModelScope.launch {
                 torrentManager.removeTorrent(hash, deleteFiles)
-                repository.delete(hash)
+                // With deleteFiles the session deletes the row itself, after reading the
+                // file list from it; deleting here first would orphan the files on disk.
+                if (!deleteFiles) repository.delete(hash)
             }
         }
 

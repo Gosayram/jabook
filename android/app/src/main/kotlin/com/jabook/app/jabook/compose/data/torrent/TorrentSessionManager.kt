@@ -583,7 +583,13 @@ public class TorrentSessionManager
             hash: String,
             deleteFiles: Boolean = false,
         ) {
-            val handle = torrents[hash] ?: return
+            val handle = torrents[hash]
+            if (handle == null) {
+                // Not in the live session (finished + session stopped, or app restarted):
+                // the DB row is the only record of where the payload lives.
+                if (deleteFiles) removeStoredTorrent(hash)
+                return
+            }
 
             try {
                 // Capture the save path, per-file paths and name BEFORE removing: after
@@ -641,6 +647,20 @@ public class TorrentSessionManager
                 logger.i { "Removed torrent: $hash (deleteFiles=$deleteFiles)" }
             } catch (e: Exception) {
                 logger.e({ "Failed to remove torrent" }, e)
+            }
+        }
+
+        private fun removeStoredTorrent(hash: String) {
+            statePersistenceScope.launch {
+                try {
+                    val row = torrentDownloadDao.getByHash(hash)
+                    if (row != null) deleteTorrentFiles(row.savePath, row.files.map { it.path }, row.name)
+                    torrentResumeDao.deleteTorrent(torrentDownloadDao, hash)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logger.w({ "Failed to delete stored torrent $hash" }, e)
+                }
             }
         }
 
