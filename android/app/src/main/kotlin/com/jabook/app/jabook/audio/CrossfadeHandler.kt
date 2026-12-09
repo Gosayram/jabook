@@ -114,8 +114,19 @@ internal class CrossfadeHandler(
         }
     }
 
-    private companion object {
+    internal companion object {
         private const val PREDICTIVE_PREFETCH_WINDOW_MS = 30_000L
+
+        /**
+         * Wall-clock fade length: the configured duration, but never longer than the audio
+         * left in the chapter at the current speed — otherwise the outgoing player reaches
+         * its end and auto-advances before the swap.
+         */
+        internal fun chapterFadeDurationMs(
+            settingMs: Long,
+            remainingMs: Long,
+            speed: Float,
+        ): Long = minOf(settingMs, (remainingMs / speed.coerceAtLeast(0.1f)).toLong()).coerceAtLeast(0L)
     }
 
     /**
@@ -129,6 +140,15 @@ internal class CrossfadeHandler(
         val nextChapterIndex = currentChapterIndex + 1
         val paths = playlistManager.currentFilePaths ?: return
         if (nextChapterIndex !in paths.indices) return
+        val settingMs = service.playerConfigurator?.audioProcessingSettings?.crossfadeDurationMs ?: return
+        // Only the book-switch path used to set this, so chapter fades ran with 0 ms
+        // (a hard cut that dropped the chapter's last seconds) or with the book value.
+        val fadeMs =
+            chapterFadeDurationMs(
+                settingMs = settingMs,
+                remainingMs = currentPlayer.duration - currentPlayer.currentPosition,
+                speed = currentPlayer.playbackParameters.speed,
+            )
         val requestGeneration = monitoringGeneration.get()
         transitionTriggerInFlight.set(true)
         service.playerServiceScope.launch {
@@ -142,11 +162,12 @@ internal class CrossfadeHandler(
                     return@launch
                 }
                 crossFadePlayer.setNextMediaSources(listOf(nextSource), 0)
+                crossFadePlayer.crossFadeDurationMs = fadeMs
                 val completionGeneration = monitoringGeneration.get()
                 crossFadePlayer.startCrossFade {
-                    if (monitoringGeneration.get() == completionGeneration &&
-                        playlistManager.actualTrackIndex == currentChapterIndex
-                    ) {
+                    // Generation only: the outgoing player may already have advanced its
+                    // own index, and skipping the restore would leave a one-item queue.
+                    if (monitoringGeneration.get() == completionGeneration) {
                         playlistManager.actualTrackIndex = nextChapterIndex
                         restoreQueueAfterCrossfade(nextChapterIndex)
                     }

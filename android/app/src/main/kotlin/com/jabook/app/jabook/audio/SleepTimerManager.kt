@@ -301,14 +301,7 @@ internal class SleepTimerManager(
                                 // User resumed playback: abort any in-flight sleep-timer
                                 // fade-out so its completion callback cannot pause again.
                                 audioFader?.cancelCurrentAnimation()
-                                // Resume timer when playback resumes
-                                val remainingMillis = currentTimer.getRemainingMillis()
-                                suspendableTimer = currentTimer.resume()
-                                sleepTimerEndTime = System.currentTimeMillis() + remainingMillis
-                                isFixedTimerPaused = false
-                                fixedTimerPausedRemainingMillis = null
-                                saveTimerState()
-                                LogUtils.d("AudioPlayerService", "Sleep timer resumed (playback resumed)")
+                                resumeFixedTimer(currentTimer)
                             }
                             false -> {
                                 // Pause timer when playback pauses
@@ -325,6 +318,30 @@ internal class SleepTimerManager(
 
         player.addListener(playerListener!!)
         playerListenerTarget = player
+    }
+
+    private fun resumeFixedTimer(currentTimer: SuspendableCountDownTimer) {
+        val remainingMillis = currentTimer.getRemainingMillis()
+        suspendableTimer = currentTimer.resume()
+        sleepTimerEndTime = System.currentTimeMillis() + remainingMillis
+        isFixedTimerPaused = false
+        fixedTimerPausedRemainingMillis = null
+        saveTimerState()
+        LogUtils.d("AudioPlayerService", "Sleep timer resumed (playback resumed)")
+    }
+
+    /**
+     * Moves the pause/resume listener to the new active player (crossfade swap, DSP
+     * rebuild). Otherwise the old, now-paused player keeps the countdown frozen and
+     * the play event of the new player never reaches the timer.
+     */
+    internal fun onActivePlayerChanged() {
+        if (playerListener == null || playerListenerTarget === getActivePlayer()) return
+        setupPlayerListener()
+        val currentTimer = suspendableTimer ?: return
+        if (sleepTimerMode == SleepTimerMode.FIXED_DURATION && isFixedTimerPaused && getActivePlayer().isPlaying) {
+            resumeFixedTimer(currentTimer)
+        }
     }
 
     /**

@@ -612,6 +612,7 @@ public class AudioPlayerService : MediaLibraryService() {
         mediaLibrarySession?.player = player
         mediaSessionManager?.updatePlayer(player)
         playerConfigurator?.rebindListeners(player)
+        sleepTimerManager?.onActivePlayerChanged()
         rebindAudioOutputPlayer(player)
         audioVisualizerManager?.initialize(player.audioSessionId)
         // Attach the system equalizer to the ACTIVE player's session — the injected

@@ -110,6 +110,35 @@ class SleepTimerManagerTest {
         }
 
     @Test
+    fun `active player swap moves the listener and resumes the countdown on the new player`() =
+        runTest(testDispatcher) {
+            val oldPlayer = mock<ExoPlayer>()
+            val newPlayer = mock<ExoPlayer>()
+            whenever(oldPlayer.isPlaying).thenReturn(false)
+            whenever(newPlayer.isPlaying).thenReturn(true)
+            var active = oldPlayer
+            val manager =
+                SleepTimerManager(
+                    context = context,
+                    packageName = context.packageName,
+                    playerServiceScope = this,
+                    getActivePlayer = { active },
+                    sendBroadcast = {},
+                )
+            // Crossfade/DSP rebuild: the old player was paused, the new one plays.
+            manager.setSleepTimerMinutes(30)
+
+            active = newPlayer
+            manager.onActivePlayerChanged()
+
+            verify(oldPlayer).removeListener(any())
+            verify(newPlayer).addListener(any())
+            val pausedFlag = timerPrefs().getBoolean(SleepTimerPersistence.KEY_PAUSED, true)
+            assertFalse("countdown must run while the new player plays", pausedFlag)
+            manager.cancelSleepTimer()
+        }
+
+    @Test
     fun `restoreTimerState keeps paused remaining time after process death`() =
         runTest(testDispatcher) {
             val player = mock<ExoPlayer>()
