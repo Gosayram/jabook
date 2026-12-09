@@ -72,5 +72,5 @@ jobs:
       - name: Generate test coverage report
         run: make test-coverage
 
-      - name: Verify test coverage (85% minimum)
+      - name: Verify test coverage (ratchet floor)
         run: make test-coverage-verify

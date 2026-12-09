@@ -364,14 +364,14 @@ test-coverage: ## Generate test coverage report (JaCoCo, both flavors for full c
 	exit $$EXIT_CODE
 
 .PHONY: test-coverage-verify
-test-coverage-verify: test-coverage ## Verify test coverage ≥ 85%
-	@echo "Verifying test coverage meets minimum threshold of 85%..."
+test-coverage-verify: test-coverage ## Verify test coverage ≥ ratchet floor (see jacocoCoverageVerification)
+	@echo "Verifying test coverage meets the ratchet floor..."
 	@(cd android && ./gradlew :app:jacocoCoverageVerification); \
 	EXIT_CODE=$$?; \
 	if [ $$EXIT_CODE -eq 0 ]; then \
-		echo "✅ Test coverage meets minimum threshold of 85%"; \
+		echo "✅ Test coverage meets the ratchet floor"; \
 	else \
-		echo "❌ Test coverage is below minimum threshold of 85%"; \
+		echo "❌ Test coverage dropped below the ratchet floor"; \
 	fi; \
 	exit $$EXIT_CODE
 

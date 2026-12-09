@@ -445,7 +445,7 @@ App version is read from `.release-version` (`x.y.z+build`).
 - Unit tests: `make test` (or `:app:testBetaDebugUnitTest`, `:app:testProdDebugUnitTest`)
 - Specialized suites: `make test-audio`, `make test-storage`, `make test-player`
 - Coverage report: `make test-coverage`
-- Coverage gate: `:app:jacocoCoverageVerification` (**minimum 85%**)
+- Coverage gate: `:app:jacocoCoverageVerification` (**ratchet floor, currently 13%**)
 - Linting/formatting: `ktlint` + `detekt` + Android Lint
 - Full quality gate: `make check` (lint + compile + Hilt graph validation)
 

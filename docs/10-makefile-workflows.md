@@ -91,7 +91,7 @@ make sign-android
 | Плеер и UI плеера | `make test-player` |
 | Room, репозитории и миграции | `make test-storage` |
 | Отчёт покрытия | `make test-coverage` |
-| Проверка порога покрытия 85% | `make test-coverage-verify` |
+| Проверка порога покрытия (храповик) | `make test-coverage-verify` |
 
 ## Устройство и диагностика
 

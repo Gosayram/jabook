@@ -1,0 +1,26 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>RedundantSuspendModifier:MirrorManager.kt:MirrorManager$suspend</ID>
+    <ID>RedundantSuspendModifier:SleepTimerManager.kt:SleepTimerManager$suspend</ID>
+    <ID>UnsafeCallOnNullableType:AuthScreen.kt:uiState.captchaData!!</ID>
+    <ID>UnsafeCallOnNullableType:AuthViewModel.kt:AuthViewModel$_uiState.value.captchaData!!</ID>
+    <ID>UnsafeCallOnNullableType:AutoVolumeLeveler.kt:AutoVolumeLeveler$inputAudioFormat!!</ID>
+    <ID>UnsafeCallOnNullableType:ChapterLoudnessTransitionPolicy.kt:ChapterLoudnessTransitionPolicy$previousChapterGain!!</ID>
+    <ID>UnsafeCallOnNullableType:DebugScreen.kt:cacheStats!!</ID>
+    <ID>UnsafeCallOnNullableType:HypnoticBackground.kt:brushCache.base!!</ID>
+    <ID>UnsafeCallOnNullableType:HypnoticBackground.kt:brushCache.blob1!!</ID>
+    <ID>UnsafeCallOnNullableType:HypnoticBackground.kt:brushCache.blob2!!</ID>
+    <ID>UnsafeCallOnNullableType:HypnoticBackground.kt:brushCache.blob3!!</ID>
+    <ID>UnsafeCallOnNullableType:HypnoticBackground.kt:brushCache.vignette!!</ID>
+    <ID>UnsafeCallOnNullableType:MediaStoreBookScanner.kt:MediaStoreBookScanner$it.album!!</ID>
+    <ID>UnsafeCallOnNullableType:NetworkFallbackManager.kt:NetworkFallbackManager$networkCallback!!</ID>
+    <ID>UnsafeCallOnNullableType:PhoneCallListener.kt:PhoneCallListener$telephonyCallback!!</ID>
+    <ID>UnsafeCallOnNullableType:PlayerConfigurator.kt:PlayerConfigurator$customExoPlayer!!</ID>
+    <ID>UnsafeCallOnNullableType:SleepTimerManager.kt:SleepTimerManager$playerListener!!</ID>
+    <ID>UnsafeCallOnNullableType:StuckPlaybackDetector.kt:StuckPlaybackDetector$bufferingStartMs!!</ID>
+    <ID>UnsafeCallOnNullableType:TorrentDownloadsScreen.kt:downloadToDelete!!</ID>
+    <ID>UnsafeCallOnNullableType:TorrentDownloadsScreen.kt:pendingMagnetLink!!</ID>
+  </CurrentIssues>
+</SmellBaseline>

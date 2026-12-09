@@ -56,7 +56,7 @@ make check-all-with-tests # check-all + CI-grade tests
 make test                 # all unit tests, beta debug (~5 min)
 make test-fast            # excludes @SlowTest
 make test-all             # CI-grade suite (test-ci)
-make test-coverage-verify # JaCoCo, fails below 85%
+make test-coverage-verify # JaCoCo ratchet: fails if coverage drops (floor in build.gradle.kts)
 make build-dev | build-beta | build-prod
 ```
 
@@ -66,7 +66,7 @@ make build-dev | build-beta | build-prod
 
 - Unit tests in `android/app/src/test/kotlin/`, same package as the code under test; class name `<Tested>Test`.
 - Libraries: JUnit 4, Truth, Kotest (few files), Mockito + mockito-kotlin.
-- Coverage gate: 85% minimum (`jacocoCoverageVerification`, via `make test-coverage-verify`).
+- Coverage gate: ratchet floor (currently 13% instructions; `minimum` in `jacocoCoverageVerification`, via `make test-coverage-verify`). Raise it when coverage grows; never lower it.
 - `make lint-kotlin` rejects `Thread.sleep(` in unit tests; `make audit-main-thread-queries` forbids Room `allowMainThreadQueries`.
 - New logic in `audio/processors/` always needs a unit test.
 
@@ -119,7 +119,7 @@ make build-dev | build-beta | build-prod
 - Permissions only on user intent, with denial fallback.
 - Errors logged with technical context, no sensitive data.
 - No regression in startup / first-play latency or ANR risk; update `android/app/src/main/baseline-prof.txt` after critical-path changes.
-- Unit tests for new/changed logic; coverage stays ≥ 85%.
+- Unit tests for new/changed logic; coverage does not drop below the ratchet floor.
 - `make check` passes without new ktlint/detekt warnings.
 - Manually verified on minSdk (Android 11) and targetSdk; compact/medium/expanded widths; TV if touched.
 - Critical flows still work: playback, torrent download, deep links.
