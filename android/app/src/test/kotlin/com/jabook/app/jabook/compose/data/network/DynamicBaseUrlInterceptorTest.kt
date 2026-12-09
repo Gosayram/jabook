@@ -37,6 +37,7 @@ import org.robolectric.RobolectricTestRunner
 import java.net.InetAddress
 import java.util.Collections
 import java.util.concurrent.atomic.AtomicInteger
+import javax.net.ssl.SSLPeerUnverifiedException
 
 /**
  * Regression tests for DynamicBaseUrlInterceptor mirror failover.
@@ -153,10 +154,32 @@ class DynamicBaseUrlInterceptorTest {
         assertEquals(mirrorA, env.mirrorManager.getCurrentMirrorDomain())
     }
 
+    @Test
+    fun `certificate pinning failure surfaces as IOException and does not fail over`() {
+        val env = startEnvironment(autoSwitchEnabled = true, customMirrors = listOf(mirrorB), healthyHosts = setOf(mirrorB))
+        env.awaitMirrorSettled()
+        // Network interceptors run after DynamicBaseUrlInterceptor, where OkHttp's CertificatePinner fails.
+        val pinningEnv =
+            Environment(
+                env.mirrorManager,
+                env.healthProbes,
+                env.client
+                    .newBuilder()
+                    .addNetworkInterceptor { throw SSLPeerUnverifiedException("Certificate pinning failure!") }
+                    .build(),
+            )
+
+        val error = runCatching { pinningEnv.sendRequest() }.exceptionOrNull()
+
+        // A non-IOException from an interceptor crashes OkHttp's dispatcher thread for enqueued calls.
+        assertTrue("expected SSLPeerUnverifiedException, got $error", error is SSLPeerUnverifiedException)
+        assertEquals(mirrorA, env.mirrorManager.getCurrentMirrorDomain())
+    }
+
     private inner class Environment(
         val mirrorManager: MirrorManager,
         val healthProbes: AtomicInteger,
-        private val client: OkHttpClient,
+        val client: OkHttpClient,
     ) {
         val serverDispatcher: HostRoutingDispatcher get() = server.dispatcher as HostRoutingDispatcher
 

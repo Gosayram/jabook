@@ -176,11 +176,9 @@ public class DynamicBaseUrlInterceptor
                         },
                         e,
                     )
-                    throw SecurityException(
-                        "Certificate pinning validation failed for ${newUrl.host}. " +
-                            "Please switch mirror or update the app.",
-                        e,
-                    )
+                    // Rethrow the IOException as-is: any other type thrown from an interceptor
+                    // crashes OkHttp's dispatcher thread for enqueued (Retrofit suspend) calls.
+                    throw e
                 }
 
                 // Check if this is a network/DNS error that should trigger mirror switch

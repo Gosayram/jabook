@@ -170,6 +170,17 @@ class RutrackerAuthServiceTest {
         }
 
     @Test
+    fun `fetchIndexAuthState throws on non-2xx instead of reporting logged out`() =
+        runTest {
+            // Cloudflare challenge / outage: the session state is unknown, not "logged out".
+            mockWebServer.enqueue(MockResponse().setResponseCode(403).setBody("challenge"))
+
+            val error = runCatching { authService.fetchIndexAuthState() }.exceptionOrNull()
+
+            assertTrue("expected IOException, got $error", error is java.io.IOException)
+        }
+
+    @Test
     fun `fetchIndexAuthState returns not logged in when login form present`() =
         runTest {
             enqueueHtmlFixture("login_session_expired.html")

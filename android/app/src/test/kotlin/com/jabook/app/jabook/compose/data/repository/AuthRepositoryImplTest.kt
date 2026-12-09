@@ -88,6 +88,22 @@ class AuthRepositoryImplTest {
         }
 
     @Test
+    fun `startup check that cannot reach the server keeps the session`() =
+        runTest {
+            stubDefaults()
+            whenever(cookieJar.loadForRequest(any())).thenReturn(listOf(sessionCookie()))
+            whenever(secureStorage.getCredentials()).thenReturn(null)
+            whenever(preferencesRepository.getAuthUsername()).thenReturn("atlet99")
+            whenever(authService.fetchIndexAuthState()).thenAnswer { throw java.io.IOException("offline") }
+
+            val repository = repository(UnconfinedTestDispatcher(testScheduler))
+
+            // WebView-login users have no stored password: clearing here logs them out for good.
+            verify(cookieJar, never()).clear()
+            assertEquals(AuthStatus.Authenticated("atlet99"), repository.authStatus.value)
+        }
+
+    @Test
     fun `login succeeds immediately when POST parse succeeds without validation round-trip`() =
         runTest {
             stubDefaults()

@@ -324,12 +324,13 @@ public class RutrackerAuthService
                     kotlinx.coroutines.withTimeout(REQUEST_TIMEOUT_MS) {
                         api.getIndex()
                     }
+                // Non-2xx (Cloudflare 403/503, 429) or an empty body says nothing about the
+                // session: throw so callers keep it instead of treating it as logged out.
                 if (!response.isSuccessful) {
-                    logger.d { "Index auth check: HTTP ${response.code()}" }
-                    return@withContext IndexAuthState(loggedIn = false, username = null)
+                    throw java.io.IOException("Index auth check: HTTP ${response.code()}")
                 }
                 val rawBody = response.body()?.bytes() ?: ByteArray(0)
-                if (rawBody.isEmpty()) return@withContext IndexAuthState(loggedIn = false, username = null)
+                if (rawBody.isEmpty()) throw java.io.IOException("Index auth check: empty body")
                 val document = org.jsoup.Jsoup.parse(String(rawBody, CP1251))
 
                 val username =

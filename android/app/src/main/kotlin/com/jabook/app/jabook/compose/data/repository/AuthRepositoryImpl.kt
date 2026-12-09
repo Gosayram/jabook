@@ -161,12 +161,15 @@ public class AuthRepositoryImpl
                         null
                     }
 
-                if (state?.loggedIn == true) {
+                if (state == null || state.loggedIn) {
+                    // state == null: server unreachable or blocked, so the session is unverified,
+                    // not invalid. Keep the cookies (WebView logins have no stored password to
+                    // recover with); expired sessions surface on the next real request.
                     val stored = secureStorage.getCredentials()
                     // WebView login deliberately never exposes or stores the entered password.
                     // A server-validated session is sufficient to be authenticated.
                     val knownName =
-                        persistAuthUsername(state.username)
+                        persistAuthUsername(state?.username)
                             ?: stored?.username?.takeIf { isRealName(it) }
                             ?: preferencesRepository.getAuthUsername().takeIf { isRealName(it) }
                             ?: ""
