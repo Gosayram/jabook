@@ -56,6 +56,7 @@ ANDROID_SDK ?= $(HOME)/Library/Android/sdk
 EMULATOR ?= $(ANDROID_SDK)/emulator/emulator
 AVD ?= kinogo
 DEV_PACKAGE := com.jabook.app.jabook.dev
+MAIN_ACTIVITY := com.jabook.app.jabook.compose.ComposeMainActivity
 
 .PHONY: emu-start
 emu-start: ## Boot AVD (default kinogo, override AVD=name) unless an emulator is running; wait for boot
@@ -69,8 +70,16 @@ emu-reinstall: emu-start ## Clean reinstall of the dev debug build on the emulat
 	@SERIAL=$$(adb devices | awk '/^emulator-/{print $$1; exit}'); \
 	adb -s "$$SERIAL" uninstall $(DEV_PACKAGE) > /dev/null 2>&1 || true; \
 	(cd android && ANDROID_SERIAL="$$SERIAL" ./gradlew :app:installDevDebug) && \
-	adb -s "$$SERIAL" shell monkey -p $(DEV_PACKAGE) -c android.intent.category.LAUNCHER 1 > /dev/null && \
+	adb -s "$$SERIAL" shell am start -n $(DEV_PACKAGE)/$(MAIN_ACTIVITY) > /dev/null && \
 	echo "✅ Dev build reinstalled and launched on $$SERIAL"
+
+.PHONY: emu-update
+emu-update: emu-start ## Install the dev debug build over the existing one (keeps login/data) and relaunch it
+	@SERIAL=$$(adb devices | awk '/^emulator-/{print $$1; exit}'); \
+	(cd android && ANDROID_SERIAL="$$SERIAL" ./gradlew :app:installDevDebug) && \
+	adb -s "$$SERIAL" shell am force-stop $(DEV_PACKAGE) && \
+	adb -s "$$SERIAL" shell am start -n $(DEV_PACKAGE)/$(MAIN_ACTIVITY) > /dev/null && \
+	echo "✅ Dev build updated and relaunched on $$SERIAL"
 
 .PHONY: run-beta
 run-beta: build-signed-apk-beta ## Build, install, and launch beta on device with logs
