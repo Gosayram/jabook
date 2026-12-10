@@ -111,9 +111,10 @@ public object MediaControllerExtensions {
         val command =
             SessionCommand(
                 AudioPlayerLibrarySessionCallback.CUSTOM_COMMAND_SET_SLEEP_TIMER_MINUTES,
-                args,
+                Bundle.EMPTY,
             )
-        return controller.sendCustomCommand(command, Bundle.EMPTY)
+        // The service reads parameters from args; command extras were silently ignored (BAD_VALUE).
+        return controller.sendCustomCommand(command, args)
     }
 
     /**
@@ -327,8 +328,9 @@ public object MediaControllerExtensions {
         val command =
             SessionCommand(
                 AudioPlayerLibrarySessionCallback.CUSTOM_COMMAND_SET_VISUALIZER_ENABLED,
-                args,
+                Bundle.EMPTY,
             )
-        return controller.sendCustomCommand(command, Bundle.EMPTY)
+        // The service reads parameters from args; command extras were silently ignored (BAD_VALUE).
+        return controller.sendCustomCommand(command, args)
     }
 }
