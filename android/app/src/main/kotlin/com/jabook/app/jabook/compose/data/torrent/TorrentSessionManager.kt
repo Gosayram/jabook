@@ -1136,7 +1136,8 @@ public class TorrentSessionManager
                     if (torrents.isEmpty()) continue
                     for (handle in torrents.values) {
                         try {
-                            val state = handle.status().state()
+                            // force: map handles cache their add-time status (see TorrentStateBuilder)
+                            val state = handle.status(true).state()
                             if (
                                 state == TorrentStatus.State.DOWNLOADING ||
                                 state == TorrentStatus.State.SEEDING
@@ -1320,9 +1321,11 @@ public class TorrentSessionManager
                                 true // Assume running if method not available
                             }
 
-                        if (restoreAsPaused.remove(hash)) {
-                            // The user paused it before the restart: keep it paused.
-                            handle.pause()
+                        if (restoreAsPaused.contains(hash)) {
+                            // The user paused it before the restart. Pausing right away skips the
+                            // resume-data check, so the row showed 0% / 0 B; let the check run and
+                            // pause in handleStateChanged once it is done.
+                            handle.resume()
                         } else if (sessionRunning) {
                             handle.resume()
                             logger.d { "Torrent resumed after add: $hash" }
@@ -1357,6 +1360,12 @@ public class TorrentSessionManager
                     val oldState = alert.prevState
                     val newState = status.state()
 
+                    val checking =
+                        newState == org.libtorrent4j.TorrentStatus.State.CHECKING_FILES ||
+                            newState == org.libtorrent4j.TorrentStatus.State.CHECKING_RESUME_DATA
+                    if (!checking && restoreAsPaused.remove(hash)) {
+                        handle.pause()
+                    }
                     if (oldState != newState) {
                         logger.d {
                             "State changed for $hash: " +

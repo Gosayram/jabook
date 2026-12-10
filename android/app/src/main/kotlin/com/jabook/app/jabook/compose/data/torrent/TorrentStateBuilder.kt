@@ -41,7 +41,9 @@ public class TorrentStateBuilder
             topicId: String?,
         ): TorrentDownload {
             try {
-                val status = handle.status()
+                // force: libtorrent4j caches status() per handle object, and the handle kept in the
+                // session map stayed at its add-time snapshot (restored seeds showed "Checking 0%").
+                val status = handle.status(true)
                 val torrentInfo = handle.torrentFile()
 
                 // Get name with fallback: try status.name(), then torrentInfo.name(), then hash

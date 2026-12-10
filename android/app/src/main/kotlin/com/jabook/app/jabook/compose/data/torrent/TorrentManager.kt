@@ -220,6 +220,8 @@ public class TorrentManager
          */
         public fun retryTorrent(hash: String) {
             scope.launch {
+                // Retry is a user "resume": a stale USER_PAUSED would make restore pause it again.
+                repository.setPauseReason(hash, null)
                 repository.requeue(hash)
                 if (isInitialized) session.restoreActiveDownloads() else startDownloadService()
             }
