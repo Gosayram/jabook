@@ -156,6 +156,7 @@ import kotlinx.coroutines.launch
 @Composable
 public fun LibraryScreen(
     onBookClick: (String) -> Unit,
+    onPlayBook: (String) -> Unit = onBookClick,
     onNavigateToSearch: () -> Unit,
     onNavigateToDownloads: () -> Unit,
     onNavigateToFavorites: () -> Unit = {},
@@ -931,7 +932,7 @@ public fun LibraryScreen(
                                 book = selectedBook,
                                 chapters = selectedBookChapters,
                                 onPlayClick = {
-                                    onBookClick(selectedBookId)
+                                    onPlayBook(selectedBookId)
                                 },
                                 onClose = {
                                     scope.launch {

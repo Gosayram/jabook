@@ -105,6 +105,7 @@ public class PlayerViewModel
         private val args = savedStateHandle.toRoute<PlayerRoute>()
         private val bookId = args.bookId
         private val initialChapterIndexOverride = args.chapterIndex
+        private var pendingAutoPlay = args.autoPlay
 
         private val _effects = Channel<PlayerEffect>(Channel.BUFFERED)
         public val effects: PlayerEventFlowContract = _effects.receiveAsFlow()
@@ -740,9 +741,13 @@ public class PlayerViewModel
             if (state is PlayerState.Active && !isControllerBoundToCurrentBook) {
                 playbackBootstrapHandler.loadBookForPlayback(
                     state = state,
-                    autoPlay = false,
+                    autoPlay = pendingAutoPlay,
                     resolveHierarchicalSpeed = true,
                 )
+                pendingAutoPlay = false
+            } else if (state is PlayerState.Active && pendingAutoPlay) {
+                pendingAutoPlay = false
+                playerController.play()
             }
         }
 

@@ -207,6 +207,11 @@ public fun JabookNavHost(
                         launchSingleTop = true
                     }
                 },
+                onPlayBook = { bookId ->
+                    navController.navigate(PlayerRoute(bookId = bookId, autoPlay = true)) {
+                        launchSingleTop = true
+                    }
+                },
                 onNavigateToSearch = {
                     navController.navigate(SearchRoute) {
                         launchSingleTop = true

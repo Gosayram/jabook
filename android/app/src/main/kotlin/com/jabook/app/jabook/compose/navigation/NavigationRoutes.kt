@@ -33,6 +33,8 @@ public data class PlayerRoute(
     val bookId: String,
     /** Null resumes playback; a value, including zero, starts that chapter. */
     val chapterIndex: Int? = null,
+    /** Start playback once loaded (the details "Play" button); a list tap only opens the player. */
+    val autoPlay: Boolean = false,
 )
 
 /**
