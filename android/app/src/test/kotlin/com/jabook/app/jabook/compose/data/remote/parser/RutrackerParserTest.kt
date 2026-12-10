@@ -255,7 +255,7 @@ class RutrackerParserTest {
     fun `cleanTitle removes square brackets content`() {
         val testCases =
             listOf(
-                "Book Title [1962, СССР]" to "Book Title 1962, СССР",
+                "Book Title [1962, СССР]" to "Book Title [1962, СССР]",
                 "[Format] Title [Year]" to "Title",
                 "Title" to "Title",
                 "[Аудио] Some Book" to "Some Book",
@@ -318,7 +318,7 @@ class RutrackerParserTest {
         details?.let {
             assertEquals("topic-fixture", it.topicId)
             assertEquals(
-                "Стругацкий Аркадий, Стругацкий Борис - Пикник на обочине Арестович Алексей, 2023, 128 kbps, MP3",
+                "Стругацкий Аркадий, Стругацкий Борис - Пикник на обочине [Арестович Алексей, 2023, 128 kbps, MP3]",
                 it.title,
             )
             assertTrue(it.author?.contains("Стругацкий") == true)
@@ -1157,7 +1157,7 @@ class RutrackerParserTest {
         val method = RutrackerParser::class.java.getDeclaredMethod("cleanTitle", String::class.java)
         method.isAccessible = true
 
-        // Trailing bracket with commas → strip brackets but keep inner text
+        // Trailing bracket with commas → kept in brackets (UI splits title from narrator/year/bitrate)
         val result1 = method.invoke(parser, "Арестович Алексей [Арестович Алексей, 2023, 128 kbps, MP3]") as String
         assertTrue("Should keep inner text from trailing bracket", result1.contains("Арестович Алексей"))
 

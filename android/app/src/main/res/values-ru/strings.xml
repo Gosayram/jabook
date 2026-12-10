@@ -2988,7 +2988,7 @@
     <string name="indexingErrorTitle">Ошибка индексации</string>
     <string name="indexingPreparing">Подготовка к индексации...</string>
     <string name="indexingStatusForum">Индексируем форум: %1$s</string>
-    <string name="indexingStatusForumProgress">Форум %1$d из %2$d</string>
+    <string name="indexingStatusForumProgress">Готово форумов: %1$d из %2$d</string>
     <string name="indexingStatusPage">Страница %1$d</string>
     <string name="indexingCompletedHeadline">Индексация завершена!</string>
     <string name="indexingDurationSeconds">Время: %1$d сек</string>

@@ -164,7 +164,7 @@ public fun IndexingProgressDialog(
                             val forumProgressText =
                                 stringResource(
                                     R.string.indexingStatusForumProgress,
-                                    progress.detail.totalForumsCompleted + 1,
+                                    progress.detail.totalForumsCompleted, // forums run in parallel: "forum N" was always 1
                                     progress.detail.totalForums,
                                 )
                             val topicsIndexedText =

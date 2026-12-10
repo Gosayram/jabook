@@ -25,6 +25,7 @@ import com.jabook.app.jabook.compose.data.remote.mapper.toDomain
 import com.jabook.app.jabook.compose.data.remote.model.SearchResult
 import com.jabook.app.jabook.compose.data.remote.parser.ParsingValidators
 import com.jabook.app.jabook.compose.data.remote.parser.RutrackerParser
+import com.jabook.app.jabook.compose.data.remote.parser.withoutSectionTag
 import com.jabook.app.jabook.compose.data.repository.UserPreferencesRepository
 import com.jabook.app.jabook.compose.domain.repository.AuthRepository
 import com.jabook.app.jabook.utils.RetryConfig
@@ -343,7 +344,7 @@ public class ForumIndexer
                             .onFailure { logger.w { "Forum catalog unavailable: ${it.message}" } }
                             .getOrDefault(emptyMap())
                     for (id in forumIdList) {
-                        forumNames[id] = catalogNames[id] ?: "Forum $id"
+                        forumNames[id] = catalogNames[id]?.withoutSectionTag() ?: "Forum $id"
                     }
 
                     // Initialize per-forum statuses

@@ -865,15 +865,9 @@ public class RutrackerParser
 
             logger.d { "Forum $forumId: extracted forum name = '$forumName'" }
 
-            // Assign category to all topics if not already set
-            val topicsWithCategory =
-                topics.map { topic ->
-                    if (topic.category.isBlank()) {
-                        topic.copy(category = forumName)
-                    } else {
-                        topic
-                    }
-                }
+            // Every topic on a forum page belongs to that forum; the row parser only knows a
+            // placeholder ("Audiobooks"/forum id), so the real subforum name always wins here.
+            val topicsWithCategory = topics.map { topic -> topic.copy(category = forumName) }
 
             // Check pagination to determine if there are more pages
             // Use the same decoder as for parsing topics to ensure correct encoding (Windows-1251)
@@ -1831,7 +1825,7 @@ public class RutrackerParser
                     val links = breadcrumbs.select("a")
                     if (links.size >= 2) {
                         // Second element is usually the forum name
-                        val forumName = links[1].text().trim()
+                        val forumName = links[1].text().trim().withoutSectionTag()
                         if (forumName.isNotBlank()) {
                             logger.d { "Extracted forum name from breadcrumbs: '$forumName'" }
                             return forumName
@@ -2420,8 +2414,9 @@ public class RutrackerParser
             // Remove trailing/leading dashes, commas, and periods
             cleaned = cleaned.trim('-', ',', '.', ' ')
 
-            // Re-attach the preserved metadata block verbatim
-            val result = if (metadata != null) "$cleaned $metadata".trim() else cleaned
+            // Re-attach the preserved metadata block in its brackets: without them the UI can no
+            // longer tell where the title ends and "narrator, year, bitrate" begins.
+            val result = if (metadata != null) "$cleaned [$metadata]".trim() else cleaned
             return result.ifEmpty { rawTitle } // Return original if cleaning results in empty string
         }
 

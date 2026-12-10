@@ -707,6 +707,10 @@ private fun SearchResultCard(
             }
 
             // Content
+            val titleParts =
+                androidx.compose.runtime.remember(result.title) {
+                    com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts.parse(result.title)
+                }
             Column(
                 modifier = Modifier.weight(1f),
             ) {
@@ -717,7 +721,7 @@ private fun SearchResultCard(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        result.title,
+                        titleParts.title,
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
@@ -738,12 +742,25 @@ private fun SearchResultCard(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Author
+                // Author: the title's own author beats the uploader/author column
                 Text(
-                    result.author,
+                    titleParts.author ?: result.author,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+
+                // Narrator · year · bitrate from the [..] block
+                if (titleParts.details.isNotEmpty()) {
+                    Text(
+                        titleParts.details.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
                 Text(
                     result.category,

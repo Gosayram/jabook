@@ -123,3 +123,8 @@ internal fun Elements?.queryParam(key: String): String =
     requireNotNull(queryParamOrNull(key)) {
         "query param '$key' not found in $this"
     }
+
+/** Forum names carry a section tag ("[Аудио] Поэзия"); it repeats on every forum, so drop it. */
+internal fun String.withoutSectionTag(): String = replace(SECTION_TAG_REGEX, "").trim().ifEmpty { this }
+
+private val SECTION_TAG_REGEX = Regex("""^\s*\[[^\]]+]\s*""")

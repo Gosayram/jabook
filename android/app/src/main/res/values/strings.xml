@@ -2953,7 +2953,7 @@
     <string name="indexingErrorTitle">Indexing error</string>
     <string name="indexingPreparing">Preparing indexing...</string>
     <string name="indexingStatusForum">Indexing forum: %1$s</string>
-    <string name="indexingStatusForumProgress">Forum %1$d of %2$d</string>
+    <string name="indexingStatusForumProgress">%1$d of %2$d forums done</string>
     <string name="indexingStatusPage">Page %1$d</string>
     <string name="indexingCompletedHeadline">Indexing completed!</string>
     <string name="indexingDurationSeconds">Time: %1$d sec</string>

@@ -152,7 +152,11 @@ public fun TopicScreen(
                 title = {
                     Text(
                         when (uiState) {
-                            is TopicUiState.Success -> (uiState as TopicUiState.Success).details.title
+                            is TopicUiState.Success ->
+                                // Author and narrator have their own rows below; the bar shows the book title only
+                                com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
+                                    .parse((uiState as TopicUiState.Success).details.title)
+                                    .title
                             else -> stringResource(R.string.bookDetails)
                         },
                         style = MaterialTheme.typography.titleMedium,

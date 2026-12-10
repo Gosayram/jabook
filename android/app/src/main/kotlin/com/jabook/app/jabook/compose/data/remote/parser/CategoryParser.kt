@@ -164,7 +164,7 @@ public class CategoryParser
             // Extract forum link
             val forumLink = row.selectFirst(FORUM_LINK_SELECTOR) ?: return null
 
-            val forumName = forumLink.text().trim()
+            val forumName = forumLink.text().trim().withoutSectionTag()
             // Use absUrl() for proper absolute URL resolution (requires baseUri in parse())
             val forumUrl = forumLink.absUrl("href")
             val forumId = row.id().removePrefix("f-")
@@ -200,7 +200,7 @@ public class CategoryParser
             val subforumLinks = subforumsElement.select("a")
 
             for (link in subforumLinks) {
-                val name = link.text().trim()
+                val name = link.text().trim().withoutSectionTag()
                 // Use absUrl() for proper absolute URL resolution (requires baseUri in parse())
                 val url = link.absUrl("href")
                 val id = extractForumId(url)
