@@ -300,7 +300,7 @@ public fun AuthScreen(
                 ) {
                     Button(
                         onClick = { viewModel.login(username, password, rememberMe) },
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                         enabled = username.isNotBlank() && password.isNotBlank(),
                         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                     ) {
@@ -321,7 +321,7 @@ public fun AuthScreen(
 
                     OutlinedButton(
                         onClick = { viewModel.requestWebViewLogin() },
-                        modifier = Modifier.fillMaxWidth().height(50.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
                         contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                     ) {
                         Icon(
