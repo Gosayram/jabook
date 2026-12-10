@@ -648,7 +648,7 @@ public class RutrackerRepository
                     try {
                         logger.log(operationId, "Fetching categories")
 
-                        val response = api.getIndex()
+                        val response = api.getIndex(category = CategoryParser.AUDIOBOOKS_CATEGORY_ID)
 
                         if (!response.isSuccessful) {
                             logger.logWarning(operationId, "Categories failed: HTTP ${response.code()}")
@@ -658,8 +658,8 @@ public class RutrackerRepository
                         } else {
                             // Get raw bytes (OkHttp BrotliInterceptor automatically decompresses Brotli)
                             val rawBytes = RutrackerParser.readCappedBody(response.body())
-                            // Decode HTML (CategoryParser expects decoded string)
-                            val html = String(rawBytes, Charsets.UTF_8)
+                            // RuTracker serves windows-1251; a fixed UTF-8 decode turned every category name into U+FFFD
+                            val html = decoder.decode(rawBytes, response.headers()["Content-Type"])
 
                             val parsingResult = rutrackerCategoryParser.parseCategories(html)
 

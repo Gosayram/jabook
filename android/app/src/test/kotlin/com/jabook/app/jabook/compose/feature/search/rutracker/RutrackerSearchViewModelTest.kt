@@ -124,6 +124,21 @@ class RutrackerSearchViewModelTest {
         }
 
     @Test
+    fun `empty first result shows Empty instead of an endless spinner`() =
+        runTest(testDispatcher.scheduler) {
+            whenever(repository.searchAudiobooksFlow(any(), any())).thenReturn(
+                MutableSharedFlow<Result<List<RutrackerSearchResult>, AppError>>(replay = 1).apply {
+                    tryEmit(Result.Success(emptyList()))
+                },
+            )
+
+            viewModel.search("query")
+            runCurrent()
+
+            assertTrue(viewModel.searchState.value is SearchState.Empty)
+        }
+
+    @Test
     fun `size sorting parses whitespace between the value and unit`() =
         runTest(testDispatcher.scheduler) {
             whenever(repository.searchAudiobooksFlow(any(), any())).thenReturn(

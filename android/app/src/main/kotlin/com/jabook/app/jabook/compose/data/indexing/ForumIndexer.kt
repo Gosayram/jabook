@@ -335,7 +335,8 @@ public class ForumIndexer
                     // cold. "Forum $id" stays only as last-resort fallback.
                     forumNames.clear()
                     runCatching {
-                        if (forumCatalog.namesById().isEmpty()) forumCatalog.refresh()
+                        // also refresh a stale catalog that lacks the forums being indexed (old builds stored top-level rows only)
+                        if (!forumCatalog.namesById().keys.containsAll(forumIdList)) forumCatalog.refresh()
                     }
                     val catalogNames =
                         runCatching { forumCatalog.namesById() }

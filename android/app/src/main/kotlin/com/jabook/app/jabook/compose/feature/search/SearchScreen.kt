@@ -72,7 +72,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.AdaptStrategy
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
+import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldDefaults
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldRole
 import androidx.compose.material3.adaptive.navigation.rememberSupportingPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
@@ -169,8 +171,18 @@ public fun SearchScreen(
 
     // Navigator for SupportingPaneScaffold — canonical supporting pane per foundations/layout.
     // scaffoldNavigator.scaffoldDirective is the library default: 24dp spacer, 360/412 pane widths.
-    val scaffoldNavigator = rememberSupportingPaneScaffoldNavigator()
+    // Hide (not reflow) on single-pane widths: otherwise filters stack under the results on phones and stay open.
+    val scaffoldNavigator =
+        rememberSupportingPaneScaffoldNavigator(
+            adaptStrategies =
+                SupportingPaneScaffoldDefaults.adaptStrategies(
+                    supportingPaneAdaptStrategy = AdaptStrategy.Hide,
+                ),
+        )
     val scope = rememberCoroutineScope()
+    androidx.activity.compose.BackHandler(enabled = scaffoldNavigator.canNavigateBack()) {
+        scope.launch { scaffoldNavigator.navigateBack() }
+    }
 
     // Check index status for online search
     val indexingViewModel: IndexingViewModel = hiltViewModel()
@@ -425,18 +437,13 @@ public fun SearchScreen(
                                         Text(stringResource(R.string.searchOnlineRutracker))
                                     }
                                     Spacer(Modifier.height(16.dp))
-                                } else {
-                                    // Show message that indexing is needed for online search
+                                } else if (isIndexing) {
+                                    // Not-created state already has the banner above; only report progress here
                                     Card(
                                         modifier = Modifier.fillMaxWidth(),
                                         colors =
                                             CardDefaults.cardColors(
-                                                containerColor =
-                                                    if (isIndexing) {
-                                                        MaterialTheme.colorScheme.primaryContainer
-                                                    } else {
-                                                        MaterialTheme.colorScheme.secondaryContainer
-                                                    },
+                                                containerColor = MaterialTheme.colorScheme.primaryContainer,
                                             ),
                                     ) {
                                         Column(
@@ -444,23 +451,13 @@ public fun SearchScreen(
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                         ) {
                                             Text(
-                                                text =
-                                                    if (isIndexing) {
-                                                        stringResource(R.string.indexingInProgressTitle)
-                                                    } else {
-                                                        stringResource(R.string.indexNotCreatedTitle)
-                                                    },
+                                                text = stringResource(R.string.indexingInProgressTitle),
                                                 style = MaterialTheme.typography.titleSmall,
                                                 textAlign = TextAlign.Center,
                                             )
                                             Spacer(modifier = Modifier.height(4.dp))
                                             Text(
-                                                text =
-                                                    if (isIndexing) {
-                                                        stringResource(R.string.indexingInProgressDescription)
-                                                    } else {
-                                                        stringResource(R.string.indexRequiredForOnlineSearchDescription)
-                                                    },
+                                                text = stringResource(R.string.indexingInProgressDescription),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 textAlign = TextAlign.Center,
                                             )

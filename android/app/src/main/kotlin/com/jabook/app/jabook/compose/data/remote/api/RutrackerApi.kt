@@ -97,8 +97,11 @@ public interface RutrackerApi {
     @GET("profile.php?mode=viewprofile")
     public suspend fun getProfile(): Response<ResponseBody>
 
+    /** [category] = "33" opens the audiobooks page, the only one listing its sub-subforums. */
     @GET("index.php")
-    public suspend fun getIndex(): Response<ResponseBody>
+    public suspend fun getIndex(
+        @Query("c") category: String? = null,
+    ): Response<ResponseBody>
 
     /**
      * Get forum page with topics.

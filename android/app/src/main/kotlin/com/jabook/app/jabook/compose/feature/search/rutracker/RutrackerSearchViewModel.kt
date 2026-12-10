@@ -172,14 +172,10 @@ public class RutrackerSearchViewModel
                                     }
 
                                     _searchState.value =
+                                        // The index-backed flow's first emission is the real answer; waiting for a
+                                        // "fresh" one on empty left the spinner running forever (the flow never completes).
                                         if (filtered.isEmpty()) {
-                                            if (!isCachedEmission) {
-                                                logger.w { "No results after filtering, setting Empty state" }
-                                                SearchState.Empty
-                                            } else {
-                                                logger.d { "Keeping current state (cached empty)" }
-                                                _searchState.value
-                                            }
+                                            SearchState.Empty
                                         } else {
                                             logger.d { "Setting Success state with ${uiResults.size} results" }
                                             SearchState.Success(uiResults, isCached = isCachedEmission)
