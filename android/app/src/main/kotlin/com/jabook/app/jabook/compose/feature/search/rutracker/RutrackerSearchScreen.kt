@@ -69,6 +69,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -664,6 +665,7 @@ private fun SearchResultCard(
         modifier =
             modifier
                 .fillMaxWidth()
+                .clip(CardDefaults.shape) // keep the ripple inside the rounded card
                 .clickable(onClickLabel = stringResource(R.string.open_book), role = Role.Button, onClick = onClick),
         elevation = CardDefaults.cardElevation(defaultElevation = SurfaceElevationTokens.Level2),
     ) {

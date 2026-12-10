@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
@@ -48,8 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
@@ -202,7 +201,7 @@ public fun PlaybackSpeedSheet(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp)
-                        .semantics { role = Role.Switch }
+                        .heightIn(min = 48.dp)
                         .toggleable(
                             value = pitchCorrectionEnabled,
                             onValueChange = onPitchCorrectionChanged,

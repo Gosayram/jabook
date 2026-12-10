@@ -36,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
@@ -234,7 +233,6 @@ private fun AudioSettingSwitch(
             Modifier
                 .fillMaxWidth()
                 .padding(vertical = 4.dp)
-                .semantics { role = Role.Switch }
                 .toggleable(
                     value = checked,
                     onValueChange = onCheckedChange,
