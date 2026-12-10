@@ -534,15 +534,19 @@ public class LibraryViewModel
             _sideEffects.trySend(effect)
         }
 
-        // Last in the class: Kotlin runs initializers top-down, and with an immediate
-        // dispatcher this can reach startLibraryScan() before later fields would exist.
-        init {
-            // First run / reinstall: books already sitting in the default folders must show up
-            // without the user discovering pull-to-refresh. Only with access already granted.
+        private var autoScanStarted = false
+
+        /**
+         * First run / reinstall: books already sitting in the default folders must show up
+         * without the user discovering pull-to-refresh. Runs once, as soon as storage access
+         * exists; called on screen resume because access is usually granted after this
+         * ViewModel is created (the library sits under onboarding / the permission screen).
+         */
+        public fun autoScanIfLibraryEmpty() {
+            if (autoScanStarted || !hasStorageAccess()) return
+            autoScanStarted = true
             viewModelScope.launch {
-                if (getLibraryUseCase(BookSortOrder.BY_ACTIVITY).first().isEmpty() && hasStorageAccess()) {
-                    startLibraryScan()
-                }
+                if (getLibraryUseCase(BookSortOrder.BY_ACTIVITY).first().isEmpty()) startLibraryScan()
             }
         }
     }

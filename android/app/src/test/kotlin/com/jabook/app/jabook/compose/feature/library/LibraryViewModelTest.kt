@@ -559,7 +559,7 @@ class LibraryViewModelTest {
         }
 
     @Test
-    fun `empty library with storage access starts a scan on its own`() =
+    fun `empty library starts one scan once storage access exists`() =
         runTest(testDispatcher.scheduler) {
             stubSucceededScan(booksFound = 0)
             whenever(application.getString(any())).thenReturn("none")
@@ -567,6 +567,8 @@ class LibraryViewModelTest {
                 .thenReturn(android.content.pm.PackageManager.PERMISSION_GRANTED)
 
             viewModel = createViewModel(books = emptyList())
+            viewModel.autoScanIfLibraryEmpty()
+            viewModel.autoScanIfLibraryEmpty() // second resume must not rescan
             advanceUntilIdle()
 
             verify(workManager).enqueueUniqueWork(any<String>(), any(), any<androidx.work.OneTimeWorkRequest>())
