@@ -120,6 +120,31 @@ def ensure_full_android_auto(bundle):
     print(f"Android Auto {installed_version()}")
 
 
+def ensure_unknown_sources():
+    """Android Auto hides apps not installed from Play (our adb dev build) unless Developer settings →
+    Unknown sources is on. The row's checkbox is a sibling node, matched by vertical position."""
+    adb("shell", "am", "start", "-n", SETTINGS)
+    more = wait_for(r"^More options$")
+    if not more:
+        return
+    tap(more)
+    dev = wait_for(r"^Developer settings$", timeout=4)
+    if not dev:
+        return
+    tap(dev)
+    row = wait_for(r"^Unknown sources$", timeout=5) or find(r"^Unknown sources$", scrolls=4)
+    if row:
+        xml = adb("shell", "cat", "/sdcard/aa-ui.xml")
+        for node in NODE.findall(xml):
+            bounds = BOUNDS.search(node)
+            if 'checkable="true"' in node and 'checked="false"' in node and bounds:
+                y1, y2 = int(bounds.group(2)), int(bounds.group(4))
+                if y1 <= row[1] <= y2:
+                    tap(((int(bounds.group(1)) + int(bounds.group(3))) // 2, (y1 + y2) // 2))
+                    print("Enabled Android Auto → Unknown sources")
+    adb("shell", "input", "keyevent", "KEYCODE_HOME")
+
+
 def head_unit_server_running():
     return ":5277" in adb("shell", "ss -tln 2>/dev/null || netstat -tln")
 
@@ -203,6 +228,7 @@ def main():
     # Single-quoted: adb joins args into one device-shell line, which would expand "$ListenerService".
     adb("shell", f"cmd notification allow_listener '{NOTIFICATION_LISTENER}'")
     ensure_head_unit_server()
+    ensure_unknown_sources()
     adb("emu", "redir", "add", "tcp:5277:5277")
 
     dhu = DHU_DIR / "desktop-head-unit"
