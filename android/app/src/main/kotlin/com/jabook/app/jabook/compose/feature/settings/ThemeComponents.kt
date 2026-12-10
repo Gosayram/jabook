@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.theme.getAllAccentSwatches
@@ -139,6 +140,7 @@ private fun ThemeLivePreviewCard(
                             text = stringResource(R.string.themePreviewBookTitle),
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text =

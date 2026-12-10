@@ -109,6 +109,7 @@ import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.data.model.DownloadStatus
 import com.jabook.app.jabook.compose.designsystem.component.EmptyState
+import com.jabook.app.jabook.compose.designsystem.component.ErrorScreen
 import com.jabook.app.jabook.compose.designsystem.component.LoadingScreen
 import com.jabook.app.jabook.compose.domain.model.Book
 import com.jabook.app.jabook.compose.domain.model.BookActionsProvider
@@ -511,20 +512,10 @@ public fun SearchScreen(
                                 }
 
                                 is SearchUiState.Error -> {
-                                    Column(
-                                        modifier = Modifier.fillMaxSize(),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.Center,
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.errorWithMessage, state.message),
-                                            color = MaterialTheme.colorScheme.error,
-                                        )
-                                        Spacer(Modifier.height(8.dp))
-                                        Button(onClick = viewModel::searchOnline) {
-                                            Text(stringResource(R.string.retry))
-                                        }
-                                    }
+                                    ErrorScreen(
+                                        message = stringResource(R.string.errorWithMessage, state.message),
+                                        onRetry = viewModel::searchOnline,
+                                    )
                                 }
                             }
                         }
