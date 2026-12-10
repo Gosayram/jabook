@@ -35,6 +35,24 @@ public class NetworkCapabilitiesNetworkTypeTest {
     }
 
     @Test
+    public fun `unvalidated captive portal is offline`() {
+        val capabilities: NetworkCapabilities = mock()
+        whenever(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)).thenReturn(true)
+        whenever(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)).thenReturn(true)
+
+        assertEquals(NetworkType.NONE, networkTypeForCapabilities(capabilities))
+    }
+
+    @Test
+    public fun `unvalidated internet network without portal is online`() {
+        val capabilities: NetworkCapabilities = mock()
+        whenever(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)).thenReturn(true)
+        whenever(capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)).thenReturn(true)
+
+        assertEquals(NetworkType.CELLULAR, networkTypeForCapabilities(capabilities))
+    }
+
+    @Test
     public fun `validated wifi network is online`() {
         val capabilities: NetworkCapabilities = mock()
         whenever(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)).thenReturn(true)

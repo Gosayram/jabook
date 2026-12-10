@@ -42,6 +42,7 @@ import org.libtorrent4j.Priority
 import org.libtorrent4j.SessionManager
 import org.libtorrent4j.SessionParams
 import org.libtorrent4j.SettingsPack
+import org.libtorrent4j.Sha1Hash
 import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentStatus
 import org.libtorrent4j.Vectors
@@ -1262,7 +1263,10 @@ public class TorrentSessionManager
                         "size=${torrentInfo?.totalSize() ?: 0} bytes"
                 }
 
-                torrents[hash] = handle
+                // alert.handle() points into the alert's memory, freed once the alert is popped:
+                // the stored copy later reported invalid (session stopped as "no active downloads")
+                // and then SIGSEGV'd inside isValid(). Keep a session-owned handle instead.
+                torrents[hash] = session?.find(Sha1Hash.parseHex(hash))?.takeIf { it.isValid } ?: handle
                 pendingAdds.remove(hash)
 
                 // Metadata timeout guard: magnet added without metadata must not linger forever.

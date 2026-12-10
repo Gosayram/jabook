@@ -215,6 +215,15 @@ public class TorrentManager
         }
 
         /**
+         * Bring persisted active downloads back after a process restart. The session is
+         * otherwise started only by a new add, so the list showed "Downloading, 0 B/s"
+         * while nothing ran. The service initializes, restores and stops itself if idle.
+         */
+        public fun resumePersistedDownloads() {
+            if (!isInitialized) startDownloadService()
+        }
+
+        /**
          * Get specific download
          */
         public fun getDownload(hash: String): TorrentDownload? = session.getDownload(hash)

@@ -318,6 +318,9 @@ public class TorrentDownloadsViewModel
         public val pendingDownloadPath: StateFlow<String> = _pendingDownloadPath.asStateFlow()
 
         init {
+            viewModelScope.launch {
+                if (repository.getAll().any { it.isActive }) torrentManager.resumePersistedDownloads()
+            }
             // Check for initial magnet link
             try {
                 val route = savedStateHandle.toRoute<DownloadsRoute>()

@@ -86,9 +86,18 @@ public class ConnectivityManagerNetworkMonitor
 
 internal fun networkTypeForCapabilities(capabilities: NetworkCapabilities?): NetworkType =
     when {
-        capabilities == null || !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) -> NetworkType.NONE
+        capabilities == null || !isUsable(capabilities) -> NetworkType.NONE
         capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkType.WIFI
         capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> NetworkType.CELLULAR
         capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> NetworkType.ETHERNET
         else -> NetworkType.UNKNOWN
     }
+
+// VALIDATED alone marked working networks offline wherever Google's connectivity check is blocked
+// (common in RU, also emulators); a captive portal is still treated as offline.
+private fun isUsable(capabilities: NetworkCapabilities): Boolean =
+    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) ||
+        (
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)
+        )
