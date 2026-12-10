@@ -46,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
@@ -155,6 +156,7 @@ internal fun WeeklyRecapCard(
                 text = stringResource(R.string.weeklyRecapTitle),
                 style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
                 color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.semantics { heading() },
             )
             Spacer(modifier = Modifier.height(12.dp))
             Row(
@@ -249,6 +251,7 @@ internal fun YearRecapPromptCard(
                     text = stringResource(R.string.yearRecapTitle, yearRecap.year),
                     style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.semantics { heading() },
                 )
                 Text(
                     text = stringResource(R.string.yearRecapShareHint, yearRecap.totalMinutesListened),
