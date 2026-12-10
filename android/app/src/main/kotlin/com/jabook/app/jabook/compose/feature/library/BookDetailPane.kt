@@ -334,7 +334,7 @@ private fun BookDetailPaneContent(
                                             MaterialTheme.typography.bodySmall,
                                             windowSizeClass,
                                         ),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             if (!book.narrator.isNullOrBlank()) {
@@ -781,7 +781,7 @@ private fun NarratorCard(
                 Text(
                     text = book.narratorMeta ?: stringResource(R.string.narratorMetaProfessional),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

@@ -672,7 +672,7 @@ private fun ListBookCard(
                             Text(
                                 text = stringResource(R.string.minutes_remaining, remaining.inWholeMinutes),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -693,7 +693,7 @@ private fun ListBookCard(
                             Text(
                                 text = stringResource(R.string.total_duration_minutes, totalMin),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
