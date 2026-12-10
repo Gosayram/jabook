@@ -125,6 +125,7 @@ public fun SearchFiltersPane(
                 value = minSeeders,
                 onValueChange = { if (it.all { char -> char.isDigit() }) minSeeders = it },
                 label = { Text(stringResource(R.string.count)) },
+                singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),
             )

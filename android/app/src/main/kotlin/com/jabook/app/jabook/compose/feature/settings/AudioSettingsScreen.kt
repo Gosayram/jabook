@@ -488,6 +488,7 @@ private fun CustomEqBandsSliders(
             },
             confirmButton = {
                 TextButton(
+                    enabled = presetName.isNotBlank(),
                     onClick = {
                         if (presetName.isNotBlank()) {
                             val bands = customBands.take(10).ifEmpty { List(10) { 0 } }

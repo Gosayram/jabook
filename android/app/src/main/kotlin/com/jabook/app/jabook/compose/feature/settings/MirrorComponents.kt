@@ -177,6 +177,7 @@ internal fun AddMirrorDialog(
                     label = { Text(stringResource(R.string.domain)) },
                     placeholder = { Text(stringResource(R.string.rutrackernl)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    isError = currentValue.isNotBlank() && extractDomain(currentValue) == null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -189,7 +190,7 @@ internal fun AddMirrorDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            TextButton(onClick = onConfirm, enabled = extractDomain(currentValue) != null) {
                 Text(stringResource(R.string.add))
             }
         },
