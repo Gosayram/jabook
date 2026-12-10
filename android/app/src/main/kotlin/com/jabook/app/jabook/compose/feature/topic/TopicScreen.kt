@@ -75,6 +75,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -946,9 +947,8 @@ private fun CommentItem(
             Box(
                 modifier =
                     Modifier
-                        .width(40.dp)
-                        .height(40.dp)
-                        .aspectRatio(1f),
+                        .size(40.dp)
+                        .clip(CircleShape),
             ) {
                 comment.avatarUrl?.let { url ->
                     RemoteImage(
@@ -956,7 +956,7 @@ private fun CommentItem(
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        cornerRadius = null, // Circle crop handled by contentScale
+                        cornerRadius = null,
                     )
                 } ?: run {
                     // Placeholder when no avatar - show first letter of username

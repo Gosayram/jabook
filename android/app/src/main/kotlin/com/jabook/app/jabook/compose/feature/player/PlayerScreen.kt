@@ -61,6 +61,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -150,7 +151,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.getSystemService
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -2207,7 +2207,7 @@ private fun PlayerContent(
                                 Modifier
                                     .fillMaxWidth(if (isCompact) 0.98f else 0.95f)
                                     .wrapContentWidth(Alignment.CenterHorizontally)
-                                    .height(if (isCompact) 44.dp else 52.dp),
+                                    .heightIn(min = if (isCompact) 48.dp else 52.dp),
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
                             colors =
@@ -2219,11 +2219,9 @@ private fun PlayerContent(
                             Icon(
                                 imageVector = Icons.Filled.SkipNext,
                                 contentDescription = null,
-                                modifier =
-                                    Modifier
-                                        .size(if (isCompact) 18.dp else 20.dp)
-                                        .padding(end = if (isCompact) 6.dp else 8.dp),
+                                modifier = Modifier.size(ButtonDefaults.IconSize),
                             )
+                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                             Text(
                                 text =
                                     com.jabook.app.jabook.compose.core.util.ChapterUtils.formatChapterName(
@@ -2232,9 +2230,9 @@ private fun PlayerContent(
                                         stringResource(R.string.chapter_prefix),
                                         normalizeEnabled,
                                     ),
+                                style = MaterialTheme.typography.labelLarge,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
-                                fontSize = if (isCompact) 13.sp else 14.sp,
                             )
                         }
                     }
