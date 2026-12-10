@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.feature.settings
 
 import android.content.Intent
@@ -46,7 +48,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -100,6 +101,7 @@ import com.jabook.app.jabook.compose.feature.library.ListeningHeatmap
 import com.jabook.app.jabook.compose.feature.library.shareYearRecap
 import kotlinx.coroutines.launch
 import java.util.Locale
+import com.jabook.app.jabook.compose.designsystem.component.WavySlider
 
 private object GitHubUrls {
     public const val REPOSITORY = "https://github.com/Gosayram/jabook"
@@ -853,7 +855,7 @@ public fun SettingsScreen(
                             scanProgress is ScanProgress.Saving
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
-                                androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                                androidx.compose.material3.LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                     androidx.compose.material3.OutlinedButton(
                                         onClick = { viewModel.cancelScan() },
@@ -962,7 +964,7 @@ public fun SettingsScreen(
                         },
                     onClick = { safeNavigateToDownloads() },
                 ) {
-                    androidx.compose.material3.LinearProgressIndicator(
+                    androidx.compose.material3.LinearWavyProgressIndicator(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
@@ -1546,7 +1548,7 @@ public fun SettingsScreen(
                         Column(modifier = Modifier.fillMaxWidth()) {
                             if (progress.detail.hasDetailedProgress) {
                                 val progressValue = progress.detail.percentComplete
-                                androidx.compose.material3.LinearProgressIndicator(
+                                androidx.compose.material3.LinearWavyProgressIndicator(
                                     progress = { progressValue },
                                     modifier =
                                         Modifier
@@ -1571,7 +1573,7 @@ public fun SettingsScreen(
                                     modifier = Modifier.padding(top = 4.dp),
                                 )
                             } else {
-                                androidx.compose.material3.LinearProgressIndicator(
+                                androidx.compose.material3.LinearWavyProgressIndicator(
                                     modifier =
                                         Modifier
                                             .fillMaxWidth()
@@ -1580,7 +1582,7 @@ public fun SettingsScreen(
                             }
                         }
                     } else if (clearingInProgress) {
-                        androidx.compose.material3.LinearProgressIndicator(
+                        androidx.compose.material3.LinearWavyProgressIndicator(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
@@ -2101,7 +2103,7 @@ internal fun SettingsSliderItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Slider(
+            WavySlider(
                 value = currentValue,
                 onValueChange = { currentValue = it },
                 onValueChangeFinished = { onValueChange(currentValue) },

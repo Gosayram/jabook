@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.feature.player
 
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +45,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -381,7 +383,7 @@ private fun ChapterListItem(
 
             if (chapter.duration.inWholeMilliseconds > 0 && !chapter.isFinished) {
                 Spacer(modifier = Modifier.height(6.dp))
-                LinearProgressIndicator(
+                LinearWavyProgressIndicator(
                     progress = { chapter.progress },
                     modifier = Modifier.fillMaxWidth().padding(start = 44.dp),
                     color = MaterialTheme.colorScheme.primary,

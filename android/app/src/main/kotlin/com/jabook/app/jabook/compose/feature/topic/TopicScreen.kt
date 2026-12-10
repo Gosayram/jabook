@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.feature.topic
 
 import android.content.Intent
@@ -48,7 +50,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -558,9 +560,10 @@ private fun TopicDetailsContent(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (isLoadingMoreComments) {
-                            CircularProgressIndicator(
+                            CircularWavyProgressIndicator(
                                 modifier = Modifier.height(24.dp).width(24.dp),
-                                strokeWidth = 2.dp,
+                                stroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
+                                trackStroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
                             )
                         }
                     }
@@ -893,9 +896,10 @@ private fun ExpandableComments(
             }
 
             if (isRefreshing) {
-                CircularProgressIndicator(
+                CircularWavyProgressIndicator(
                     modifier = Modifier.height(16.dp).width(16.dp),
-                    strokeWidth = 2.dp,
+                    stroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
+                    trackStroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
                 )
             }
 

@@ -37,7 +37,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +53,7 @@ import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.util.UiFormatters
 import com.jabook.app.jabook.compose.domain.model.QualityFilter
 import com.jabook.app.jabook.compose.domain.model.SearchFilters
+import com.jabook.app.jabook.compose.designsystem.component.WavyRangeSlider
 
 /**
  * Side panel component for search filters on wide screens.
@@ -185,7 +185,7 @@ public fun SearchFiltersPane(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            RangeSlider(
+            WavyRangeSlider(
                 value = sizeRange,
                 onValueChange = { sizeRange = it },
                 valueRange = 0f..maxFileSizeMB,

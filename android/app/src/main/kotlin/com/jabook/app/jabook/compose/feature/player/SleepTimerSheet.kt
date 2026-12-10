@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.feature.player
 
 import android.app.TimePickerDialog
@@ -34,7 +36,7 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -420,10 +422,11 @@ private fun ActiveTimerContent(
                 modifier = Modifier.size(96.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator(
+                CircularWavyProgressIndicator(
                     progress = { progressFraction },
                     modifier = Modifier.size(96.dp),
-                    strokeWidth = 6.dp,
+                    stroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(6.dp),
+                    trackStroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(6.dp),
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
                 Icon(

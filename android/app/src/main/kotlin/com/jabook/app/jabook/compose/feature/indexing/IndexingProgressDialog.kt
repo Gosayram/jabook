@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.feature.indexing
 
 import androidx.compose.foundation.layout.Arrangement
@@ -33,9 +35,9 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Pending
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -121,7 +123,7 @@ public fun IndexingProgressDialog(
             ) {
                 when (progress) {
                     is IndexingProgress.Idle -> {
-                        CircularProgressIndicator()
+                        CircularWavyProgressIndicator()
                         Text(
                             text = stringResource(R.string.indexingPreparing),
                             textAlign = TextAlign.Center,
@@ -156,7 +158,7 @@ public fun IndexingProgressDialog(
                                     color = MaterialTheme.colorScheme.primary,
                                 )
                             }
-                            LinearProgressIndicator(
+                            LinearWavyProgressIndicator(
                                 progress = { progress.detail.percentComplete },
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -229,7 +231,7 @@ public fun IndexingProgressDialog(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         } else {
-                            CircularProgressIndicator()
+                            CircularWavyProgressIndicator()
                             Text(
                                 text =
                                     phaseLabel
@@ -371,12 +373,13 @@ private fun ForumStatusRow(status: ForumStatus) {
             }
             ForumState.IN_PROGRESS -> {
                 val inProgressLabel = stringResource(R.string.indexingStatusInProgress)
-                CircularProgressIndicator(
+                CircularWavyProgressIndicator(
                     modifier =
                         Modifier
                             .size(16.dp)
                             .semantics { contentDescription = inProgressLabel },
-                    strokeWidth = 2.dp,
+                    stroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
+                    trackStroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
                 )
             }
             ForumState.FAILED -> {

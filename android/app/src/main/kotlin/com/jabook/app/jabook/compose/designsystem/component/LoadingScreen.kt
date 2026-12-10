@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.designsystem.component
 
 import androidx.compose.foundation.layout.Box
@@ -19,7 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,13 +36,13 @@ import androidx.compose.ui.unit.dp
  * Standard loading screen with centered indicator.
  *
  * Baseline for 200ms–5s per spec (ponytail: 7-shape morph LoadingIndicator requires graphics-shapes,
- * keep CircularProgressIndicator, add when graphics-shapes proven needed).
+ * keep CircularWavyProgressIndicator, add when graphics-shapes proven needed).
  * Replaces M3 Expressive LoadingIndicator/ContainedLoadingIndicator (1.5 alpha) with stable
- * CircularProgressIndicator for M3 1.4 compat.
+ * CircularWavyProgressIndicator for M3 1.4 compat.
  *
  * - 24–240dp flexible, default 48dp (smor = small/medium/large responsive)
- * - contained = false → CircularProgressIndicator on surface
- * - contained = true  → CircularProgressIndicator on container (stronger contrast over content)
+ * - contained = false → CircularWavyProgressIndicator on surface
+ * - contained = true  → CircularWavyProgressIndicator on container (stronger contrast over content)
  * - a11y: progress-bar role via semantics, label describes purpose
  *
  * @param modifier Modifier for container
@@ -65,14 +67,14 @@ public fun LoadingScreen(
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            // ponytail: 7-shape morph LoadingIndicator requires graphics-shapes — CircularProgressIndicator baseline for 200ms-5s
-            // contained flag kept for API compat; both use CircularProgressIndicator on 1.4 (color difference via contained is no-op until expressive)
+            // ponytail: 7-shape morph LoadingIndicator requires graphics-shapes — CircularWavyProgressIndicator baseline for 200ms-5s
+            // contained flag kept for API compat; both use CircularWavyProgressIndicator on 1.4 (color difference via contained is no-op until expressive)
             if (contained) {
-                CircularProgressIndicator(
+                CircularWavyProgressIndicator(
                     modifier = Modifier.size(coercedSize),
                 )
             } else {
-                CircularProgressIndicator(
+                CircularWavyProgressIndicator(
                     modifier = Modifier.size(coercedSize),
                 )
             }

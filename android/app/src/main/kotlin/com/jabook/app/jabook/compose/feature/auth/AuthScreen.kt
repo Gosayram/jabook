@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.feature.auth
 
 import androidx.compose.animation.AnimatedVisibility
@@ -47,7 +49,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -285,7 +287,7 @@ public fun AuthScreen(
                 enter = fadeIn(),
                 exit = fadeOut(),
             ) {
-                CircularProgressIndicator()
+                CircularWavyProgressIndicator()
             }
 
             AnimatedVisibility(
