@@ -184,15 +184,16 @@ public class AudioPlayerLibrarySessionCallback(
                 if (keyEvent.action != KeyEvent.ACTION_DOWN) {
                     return super.onMediaButtonEvent(session, controller, intent)
                 }
-                if (service.currentFilePaths?.let { it.size > 1 } == true) {
-                    // Wear/Auto skip buttons expect playlist navigation, not a seek. service.next()
+                if (service.headsetButtonsChangeChapter && service.currentFilePaths?.let { it.size > 1 } == true) {
+                    // Opt-in (Settings): chapter navigation. Default is the seek below, since
+                    // restarting a chapter from a headset/steering wheel is rarely wanted. service.next()
                     // routes through PlaybackController -> player.seekToNextMediaItem() with
                     // track-availability checks. Playlist size comes from currentFilePaths — the
                     // same signal the initializer uses as the authoritative playlist size.
                     service.next()
                     LogUtils.d("AudioPlayerService", "Media button: next chapter")
                 } else {
-                    // Single-file book: no chapter to navigate to, keep the skip-forward behavior.
+                    // Default, or a single-file book: skip forward by the seek interval.
                     val forwardSeconds = service.mediaSessionManager?.getForwardDuration()?.toInt() ?: 30
                     service.forward(forwardSeconds)
                     LogUtils.d("AudioPlayerService", "Media button: forward ${forwardSeconds}s")
@@ -204,12 +205,12 @@ public class AudioPlayerLibrarySessionCallback(
                 if (keyEvent.action != KeyEvent.ACTION_DOWN) {
                     return super.onMediaButtonEvent(session, controller, intent)
                 }
-                if (service.currentFilePaths?.let { it.size > 1 } == true) {
-                    // Chapter navigation for external controllers (see NEXT branch above).
+                if (service.headsetButtonsChangeChapter && service.currentFilePaths?.let { it.size > 1 } == true) {
+                    // Opt-in chapter navigation (see NEXT branch above).
                     service.previous()
                     LogUtils.d("AudioPlayerService", "Media button: previous chapter")
                 } else {
-                    // Single-file book: keep the skip-back behavior.
+                    // Default, or a single-file book: skip back by the seek interval.
                     val rewindSeconds = service.mediaSessionManager?.getRewindDuration()?.toInt() ?: 10
                     service.rewind(rewindSeconds)
                     LogUtils.d("AudioPlayerService", "Media button: rewind ${rewindSeconds}s")

@@ -581,6 +581,16 @@ public fun SettingsScreen(
             )
 
             SettingsSwitchItem(
+                title = stringResource(R.string.headset_buttons_change_chapter_title),
+                subtitle = stringResource(R.string.headset_buttons_change_chapter_desc),
+                checked = protoSettings.headsetButtonsChangeChapter,
+                onCheckedChange = { viewModel.updateAudioSettings(headsetButtonsChangeChapter = it) },
+                contentPadding = contentPadding,
+                itemSpacing = itemSpacing,
+                smallSpacing = smallSpacing,
+            )
+
+            SettingsSwitchItem(
                 title = stringResource(R.string.notification_lockscreen_title),
                 subtitle = stringResource(R.string.notification_lockscreen_desc),
                 checked = !protoSettings.notificationLockscreenPrivate,

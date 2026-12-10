@@ -351,6 +351,8 @@
     <string name="auto_pip_desc">Automatically enter Picture-in-Picture when leaving the player</string>
     <string name="headset_autoplay_title">Play On Headset Connect</string>
     <string name="headset_autoplay_desc">Automatically resume playback when a wired headset is plugged in</string>
+    <string name="headset_buttons_change_chapter_title">Headset buttons change chapter</string>
+    <string name="headset_buttons_change_chapter_desc">Next/previous on headphones and the car steering wheel switch chapters instead of skipping by the seek interval</string>
     <string name="notification_lockscreen_title">Notification on lock screen</string>
     <string name="notification_lockscreen_desc">Show book title and artwork on the lock screen</string>
     <string name="playback_speed_format">%1$.1fx</string>

@@ -46,6 +46,13 @@ public class MediaSessionSettingsSync(
      * Should be called once in AudioPlayerService.onCreate().
      */
     public fun start() {
+        scope.launch {
+            settingsRepository.userPreferences
+                .map { it.headsetButtonsChangeChapter }
+                .distinctUntilChanged()
+                .collect { service.headsetButtonsChangeChapter = it }
+        }
+
         // Observe skip duration changes
         scope.launch {
             settingsRepository.userPreferences

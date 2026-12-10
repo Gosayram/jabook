@@ -178,6 +178,10 @@ public class AudioPlayerService : MediaLibraryService() {
     internal var headsetAutoplayHandler: HeadsetAutoplayHandler? = null
     internal var mediaButtonHandler: MediaButtonHandler? = null
 
+    /** Settings: headset/wheel next-previous change chapter instead of seeking (synced by MediaSessionSettingsSync). */
+    @Volatile
+    internal var headsetButtonsChangeChapter: Boolean = false
+
     /** BP-13.3: Audio output device routing monitor. */
 
     // Track if playback was active before phone call (for auto-resume)

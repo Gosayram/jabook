@@ -49,6 +49,7 @@ public interface SettingsRepository {
         holdToBoostSpeed: Float? = null,
         autoPipEnabled: Boolean? = null,
         headsetAutoplayEnabled: Boolean? = null,
+        headsetButtonsChangeChapter: Boolean? = null,
         volumeBoost: String? = null,
         drcLevel: String? = null,
         speechCompressorLevel: String? = null,
@@ -244,6 +245,7 @@ public class ProtoSettingsRepository
             holdToBoostSpeed: Float?,
             autoPipEnabled: Boolean?,
             headsetAutoplayEnabled: Boolean?,
+            headsetButtonsChangeChapter: Boolean?,
             volumeBoost: String?,
             drcLevel: String?,
             speechCompressorLevel: String?,
@@ -276,6 +278,7 @@ public class ProtoSettingsRepository
                 holdToBoostSpeed?.let { builder.setHoldToBoostSpeed(it) }
                 autoPipEnabled?.let { builder.setAutoPipEnabled(it) }
                 headsetAutoplayEnabled?.let { builder.setHeadsetAutoplayEnabled(it) }
+                headsetButtonsChangeChapter?.let { builder.setHeadsetButtonsChangeChapter(it) }
                 volumeBoost?.let { builder.setVolumeBoostLevel(it) }
                 drcLevel?.let { builder.setDrcLevel(it) }
                 speechCompressorLevel?.let { builder.setSpeechCompressorLevel(it) }
