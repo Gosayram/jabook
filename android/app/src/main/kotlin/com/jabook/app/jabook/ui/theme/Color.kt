@@ -14,7 +14,11 @@
 
 package com.jabook.app.jabook.ui.theme
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 // ponytail: vibrant ceiling — SchemeVibrant/SchemeExpressive (styles/color/system page.md, building-with-m3-expressive vibrant tactic)
 // requires com.google.android.material:material-color-utilities (MCU) — SchemeVibrant/SchemeExpressive via HCT.
@@ -173,3 +177,18 @@ public val MirrorHealthRed: Color = Color(0xFFF44336)
 
 public val SeederGreen: Color = Color(0xFF4CAF50)
 public val LeecherOrange: Color = Color(0xFFFF9800)
+
+// Light-theme tones: the bright status colors above are under 3:1 on light surfaces (WCAG 1.4.11).
+public val MirrorHealthGreenLight: Color = Color(0xFF2E7D32)
+public val MirrorHealthYellowLight: Color = Color(0xFF8A5A00)
+public val MirrorHealthRedLight: Color = Color(0xFFC62828)
+public val SeederGreenLight: Color = Color(0xFF2E7D32)
+public val LeecherOrangeLight: Color = Color(0xFFB34700)
+
+/** Picks the status tone that stays readable on the current surface. */
+@Composable
+@ReadOnlyComposable
+public fun statusTint(
+    onDark: Color,
+    onLight: Color,
+): Color = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) onDark else onLight

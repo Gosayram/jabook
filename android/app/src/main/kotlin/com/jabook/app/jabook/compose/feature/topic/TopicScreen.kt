@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -45,7 +46,6 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.OpenInBrowser
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -75,11 +75,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -95,7 +99,10 @@ import com.jabook.app.jabook.compose.designsystem.component.ErrorScreen
 import com.jabook.app.jabook.compose.designsystem.component.RemoteImage
 import com.jabook.app.jabook.compose.domain.model.RutrackerTopicDetails
 import com.jabook.app.jabook.ui.theme.LeecherOrange
+import com.jabook.app.jabook.ui.theme.LeecherOrangeLight
 import com.jabook.app.jabook.ui.theme.SeederGreen
+import com.jabook.app.jabook.ui.theme.SeederGreenLight
+import com.jabook.app.jabook.ui.theme.statusTint
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 
@@ -390,28 +397,17 @@ private fun TopicDetailsContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    AssistChip(
-                        onClick = {},
-                        label = { Text(details.seeders.toString()) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.ArrowUpward,
-                                contentDescription = stringResource(R.string.seeders),
-                                tint = SeederGreen,
-                            )
-                        },
+                    PeerStat(
+                        icon = Icons.Filled.ArrowUpward,
+                        label = stringResource(R.string.seeders),
+                        count = details.seeders,
+                        tint = statusTint(SeederGreen, SeederGreenLight),
                     )
-
-                    AssistChip(
-                        onClick = {},
-                        label = { Text(details.leechers.toString()) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.ArrowDownward,
-                                contentDescription = stringResource(R.string.leechers),
-                                tint = LeecherOrange,
-                            )
-                        },
+                    PeerStat(
+                        icon = Icons.Filled.ArrowDownward,
+                        label = stringResource(R.string.leechers),
+                        count = details.leechers,
+                        tint = statusTint(LeecherOrange, LeecherOrangeLight),
                     )
                 }
             }
@@ -1077,5 +1073,23 @@ private fun MetadataRow(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+/** Read-only peer counter; was a clickable AssistChip with a no-op click (TalkBack announced a dead button). */
+@Composable
+private fun PeerStat(
+    icon: ImageVector,
+    label: String,
+    count: Int,
+    tint: Color,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "$label: $count" },
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(text = count.toString(), style = MaterialTheme.typography.labelLarge)
     }
 }

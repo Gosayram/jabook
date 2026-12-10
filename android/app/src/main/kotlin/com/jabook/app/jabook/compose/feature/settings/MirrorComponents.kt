@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
@@ -40,12 +41,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.data.network.MirrorHealth
 import com.jabook.app.jabook.ui.theme.MirrorHealthGreen
+import com.jabook.app.jabook.ui.theme.MirrorHealthGreenLight
 import com.jabook.app.jabook.ui.theme.MirrorHealthRed
+import com.jabook.app.jabook.ui.theme.MirrorHealthRedLight
 import com.jabook.app.jabook.ui.theme.MirrorHealthYellow
+import com.jabook.app.jabook.ui.theme.MirrorHealthYellowLight
+import com.jabook.app.jabook.ui.theme.statusTint
 
 @Composable
 internal fun MirrorOption(
@@ -88,7 +94,7 @@ internal fun MirrorOption(
                 Icon(
                     imageVector = Icons.Default.Check,
                     contentDescription = stringResource(R.string.available),
-                    tint = MirrorHealthGreen,
+                    tint = statusTint(MirrorHealthGreen, MirrorHealthGreenLight),
                     modifier =
                         Modifier
                             .padding(start = 8.dp)
@@ -99,7 +105,7 @@ internal fun MirrorOption(
                 Icon(
                     imageVector = Icons.Default.Warning,
                     contentDescription = stringResource(R.string.cfProtected),
-                    tint = MirrorHealthYellow,
+                    tint = statusTint(MirrorHealthYellow, MirrorHealthYellowLight),
                     modifier =
                         Modifier
                             .padding(start = 8.dp)
@@ -110,7 +116,7 @@ internal fun MirrorOption(
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = stringResource(R.string.unavailable),
-                    tint = MirrorHealthRed,
+                    tint = statusTint(MirrorHealthRed, MirrorHealthRedLight),
                     modifier =
                         Modifier
                             .padding(start = 8.dp)
@@ -170,6 +176,7 @@ internal fun AddMirrorDialog(
                     onValueChange = onValueChange,
                     label = { Text(stringResource(R.string.domain)) },
                     placeholder = { Text(stringResource(R.string.rutrackernl)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )

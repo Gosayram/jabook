@@ -41,6 +41,17 @@ class ColorSchemeContrastTest {
         assertTrue("Low contrast:\n" + failures.joinToString("\n"), failures.isEmpty())
     }
 
+    @Test
+    fun `status icon tints reach 3 to 1 on their theme surface`() {
+        val light = listOf(MirrorHealthGreenLight, MirrorHealthYellowLight, MirrorHealthRedLight, SeederGreenLight, LeecherOrangeLight)
+        val dark = listOf(MirrorHealthGreen, MirrorHealthYellow, MirrorHealthRed, SeederGreen, LeecherOrange)
+        val pairs =
+            listOf(BetaLightColorScheme, ProdLightColorScheme).flatMap { s -> light.map { it to s.surface } } +
+                listOf(BetaDarkColorScheme, ProdDarkColorScheme).flatMap { s -> dark.map { it to s.surface } }
+        val low = pairs.filter { (tint, surface) -> contrast(tint, surface) < MIN_ICON_CONTRAST }
+        assertTrue("Low icon contrast: $low", low.isEmpty())
+    }
+
     private fun textPairs(s: ColorScheme): Map<String, Pair<Color, Color>> =
         mapOf(
             "onBackground/background" to (s.onBackground to s.background),
@@ -68,5 +79,6 @@ class ColorSchemeContrastTest {
 
     private companion object {
         const val MIN_TEXT_CONTRAST = 4.5
+        const val MIN_ICON_CONTRAST = 3.0
     }
 }
