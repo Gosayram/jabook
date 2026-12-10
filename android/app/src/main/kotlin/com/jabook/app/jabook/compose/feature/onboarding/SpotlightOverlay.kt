@@ -27,7 +27,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -35,6 +37,8 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.compose.designsystem.component.AccessibleButton
@@ -104,10 +108,13 @@ public fun SpotlightOverlay(
         return
     }
 
+    // targetCenter is in window coordinates (measured on the real target); shift into ours.
+    var origin by remember { androidx.compose.runtime.mutableStateOf(Offset.Zero) }
     Box(
         modifier =
             modifier
                 .fillMaxSize()
+                .onGloballyPositioned { origin = it.positionInWindow() }
                 .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen),
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -115,7 +122,7 @@ public fun SpotlightOverlay(
             drawCircle(
                 color = Color.Transparent,
                 radius = targetRadius.toPx(),
-                center = targetCenter,
+                center = targetCenter - origin,
                 blendMode = BlendMode.Clear,
             )
         }

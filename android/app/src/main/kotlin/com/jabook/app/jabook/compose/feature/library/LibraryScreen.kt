@@ -86,6 +86,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -214,6 +216,8 @@ public fun LibraryScreen(
     val spotlightSkipText = stringResource(R.string.spotlightSkip)
     val spotlightNextText = stringResource(R.string.spotlightNext)
     val spotlightSearchTitle = stringResource(R.string.spotlightSearchTitle)
+    var searchAnchor by remember { mutableStateOf<Offset?>(null) }
+    var overflowAnchor by remember { mutableStateOf<Offset?>(null) }
     val spotlightSearchDescription = stringResource(R.string.spotlightSearchDescription)
     val spotlightDownloadsTitle = stringResource(R.string.spotlightDownloadsTitle)
     val spotlightDownloadsDescription = stringResource(R.string.spotlightDownloadsDescription)
@@ -394,14 +398,14 @@ public fun LibraryScreen(
                                 scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                             ),
                         actions = {
-                            IconButton(onClick = safeNavigateToSearch) {
+                            IconButton(onClick = safeNavigateToSearch, modifier = Modifier.onGloballyPositioned { searchAnchor = it.boundsInWindow().center }) {
                                 Icon(
                                     imageVector = Icons.Default.Search,
                                     contentDescription = stringResource(R.string.search),
                                 )
                             }
                             Box {
-                                IconButton(onClick = { showOverflowMenu = true }) {
+                                IconButton(onClick = { showOverflowMenu = true }, modifier = Modifier.onGloballyPositioned { overflowAnchor = it.boundsInWindow().center }) {
                                     Icon(
                                         imageVector = Icons.Default.MoreVert,
                                         contentDescription = stringResource(R.string.overflowMenu),
@@ -677,14 +681,14 @@ public fun LibraryScreen(
                                             scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                                         ),
                                     actions = {
-                                        IconButton(onClick = safeNavigateToSearch) {
+                                        IconButton(onClick = safeNavigateToSearch, modifier = Modifier.onGloballyPositioned { searchAnchor = it.boundsInWindow().center }) {
                                             Icon(
                                                 imageVector = Icons.Default.Search,
                                                 contentDescription = stringResource(R.string.search),
                                             )
                                         }
                                         Box {
-                                            IconButton(onClick = { showOverflowMenu = true }) {
+                                            IconButton(onClick = { showOverflowMenu = true }, modifier = Modifier.onGloballyPositioned { overflowAnchor = it.boundsInWindow().center }) {
                                                 Icon(
                                                     imageVector = Icons.Default.MoreVert,
                                                     contentDescription = stringResource(R.string.overflowMenu),
@@ -1013,19 +1017,14 @@ public fun LibraryScreen(
         }
 
         if (uiState is LibraryUiState.Success && !spotlightCompleted && spotlightStep in 1..2) {
-            val overlayCenterPx =
-                with(androidx.compose.ui.platform.LocalDensity.current) {
-                    if (spotlightStep == 1) {
-                        Offset(x = 72.dp.toPx(), y = 180.dp.toPx())
-                    } else {
-                        Offset(x = 128.dp.toPx(), y = 180.dp.toPx())
-                    }
-                }
+            // Window coordinates of the actual buttons (hard-coded dp offsets missed them on
+            // other screen sizes): step 1 = search, step 2 = overflow menu (holds Downloads).
+            val overlayCenterPx = (if (spotlightStep == 1) searchAnchor else overflowAnchor) ?: Offset.Zero
             SpotlightOverlay(
                 title = if (spotlightStep == 1) spotlightSearchTitle else spotlightDownloadsTitle,
                 description = if (spotlightStep == 1) spotlightSearchDescription else spotlightDownloadsDescription,
                 skipText = spotlightSkipText,
-                nextText = spotlightNextText,
+                nextText = if (spotlightStep == 2) stringResource(R.string.gotIt) else spotlightNextText,
                 targetCenter = overlayCenterPx,
                 targetRadius = 30.dp,
                 onSkip = {
