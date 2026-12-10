@@ -3223,4 +3223,8 @@
     <string name="notificationChannelIndexing">Indexing</string>
     <string name="decreaseSpeed">Decrease speed</string>
     <string name="increaseSpeed">Increase speed</string>
+    <string name="carPlaybackSpeed">Speed %1$s</string>
+    <string name="carSleepTimerOff">Sleep timer</string>
+    <string name="carSleepTimerEndOfChapter">Sleep: end of chapter</string>
+    <string name="carSleepTimerMinutes">Sleep: %1$d min</string>
 </resources>

@@ -588,7 +588,12 @@ public fun PlayerScreen(
                 onDismissRequest = { viewModel.dismissResumeAfterLongPause() },
             ) {
                 ResumeAfterLongPauseSheet(
-                    chapterName = data.chapterName,
+                    chapterName =
+                        com.jabook.app.jabook.compose.core.util.ChapterUtils.displayTitle(
+                            data.chapterName,
+                            data.chapterIndex,
+                            stringResource(R.string.chapter_prefix),
+                        ),
                     chapterPosition = data.chapterPosition,
                     daysAgo = data.daysAgo,
                     onContinue = { viewModel.resumeAfterLongPauseContinue() },

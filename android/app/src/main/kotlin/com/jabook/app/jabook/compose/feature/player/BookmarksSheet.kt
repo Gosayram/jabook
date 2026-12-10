@@ -139,8 +139,11 @@ private fun BookmarkItemRow(
     onDelete: () -> Unit,
 ) {
     val chapterName =
-        chapters.getOrNull(bookmark.chapterIndex)?.title
-            ?: stringResource(R.string.chapterFallback, bookmark.chapterIndex + 1)
+        com.jabook.app.jabook.compose.core.util.ChapterUtils.displayTitle(
+            chapters.getOrNull(bookmark.chapterIndex)?.title,
+            bookmark.chapterIndex,
+            stringResource(R.string.chapter_prefix),
+        )
     val isActive =
         bookmark.chapterIndex == currentChapterIndex &&
             abs(bookmark.positionMs - currentPositionMs) < 5000

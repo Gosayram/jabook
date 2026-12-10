@@ -73,7 +73,7 @@ internal class PlayerPlaybackBootstrapHandler(
         val playlistItems =
             state.chapters.mapNotNull { chapter ->
                 chapter.fileUrl?.let { path ->
-                    PlaylistItem(path, chapter.id, chapter.startMs, chapter.endMs)
+                    PlaylistItem(path, chapter.id, chapter.startMs, chapter.endMs, chapter.title)
                 }
             }
         val filePaths = playlistItems.map(PlaylistItem::path)

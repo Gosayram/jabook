@@ -251,7 +251,9 @@ public class PlayerViewModel
 
         // Resume after long pause dialog state (TASK-PLAYER-38)
         public data class ResumeAfterLongPauseData(
+            /** Raw chapter title; the screen renders it with ChapterUtils.displayTitle. */
             val chapterName: String,
+            val chapterIndex: Int,
             val chapterPosition: String,
             val daysAgo: Int,
         )

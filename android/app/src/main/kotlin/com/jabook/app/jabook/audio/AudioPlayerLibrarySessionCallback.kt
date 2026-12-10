@@ -362,6 +362,35 @@ public class AudioPlayerLibrarySessionCallback(
         }
 
         return when (customAction) {
+            CUSTOM_COMMAND_PREVIOUS_CHAPTER -> {
+                service.previous()
+                Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            CUSTOM_COMMAND_NEXT_CHAPTER -> {
+                service.next()
+                Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            CUSTOM_COMMAND_CYCLE_SPEED -> {
+                // One tap = next step; past 2x wraps to 1x. Speeds in between snap to the next step.
+                val current = service.getActivePlayer().playbackParameters.speed
+                val next = CAR_SPEEDS.firstOrNull { it > current + 0.01f } ?: CAR_SPEEDS.first()
+                service.playbackController?.setSpeed(next)
+                service.mediaSessionLayoutHelper.refresh()
+                Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            CUSTOM_COMMAND_CYCLE_SLEEP_TIMER -> {
+                // off → 15 → 30 → 60 min → end of chapter → off
+                val minutesLeft = (service.getSleepTimerRemainingSeconds() ?: 0) / 60
+                when {
+                    service.isSleepTimerEndOfChapter() -> service.cancelSleepTimer()
+                    !service.isSleepTimerActive() -> service.setSleepTimerMinutes(15)
+                    minutesLeft < 30 -> service.setSleepTimerMinutes(30)
+                    minutesLeft < 60 -> service.setSleepTimerMinutes(60)
+                    else -> service.setSleepTimerEndOfChapterOrFallback()
+                }
+                service.mediaSessionLayoutHelper.refresh()
+                Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
             CUSTOM_COMMAND_REWIND -> {
                 val rewindSeconds = service.mediaSessionManager?.getRewindDuration()?.toInt() ?: 10
                 service.rewind(rewindSeconds)
@@ -555,6 +584,10 @@ public class AudioPlayerLibrarySessionCallback(
             builder
                 .add(androidx.media3.session.SessionCommand(CUSTOM_COMMAND_REWIND, Bundle.EMPTY))
                 .add(androidx.media3.session.SessionCommand(CUSTOM_COMMAND_FORWARD, Bundle.EMPTY))
+                .add(androidx.media3.session.SessionCommand(CUSTOM_COMMAND_PREVIOUS_CHAPTER, Bundle.EMPTY))
+                .add(androidx.media3.session.SessionCommand(CUSTOM_COMMAND_NEXT_CHAPTER, Bundle.EMPTY))
+                .add(androidx.media3.session.SessionCommand(CUSTOM_COMMAND_CYCLE_SPEED, Bundle.EMPTY))
+                .add(androidx.media3.session.SessionCommand(CUSTOM_COMMAND_CYCLE_SLEEP_TIMER, Bundle.EMPTY))
         }
 
         if (includePrivilegedCommands) {
@@ -641,6 +674,11 @@ public class AudioPlayerLibrarySessionCallback(
     public companion object {
         public const val CUSTOM_COMMAND_REWIND: String = "com.jabook.app.jabook.rewind"
         public const val CUSTOM_COMMAND_FORWARD: String = "com.jabook.app.jabook.forward"
+        public const val CUSTOM_COMMAND_PREVIOUS_CHAPTER: String = "com.jabook.app.jabook.previousChapter"
+        public const val CUSTOM_COMMAND_NEXT_CHAPTER: String = "com.jabook.app.jabook.nextChapter"
+        public const val CUSTOM_COMMAND_CYCLE_SPEED: String = "com.jabook.app.jabook.cycleSpeed"
+        public const val CUSTOM_COMMAND_CYCLE_SLEEP_TIMER: String = "com.jabook.app.jabook.cycleSleepTimer"
+        private val CAR_SPEEDS = floatArrayOf(1f, 1.25f, 1.5f, 1.75f, 2f)
 
         // Playlist management commands
         public const val CUSTOM_COMMAND_SET_PLAYLIST: String = "com.jabook.app.jabook.setPlaylist"
@@ -1739,9 +1777,10 @@ public class AudioPlayerLibrarySessionCallback(
         if (chapters.isEmpty()) return null
         val cover = coverFile(book)?.let { ArtworkContentProvider.uriFor(service, it) }
         val playlistItems =
-            chapters.map { PlaylistItem(it.fileUrl!!, it.id, it.startPositionMs, it.endPositionMs) }
+            chapters.map { PlaylistItem(it.fileUrl!!, it.id, it.startPositionMs, it.endPositionMs, it.title) }
+        val chapterPrefix = service.getString(com.jabook.app.jabook.R.string.chapter_prefix)
         val mediaItems =
-            chapters.zip(playlistItems) { chapter, item ->
+            chapters.zip(playlistItems).mapIndexed { index, (chapter, item) ->
                 MediaItem
                     .Builder()
                     .setUri(android.net.Uri.fromFile(File(item.path)))
@@ -1749,8 +1788,13 @@ public class AudioPlayerLibrarySessionCallback(
                     .setMediaMetadata(
                         MediaMetadata
                             .Builder()
-                            .setTitle(chapter.title)
-                            .setArtist(book.author)
+                            // Same shape as the app's own queue: book / readable chapter / author.
+                            .setTitle(book.title)
+                            .setDisplayTitle(book.title)
+                            .setSubtitle(
+                                com.jabook.app.jabook.compose.core.util.ChapterUtils
+                                    .displayTitle(chapter.title, index, chapterPrefix) + " · " + book.author,
+                            ).setArtist(book.author)
                             .setAlbumTitle(book.title)
                             .setIsBrowsable(false)
                             .setIsPlayable(true)

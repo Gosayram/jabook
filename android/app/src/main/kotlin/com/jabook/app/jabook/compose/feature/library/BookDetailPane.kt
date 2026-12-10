@@ -708,7 +708,13 @@ private fun ChapterProgressRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "${chapter.displayNumber}. ${UiFormatters.stripLeadingNumericPrefix(chapter.title)}",
+                    text =
+                        "${chapter.displayNumber}. " +
+                            com.jabook.app.jabook.compose.core.util.ChapterUtils.displayTitle(
+                                chapter.title,
+                                chapter.displayNumber - 1,
+                                stringResource(R.string.chapter_prefix),
+                            ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
