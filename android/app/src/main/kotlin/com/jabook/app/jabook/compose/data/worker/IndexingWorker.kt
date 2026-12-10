@@ -30,6 +30,7 @@ import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.data.indexing.ForumIndexer
 import com.jabook.app.jabook.compose.data.indexing.IndexingInProgressException
 import com.jabook.app.jabook.compose.data.indexing.IndexingProgress
+import com.jabook.app.jabook.compose.data.indexing.RemoteIndexSync
 import com.jabook.app.jabook.compose.data.preferences.SettingsRepository
 import com.jabook.app.jabook.compose.data.remote.api.RutrackerApi
 import com.jabook.app.jabook.compose.domain.repository.AuthRepository
@@ -58,6 +59,7 @@ public class IndexingWorker
         @Assisted context: Context,
         @Assisted params: WorkerParameters,
         private val forumIndexer: ForumIndexer,
+        private val remoteIndexSync: RemoteIndexSync,
         private val authRepository: AuthRepository,
         private val settingsRepository: SettingsRepository,
         private val loggerFactory: LoggerFactory,
@@ -202,6 +204,16 @@ public class IndexingWorker
                             0 // input wins; unused
                         }
                     val daysWindow = resolveDaysWindow(inputDaysWindow, settingsDaysWindow)
+
+                    // Daily snapshot first (no login needed): drops vanished topics and refreshes
+                    // seeders; the crawl below only fills what the snapshot can't (titles of new topics).
+                    try {
+                        remoteIndexSync.sync()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logger.w { "Remote snapshot sync skipped: ${e.javaClass.simpleName}: ${e.message}" }
+                    }
 
                     // Check auth before indexing — RuTracker requires login for forum pages
                     if (!authRepository.isLoggedIn()) {

@@ -48,6 +48,33 @@ public interface OfflineSearchDao {
     @Upsert
     public suspend fun upsertTopicsInternal(topics: List<CachedTopicEntity>)
 
+    /** Topic ids indexed under the given forum names (cached_topics.category holds the forum name). */
+    @Query("SELECT topic_id FROM cached_topics WHERE category IN (:categories)")
+    public suspend fun getTopicIdsInCategories(categories: List<String>): List<String>
+
+    @Query("DELETE FROM cached_topics WHERE topic_id IN (:topicIds)")
+    public suspend fun deleteTopicsByIds(topicIds: List<String>)
+
+    @Query(
+        """
+        UPDATE cached_topics SET seeders = :seeders, leechers = :leechers,
+            magnet_url = COALESCE(magnet_url, :magnetUrl)
+        WHERE topic_id = :topicId
+    """,
+    )
+    public suspend fun updateTopicStats(
+        topicId: String,
+        seeders: Int,
+        leechers: Int,
+        magnetUrl: String,
+    )
+
+    /** Applies remote-snapshot seeders/leechers (and a magnet where none is stored) in one transaction. */
+    @Transaction
+    public suspend fun updateTopicStats(stats: List<RemoteTopicStats>) {
+        stats.forEach { updateTopicStats(it.topicId, it.seeders, it.leechers, it.magnetUrl) }
+    }
+
     /**
      * Cover URLs already stored for the given topics (nulls excluded).
      */
@@ -306,6 +333,14 @@ public interface OfflineSearchDao {
 public data class TopicCoverUrl(
     val topicId: String,
     val coverUrl: String,
+)
+
+/** Live per-topic numbers from the daily remote snapshot. */
+public data class RemoteTopicStats(
+    val topicId: String,
+    val seeders: Int,
+    val leechers: Int,
+    val magnetUrl: String,
 )
 
 /**
