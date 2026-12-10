@@ -57,17 +57,30 @@ EMULATOR ?= $(ANDROID_SDK)/emulator/emulator
 AVD ?= kinogo
 DEV_PACKAGE := com.jabook.app.jabook.dev
 MAIN_ACTIVITY := com.jabook.app.jabook.compose.ComposeMainActivity
+# Target emulator when several run (e.g. EMU_SERIAL=emulator-5556 for jabook-auto); default: the first one.
+EMU_SERIAL ?=
+SERIAL_CMD := SERIAL=$${EMU_SERIAL:-$$(adb devices | awk '/^emulator-/{print $$1; exit}')}
+# Phone profile for jabook-auto (tools/emulator/profiles/<DEVICE>.ini)
+DEVICE ?= galaxy-s23-fe
 
 .PHONY: emu-start
 emu-start: ## Boot AVD (default kinogo, override AVD=name) unless an emulator is running; wait for boot
 	@adb devices | grep -q '^emulator-' || { echo "Starting AVD $(AVD) (log: /tmp/jabook-emulator.log)..."; nohup "$(EMULATOR)" -avd "$(AVD)" > /tmp/jabook-emulator.log 2>&1 & }
-	@adb -e wait-for-device
-	@until [ "$$(adb -e shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
+	@sleep 1; $(SERIAL_CMD); adb -s "$$SERIAL" wait-for-device; \
+	until [ "$$(adb -s "$$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
 	@echo "✅ Emulator ready"
+
+.PHONY: auto-emu
+auto-emu: ## Start jabook-auto as a real phone (DEVICE=galaxy-s23-fe|xiaomi-13t-pro|galaxy-s25-ultra|galaxy-s20-fe; WIPE=1 to reset data)
+	@python3 tools/emulator/jabook_auto.py $(DEVICE) $(if $(WIPE),--wipe,)
+
+.PHONY: auto-emu-list
+auto-emu-list: ## List jabook-auto phone profiles
+	@python3 tools/emulator/jabook_auto.py --list
 
 .PHONY: emu-reinstall
 emu-reinstall: emu-start ## Clean reinstall of the dev debug build on the emulator (wipes app data) and launch it
-	@SERIAL=$$(adb devices | awk '/^emulator-/{print $$1; exit}'); \
+	@$(SERIAL_CMD); \
 	adb -s "$$SERIAL" uninstall $(DEV_PACKAGE) > /dev/null 2>&1 || true; \
 	(cd android && ANDROID_SERIAL="$$SERIAL" ./gradlew :app:installDevDebug) && \
 	adb -s "$$SERIAL" shell am start -n $(DEV_PACKAGE)/$(MAIN_ACTIVITY) > /dev/null && \
@@ -75,7 +88,7 @@ emu-reinstall: emu-start ## Clean reinstall of the dev debug build on the emulat
 
 .PHONY: emu-update
 emu-update: emu-start ## Install the dev debug build over the existing one (keeps login/data) and relaunch it
-	@SERIAL=$$(adb devices | awk '/^emulator-/{print $$1; exit}'); \
+	@$(SERIAL_CMD); \
 	(cd android && ANDROID_SERIAL="$$SERIAL" ./gradlew :app:installDevDebug) && \
 	adb -s "$$SERIAL" shell am force-stop $(DEV_PACKAGE) && \
 	adb -s "$$SERIAL" shell am start -n $(DEV_PACKAGE)/$(MAIN_ACTIVITY) > /dev/null && \
