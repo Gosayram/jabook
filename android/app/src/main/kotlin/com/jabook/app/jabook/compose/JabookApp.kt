@@ -183,7 +183,14 @@ public fun JabookApp(
     // Handle deep links when intent changes
     androidx.compose.runtime.LaunchedEffect(intent) {
         if (intent != null) {
-            appState.navController.handleDeepLink(intent)
+            // External launches carry FLAG_ACTIVITY_NEW_TASK, on which NavController.handleDeepLink
+            // finish()es and restarts the whole task (1–2 s blank window). The activity is singleTop
+            // and already received the intent, so navigate in place.
+            val inPlace =
+                android.content.Intent(intent).apply {
+                    flags = flags and android.content.Intent.FLAG_ACTIVITY_NEW_TASK.inv()
+                }
+            appState.navController.handleDeepLink(inPlace)
         }
     }
 
