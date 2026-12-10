@@ -77,7 +77,6 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timer
@@ -102,7 +101,9 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.layout.AnimatedPane
+import androidx.compose.material3.adaptive.layout.AdaptStrategy
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
+import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldDefaults
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldRole
 import androidx.compose.material3.adaptive.navigation.rememberSupportingPaneScaffoldNavigator
 import androidx.compose.material3.rememberTooltipState
@@ -291,7 +292,15 @@ public fun PlayerScreen(
     var showLyrics by rememberSaveable { mutableStateOf(false) }
 
     // Navigator for SupportingPaneScaffold — supporting pane for chapters, library-default 360/412 widths, 24dp spacer
-    val scaffoldNavigator = rememberSupportingPaneScaffoldNavigator()
+    // Hide (not reflow) on single-pane widths: phones open chapters as a bottom sheet, and the
+    // reflowed pane pushed the title and transport controls off screen.
+    val scaffoldNavigator =
+        rememberSupportingPaneScaffoldNavigator(
+            adaptStrategies =
+                SupportingPaneScaffoldDefaults.adaptStrategies(
+                    supportingPaneAdaptStrategy = AdaptStrategy.Hide,
+                ),
+        )
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -2217,7 +2226,8 @@ private fun PlayerContent(
                                 ),
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.SkipNext,
+                                // opens the chapter list; a skip-next glyph read as "next chapter"
+                                imageVector = Icons.AutoMirrored.Filled.List,
                                 contentDescription = null,
                                 modifier = Modifier.size(ButtonDefaults.IconSize),
                             )

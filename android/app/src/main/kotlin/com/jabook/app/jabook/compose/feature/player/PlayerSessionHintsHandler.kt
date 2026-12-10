@@ -103,6 +103,8 @@ internal class PlayerSessionHintsHandler(
                             actionIntent = PlayerIntent.SetEqualizerPreset(recommendation.name),
                         ),
                     )
+                    // One-time hint: ignoring it used to re-show it on every player open, covering Play
+                    settingsRepository.updateEqRecommendationDismissed(true)
                 }
             }
         }

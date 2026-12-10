@@ -120,21 +120,12 @@ public class JabookAppState(
      */
     public fun navigateToLibrary() {
         navigationLogger.d { "Navigating to Library" }
-        val topLevelNavOptions =
-            navOptions {
-                // Pop up to the start destination of the graph to
-                // avoid building up a large stack of destinations
-                // on the back stack as users select items
-                popUpTo(navController.graph.findStartDestination().id) {
-                    saveState = true
-                }
-                // Avoid multiple copies of the same destination when
-                // reselecting the same item
-                launchSingleTop = true
-                // Restore state when reselecting a previously selected item
-                restoreState = true
-            }
-        navController.navigate(LibraryRoute, topLevelNavOptions)
+        // Library is the start destination: popUpTo(start){saveState} + restoreState saved the stack above
+        // it (e.g. Downloads) as Library's own state and restored it, so the tab did nothing. Pop back
+        // to the live Library entry instead; it keeps its scroll state because it was never removed.
+        if (!navController.popBackStack<LibraryRoute>(inclusive = false)) {
+            navController.navigate(LibraryRoute) { launchSingleTop = true }
+        }
         navigationLogger.d { "Navigated to Library" }
     }
 

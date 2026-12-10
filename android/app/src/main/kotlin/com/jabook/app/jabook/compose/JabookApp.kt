@@ -358,6 +358,17 @@ public fun JabookApp(
                             )
                         }
                     },
+                    // The player is full-screen: the bottom bar pushed Play below the fold on phones.
+                    layoutType =
+                        if (currentDestination?.hierarchy?.any {
+                                it.hasRoute<com.jabook.app.jabook.compose.navigation.PlayerRoute>()
+                            } == true
+                        ) {
+                            androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType.None
+                        } else {
+                            androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+                                .calculateFromAdaptiveInfo(androidx.compose.material3.adaptive.currentWindowAdaptiveInfo())
+                        },
                     modifier =
                         Modifier
                             .fillMaxSize()
