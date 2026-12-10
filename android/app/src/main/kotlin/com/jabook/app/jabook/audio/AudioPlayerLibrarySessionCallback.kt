@@ -1097,6 +1097,11 @@ public class AudioPlayerLibrarySessionCallback(
         params: MediaLibraryService.LibraryParams?,
     ): ListenableFuture<LibraryResult<Void>> =
         service.playerServiceScope.future(Dispatchers.IO) {
+            val libraryHits = searchLibraryBooks(query)
+            if (libraryHits.isNotEmpty()) {
+                session.notifySearchResultChanged(browser, query, libraryHits.size, params)
+                return@future LibraryResult.ofVoid(params)
+            }
             val persistedState = playerPersistenceManager.retrievePersistedPlayerState()
             var count = 0
             if (persistedState != null) {
@@ -1120,6 +1125,10 @@ public class AudioPlayerLibrarySessionCallback(
         params: MediaLibraryService.LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
         service.playerServiceScope.future(Dispatchers.IO) {
+            val libraryHits = searchLibraryBooks(query)
+            if (libraryHits.isNotEmpty()) {
+                return@future LibraryResult.ofItemList(ImmutableList.copyOf(libraryHits.paginate(page, pageSize)), params)
+            }
             val persistedState = playerPersistenceManager.retrievePersistedPlayerState()
             val items = mutableListOf<MediaItem>()
 
@@ -1650,6 +1659,18 @@ public class AudioPlayerLibrarySessionCallback(
         return selected.map(::bookItem)
     }
 
+    /** Car/voice search over the app library: every word must appear in the title or author. */
+    private suspend fun searchLibraryBooks(query: String): List<MediaItem> {
+        val words = query.trim().lowercase().split(Regex("\\s+")).filter(String::isNotEmpty)
+        if (words.isEmpty()) return emptyList()
+        return loadLibraryBooks()
+            .filter { book ->
+                val haystack = "${book.title} ${book.author}".lowercase()
+                words.all(haystack::contains)
+            }.sortedByDescending { it.lastPlayedDate ?: it.addedDate }
+            .map(::bookItem)
+    }
+
     private fun bookItem(book: com.jabook.app.jabook.compose.data.local.entity.BookEntity): MediaItem {
         val listenedMs = (book.totalProgress.coerceIn(0f, 1f) * book.totalDuration).toLong()
         val extras =
@@ -1769,15 +1790,21 @@ public class AudioPlayerLibrarySessionCallback(
         startIndex: Int,
         startPositionMs: Long,
     ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-        val bookId =
-            mediaItems
-                .singleOrNull()
-                ?.mediaId
-                ?.takeIf { it.startsWith(BOOK_ID_PREFIX) }
-                ?.removePrefix(BOOK_ID_PREFIX)
-                ?: return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+        val request = mediaItems.singleOrNull()
+        val bookId = request?.mediaId?.takeIf { it.startsWith(BOOK_ID_PREFIX) }?.removePrefix(BOOK_ID_PREFIX)
+        // Voice ("play <book> on JaBook"): Media3 passes the spoken text as searchQuery with no mediaId.
+        val voiceQuery = request?.requestMetadata?.searchQuery?.takeIf { request.mediaId.isEmpty() }
+        if (bookId == null && voiceQuery == null) {
+            return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+        }
         return service.playerServiceScope.future(Dispatchers.IO) {
-            buildBookQueue(bookId) ?: throw UnsupportedOperationException("Book $bookId has no playable files")
+            val targetId =
+                bookId
+                    ?: searchLibraryBooks(voiceQuery.orEmpty()).firstOrNull()?.mediaId?.removePrefix(BOOK_ID_PREFIX)
+                    // Empty/unmatched query: guidelines ask to play something sensible — the latest book.
+                    ?: loadLibraryBooks().maxByOrNull { it.lastPlayedDate ?: it.addedDate }?.id
+                    ?: throw UnsupportedOperationException("No book for voice query '$voiceQuery'")
+            buildBookQueue(targetId) ?: throw UnsupportedOperationException("Book $targetId has no playable files")
         }
     }
 
