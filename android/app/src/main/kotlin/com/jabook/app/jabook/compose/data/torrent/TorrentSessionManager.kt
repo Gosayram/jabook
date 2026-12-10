@@ -1383,11 +1383,42 @@ public class TorrentSessionManager
                     } catch (e: Exception) {
                         logger.w({ "Failed to request final resume data for $hash" }, e)
                     }
-                    scheduleImmediateLibrarySync(hash)
+                    val contentRoot =
+                        runCatching { File(handle.savePath(), handle.torrentFile()?.name().orEmpty()) }.getOrNull()
+                    indexInMediaStoreThenSync(hash, contentRoot)
                 }
                 updateDownloads()
             } catch (e: Exception) {
                 logger.e({ "Error handling torrent finished alert" }, e)
+            }
+        }
+
+        /**
+         * The library scanner reads MediaStore, which never learns about files libtorrent writes
+         * directly, so finished books stayed invisible (scan found 0). Index them first.
+         */
+        private fun indexInMediaStoreThenSync(
+            torrentHash: String,
+            contentRoot: File?,
+        ) {
+            sessionScope.launch {
+                val paths =
+                    runCatching {
+                        contentRoot
+                            ?.takeIf { it.exists() }
+                            ?.walkTopDown()
+                            ?.filter { it.isFile }
+                            ?.map { it.absolutePath }
+                            ?.toList()
+                    }.getOrNull().orEmpty()
+                if (paths.isEmpty()) {
+                    scheduleImmediateLibrarySync(torrentHash)
+                    return@launch
+                }
+                val remaining = java.util.concurrent.atomic.AtomicInteger(paths.size)
+                android.media.MediaScannerConnection.scanFile(context, paths.toTypedArray(), null) { _, _ ->
+                    if (remaining.decrementAndGet() == 0) scheduleImmediateLibrarySync(torrentHash)
+                }
             }
         }
 

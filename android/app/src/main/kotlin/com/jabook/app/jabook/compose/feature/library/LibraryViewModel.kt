@@ -97,7 +97,6 @@ public class LibraryViewModel
         private val userPreferencesRepository: UserPreferencesRepository,
         private val booksDao: com.jabook.app.jabook.compose.data.local.dao.BooksDao,
         private val playbackPositionDao: com.jabook.app.jabook.audio.data.local.dao.PlaybackPositionDao,
-        private val scanPathDao: com.jabook.app.jabook.compose.data.local.dao.ScanPathDao,
         private val application: android.app.Application,
         private val listeningStatsUseCase: ListeningStatsUseCase,
     ) : ViewModel() {
@@ -456,24 +455,8 @@ public class LibraryViewModel
             scanObservationJob?.cancel()
             scanObservationJob =
                 viewModelScope.launch {
-                    // Check if scan folders are configured
-                    val scanFolders = scanPathDao.getAllPathsList()
-                    if (scanFolders.isEmpty()) {
-                        // No folders configured - skip scan and show completion with flag
-                        _scanState.value =
-                            ScanState.Completed(
-                                booksFound = 0,
-                                noFoldersConfigured = true,
-                            )
-                        emitSideEffect(
-                            SideEffect.ShowSnackbar(
-                                application.getString(com.jabook.app.jabook.R.string.noFoldersConfiguredPleaseAddInSettings),
-                            ),
-                        )
-                        return@launch
-                    }
-
-                    // Folders configured - proceed with scan
+                    // No configured folders is fine: the scanner then reads the default locations
+                    // (Audiobooks/Books/JabookAudio), where torrent downloads land.
                     val scanRequest =
                         OneTimeWorkRequestBuilder<LibraryScanWorker>()
                             .setConstraints(WorkConstraintsPolicy.libraryScan())

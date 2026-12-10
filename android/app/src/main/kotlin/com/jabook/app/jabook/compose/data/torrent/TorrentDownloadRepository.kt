@@ -77,6 +77,15 @@ public class TorrentDownloadRepository
             }
         }
 
+        /** Puts an ERROR/STOPPED row back in the restore set (restoreActiveDownloads skips terminal states). */
+        public suspend fun requeue(hash: String) {
+            try {
+                dao.updateState(hash, TorrentState.QUEUED)
+            } catch (e: Exception) {
+                logger.e({ "Failed to requeue torrent: $hash" }, e)
+            }
+        }
+
         /**
          * Delete download
          */

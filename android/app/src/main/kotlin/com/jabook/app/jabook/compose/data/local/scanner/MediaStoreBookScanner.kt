@@ -122,7 +122,9 @@ public class MediaStoreBookScanner
                             cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                         val titleColumn = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
 
-                        val defaultFolders = listOf("Audiobooks", "Podcasts", "Books")
+                        // JabookAudio = the app's own torrent download folder; without it finished
+                        // downloads never reached the library
+                        val defaultFolders = listOf("Audiobooks", "Podcasts", "Books", "JabookAudio")
 
                         while (cursor.moveToNext()) {
                             val filePath = cursor.getString(pathColumn)
@@ -172,6 +174,13 @@ public class MediaStoreBookScanner
 
         private fun groupFilesByAlbum(files: List<AudioFileInfo>): Map<String, List<AudioFileInfo>> =
             files.groupBy { file ->
+                // Multi-disc releases (Book/CD_1, Book/CD_2) carry per-disc album tags and became
+                // one book per disc; key them by the book folder, like DirectFileSystemScanner does.
+                val parentDir = File(file.filePath).parentFile
+                if (parentDir != null && ScanPathValidator.isDiscDirectory(parentDir.name)) {
+                    // key doubles as a title candidate, so use the folder name, not the path
+                    return@groupBy parentDir.parentFile?.name ?: parentDir.name
+                }
                 // Fall back to parent-directory name for untagged albums
                 val album = file.album?.takeIf { it.isNotBlank() }
                 album ?: File(file.filePath)
@@ -263,8 +272,12 @@ public class MediaStoreBookScanner
                     ?.substringAfterLast(File.separator)
                     ?.takeIf { it.isNotBlank() }
 
+            // Disc subfolders (Book/CD_1) collapse to the book folder, matching the grouping above
+            val firstDir = File(firstFile.filePath).parentFile
+            val bookDir =
+                if (firstDir != null && ScanPathValidator.isDiscDirectory(firstDir.name)) firstDir.parent else firstDir?.path
             return ScannedBook(
-                directory = File(firstFile.filePath).parent ?: "",
+                directory = bookDir ?: "",
                 // Best-wins: qualityScore lets a clean MediaStore album beat a
                 // corrupted parser field and vice versa, instead of always trusting the parser.
                 title =

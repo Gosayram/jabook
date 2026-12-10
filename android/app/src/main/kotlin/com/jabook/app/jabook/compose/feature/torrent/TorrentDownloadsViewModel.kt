@@ -222,7 +222,12 @@ public class TorrentDownloadsViewModel
         public fun resumeDownload(hash: String) {
             viewModelScope.launch {
                 checkNetworkAndWarn()
-                torrentManager.resumeTorrent(hash)
+                // ERROR rows are not in the session, so a plain resume would be a no-op
+                if (torrentManager.getDownload(hash) == null) {
+                    torrentManager.retryTorrent(hash)
+                } else {
+                    torrentManager.resumeTorrent(hash)
+                }
             }
         }
 
@@ -433,10 +438,8 @@ public class TorrentDownloadsViewModel
                 if (download.totalSize > 0) {
                     totalStorageUsed += download.totalSize
                 }
-                // Completed downloads are audiobooks
-                if (download.state == TorrentState.COMPLETED && download.totalSize > 0) {
-                    audiobookStorageUsed += download.totalSize
-                }
+                // Bytes already on disk, so "used" grows while downloading instead of staying 0 B
+                audiobookStorageUsed += download.downloadedSize.coerceAtLeast(0L)
             }
 
             return StorageStats(

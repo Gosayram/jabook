@@ -22,8 +22,6 @@ import app.cash.turbine.test
 import com.jabook.app.jabook.audio.domain.usecase.ListeningStatsSummary
 import com.jabook.app.jabook.audio.domain.usecase.ListeningStatsUseCase
 import com.jabook.app.jabook.compose.data.local.dao.BooksDao
-import com.jabook.app.jabook.compose.data.local.dao.ScanPathDao
-import com.jabook.app.jabook.compose.data.local.entity.ScanPathEntity
 import com.jabook.app.jabook.compose.data.model.BookSortOrder
 import com.jabook.app.jabook.compose.data.model.DownloadStatus
 import com.jabook.app.jabook.compose.data.model.LibraryViewMode
@@ -78,7 +76,6 @@ class LibraryViewModelTest {
     private val userPreferencesRepository: UserPreferencesRepository = mock()
     private val booksDao: BooksDao = mock()
     private val playbackPositionDao: com.jabook.app.jabook.audio.data.local.dao.PlaybackPositionDao = mock()
-    private val scanPathDao: ScanPathDao = mock()
     private val application: Application = mock()
     private val listeningStatsUseCase: ListeningStatsUseCase = mock()
 
@@ -181,7 +178,6 @@ class LibraryViewModelTest {
             userPreferencesRepository,
             booksDao,
             playbackPositionDao,
-            scanPathDao,
             application,
             listeningStatsUseCase,
         )
@@ -523,7 +519,6 @@ class LibraryViewModelTest {
     // --- Library scan ---
 
     private fun stubSucceededScan(booksFound: Int) {
-        wheneverBlocking { scanPathDao.getAllPathsList() }.thenReturn(listOf(ScanPathEntity("/library")))
         val workInfo: WorkInfo = mock()
         whenever(workInfo.state).thenReturn(WorkInfo.State.SUCCEEDED)
         whenever(workInfo.outputData).thenReturn(workDataOf("booksFound" to booksFound))

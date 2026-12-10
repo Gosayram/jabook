@@ -197,11 +197,24 @@ public class LibraryScanWorker
                                     scanPathDao.getAllPathsList().map { it.path }
                                 }
                             var deletedCount = 0
+                            val scannedDirs = books.mapTo(HashSet()) { it.directory }
 
                             PerfTrace.section(name = "LibraryScanWorker.cleanupDeletedBooks") {
                                 for (book in existingBooks) {
                                     if (book.localPath != null) {
                                         val bookDir = java.io.File(book.localPath)
+                                        // Older scans stored each disc (Book/CD_1) as its own book; now the
+                                        // parent folder is the book, so the per-disc rows are duplicates.
+                                        if (
+                                            com.jabook.app.jabook.compose.data.local.scanner.ScanPathValidator
+                                                .isDiscDirectory(bookDir.name) &&
+                                            bookDir.parent in scannedDirs
+                                        ) {
+                                            logger.i { "Removing per-disc duplicate superseded by its book folder: ${book.localPath}" }
+                                            booksDao.deleteById(book.id)
+                                            deletedCount++
+                                            continue
+                                        }
                                         if (!bookDir.exists() || !bookDir.isDirectory) {
                                             val coveringRoots = scanRoots.filter { book.localPath.startsWith(it) }
                                             val rootMissing =

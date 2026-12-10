@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -139,6 +140,14 @@ public fun TorrentDownloadItem(
                             Icon(
                                 imageVector = Icons.Default.PlayArrow,
                                 contentDescription = "${stringResource(R.string.resume_download)}, $displayName",
+                            )
+                        }
+                    } else if (download.state == TorrentState.ERROR) {
+                        // ERROR was a dead end (only delete); retry re-adds and re-checks the files on disk
+                        IconButton(onClick = onResumeClick) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "${stringResource(R.string.retry)}, $displayName",
                             )
                         }
                     }

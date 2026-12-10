@@ -215,6 +215,17 @@ public class TorrentManager
         }
 
         /**
+         * Retry a torrent that is not in the session (ERROR): requeue it so restore re-adds it
+         * and libtorrent re-checks the files already on disk.
+         */
+        public fun retryTorrent(hash: String) {
+            scope.launch {
+                repository.requeue(hash)
+                if (isInitialized) session.restoreActiveDownloads() else startDownloadService()
+            }
+        }
+
+        /**
          * Bring persisted active downloads back after a process restart. The session is
          * otherwise started only by a new add, so the list showed "Downloading, 0 B/s"
          * while nothing ran. The service initializes, restores and stops itself if idle.

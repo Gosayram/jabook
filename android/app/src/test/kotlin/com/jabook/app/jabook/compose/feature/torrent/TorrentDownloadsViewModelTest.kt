@@ -53,6 +53,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.timeout
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.mockito.kotlin.wheneverBlocking
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
@@ -84,6 +85,9 @@ class TorrentDownloadsViewModelTest {
         whenever(loggerFactory.get(any<String>())).thenReturn(NoOpLogger)
         whenever(torrentManager.downloadsFlow).thenReturn(MutableStateFlow(emptyMap()))
         whenever(repository.getAllFlow()).thenReturn(flowOf(emptyList()))
+        wheneverBlocking { repository.getAll() }.thenReturn(emptyList())
+        // a torrent present in the session, so resumeDownload takes the plain resume path
+        whenever(torrentManager.getDownload(any())).thenReturn(TorrentDownload(hash = "h", name = "n", state = TorrentState.PAUSED))
         whenever(downloadHistoryRepository.getHistoryWithFilter(any(), any())).thenReturn(flowOf(emptyList()))
         whenever(settingsRepository.userPreferences).thenReturn(preferencesFlow)
         whenever(networkMonitor.networkType).thenReturn(networkTypeFlow)
