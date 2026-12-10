@@ -463,6 +463,9 @@ public class AudioPlayerServiceInitializer(
                     service.torrentDownloadRepository,
                     service.mediaButtonHandler,
                     { filePath -> service.durationManager.getDurationForFile(filePath) },
+                    loadLibraryBooks = { service.booksDao.getAllBooks() },
+                    loadBook = { bookId -> service.booksDao.getBookById(bookId) },
+                    loadBookChapters = { bookId -> service.booksDao.getChaptersForScan(bookId) },
                 )
             val notificationProvider = AudioPlayerNotificationProvider(service)
 
