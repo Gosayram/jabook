@@ -305,7 +305,7 @@ private fun GridBookCard(
 
             val context = LocalContext.current
             val placeholderColor = MaterialTheme.colorScheme.surfaceVariant
-            val errorColor = MaterialTheme.colorScheme.error
+            val errorColor = MaterialTheme.colorScheme.surfaceVariant // missing cover is normal, not an alarm
             val imageRequest =
                 remember(book.id, book.coverUrl, book.localPath, context, placeholderColor, errorColor) {
                     CoverUtils
@@ -543,7 +543,7 @@ private fun ListBookCard(
             Box {
                 val context = LocalContext.current
                 val placeholderColor = MaterialTheme.colorScheme.surfaceVariant
-                val errorColor = MaterialTheme.colorScheme.error
+                val errorColor = MaterialTheme.colorScheme.surfaceVariant // missing cover is normal, not an alarm
                 val imageRequest =
                     remember(book.id, book.coverUrl, book.localPath, context, placeholderColor, errorColor) {
                         CoverUtils

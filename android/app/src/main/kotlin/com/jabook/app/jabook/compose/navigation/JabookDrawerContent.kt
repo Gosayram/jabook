@@ -20,8 +20,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -53,6 +54,7 @@ public fun JabookDrawerContent(
     currentDestination: NavDestination?,
     onNavigateToDestination: (TopLevelDestination) -> Unit,
     onNavigateToRecentArrivals: () -> Unit,
+    onNavigateToDownloads: () -> Unit,
     onNavigateToPlayer: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onNavigateToAuth: () -> Unit,
@@ -113,10 +115,19 @@ public fun JabookDrawerContent(
             )
 
             NavigationDrawerItem(
-                label = { Text(stringResource(R.string.recently_indexed_title)) },
-                icon = { Icon(Icons.Filled.NewReleases, contentDescription = null) },
+                label = { Text(stringResource(R.string.search_rutracker)) },
+                icon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 selected = currentDestination?.hierarchy?.any { it.hasRoute<RutrackerSearchRoute>() } == true,
                 onClick = onNavigateToRecentArrivals,
+                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+            )
+
+            // Downloads were reachable only from the service notification or a deep link
+            NavigationDrawerItem(
+                label = { Text(stringResource(R.string.downloads)) },
+                icon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                selected = currentDestination?.hierarchy?.any { it.hasRoute<DownloadsRoute>() } == true,
+                onClick = onNavigateToDownloads,
                 modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
             )
         }

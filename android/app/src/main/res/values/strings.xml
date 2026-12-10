@@ -2281,7 +2281,8 @@
     <string name="downloads">Downloads</string>
     <string name="scanLibrary">Scan Library</string>
     <string name="loadingLibrary">Loading library...</string>
-    <string name="noBooksInLibrary">No books in your library yet.\nAdd books to get started!</string>
+    <string name="noBooksInLibrary">Your library is empty</string>
+    <string name="libraryEmptyHint">Choose a folder with audiobooks and JaBook will add them here</string>
     <string name="storagePermissionRequired">Storage permission required to scan books</string>
     <string name="foundBooksMessage">Found %1$d books</string>
     <!-- Select -->
@@ -2884,7 +2885,7 @@
     <string name="duration_hm">%1$dh %2$dm</string>
     <string name="duration_m">%1$dm</string>
     <string name="duration_less_minute">&lt;1m</string>
-    <string name="eta_approx_min">≈ %1$d мин</string>
+    <string name="eta_approx_min">≈ %1$d min</string>
     
     <string name="peers_seeds">Peers: %1$d (%2$d seeds)</string>
     <string name="no_downloads">No downloads yet</string>
@@ -2937,7 +2938,7 @@
     <string name="grantFullAccessInstead">Grant full access instead</string>
     <string name="limitedModeActiveDescription">You are using limited mode. USB/OTG storage, external folder browsing, and custom download locations are not available.</string>
     <string name="indexNotCreatedTitle">Index is not created</string>
-    <string name="indexNotCreatedDescriptionShort">Create a forum index for faster search</string>
+    <string name="indexNotCreatedDescriptionShort">Search works on a forum index. Build it once, it runs in the background</string>
     <string name="indexNotCreatedDescriptionLong">To search audiobooks, you need to create a forum index. Indexing runs in background, and you can keep using the app.</string>
     <string name="startIndexing">Start indexing</string>
     <string name="indexStatusWithTopics">Index: %1$s</string>
@@ -2947,7 +2948,6 @@
     <string name="indexingInProgressDescription">Please wait until indexing is complete. Progress is available in notifications.</string>
     <string name="downloadsPausedWifiRequired">Downloads paused (Wi-Fi required)</string>
     <string name="downloadsResumed">Downloads resumed</string>
-    <string name="indexRequiredForOnlineSearchDescription">Online search requires index creation. Local search is always available.</string>
     <string name="indexingDialogTitle">Indexing</string>
     <string name="indexingCompletedTitle">Indexing completed</string>
     <string name="indexingErrorTitle">Indexing error</string>
@@ -3041,7 +3041,7 @@
     <string name="downloadsHistoryTab">History</string>
     <string name="streamingBufferLabel">Streaming (%1$s)</string>
     <string name="downloadsActiveSummary">Active downloads</string>
-    <string name="downloadsActiveStats">%1$d downloading • %2$s/s • %3$d queued</string>
+    <string name="downloadsActiveStats">%1$d downloading • %2$s • %3$d queued</string>
     <string name="downloadsPausedNoSpeed">%1$d downloading • Paused • %2$d queued</string>
     <string name="no_active_downloads">No active downloads</string>
     <string name="storageUsedLabel">%1$s used • %2$s free</string>

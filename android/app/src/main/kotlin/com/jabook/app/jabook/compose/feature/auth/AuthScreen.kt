@@ -93,7 +93,7 @@ import com.jabook.app.jabook.compose.domain.model.CaptchaData
 @Composable
 public fun AuthScreen(
     onNavigateBack: () -> Unit,
-    onNavigateToWebView: (String) -> Unit,
+    onNavigateToWebView: (url: String, username: String?) -> Unit,
     viewModel: AuthViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -119,7 +119,7 @@ public fun AuthScreen(
         if (uiState.showWebViewLogin) {
             viewModel.consumeWebViewLoginRequest()
             val loginUrl = viewModel.prepareWebViewLogin()
-            navigationClickGuard.run { currentOnNavigateToWebView(loginUrl) }
+            navigationClickGuard.run { currentOnNavigateToWebView(loginUrl, username.takeIf { it.isNotBlank() }) }
         }
     }
 

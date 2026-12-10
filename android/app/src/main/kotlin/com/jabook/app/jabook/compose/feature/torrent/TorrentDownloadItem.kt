@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -350,7 +351,7 @@ private fun StateBadge(
                 Triple(
                     stringResource(R.string.downloading_state),
                     MaterialTheme.colorScheme.primary,
-                    Icons.Filled.CheckCircle,
+                    Icons.Filled.Download,
                 )
 
             TorrentState.PAUSED ->

@@ -112,6 +112,22 @@ public fun WebViewScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var currentWebViewUrl by remember { mutableStateOf("") }
 
+    // Shared by the Done button and the auto-finish after the site redirects away from login.php;
+    // the automatic attempt stays silent when the session is not valid yet.
+    fun completeLogin(silentOnFailure: Boolean) {
+        if (isCapturingSession) return
+        isCapturingSession = true
+        viewModel.completeLogin(currentWebViewUrl) { isLoggedIn ->
+            isCapturingSession = false
+            if (isLoggedIn) {
+                Toast.makeText(context, R.string.loginSuccessMessage, Toast.LENGTH_SHORT).show()
+                safeNavigateBack()
+            } else if (!silentOnFailure) {
+                Toast.makeText(context, R.string.webViewLoginFailed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
     // Handle back button - navigate in WebView if possible
     BackHandler(enabled = canGoBack) {
         webView?.goBack()
@@ -160,28 +176,7 @@ public fun WebViewScreen(
                         if (route.isAuthentication) {
                             TextButton(
                                 enabled = !isCapturingSession,
-                                onClick = {
-                                    isCapturingSession = true
-                                    viewModel.completeLogin(currentWebViewUrl) { isLoggedIn ->
-                                        isCapturingSession = false
-                                        if (isLoggedIn) {
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    R.string.loginSuccessMessage,
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                            safeNavigateBack()
-                                        } else {
-                                            Toast
-                                                .makeText(
-                                                    context,
-                                                    R.string.webViewLoginFailed,
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
-                                        }
-                                    }
-                                },
+                                onClick = { completeLogin(silentOnFailure = false) },
                             ) {
                                 Text(stringResource(R.string.done))
                             }
@@ -261,6 +256,22 @@ public fun WebViewScreen(
                                     pageTitle = view?.title ?: ""
                                     canGoBack = view?.canGoBack() ?: false
                                     if (url != null) currentWebViewUrl = url
+                                    // A successful form login lands on the forum index; finish without waiting for Done
+                                    if (route.isAuthentication && url != null && "/forum/" in url && "login.php" !in url) {
+                                        completeLogin(silentOnFailure = true)
+                                    }
+                                    // Spare a second typing of the login the user just entered in the app form
+                                    route.prefillUsername?.takeIf { route.isAuthentication }?.let { login ->
+                                        view?.evaluateJavascript(
+                                            // the header carries a hidden quick-login form with the same field names
+                                            "(function(){var l=${org.json.JSONObject.quote(login)};" +
+                                                "document.querySelectorAll('input[name=login_username]')" +
+                                                ".forEach(function(u){if(!u.value)u.value=l;});" +
+                                                "var p=document.querySelectorAll('input[name=login_password]');" +
+                                                "if(p.length)p[p.length-1].focus();})()",
+                                            null,
+                                        )
+                                    }
                                 }
 
                                 override fun shouldOverrideUrlLoading(

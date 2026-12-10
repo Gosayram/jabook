@@ -77,7 +77,8 @@ public fun RemoteImage(
     contentScale: ContentScale = ContentScale.Fit,
     cornerRadius: Float? = null,
     placeholderColor: Color = MaterialTheme.colorScheme.surfaceVariant,
-    errorColor: Color = MaterialTheme.colorScheme.error,
+    // a missing cover is normal on RuTracker, not an alarm: neutral tone like the fallback
+    errorColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     fallbackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     /** When true, shows a small centered progress indicator while loading. */
     showLoadingIndicator: Boolean = true,

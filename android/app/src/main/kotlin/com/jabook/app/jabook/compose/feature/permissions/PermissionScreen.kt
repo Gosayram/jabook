@@ -245,7 +245,6 @@ public fun PermissionScreen(
                         Text(
                             text = stringResource(R.string.limitedModeOption),
                             style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.error,
                         )
                     }
                 }
@@ -290,8 +289,8 @@ private fun LimitedModeConfirmDialog(
                 restrictions.forEach { capability ->
                     Text(
                         text = "• ${capability.label}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

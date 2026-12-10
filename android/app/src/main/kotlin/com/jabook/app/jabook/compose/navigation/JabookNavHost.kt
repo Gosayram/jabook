@@ -379,10 +379,10 @@ public fun JabookNavHost(
                 onNavigateBack = {
                     navController.navigateUp()
                 },
-                onNavigateToWebView = { url ->
+                onNavigateToWebView = { url, username ->
                     navController.navigate(
                         com.jabook.app.jabook.compose.navigation
-                            .WebViewRoute(url, isAuthentication = true),
+                            .WebViewRoute(url, isAuthentication = true, prefillUsername = username),
                     ) {
                         launchSingleTop = true
                     }

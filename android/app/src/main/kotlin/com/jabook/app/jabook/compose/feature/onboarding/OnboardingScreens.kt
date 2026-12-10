@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
@@ -171,7 +172,7 @@ private fun WelcomeStep(
                 Modifier
                     .fillMaxSize()
                     .padding(24.dp)
-                    .navigationBarsPadding(),
+                    .systemBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // Skip button (top-right)
@@ -181,7 +182,7 @@ private fun WelcomeStep(
             ) {
                 TextButton(
                     onClick = onSkip,
-                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White.copy(alpha = 0.7f)),
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
                 ) {
                     Text(stringResource(R.string.onboardingSkip))
                 }
@@ -281,7 +282,7 @@ private fun FeaturesStep(
                 Modifier
                     .fillMaxSize()
                     .padding(24.dp)
-                    .navigationBarsPadding(),
+                    .systemBarsPadding(),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -289,7 +290,7 @@ private fun FeaturesStep(
             ) {
                 TextButton(
                     onClick = onSkip,
-                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White.copy(alpha = 0.7f)),
+                    colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
                 ) {
                     Text(stringResource(R.string.onboardingSkip))
                 }

@@ -327,91 +327,7 @@ private fun TopicDetailsContent(
             }
         }
 
-        // Compact info row: Author, Performer, Duration, Size
-        // Compact info row: Author, Performer, Duration, Size
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Metadata List (Label: Value)
-                if (!details.author.isNullOrBlank()) {
-                    MetadataRow(stringResource(R.string.authorLabel), details.author)
-                }
-                if (!details.performer.isNullOrBlank()) {
-                    MetadataRow(stringResource(R.string.performerLabel), details.performer)
-                }
-                if (!details.series.isNullOrBlank()) {
-                    MetadataRow(stringResource(R.string.seriesLabel), details.series)
-                }
-                // Size
-                MetadataRow(stringResource(R.string.sizeLabel), details.size)
-
-                // Render all other metadata fields
-                details.allMetadata.forEach { (label, value) ->
-                    // Skip fields already handled or standard ones if we want to customize them
-                    val standardLabels =
-                        setOf(
-                            "Автор",
-                            "Author",
-                            "author",
-                            "Исполнитель",
-                            "Narrator",
-                            "performer",
-                            "Цикл",
-                            "Серия",
-                            "series",
-                            "Время звучания",
-                            "Duration",
-                            "duration",
-                            "bitrate",
-                            "codec",
-                            "genre",
-                            "publisher",
-                            "year",
-                            "addedDate",
-                        )
-                    if (label !in standardLabels) {
-                        MetadataRow(label, value)
-                    }
-                }
-
-                // Registered / Downloaded
-                if (!details.registeredDate.isNullOrBlank()) {
-                    val downloadText =
-                        if (!details.downloadsCount.isNullOrBlank()) {
-                            " • " +
-                                stringResource(R.string.downloadedLabel) +
-                                stringResource(R.string.downloadedTimes, details.downloadsCount).trim()
-                        } else {
-                            ""
-                        }
-                    MetadataRow(stringResource(R.string.registeredLabel), details.registeredDate + downloadText)
-                }
-
-                // Seeders/Leechers (Split Left/Right)
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PeerStat(
-                        icon = Icons.Filled.ArrowUpward,
-                        label = stringResource(R.string.seeders),
-                        count = details.seeders,
-                        tint = statusTint(SeederGreen, SeederGreenLight),
-                    )
-                    PeerStat(
-                        icon = Icons.Filled.ArrowDownward,
-                        label = stringResource(R.string.leechers),
-                        count = details.leechers,
-                        tint = statusTint(LeecherOrange, LeecherOrangeLight),
-                    )
-                }
-            }
-        }
-
-        // Download button with menu
+        // Primary action sits right under the cover; it used to come after two screens of metadata
         item {
             if (details.magnetUrl != null || details.torrentUrl.isNotBlank()) {
                 Box {
@@ -508,9 +424,89 @@ private fun TopicDetailsContent(
             }
         }
 
-        // Bitrate and Codec (Duration already shown in compact row)
-        if (!details.bitrate.isNullOrBlank() || !details.audioCodec.isNullOrBlank()) {
-            item {
+        // Compact info row: Author, Performer, Duration, Size
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Metadata List (Label: Value)
+                if (!details.author.isNullOrBlank()) {
+                    MetadataRow(stringResource(R.string.authorLabel), details.author)
+                }
+                if (!details.performer.isNullOrBlank()) {
+                    MetadataRow(stringResource(R.string.performerLabel), details.performer)
+                }
+                if (!details.series.isNullOrBlank()) {
+                    MetadataRow(stringResource(R.string.seriesLabel), details.series)
+                }
+                // Size
+                MetadataRow(stringResource(R.string.sizeLabel), details.size)
+
+                // Render all other metadata fields
+                details.allMetadata.forEach { (label, value) ->
+                    // Skip fields already handled or standard ones if we want to customize them
+                    val standardLabels =
+                        setOf(
+                            "Автор",
+                            "Author",
+                            "author",
+                            "Исполнитель",
+                            "Narrator",
+                            "performer",
+                            "Цикл",
+                            "Серия",
+                            "series",
+                            "Время звучания",
+                            "Duration",
+                            "duration",
+                            "bitrate",
+                            "codec",
+                            "genre",
+                            "publisher",
+                            "year",
+                            "addedDate",
+                        )
+                    // The parser also stores normalized camelCase keys (bitrateMode, music) next to the
+                    // site labels; they duplicate rows in English. "Описание" has its own section below.
+                    val isInternalKey = label.matches(INTERNAL_METADATA_KEY)
+                    if (label !in standardLabels && !isInternalKey && label != "Описание") {
+                        MetadataRow(label, value)
+                    }
+                }
+
+                // Registered / Downloaded
+                if (!details.registeredDate.isNullOrBlank()) {
+                    val downloadText =
+                        if (!details.downloadsCount.isNullOrBlank()) {
+                            " • " +
+                                stringResource(R.string.downloadedLabel) +
+                                stringResource(R.string.downloadedTimes, details.downloadsCount).trim()
+                        } else {
+                            ""
+                        }
+                    MetadataRow(stringResource(R.string.registeredLabel), details.registeredDate + downloadText)
+                }
+
+                // Seeders/Leechers (Split Left/Right)
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PeerStat(
+                        icon = Icons.Filled.ArrowUpward,
+                        label = stringResource(R.string.seeders),
+                        count = details.seeders,
+                        tint = statusTint(SeederGreen, SeederGreenLight),
+                    )
+                    PeerStat(
+                        icon = Icons.Filled.ArrowDownward,
+                        label = stringResource(R.string.leechers),
+                        count = details.leechers,
+                        tint = statusTint(LeecherOrange, LeecherOrangeLight),
+                    )
+                }
             }
         }
 
@@ -1049,6 +1045,8 @@ private fun CommentItem(
         }
     }
 }
+
+private val INTERNAL_METADATA_KEY = Regex("^[a-z][A-Za-z]*$")
 
 @Composable
 private fun MetadataRow(

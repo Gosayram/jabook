@@ -596,7 +596,7 @@ public fun LibraryScreen(
                             is LibraryUiState.Empty -> {
                                 EmptyState(
                                     message = stringResource(R.string.noBooksInLibrary),
-                                    subtitle = stringResource(R.string.noFoldersConfiguredPleaseAddInSettings),
+                                    subtitle = stringResource(R.string.libraryEmptyHint),
                                     ctaText = stringResource(R.string.addFolder),
                                     onCta = safeNavigateToScanSettings,
                                 )
@@ -886,7 +886,7 @@ public fun LibraryScreen(
                                     is LibraryUiState.Empty -> {
                                         EmptyState(
                                             message = stringResource(R.string.noBooksInLibrary),
-                                            subtitle = stringResource(R.string.noFoldersConfiguredPleaseAddInSettings),
+                                            subtitle = stringResource(R.string.libraryEmptyHint),
                                             ctaText = stringResource(R.string.addFolder),
                                             onCta = safeNavigateToScanSettings,
                                         )

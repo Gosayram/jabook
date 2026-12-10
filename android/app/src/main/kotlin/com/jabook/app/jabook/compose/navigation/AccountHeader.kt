@@ -30,7 +30,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,7 +64,9 @@ public fun AccountHeader(
             modifier
                 .fillMaxWidth()
                 .height(170.dp) // Standard Material Drawer Header Height
-                .background(MaterialTheme.colorScheme.primaryContainer),
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                // whole header is the target, not just the 64dp avatar and the arrow
+                .clickable(onClickLabel = stringResource(R.string.cdSwitchAccount), role = Role.Button, onClick = onAccountClick),
     ) {
         // Content
         Column(
@@ -84,8 +85,7 @@ public fun AccountHeader(
                         .size(64.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surface)
-                        .border(2.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f), CircleShape)
-                        .clickable(onClickLabel = stringResource(R.string.cdSwitchAccount), role = Role.Button, onClick = onAccountClick),
+                        .border(2.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 // Placeholder or Coil Image
@@ -113,18 +113,16 @@ public fun AccountHeader(
                         Text(
                             text = selectedAccount.email,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                     }
                 }
 
-                IconButton(onClick = onAccountClick) {
-                    Icon(
-                        imageVector = Icons.Filled.ArrowDropDown,
-                        contentDescription = stringResource(R.string.cdSwitchAccount),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Filled.ArrowDropDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
             }
         }
     }

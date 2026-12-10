@@ -133,7 +133,7 @@ public object CoverUtils {
         book: Book,
         context: Context,
         placeholderColor: Color? = null,
-        errorColor: Color = Color(0xFFB00020), // Material error color
+        errorColor: Color = Color(0xFFE0E0E0), // neutral: a missing cover is not an error the user can act on
         fallbackColor: Color? = null,
         @Suppress("UNUSED_PARAMETER") cornerRadius: Float? = 8f,
         allowHardware: Boolean = true,

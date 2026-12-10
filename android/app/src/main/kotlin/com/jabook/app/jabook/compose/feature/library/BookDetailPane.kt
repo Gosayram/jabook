@@ -272,7 +272,7 @@ private fun BookDetailPaneContent(
                                     book = book,
                                     context = context,
                                     placeholderColor = MaterialTheme.colorScheme.surfaceVariant,
-                                    errorColor = MaterialTheme.colorScheme.error,
+                                    errorColor = MaterialTheme.colorScheme.surfaceVariant,
                                     fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
                                     cornerRadius = 16f, // 16dp rounded corners for detail view
                                 ).build()

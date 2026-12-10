@@ -146,7 +146,7 @@ private class CoverPreloader(
                                         .Color(0xFFE0E0E0),
                                 errorColor =
                                     androidx.compose.ui.graphics
-                                        .Color(0xFFB00020),
+                                        .Color(0xFFE0E0E0),
                                 fallbackColor =
                                     androidx.compose.ui.graphics
                                         .Color(0xFFE0E0E0),

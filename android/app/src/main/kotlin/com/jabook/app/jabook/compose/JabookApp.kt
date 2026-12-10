@@ -294,6 +294,15 @@ public fun JabookApp(
                             }
                             scope.launch { drawerState.close() }
                         },
+                        onNavigateToDownloads = {
+                            appState.navController.navigate(
+                                com.jabook.app.jabook.compose.navigation
+                                    .DownloadsRoute(),
+                            ) {
+                                launchSingleTop = true
+                            }
+                            scope.launch { drawerState.close() }
+                        },
                         onNavigateToPlayer = {
                             appState.navigateToPlayer(currentBook?.id)
                             scope.launch { drawerState.close() }
@@ -310,11 +319,11 @@ public fun JabookApp(
                             when (val status = authStatus) {
                                 is com.jabook.app.jabook.compose.domain.model.AuthStatus.Authenticated ->
                                     com.jabook.app.jabook.compose.navigation
-                                        .AccountProfile(status.username, "")
+                                        .AccountProfile(status.username, "RuTracker")
                                 else ->
                                     com.jabook.app.jabook.compose.navigation.AccountProfile(
                                         stringResource(R.string.settingsProfileGuest),
-                                        "",
+                                        stringResource(R.string.rutrackerLoginTooltip),
                                     )
                             },
                     )

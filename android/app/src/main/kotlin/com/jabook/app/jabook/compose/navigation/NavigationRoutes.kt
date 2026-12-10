@@ -44,6 +44,8 @@ public data class PlayerRoute(
 public data class WebViewRoute(
     val url: String,
     val isAuthentication: Boolean = false,
+    /** Non-secret login pre-filled into the site form after a failed in-app login. */
+    val prefillUsername: String? = null,
 )
 
 /**
