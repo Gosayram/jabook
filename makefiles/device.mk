@@ -74,6 +74,11 @@ emu-start: ## Boot AVD (default kinogo, override AVD=name) unless an emulator is
 auto-emu: ## Start the test emulator as a real phone (DEVICE=galaxy-s23-fe|xiaomi-13t-pro|galaxy-s25-ultra|galaxy-s20-fe|android-auto; WIPE=1 resets data)
 	@python3 tools/emulator/jabook_auto.py $(DEVICE) $(if $(WIPE),--wipe,)
 
+DHU_SCREEN ?= 1080p
+.PHONY: dhu
+dhu: ## Android Auto on jabook-auto: full AA (AA_BUNDLE=path to replace the stub), head unit server, DHU (DHU_SCREEN=720p|1080p|800x480, DHU_NIGHT=1, DHU_ROTARY=1)
+	@python3 tools/emulator/android_auto.py --screen $(DHU_SCREEN) $(if $(DHU_NIGHT),--night,) $(if $(DHU_ROTARY),--rotary,) $(if $(AA_BUNDLE),--aa-bundle $(AA_BUNDLE),)
+
 .PHONY: auto-emu-list
 auto-emu-list: ## List jabook-auto phone profiles
 	@python3 tools/emulator/jabook_auto.py --list

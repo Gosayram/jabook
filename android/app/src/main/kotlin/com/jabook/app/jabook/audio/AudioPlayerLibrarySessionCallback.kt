@@ -126,6 +126,13 @@ public class AudioPlayerLibrarySessionCallback(
         if (service.isFullyInitialized() || service.initializationCompleteFuture.isDone) {
             return Futures.immediateFuture(buildResult())
         }
+        // Legacy MediaBrowser clients (Android Auto, older car/watch hosts) connect through
+        // MediaLibraryServiceLegacyStub.onGetRoot, which BLOCKS the main thread until this result
+        // arrives — but initialization completes in a coroutine on that same main thread. Deferring
+        // here deadlocked a cold start from the car (endless spinner + ANR). Answer them at once.
+        if (controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
+            return Futures.immediateFuture(buildResult())
+        }
         // Defer until initializationCompleteFuture completes; on init failure reject the controller.
         // ponytail: buildResult() inside transform so post-init state (e.g. sleepTimerManager) is fresh.
         val deferred =
@@ -685,7 +692,12 @@ public class AudioPlayerLibrarySessionCallback(
         browser: MediaSession.ControllerInfo,
         params: MediaLibraryService.LibraryParams?,
     ): ListenableFuture<LibraryResult<MediaItem>> =
-        service.playerServiceScope.future(Dispatchers.IO) {
+        // Synchronous on purpose: legacy browsers (Android Auto) reach this through
+        // MediaLibraryServiceLegacyStub.onGetRoot, which blocks the main thread while Media3 delivers
+        // the result via that same thread — an async future here deadlocked the car (spinner + ANR).
+        // Building the root is cheap: no IO.
+        Futures.immediateFuture(
+            run {
             val browseMode = resolveBrowseModeFromParams(params)
             val rootMediaId = rootIdForBrowseMode(browseMode)
 
@@ -727,7 +739,8 @@ public class AudioPlayerLibrarySessionCallback(
                     .build()
 
             LibraryResult.ofItem(rootItem, resultParams)
-        }
+            },
+        )
 
     override fun onGetItem(
         session: MediaLibraryService.MediaLibrarySession,
