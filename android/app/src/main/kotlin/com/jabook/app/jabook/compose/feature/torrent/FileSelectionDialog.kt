@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -198,7 +199,7 @@ private fun FileNodeItem(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp)
-                .clickable {
+                .clickable(role = if (node.isDirectory) Role.Button else Role.Checkbox) {
                     if (node.isDirectory) {
                         onToggleExpansion(node.path)
                     } else {

@@ -72,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -663,7 +664,7 @@ private fun SearchResultCard(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clickable(onClickLabel = stringResource(R.string.open_book), onClick = onClick),
+                .clickable(onClickLabel = stringResource(R.string.open_book), role = Role.Button, onClick = onClick),
         elevation = CardDefaults.cardElevation(defaultElevation = SurfaceElevationTokens.Level2),
     ) {
         // Use adaptive padding and spacing

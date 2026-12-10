@@ -1964,7 +1964,7 @@ internal fun SettingsItemWithContent(
                 .fillMaxWidth()
                 .then(
                     if (onClick != null) {
-                        Modifier.clickable(onClickLabel = stringResource(R.string.openSettings), onClick = onClick)
+                        Modifier.clickable(onClickLabel = stringResource(R.string.openSettings), role = Role.Button, onClick = onClick)
                     } else {
                         Modifier
                     },

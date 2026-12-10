@@ -16,6 +16,7 @@ package com.jabook.app.jabook.compose.feature.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,11 +37,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jabook.app.jabook.R
 
 public data class PlayerStats(
@@ -68,7 +69,7 @@ public fun StatsOverlay(
             modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.75f))
-                .clickable(onClick = onDismiss),
+                .clickable(onClickLabel = stringResource(R.string.close), onClick = onDismiss),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -78,7 +79,7 @@ public fun StatsOverlay(
                     .background(
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
                         shape = RoundedCornerShape(16.dp),
-                    ).clickable(onClick = { })
+                    ).pointerInput(Unit) { detectTapGestures { } } // swallow taps; not a button
                     .padding(16.dp),
         ) {
             Row(
@@ -120,10 +121,9 @@ public fun StatsOverlay(
                 if (quality.tier == com.jabook.app.jabook.audio.QualityTier.LOW) {
                     Text(
                         text = stringResource(R.string.lowQualityWarning),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.error,
                         fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
@@ -175,19 +175,17 @@ private fun StatItem(
     ) {
         Text(
             text = "$label:",
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontFamily = FontFamily.Monospace,
-            fontSize = 12.sp,
             modifier = Modifier.weight(1f),
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodySmall,
             color = color,
             fontFamily = FontFamily.Monospace,
             fontWeight = FontWeight.Bold,
-            fontSize = 12.sp,
         )
     }
 }
