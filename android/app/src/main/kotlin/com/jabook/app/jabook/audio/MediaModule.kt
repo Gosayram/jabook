@@ -35,7 +35,6 @@ import com.jabook.app.jabook.audio.data.local.database.migration.AudioDatabaseMi
 import com.jabook.app.jabook.audio.processors.AudioProcessingSettings
 import com.jabook.app.jabook.audio.processors.AudioProcessorFactory
 import com.jabook.app.jabook.audio.processors.DRCLevel
-import com.jabook.app.jabook.audio.processors.FloatPcmOutputProcessor
 import com.jabook.app.jabook.audio.processors.NoiseGateLevel
 import com.jabook.app.jabook.audio.processors.SpeechCompressorLevel
 import com.jabook.app.jabook.audio.processors.VolumeBoostLevel
@@ -211,12 +210,11 @@ public object MediaModule {
                             enableFloatOutput: Boolean,
                             enableAudioOutputPlaybackParams: Boolean,
                         ): androidx.media3.exoplayer.audio.AudioSink {
-                            val chainProcessors =
-                                if (processors.isEmpty()) {
-                                    processors
-                                } else {
-                                    processors + FloatPcmOutputProcessor()
-                                }
+                            // The chain must end in int16: Media3's DefaultAudioProcessorChain appends
+                            // SilenceSkippingAudioProcessor after our processors, and it rejects any other
+                            // encoding even while disabled. A float tail here made every playback with a
+                            // DSP processor fail (renderer error 5001, e.g. cold start from Android Auto).
+                            val chainProcessors = processors
                             return androidx.media3.exoplayer.audio.DefaultAudioSink
                                 .Builder(context)
                                 .setAudioProcessorChain(
