@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start the jabook-auto test emulator configured as a real phone.
+"""Start a test emulator configured as a real phone (android-auto = the signed-in jabook-auto AVD).
 
     python3 tools/emulator/jabook_auto.py [PROFILE] [--wipe]     (default: galaxy-s23-fe)
     python3 tools/emulator/jabook_auto.py --list

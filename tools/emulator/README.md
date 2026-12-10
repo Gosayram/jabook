@@ -1,13 +1,14 @@
-# jabook-auto: emulator as a real phone
+# Test emulators as real phones
 
-`jabook_auto.py` starts the test emulator (always `emulator-5556`, so it never collides with
-another running emulator) configured from a phone profile in `profiles/`.
+`jabook_auto.py` starts a test emulator (always `emulator-5556`, so it never collides with another
+running emulator) configured from a phone profile in `profiles/`.
 
 ```bash
-make auto-emu                          # default: Galaxy S23 FE, Android 16
+make auto-emu                               # default: Galaxy S23 FE, Android 16
+make auto-emu DEVICE=android-auto           # signed-in Android 15 phone for Android Auto / DHU
 make auto-emu DEVICE=xiaomi-13t-pro
-make auto-emu DEVICE=galaxy-s25-ultra  # Android 17
-make auto-emu DEVICE=galaxy-s20-fe     # Android 13
+make auto-emu DEVICE=galaxy-s25-ultra       # Android 17
+make auto-emu DEVICE=galaxy-s20-fe          # Android 13
 make auto-emu DEVICE=galaxy-s23-fe WIPE=1   # factory reset
 make auto-emu-list
 EMU_SERIAL=emulator-5556 make emu-update    # install the dev build onto it
@@ -15,15 +16,19 @@ EMU_SERIAL=emulator-5556 make emu-update    # install the dev build onto it
 
 | Profile | Phone | OS | Screen (px @ dpi) | AVD |
 |---|---|---|---|---|
-| `galaxy-s23-fe` (default) | SM-S711B/DS, Exynos 2200, 8/128 GB | One UI 8 / Android 16 (API 36) | 1080×2340 @ 450, 120 Hz | `jabook-auto` |
-| `xiaomi-13t-pro` | 23078PND5G, Dimensity 9200+ | HyperOS 3 / Android 16 (API 36) | 1220×2712 @ 440, 144 Hz panel | `jabook-auto` |
-| `galaxy-s25-ultra` | SM-S938B/DS, Snapdragon 8 Elite | One UI 9 / Android 17 (API 37) | 1080×2340 @ 450 (FHD+ default of a 1440×3120 panel) | `jabook-auto-a17` |
-| `galaxy-s20-fe` | SM-G780G/DSM, Snapdragon 865, 6/128 GB | One UI 5.1 / Android 13 (API 33) | 1080×2400 @ 450, 120 Hz | `jabook-auto-a13` |
+| `android-auto` | Pixel 7 class, signed in to Google, real Android Auto | Android 15 (API 35) | 1080×2400 @ 420 | `jabook-auto` |
+| `galaxy-s23-fe` (default) | SM-S711B/DS, Exynos 2200, 8/128 GB | One UI 8 / Android 16 (API 36) | 1080×2340 @ 450, 120 Hz | `jabook-a16` |
+| `xiaomi-13t-pro` | 23078PND5G, Dimensity 9200+ | HyperOS 3 / Android 16 (API 36) | 1220×2712 @ 440, 144 Hz panel | `jabook-a16` |
+| `galaxy-s25-ultra` | SM-S938B/DS, Snapdragon 8 Elite | One UI 9 / Android 17 (API 37) | 1080×2340 @ 450 (FHD+ default of a 1440×3120 panel) | `jabook-a17` |
+| `galaxy-s20-fe` | SM-G780G/DSM, Snapdragon 865, 6/128 GB | One UI 5.1 / Android 13 (API 33) | 1080×2400 @ 450, 120 Hz | `jabook-a13` |
 
-- **One AVD per Android version.** Phones on the same Android share an AVD, so switching between
-  them keeps the Google login and installed apps; only screen/RAM/sensors change.
-- **Google Play images.** Sign in once per AVD; Android Auto and DHU need the real Play build.
-- **Hardware keyboard on.** Type with the Mac keyboard; the on-screen one is hidden after boot.
+- **Android Auto runs only on `jabook-auto`** (Android 15, signed in): cars rarely meet the newest
+  Android. The Android 13/16/17 AVDs are plain app testing without a Google account.
+- **One AVD per Android version.** Phones on the same Android share an AVD; switching between them
+  keeps installed apps, only screen/RAM/sensors change. Moving an AVD to another image wipes it.
+- **Typing from the Mac.** Hardware keyboard is on and the on-screen one is hidden after boot.
+  Russian: add Русский in Gboard (Settings → System → Keyboard → Gboard → Languages); the physical
+  keyboard layout then follows it. Keep macOS on ABC and switch inside Android with **Ctrl+Space**.
 - **Not emulated:** NFC, fingerprint hardware (use Extended controls → Fingerprint), One UI /
   HyperOS skins (stock Android UI), 144 Hz (emulator caps at 120).
 - **RAM is capped** (4 GB, S20 FE 3 GB) to spare the Mac; the real value is in each profile header.

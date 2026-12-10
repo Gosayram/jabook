@@ -71,7 +71,7 @@ emu-start: ## Boot AVD (default kinogo, override AVD=name) unless an emulator is
 	@echo "✅ Emulator ready"
 
 .PHONY: auto-emu
-auto-emu: ## Start jabook-auto as a real phone (DEVICE=galaxy-s23-fe|xiaomi-13t-pro|galaxy-s25-ultra|galaxy-s20-fe; WIPE=1 to reset data)
+auto-emu: ## Start the test emulator as a real phone (DEVICE=galaxy-s23-fe|xiaomi-13t-pro|galaxy-s25-ultra|galaxy-s20-fe|android-auto; WIPE=1 resets data)
 	@python3 tools/emulator/jabook_auto.py $(DEVICE) $(if $(WIPE),--wipe,)
 
 .PHONY: auto-emu-list
