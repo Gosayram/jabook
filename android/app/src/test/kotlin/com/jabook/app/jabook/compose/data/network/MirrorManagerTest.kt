@@ -441,6 +441,7 @@ internal class FakeSettingsRepository(
         holdToBoostSpeed: Float?,
         autoPipEnabled: Boolean?,
         headsetAutoplayEnabled: Boolean?,
+        headsetButtonsChangeChapter: Boolean?,
         volumeBoost: String?,
         drcLevel: String?,
         speechCompressorLevel: String?,

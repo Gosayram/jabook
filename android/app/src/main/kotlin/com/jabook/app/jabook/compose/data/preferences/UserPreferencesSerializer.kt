@@ -46,7 +46,8 @@ public object UserPreferencesSerializer : Serializer<UserPreferences> {
             .setLimitDownloadSpeed(false)
             .setMaxDownloadSpeedKb(1000)
             .setMaxConcurrentDownloads(3)
-            .setAutoRewindOnPause(false) // Default: disabled
+            // On for new installs: Bluetooth/wired outputs drop the first words after a pause.
+            .setAutoRewindOnPause(true)
             .setAutoRewindSeconds(2) // Default: 2 seconds
             .setAutoSwitchMirror(true) // Default: enabled (user can disable if needed)
             .setSkipSilenceThresholdDb(-32.0f)
