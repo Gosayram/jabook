@@ -50,6 +50,28 @@ uninstall: ## Uninstall app from connected device
 	@adb uninstall com.jabook.app.jabook || echo "App not installed"
 	@echo "✅ App uninstalled"
 
+## Emulator
+
+ANDROID_SDK ?= $(HOME)/Library/Android/sdk
+EMULATOR ?= $(ANDROID_SDK)/emulator/emulator
+AVD ?= kinogo
+DEV_PACKAGE := com.jabook.app.jabook.dev
+
+.PHONY: emu-start
+emu-start: ## Boot AVD (default kinogo, override AVD=name) unless an emulator is running; wait for boot
+	@adb devices | grep -q '^emulator-' || { echo "Starting AVD $(AVD) (log: /tmp/jabook-emulator.log)..."; nohup "$(EMULATOR)" -avd "$(AVD)" > /tmp/jabook-emulator.log 2>&1 & }
+	@adb -e wait-for-device
+	@until [ "$$(adb -e shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
+	@echo "✅ Emulator ready"
+
+.PHONY: emu-reinstall
+emu-reinstall: emu-start ## Clean reinstall of the dev debug build on the emulator (wipes app data) and launch it
+	@SERIAL=$$(adb devices | awk '/^emulator-/{print $$1; exit}'); \
+	adb -s "$$SERIAL" uninstall $(DEV_PACKAGE) > /dev/null 2>&1 || true; \
+	(cd android && ANDROID_SERIAL="$$SERIAL" ./gradlew :app:installDevDebug) && \
+	adb -s "$$SERIAL" shell monkey -p $(DEV_PACKAGE) -c android.intent.category.LAUNCHER 1 > /dev/null && \
+	echo "✅ Dev build reinstalled and launched on $$SERIAL"
+
 .PHONY: run-beta
 run-beta: build-signed-apk-beta ## Build, install, and launch beta on device with logs
 	@adb install -r build/app/outputs/apk/beta/release/app-beta-arm64-v8a-release.apk
