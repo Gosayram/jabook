@@ -171,12 +171,12 @@ public class LibraryViewModel
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            LibraryUiState.Error(e.message ?: application.getString(com.jabook.app.jabook.R.string.unknown_error))
+                            LibraryUiState.Error(application.getString(com.jabook.app.jabook.R.string.unknown_error))
                         }
                     }
                 }.catch { e ->
                     if (e is CancellationException) throw e
-                    emit(LibraryUiState.Error(e.message ?: application.getString(com.jabook.app.jabook.R.string.unknown_error)))
+                    emit(LibraryUiState.Error(application.getString(com.jabook.app.jabook.R.string.unknown_error)))
                 }.stateIn(
                     scope = viewModelScope,
                     started = SharingStarted.WhileSubscribed(5000),

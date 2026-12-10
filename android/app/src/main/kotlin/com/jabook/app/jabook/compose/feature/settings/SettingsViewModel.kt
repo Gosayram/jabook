@@ -653,7 +653,8 @@ public class SettingsViewModel
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    _backupState.value = BackupUiState.Error(e.message ?: context.getString(R.string.export_failed))
+                    logger.e(e) { "Backup export failed" }
+                    _backupState.value = BackupUiState.Error(context.getString(R.string.export_failed))
                 }
             }
         }
@@ -671,7 +672,8 @@ public class SettingsViewModel
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    _backupState.value = BackupUiState.Error(e.message ?: context.getString(R.string.import_failed))
+                    logger.e(e) { "Backup import failed" }
+                    _backupState.value = BackupUiState.Error(context.getString(R.string.import_failed))
                 }
             }
         }
@@ -710,7 +712,8 @@ public class SettingsViewModel
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    _cacheOperation.value = CacheOperationState.Error(e.message ?: context.getString(R.string.failed_to_load_cache_stats))
+                    logger.e(e) { "Loading cache stats failed" }
+                    _cacheOperation.value = CacheOperationState.Error(context.getString(R.string.failed_to_load_cache_stats))
                 }
             }
         }
@@ -755,7 +758,8 @@ public class SettingsViewModel
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    _cacheOperation.value = CacheOperationState.Error(e.message ?: context.getString(R.string.failed_to_clear_cache))
+                    logger.e(e) { "Clearing cache failed" }
+                    _cacheOperation.value = CacheOperationState.Error(context.getString(R.string.failed_to_clear_cache))
                 }
             }
         }

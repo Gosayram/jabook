@@ -57,6 +57,7 @@ class AuthViewModelTest {
         whenever(authRepository.authStatus).thenReturn(authStatusFlow)
         whenever(context.getString(com.jabook.app.jabook.R.string.captchaRequired)).thenReturn("Captcha required")
         whenever(context.getString(com.jabook.app.jabook.R.string.unknown_error)).thenReturn("Unknown error")
+        whenever(context.getString(com.jabook.app.jabook.R.string.loginFailed)).thenReturn("Login failed")
         viewModel = AuthViewModel(context, authRepository, mirrorManager)
     }
 
@@ -114,7 +115,7 @@ class AuthViewModelTest {
     fun `login failure with error updates state`() =
         runTest(testDispatcher.scheduler) {
             val errorMsg = "Login failed"
-            whenever(authRepository.login(any())).thenReturn(Result.failure(Exception(errorMsg)))
+            whenever(authRepository.login(any())).thenReturn(Result.failure(Exception("HTTP Error: 500")))
 
             viewModel.login("user", "pass", rememberMe = false)
             advanceUntilIdle()
@@ -141,7 +142,7 @@ class AuthViewModelTest {
             viewModel.login("user", "pass", rememberMe = false)
             advanceUntilIdle()
 
-            assertEquals("boom", viewModel.uiState.value.error)
+            assertEquals("Login failed", viewModel.uiState.value.error)
             viewModel.consumeError()
             assertNull(viewModel.uiState.value.error)
         }

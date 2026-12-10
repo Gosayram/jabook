@@ -261,8 +261,7 @@ public fun LibraryScreen(
                     if (result.isSuccess) {
                         coverUpdatedMessage
                     } else {
-                        result.exceptionOrNull()?.localizedMessage?.takeIf { it.isNotBlank() }
-                            ?: coverUpdateFailedMessage
+                        coverUpdateFailedMessage
                     }
                 snackbarHostState.showSnackbar(message)
             }

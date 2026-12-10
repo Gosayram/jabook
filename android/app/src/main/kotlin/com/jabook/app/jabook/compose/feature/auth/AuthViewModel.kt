@@ -112,7 +112,7 @@ public class AuthViewModel
                                 )
                             }
                         } else {
-                            requestWebViewLogin(e.message ?: context.getString(R.string.unknown_error))
+                            requestWebViewLogin(context.getString(R.string.loginFailed))
                         }
                     }
             }

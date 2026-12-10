@@ -513,7 +513,6 @@ public fun SearchScreen(
 
                                 is SearchUiState.Error -> {
                                     ErrorScreen(
-                                        message = stringResource(R.string.errorWithMessage, state.message),
                                         onRetry = viewModel::searchOnline,
                                     )
                                 }

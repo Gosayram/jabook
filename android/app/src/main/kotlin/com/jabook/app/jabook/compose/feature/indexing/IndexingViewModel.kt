@@ -164,9 +164,7 @@ public class IndexingViewModel
                     } catch (e: Exception) {
                         logger.e({ "Indexing failed" }, e)
                         _indexingProgress.value =
-                            IndexingProgress.Error(
-                                message = e.message.orEmpty(),
-                            )
+                            IndexingProgress.Error(message = "")
                     } finally {
                         _isIndexing.value = false
                         indexingJob = null
