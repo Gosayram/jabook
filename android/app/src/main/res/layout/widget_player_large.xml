@@ -132,6 +132,7 @@
             android:layout_width="56dp"
             android:layout_height="56dp"
             android:src="@drawable/ic_skip_previous"
+            android:tint="?android:attr/textColorPrimary"
             android:contentDescription="@string/previousChapter"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:padding="14dp" />
@@ -141,6 +142,7 @@
             android:layout_width="72dp"
             android:layout_height="72dp"
             android:src="@drawable/ic_play"
+            android:tint="?android:attr/textColorPrimary"
             android:contentDescription="@string/play"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:padding="18dp"
@@ -152,6 +154,7 @@
             android:layout_width="56dp"
             android:layout_height="56dp"
             android:src="@drawable/ic_skip_next"
+            android:tint="?android:attr/textColorPrimary"
             android:contentDescription="@string/nextChapter"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:padding="14dp" />
@@ -170,6 +173,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:src="@drawable/ic_speed"
+            android:tint="?android:attr/textColorPrimary"
             android:contentDescription="@string/playbackSpeed"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:padding="12dp" />
@@ -179,6 +183,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:src="@drawable/ic_repeat"
+            android:tint="?android:attr/textColorPrimary"
             android:contentDescription="@string/noRepeat"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:padding="12dp"
@@ -189,6 +194,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:src="@drawable/ic_timer"
+            android:tint="?android:attr/textColorPrimary"
             android:contentDescription="@string/sleepTimer"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:padding="12dp"

@@ -18,7 +18,7 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_content"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    android:layout_height="match_parent"
     android:background="@drawable/widget_background">
 
     <!-- Cover image as background with transparency -->
@@ -33,7 +33,8 @@
     <!-- Content overlay -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
         android:orientation="vertical"
         android:padding="12dp"
         android:background="#80000000">
@@ -128,6 +129,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:src="@drawable/ic_skip_previous"
+            android:tint="?android:attr/textColorPrimary"
             android:contentDescription="@string/previousChapter"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:padding="12dp" />
@@ -138,11 +140,12 @@
             android:layout_width="56dp"
             android:layout_height="56dp"
             android:src="@drawable/ic_play"
+            android:tint="?android:attr/textColorPrimary"
             android:contentDescription="@string/play"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:padding="12dp"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp" />
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="4dp" />
 
         <!-- Next button -->
         <ImageButton
@@ -150,6 +153,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:src="@drawable/ic_skip_next"
+            android:tint="?android:attr/textColorPrimary"
             android:contentDescription="@string/nextChapter"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:padding="12dp" />
@@ -157,35 +161,36 @@
         <!-- Speed button -->
         <ImageButton
             android:id="@+id/widget_speed"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:src="@drawable/ic_speed"
+            android:tint="?android:attr/textColorPrimary"
             android:contentDescription="@string/playbackSpeed"
             android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:padding="8dp"
-            android:layout_marginStart="8dp" />
+            android:padding="12dp"
+            android:layout_marginStart="4dp" />
 
         <!-- Repeat button -->
         <ImageButton
             android:id="@+id/widget_repeat"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:src="@drawable/ic_repeat"
+            android:tint="?android:attr/textColorPrimary"
             android:contentDescription="@string/noRepeat"
             android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:padding="8dp"
-            android:layout_marginStart="4dp" />
+            android:padding="12dp" />
 
         <!-- Timer button -->
         <ImageButton
             android:id="@+id/widget_timer"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:src="@drawable/ic_timer"
+            android:tint="?android:attr/textColorPrimary"
             android:contentDescription="@string/sleepTimer"
             android:background="?android:attr/selectableItemBackgroundBorderless"
-            android:padding="8dp"
-            android:layout_marginStart="4dp" />
+            android:padding="12dp" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>
