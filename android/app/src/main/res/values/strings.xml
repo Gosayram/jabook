@@ -2284,7 +2284,7 @@
     <string name="noBooksInLibrary">Your library is empty</string>
     <string name="libraryEmptyHint">Choose a folder with audiobooks and JaBook will add them here</string>
     <string name="storagePermissionRequired">Storage permission required to scan books</string>
-    <string name="foundBooksMessage">Found %1$d books</string>
+    <string name="foundBooksMessage">Books found: %1$d</string>
     <!-- Select -->
     <string name="select">Select</string>
     <!-- This will remove all favorite audiobooks. This action cannot be undone. -->

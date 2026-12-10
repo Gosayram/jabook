@@ -144,7 +144,9 @@ public class MediaStoreBookScanner
                                     }
                                 }
 
-                            if (shouldInclude) {
+                            // MediaStore keeps rows for files removed outside the app until it rescans; such
+                            // stale rows re-added a book right after the scan deleted it for its missing folder.
+                            if (shouldInclude && java.io.File(filePath).exists()) {
                                 audioFiles.add(
                                     AudioFileInfo(
                                         id = cursor.getLong(idColumn),
