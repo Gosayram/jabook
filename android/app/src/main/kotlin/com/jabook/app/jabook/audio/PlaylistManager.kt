@@ -175,6 +175,12 @@ internal class PlaylistManager(
     // Saved state for restoration
     var savedPlaybackState: SavedPlaybackState? = null
 
+    /**
+     * Start point requested by the last [setPlaylist]. A player recreated before the seek lands
+     * still reports 0 for that track; the reconfiguration save uses this instead of losing it.
+     */
+    internal var requestedStart: SavedPlaybackState? = null
+
     // Track active loading job to prevent duplicates
     @Volatile
     private var activeLoadingJob: Job? = null
@@ -317,6 +323,8 @@ internal class PlaylistManager(
 
         // Initialize actualTrackIndex from normalized initial track index.
         actualTrackIndex = sessionState.normalizedTrackIndex
+        requestedStart =
+            SavedPlaybackState(sessionState.normalizedTrackIndex, (initialPosition ?: 0L).coerceAtLeast(0L), isPlaying = false)
         LogUtils.d(
             "AudioPlayerService",
             "Initialized actualTrackIndex to $actualTrackIndex (from initialTrackIndex=$initialTrackIndex)",

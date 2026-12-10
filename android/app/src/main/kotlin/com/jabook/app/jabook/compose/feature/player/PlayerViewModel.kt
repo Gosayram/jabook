@@ -738,59 +738,11 @@ public class PlayerViewModel
             playerController.setOnChapterChangedCallback { onChapterChanged() }
 
             if (state is PlayerState.Active && !isControllerBoundToCurrentBook) {
-                val playlistItems =
-                    state.chapters.mapNotNull { chapter ->
-                        chapter.fileUrl?.let { path -> PlaylistItem(path, chapter.id, chapter.startMs, chapter.endMs) }
-                    }
-                val filePaths = playlistItems.map(PlaylistItem::path)
-                if (filePaths.isNotEmpty()) {
-                    // Single source-of-truth: initialize from unified uiState (controller/service-driven
-                    // when bound, DB-restored only as bootstrap fallback before controller binds).
-                    val initialChapterIndex = state.currentChapterIndex
-                    val initialPosition = playerController.currentPosition.value
-
-                    logger.d {
-                        "Initializing player: chapter=$initialChapterIndex, position=${initialPosition}ms"
-                    }
-
-                    playerController.loadBook(
-                        filePaths = filePaths,
-                        playlistItems = playlistItems,
-                        initialChapterIndex = initialChapterIndex,
-                        initialPosition = initialPosition,
-                        autoPlay = false, // Don't auto-play on init
-                        metadata =
-                            mapOf(
-                                "title" to state.book.title,
-                                "author" to state.book.author,
-                                "bookTitle" to state.book.title, // For fallback
-                                "artist" to state.book.author, // For fallback
-                            ),
-                        bookId = bookId,
-                    )
-
-                    val shouldSkipHierarchicalSpeedApply = restoredBootstrapSnapshot.value?.hasRestoredSpeed ?: false
-                    if (!shouldSkipHierarchicalSpeedApply) {
-                        viewModelScope.launch {
-                            runCatchingCancelable {
-                                val globalSpeed = userPreferencesRepository.userData.first().playbackSpeed
-                                val resolvedSpeed =
-                                    booksRepository.resolvePreferredPlaybackSpeed(
-                                        bookId = bookId,
-                                        globalSpeed = globalSpeed,
-                                    )
-                                if (SpeedMemoryHierarchy.hasMeaningfulSpeedDelta(globalSpeed, resolvedSpeed)) {
-                                    speedHandler.applyPlaybackSpeed(
-                                        speed = resolvedSpeed,
-                                        rememberForBook = false,
-                                    )
-                                }
-                            }.onFailure { error ->
-                                logger.w(error) { "Failed to resolve hierarchical playback speed for book" }
-                            }
-                        }
-                    }
-                }
+                playbackBootstrapHandler.loadBookForPlayback(
+                    state = state,
+                    autoPlay = false,
+                    resolveHierarchicalSpeed = true,
+                )
             }
         }
 

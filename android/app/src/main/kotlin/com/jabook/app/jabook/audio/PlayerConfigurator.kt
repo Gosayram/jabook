@@ -301,9 +301,15 @@ internal class PlayerConfigurator(
                 playlistManager.savedPlaybackState =
                     SavedPlaybackState(
                         currentIndex = currentIndex,
-                        currentPosition = currentPosition,
+                        currentPosition =
+                            PlaybackStartPolicy.positionToKeep(
+                                currentIndex = currentIndex,
+                                currentPosition = currentPosition,
+                                requestedStart = playlistManager.requestedStart,
+                            ),
                         isPlaying = wasPlaying,
                     )
+                playlistManager.requestedStart = null
                 LogUtils.d(
                     "AudioPlayerService",
                     "Saved playback state before player recreation: index=$currentIndex, position=$currentPosition, isPlaying=$wasPlaying",
