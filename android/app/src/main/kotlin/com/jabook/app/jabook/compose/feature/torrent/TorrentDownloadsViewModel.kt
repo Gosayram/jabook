@@ -153,13 +153,13 @@ public class TorrentDownloadsViewModel
                                         TorrentState.DOWNLOADING,
                                         TorrentState.CHECKING,
                                         TorrentState.DOWNLOADING_METADATA,
-                                        TorrentState.SEEDING,
                                         TorrentState.STREAMING,
                                     )
                             }
 
                         val paused = allDownloads.filter { it.state == TorrentState.PAUSED }
-                        val completed = allDownloads.filter { it.state == TorrentState.COMPLETED }
+                        // Seeding = fully downloaded and sharing: it belongs with completed books, not under "Downloading"
+                        val completed = allDownloads.filter { it.state == TorrentState.COMPLETED || it.state == TorrentState.SEEDING }
                         val errors = allDownloads.filter { it.state == TorrentState.ERROR }
                         val queued = allDownloads.filter { it.state == TorrentState.QUEUED }
                         val downloading = allDownloads.filter { it.state == TorrentState.DOWNLOADING }

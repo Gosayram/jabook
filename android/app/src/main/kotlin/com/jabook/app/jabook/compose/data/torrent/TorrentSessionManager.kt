@@ -728,6 +728,13 @@ public class TorrentSessionManager
                     logger.w { "Refusing to delete path outside save root: ${resolved.path}" }
                 }
             }
+
+            // The per-topic folder JaBook creates under JabookAudio ("<topicId>_<title>") is this
+            // torrent's own; once empty it was left behind. delete() is a no-op on a non-empty dir,
+            // and only that wrapper (never a user-chosen root) is eligible.
+            if (root.parentFile?.name == "JabookAudio" && root.list()?.isEmpty() == true) {
+                root.delete()
+            }
         }
 
         /**
