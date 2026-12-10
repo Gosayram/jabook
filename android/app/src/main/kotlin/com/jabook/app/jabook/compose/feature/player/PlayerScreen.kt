@@ -14,6 +14,8 @@
 
 @file:Suppress("DEPRECATION")
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.feature.player
 
 import android.content.BroadcastReceiver
@@ -88,7 +90,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -337,6 +339,10 @@ public fun PlayerScreen(
                         snackbarHostState.showSnackbar(
                             message = effect.message,
                             actionLabel = effect.actionLabel,
+                            // With an action M3 defaults to Indefinite: a hint then covered the
+                            // speed/sleep/chapters row until tapped.
+                            withDismissAction = effect.actionLabel != null,
+                            duration = androidx.compose.material3.SnackbarDuration.Long,
                         )
                     if (
                         result == androidx.compose.material3.SnackbarResult.ActionPerformed &&
@@ -725,7 +731,7 @@ public fun PlayerScreen(
                                 snackbarHostState.showSnackbar(
                                     message = context.getString(R.string.bookmarkDeleted),
                                     actionLabel = context.getString(R.string.undoAction),
-                                    duration = androidx.compose.material3.SnackbarDuration.Indefinite,
+                                    duration = androidx.compose.material3.SnackbarDuration.Long,
                                 )
                             if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
                                 viewModel.restoreBookmark(deleted)
@@ -734,6 +740,7 @@ public fun PlayerScreen(
                     }
                 },
                 onDismiss = { showBookmarkSheet = false },
+                onAddBookmark = { viewModel.addBookmarkAtCurrentPosition() },
             )
         }
     }
@@ -1044,7 +1051,7 @@ public fun PlayerScreen(
                                                             snackbarHostState.showSnackbar(
                                                                 message = context.getString(R.string.bookmarkDeleted),
                                                                 actionLabel = context.getString(R.string.undoAction),
-                                                                duration = androidx.compose.material3.SnackbarDuration.Indefinite,
+                                                                duration = androidx.compose.material3.SnackbarDuration.Long,
                                                             )
                                                         if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
                                                             viewModel.restoreBookmark(deleted)
@@ -1246,13 +1253,14 @@ private fun NextBookCountdownCard(
                 modifier = Modifier.size(40.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator(
+                CircularWavyProgressIndicator(
                     progress = {
                         val total = totalSeconds.coerceAtLeast(1)
                         secondsLeft.coerceIn(0, total) / total.toFloat()
                     },
                     modifier = Modifier.fillMaxSize(),
-                    strokeWidth = 3.dp,
+                    stroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(3.dp),
+                    trackStroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(3.dp),
                 )
                 Text(text = secondsLeft.toString(), style = MaterialTheme.typography.labelSmall)
             }
@@ -1624,21 +1632,9 @@ private fun PlayerContent(
                                             delay(700L)
                                             showBookmarkMomentStamp = false
                                         }
-                                        seekScope.launch {
-                                            val result =
-                                                snackbarHostState.showSnackbar(
-                                                    message = context.getString(R.string.bookmarkAddedMessage),
-                                                    actionLabel = context.getString(R.string.undoAction),
-                                                    duration = androidx.compose.material3.SnackbarDuration.Indefinite,
-                                                )
-                                            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
-                                                onDeleteBookmark(createdBookmark.id)
-                                                pendingBookmarkId = null
-                                                pendingBookmarkNote = ""
-                                                pendingBookmarkAudioPath = null
-                                                showBookmarkNoteSheet = false
-                                            }
-                                        }
+                                        // No "added — Undo" snackbar: the note sheet confirms the add, and the
+                                        // snackbar sat on top of the sheet right under Save, so Save hit Undo
+                                        // and deleted the new bookmark. Remove it from the bookmarks list instead.
                                         pendingBookmarkId = createdBookmark.id
                                         pendingBookmarkNote = createdBookmark.noteText.orEmpty()
                                         pendingBookmarkAudioPath = createdBookmark.noteAudioPath

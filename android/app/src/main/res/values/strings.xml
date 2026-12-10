@@ -2374,7 +2374,10 @@
     <string name="sleepTimer">Sleep Timer</string>
     <!-- Bookmarks -->
     <string name="bookmarks">Bookmarks</string>
-    <string name="bookmarkCount">%1$d bookmarks</string>
+    <plurals name="bookmarkCount">
+        <item quantity="one">%1$d bookmark</item>
+        <item quantity="other">%1$d bookmarks</item>
+    </plurals>
     <string name="noBookmarks">No bookmarks yet</string>
     <string name="noBookmarksDescription">Long press on the seekbar to add a bookmark</string>
     <string name="jumpToBookmark">Jump to bookmark</string>
@@ -2789,7 +2792,6 @@
     <string name="jumpToChapterNumber">Jump to chapter #...</string>
     <string name="playerChapterNavigationSnackbar">Moved to chapter %1$d</string>
     <string name="undoAction">Undo</string>
-    <string name="bookmarkAddedMessage">Bookmark added</string>
     <string name="bookmarkDeleted">Bookmark deleted</string>
     <string name="dragToReorder">Drag to reorder</string>
     <string name="continueSeriesLabel">Continue series</string>

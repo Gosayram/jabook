@@ -220,6 +220,9 @@ public class PlayerViewModel
                 isPlaybackRestoreReady = isPlaybackRestoreReady,
                 themeColors = themeColorsHandler.themeColors,
                 lyrics = lyricsHandler.lyricsState,
+                // The shared StateFlow: subscribing here also keeps bookmarks.value fresh for the
+                // bookmark handler (note save looked the bookmark up in an always-empty list).
+                bookmarks = bookmarks,
             )
 
         public data class NextBookAutoplayState(

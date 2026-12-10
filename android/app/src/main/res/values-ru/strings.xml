@@ -2329,7 +2329,12 @@
     <string name="sleepTimer">Таймер сна</string>
     <!-- Закладки -->
     <string name="bookmarks">Закладки</string>
-    <string name="bookmarkCount">%1$d закладок</string>
+    <plurals name="bookmarkCount">
+        <item quantity="one">%1$d закладка</item>
+        <item quantity="few">%1$d закладки</item>
+        <item quantity="many">%1$d закладок</item>
+        <item quantity="other">%1$d закладки</item>
+    </plurals>
     <string name="noBookmarks">Закладок пока нет</string>
     <string name="noBookmarksDescription">Долгое нажатие на ползунок для добавления закладки</string>
     <string name="jumpToBookmark">Перейти к закладке</string>
@@ -2784,7 +2789,6 @@
     <string name="jumpToChapterNumber">Перейти к главе №...</string>
     <string name="playerChapterNavigationSnackbar">Перешли к главе %1$d</string>
     <string name="undoAction">Отменить</string>
-    <string name="bookmarkAddedMessage">Закладка добавлена</string>
     <string name="bookmarkDeleted">Закладка удалена</string>
     <string name="dragToReorder">Перетащите для сортировки</string>
     <string name="weeklyRecapTitle">Ваша неделя</string>
