@@ -374,8 +374,8 @@ public class AudioPlayerLibrarySessionCallback(
                 // One tap = next step; past 2x wraps to 1x. Speeds in between snap to the next step.
                 val current = service.getActivePlayer().playbackParameters.speed
                 val next = CAR_SPEEDS.firstOrNull { it > current + 0.01f } ?: CAR_SPEEDS.first()
+                // The label refreshes from MediaSessionManager's onPlaybackParametersChanged.
                 service.playbackController?.setSpeed(next)
-                service.mediaSessionLayoutHelper.refresh()
                 Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
             }
             CUSTOM_COMMAND_CYCLE_SLEEP_TIMER -> {

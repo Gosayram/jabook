@@ -544,6 +544,7 @@ public class AudioPlayerServiceInitializer(
                     service.getActivePlayer(),
                     playCallback = service::onMediaSessionPlaybackStarted,
                     pauseCallback = service::onMediaSessionPlaybackPaused,
+                    speedChangedCallback = { service.mediaSessionLayoutHelper.refresh() },
                 )
 
             // The session is ready as soon as it is built. Media3 applies button preferences
