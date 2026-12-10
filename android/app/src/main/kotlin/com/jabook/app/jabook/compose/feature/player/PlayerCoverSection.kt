@@ -91,9 +91,7 @@ internal fun PlayerCoverSection(
         if (reduceMotion || !state.isPlaying) {
             1f // no transition created while paused -> zero per-frame ticking
         } else {
-            val infiniteTransition =
-                androidx.compose.animation.core
-                    .rememberInfiniteTransition(label = "coverScale")
+            val infiniteTransition = rememberInfiniteTransition(label = "coverScale")
             val scale by infiniteTransition.animateFloat(
                 initialValue = 1f,
                 targetValue = 1.03f,

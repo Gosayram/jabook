@@ -40,7 +40,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jabook.app.jabook.R
 import kotlin.math.roundToInt
 
@@ -125,8 +124,7 @@ public fun LyricsView(
                                 this.alpha = alpha
                             },
                     style =
-                        MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 24.sp,
+                        MaterialTheme.typography.headlineSmall.copy(
                             fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                             textAlign = TextAlign.Center,
                             shadow =
