@@ -69,6 +69,10 @@ public data class Chapter(
                 0f
             }
 
+    /** Played to the end: flagged as completed, or saved within [END_TOLERANCE_MS] of the end. */
+    val isFinished: Boolean
+        get() = isCompleted || reachedEnd(position.inWholeMilliseconds, duration.inWholeMilliseconds)
+
     /**
      * Whether chapter has been started.
      */
@@ -82,6 +86,18 @@ public data class Chapter(
         get() = chapterIndex + 1
 
     public companion object {
+        /**
+         * Positions are saved every ~5 s, so the last save of a chapter that played through lands a
+         * few seconds before its end; a strict `position >= duration` never marked it completed.
+         */
+        public const val END_TOLERANCE_MS: Long = 6_000L
+
+        /** True when [positionMs] is within [END_TOLERANCE_MS] of the end of a [durationMs]-long chapter. */
+        public fun reachedEnd(
+            positionMs: Long,
+            durationMs: Long,
+        ): Boolean = durationMs > 0 && positionMs >= durationMs - END_TOLERANCE_MS
+
         /**
          * Creates a sample Chapter for preview/testing.
          */

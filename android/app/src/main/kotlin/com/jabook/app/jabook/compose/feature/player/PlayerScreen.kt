@@ -1793,7 +1793,7 @@ private fun PlayerContent(
 
                 // Spacer before playback controls
                 item {
-                    Spacer(modifier = Modifier.height(if (isCompact) 12.dp else 16.dp))
+                    Spacer(modifier = Modifier.height(if (isShortPane) 0.dp else if (isCompact) 12.dp else 16.dp))
                 }
 
                 // Playback controls
@@ -1824,7 +1824,7 @@ private fun PlayerContent(
 
                 // Spacer before control buttons
                 item {
-                    Spacer(modifier = Modifier.height(if (isCompact) 12.dp else 16.dp))
+                    Spacer(modifier = Modifier.height(if (isShortPane) 0.dp else if (isCompact) 12.dp else 16.dp))
                 }
 
                 // Control Buttons — Level 2: Speed | Sleep Timer | Chapters | Bookmarks
@@ -1845,6 +1845,7 @@ private fun PlayerContent(
                         onSleepTimerClick = onSleepTimerClick,
                         onChaptersClick = onChapterClick,
                         showChapters = !chaptersPaneVisible,
+                        showLabels = !isShortPane,
                         onBookmarksClick = onBookmarksClick,
                         contentColor = adaptiveOnSurface,
                         activeColor = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
@@ -1863,7 +1864,7 @@ private fun PlayerContent(
                     androidx.compose.foundation.lazy.LazyColumn(
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = navBarBottomDp + 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(itemSpacing, Alignment.CenterVertically),
+                        verticalArrangement = Arrangement.spacedBy(if (isShortPane) 4.dp else itemSpacing, Alignment.CenterVertically),
                     ) { controlItems() }
                 }
             } else {

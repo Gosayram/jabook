@@ -242,7 +242,7 @@ public fun PlayerChapterPane(
                     val (originalIndex, chapter) = filteredChapters[index]
                     when {
                         originalIndex == currentChapterIndex -> "currently-playing"
-                        chapter.isCompleted -> "completed"
+                        chapter.isFinished -> "completed"
                         else -> "chapter"
                     }
                 },
@@ -282,7 +282,7 @@ private fun ChapterListItem(
     val chapterStatus =
         when {
             isSelected -> stringResource(R.string.currentlyPlaying)
-            chapter.isCompleted -> stringResource(R.string.completed)
+            chapter.isFinished -> stringResource(R.string.completed)
             else -> chapterProgressLabel(chapter)
         }
     Surface(
@@ -360,7 +360,7 @@ private fun ChapterListItem(
                     )
                 }
 
-                if (chapter.isCompleted) {
+                if (chapter.isFinished) {
                     Icon(
                         imageVector = Icons.Filled.CheckCircle,
                         contentDescription = stringResource(R.string.completed),
@@ -379,7 +379,7 @@ private fun ChapterListItem(
                 }
             }
 
-            if (chapter.duration.inWholeMilliseconds > 0 && !chapter.isCompleted) {
+            if (chapter.duration.inWholeMilliseconds > 0 && !chapter.isFinished) {
                 Spacer(modifier = Modifier.height(6.dp))
                 LinearProgressIndicator(
                     progress = { chapter.progress },
@@ -400,7 +400,7 @@ private fun ChapterListItem(
  */
 private fun chapterProgressLabel(chapter: Chapter): String {
     val total = PlayerTimeFormatter.formatDuration(chapter.duration.inWholeMilliseconds)
-    if (!chapter.isStarted || chapter.isCompleted) return total
+    if (!chapter.isStarted || chapter.isFinished) return total
     val current = PlayerTimeFormatter.formatDuration(chapter.position.inWholeMilliseconds)
     return "$current / $total"
 }

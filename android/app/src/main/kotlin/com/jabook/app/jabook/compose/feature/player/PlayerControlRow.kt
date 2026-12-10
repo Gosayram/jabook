@@ -68,6 +68,7 @@ internal fun PlayerControlRow(
     onBookmarksClick: () -> Unit,
     modifier: Modifier = Modifier,
     showChapters: Boolean = true,
+    showLabels: Boolean = true,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     activeColor: Color = MaterialTheme.colorScheme.primary,
 ) {
@@ -92,6 +93,7 @@ internal fun PlayerControlRow(
             onClick = onSpeedButtonClick,
             interactionSource = speedButtonInteractionSource,
             modifier = Modifier.weight(1f),
+            showLabel = showLabels,
         )
         PlayerActionItem(
             icon = if (sleepTimerState is SleepTimerState.Idle) Icons.Outlined.Timer else Icons.Filled.Timer,
@@ -101,6 +103,7 @@ internal fun PlayerControlRow(
             iconSize = iconSize,
             onClick = onSleepTimerClick,
             modifier = Modifier.weight(1f),
+            showLabel = showLabels,
         )
         if (showChapters) PlayerActionItem(
             icon = Icons.AutoMirrored.Filled.List,
@@ -109,6 +112,7 @@ internal fun PlayerControlRow(
             iconSize = iconSize,
             onClick = onChaptersClick,
             modifier = Modifier.weight(1f),
+            showLabel = showLabels,
         )
         PlayerActionItem(
             icon = if (bookmarkCount > 0) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
@@ -117,6 +121,7 @@ internal fun PlayerControlRow(
             iconSize = iconSize,
             onClick = onBookmarksClick,
             modifier = Modifier.weight(1f),
+            showLabel = showLabels,
         )
     }
 }
@@ -130,6 +135,7 @@ private fun PlayerActionItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     active: Boolean = false,
+    showLabel: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
@@ -138,7 +144,7 @@ private fun PlayerActionItem(
         verticalArrangement = Arrangement.Center,
         modifier =
             modifier
-                .heightIn(min = 58.dp)
+                .heightIn(min = if (showLabel) 58.dp else 48.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(color.copy(alpha = if (active) 0.18f else 0.08f))
                 .clickable(
@@ -148,8 +154,9 @@ private fun PlayerActionItem(
                     onClick = onClick,
                 ).padding(vertical = 6.dp, horizontal = 4.dp),
     ) {
-        Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(iconSize))
-        Text(
+        // Without a visible label the icon itself carries the name for TalkBack.
+        Icon(imageVector = icon, contentDescription = if (showLabel) null else label, tint = color, modifier = Modifier.size(iconSize))
+        if (showLabel) Text(
             text = label,
             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
             color = color,

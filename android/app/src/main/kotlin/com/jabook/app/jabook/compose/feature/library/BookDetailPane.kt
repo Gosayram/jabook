@@ -715,7 +715,7 @@ private fun ChapterProgressRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                if (chapter.isCompleted) {
+                if (chapter.isFinished) {
                     Spacer(modifier = Modifier.width(6.dp))
                     Icon(
                         imageVector = Icons.Filled.CheckCircle,

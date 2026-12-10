@@ -344,7 +344,7 @@ public class OfflineFirstBooksRepository
                     timestamp = System.currentTimeMillis(),
                     chapterId = chapter?.id,
                     chapterPosition = position.coerceIn(0L, chapter?.duration ?: position),
-                    chapterCompleted = chapter != null && position >= chapter.duration,
+                    chapterCompleted = chapter != null && com.jabook.app.jabook.compose.domain.model.Chapter.reachedEnd(position, chapter.duration),
                 )
             } catch (e: CancellationException) {
                 throw e

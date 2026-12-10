@@ -636,9 +636,14 @@ internal class PlaylistManager(
                 // Report initial progress after first track loaded
                 _loadProgress.update { PlaylistLoadProgress(1, filePaths.size, PlaylistLoadProgress.Phase.LOADING_FIRST) }
 
-                // CRITICAL: Position will be applied after all tracks are loaded
-                // This prevents ExoPlayer from switching to another track when MediaItems are added
-                if (initialTrackIndex != null && initialPosition != null && initialPosition > 0) {
+                // Target is the first loaded track: seek now. Later tracks are appended after it, so the
+                // current item never shifts, and the caller treats this case as "already applied" — without
+                // this seek playback started from 0:00 and jumped to the saved spot seconds later.
+                if (initialTrackIndex == firstTrackIndex && initialPosition != null && initialPosition > 0) {
+                    activePlayer.seekTo(firstTrackIndex, initialPosition)
+                } else if (initialTrackIndex != null && initialPosition != null && initialPosition > 0) {
+                    // Position for later tracks is applied after all tracks are loaded, so ExoPlayer
+                    // does not switch tracks while MediaItems are added.
                     LogUtils.d(
                         "AudioPlayerService",
                         "Target track is $initialTrackIndex (first loaded: $firstTrackIndex), " +

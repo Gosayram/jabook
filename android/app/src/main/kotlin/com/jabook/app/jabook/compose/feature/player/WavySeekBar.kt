@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -131,7 +132,8 @@ internal fun WavySeekBar(
             trackColor = trackColor,
             stroke = Stroke(width = strokePx, cap = StrokeCap.Round),
             trackStroke = Stroke(width = strokePx, cap = StrokeCap.Round),
-            amplitude = { waveAmplitude },
+            // M3 default flattens the wave near 0% and 100% (too short to draw it); state scales it on top.
+            amplitude = { p -> WavyProgressIndicatorDefaults.indicatorAmplitude(p) * waveAmplitude },
             wavelength = 34.dp,
             waveSpeed = waveSpeed,
         )
