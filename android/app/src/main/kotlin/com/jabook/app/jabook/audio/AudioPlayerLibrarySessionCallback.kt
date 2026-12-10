@@ -609,7 +609,7 @@ public class AudioPlayerLibrarySessionCallback(
     private suspend fun notifyLibraryRootsChanged(session: MediaSession) {
         val librarySession = session as? MediaLibraryService.MediaLibrarySession ?: return
         val rootCount = estimateRootChildrenCount()
-        librarySession.notifyChildrenChanged(ROOT_ID, rootCount, null)
+        librarySession.notifyChildrenChanged(ROOT_ID_LIBRARY, rootCount, null)
         librarySession.notifyChildrenChanged(ROOT_ID_RECENT, rootCount.coerceAtMost(1), null)
         librarySession.notifyChildrenChanged(ROOT_ID_OFFLINE, rootCount, null)
         librarySession.notifyChildrenChanged(ROOT_ID_SUGGESTED, rootCount, null)
@@ -673,6 +673,9 @@ public class AudioPlayerLibrarySessionCallback(
         public const val ROOT_ID_RECENT: String = "root_recent"
         public const val ROOT_ID_OFFLINE: String = "root_offline"
         public const val ROOT_ID_SUGGESTED: String = "root_suggested"
+
+        /** "Library" tab under [ROOT_ID]: all books (browse mode ALL). */
+        public const val ROOT_ID_LIBRARY: String = "root_library"
     }
 
     // Minimal implementation for library operations (required by MediaLibrarySession.Callback)
@@ -767,7 +770,7 @@ public class AudioPlayerLibrarySessionCallback(
                         if (coverPath.isNotEmpty()) {
                             val artworkFile = File(coverPath)
                             if (artworkFile.exists()) {
-                                metadataBuilder.setArtworkUri(android.net.Uri.fromFile(artworkFile))
+                                metadataBuilder.setArtworkUri(ArtworkContentProvider.uriFor(service, artworkFile))
                             }
                         }
                     }
@@ -857,6 +860,11 @@ public class AudioPlayerLibrarySessionCallback(
         params: MediaLibraryService.LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
         service.playerServiceScope.future(Dispatchers.IO) {
+            // Car hosts render the root's children as tabs (browsable only, usually max 4), so the
+            // main root lists tabs, not books — listing books there showed at most 4 in the car.
+            if (parentId == ROOT_ID) {
+                return@future LibraryResult.ofItemList(ImmutableList.copyOf(rootTabs()), params)
+            }
             val persistedState = playerPersistenceManager.retrievePersistedPlayerState()
             val items = mutableListOf<MediaItem>()
             val browseMode = resolveBrowseMode(parentId = parentId, params = params)
@@ -886,7 +894,7 @@ public class AudioPlayerLibrarySessionCallback(
                         if (coverPath.isNotEmpty()) {
                             val artworkFile = File(coverPath)
                             if (artworkFile.exists()) {
-                                metadataBuilder.setArtworkUri(android.net.Uri.fromFile(artworkFile))
+                                metadataBuilder.setArtworkUri(ArtworkContentProvider.uriFor(service, artworkFile))
                             }
                         }
                     }
@@ -1102,7 +1110,7 @@ public class AudioPlayerLibrarySessionCallback(
                         if (coverPath.isNotEmpty()) {
                             val artworkFile = File(coverPath)
                             if (artworkFile.exists()) {
-                                metadataBuilder.setArtworkUri(android.net.Uri.fromFile(artworkFile))
+                                metadataBuilder.setArtworkUri(ArtworkContentProvider.uriFor(service, artworkFile))
                             }
                         }
                     }
@@ -1252,7 +1260,7 @@ public class AudioPlayerLibrarySessionCallback(
                                 if (coverPath.isNotEmpty()) {
                                     val artworkFile = File(coverPath)
                                     if (artworkFile.exists()) {
-                                        metadataBuilder.setArtworkUri(android.net.Uri.fromFile(artworkFile))
+                                        metadataBuilder.setArtworkUri(ArtworkContentProvider.uriFor(service, artworkFile))
                                     }
                                 }
                             }
@@ -1416,7 +1424,7 @@ public class AudioPlayerLibrarySessionCallback(
                         // Local file path
                         val artworkFile = File(artworkPath)
                         if (artworkFile.exists()) {
-                            metadataBuilder.setArtworkUri(android.net.Uri.fromFile(artworkFile))
+                            metadataBuilder.setArtworkUri(ArtworkContentProvider.uriFor(service, artworkFile))
                         }
                     }
                 } catch (e: Exception) {
@@ -1591,8 +1599,30 @@ public class AudioPlayerLibrarySessionCallback(
             RootBrowseMode.SUGGESTED -> ROOT_ID_SUGGESTED
         }
 
+    private fun rootTabs(): List<MediaItem> =
+        listOf(
+            Triple(ROOT_ID_RECENT, com.jabook.app.jabook.R.string.continueListening, com.jabook.app.jabook.R.drawable.ic_auto_tab_continue),
+            Triple(ROOT_ID_LIBRARY, com.jabook.app.jabook.R.string.media3_library_root_title, com.jabook.app.jabook.R.drawable.ic_auto_tab_library),
+        ).map { (id, titleRes, iconRes) ->
+            MediaItem
+                .Builder()
+                .setMediaId(id)
+                .setMediaMetadata(
+                    MediaMetadata
+                        .Builder()
+                        .setTitle(service.getString(titleRes))
+                        .setIsBrowsable(true)
+                        .setIsPlayable(false)
+                        .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                        .setArtworkUri(
+                            android.net.Uri.parse("android.resource://${service.packageName}/$iconRes"),
+                        ).build(),
+                ).build()
+        }
+
     private fun isRootId(parentId: String): Boolean =
         parentId == ROOT_ID ||
+            parentId == ROOT_ID_LIBRARY ||
             parentId == ROOT_ID_RECENT ||
             parentId == ROOT_ID_OFFLINE ||
             parentId == ROOT_ID_SUGGESTED

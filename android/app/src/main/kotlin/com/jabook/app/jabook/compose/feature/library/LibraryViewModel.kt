@@ -126,6 +126,25 @@ public class LibraryViewModel
                     _spotlightCompleted.value = userData.spotlightCompleted
                 }
             }
+            // First run / reinstall: books already sitting in the default folders must show up
+            // without the user discovering pull-to-refresh. Only with access already granted.
+            viewModelScope.launch {
+                if (getLibraryUseCase(BookSortOrder.BY_ACTIVITY).first().isEmpty() && hasStorageAccess()) {
+                    startLibraryScan()
+                }
+            }
+        }
+
+        private fun hasStorageAccess(): Boolean {
+            if (android.os.Environment.isExternalStorageManager()) return true
+            val permission =
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    android.Manifest.permission.READ_MEDIA_AUDIO
+                } else {
+                    android.Manifest.permission.READ_EXTERNAL_STORAGE
+                }
+            return androidx.core.content.ContextCompat.checkSelfPermission(application, permission) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
         }
 
         /**

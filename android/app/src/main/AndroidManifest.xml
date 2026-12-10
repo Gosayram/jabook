@@ -319,6 +319,14 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- Book covers for Android Auto/AAOS/Wear browse lists (they can't read file:// URIs).
+             Exported read-only; serves only registered covers under random tokens. -->
+        <provider
+            android:name=".audio.ArtworkContentProvider"
+            android:authorities="${applicationId}.artwork"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
         <!-- On-demand WorkManager init (Configuration.Provider): remove only the default
              WorkManager initializer, keep profileinstaller/emoji2/lifecycle startup initializers -->
         <provider
