@@ -210,7 +210,6 @@ private fun FileNodeItem(
         if (node.isDirectory) {
             IconButton(
                 onClick = { onToggleExpansion(node.path) },
-                modifier = Modifier.size(24.dp),
             ) {
                 Icon(
                     imageVector = if (isExpanded) Icons.Default.ExpandMore else Icons.Default.ChevronRight,
@@ -218,7 +217,7 @@ private fun FileNodeItem(
                 )
             }
         } else {
-            Spacer(Modifier.width(24.dp))
+            Spacer(Modifier.width(48.dp)) // aligns with the 48dp expand button
         }
 
         TriStateCheckbox(
@@ -229,7 +228,6 @@ private fun FileNodeItem(
                     null -> ToggleableState.Indeterminate
                 },
             onClick = { onToggleSelection(node.path, isSelected != true) },
-            modifier = Modifier.size(24.dp),
         )
 
         Spacer(Modifier.width(8.dp))
