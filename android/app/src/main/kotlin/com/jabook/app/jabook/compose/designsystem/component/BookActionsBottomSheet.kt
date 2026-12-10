@@ -15,7 +15,6 @@
 package com.jabook.app.jabook.compose.designsystem.component
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -37,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
@@ -88,7 +88,7 @@ public fun BookActionsBottomSheet(
                     headlineContent = { Text(stringResource(R.string.share)) },
                     leadingContent = { Icon(Icons.Default.Share, contentDescription = null) },
                     modifier =
-                        Modifier.clickableWithoutRipple {
+                        Modifier.clickable(role = Role.Button) {
                             onShare(book.id)
                             onDismiss()
                         },
@@ -101,7 +101,7 @@ public fun BookActionsBottomSheet(
                     headlineContent = { Text(stringResource(R.string.addToPlaylist)) },
                     leadingContent = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
                     modifier =
-                        Modifier.clickableWithoutRipple {
+                        Modifier.clickable(role = Role.Button) {
                             onAdd(book.id)
                             onDismiss()
                         },
@@ -114,7 +114,7 @@ public fun BookActionsBottomSheet(
                     headlineContent = { Text(stringResource(R.string.bookInfo)) },
                     leadingContent = { Icon(Icons.Default.Info, contentDescription = null) },
                     modifier =
-                        Modifier.clickableWithoutRipple {
+                        Modifier.clickable(role = Role.Button) {
                             onInfo(book.id)
                             onDismiss()
                         },
@@ -139,7 +139,7 @@ public fun BookActionsBottomSheet(
                         )
                     },
                     modifier =
-                        Modifier.clickableWithoutRipple {
+                        Modifier.clickable(role = Role.Button) {
                             showDeleteConfirmation = true
                         },
                 )
@@ -152,6 +152,7 @@ public fun BookActionsBottomSheet(
             title = stringResource(R.string.deleteConfirmationTitle),
             text = stringResource(R.string.deleteConfirmationMessage),
             confirmLabel = stringResource(R.string.deleteButton),
+            destructive = true,
             onConfirm = {
                 showDeleteConfirmation = false
                 onDeleteBook(book.id)
@@ -160,17 +161,4 @@ public fun BookActionsBottomSheet(
             onDismiss = { showDeleteConfirmation = false },
         )
     }
-}
-
-/**
- * Helper modifier for clickable items without ripple effect.
- */
-@Composable
-private fun Modifier.clickableWithoutRipple(onClick: () -> Unit): Modifier {
-    val interactionSource = remember { MutableInteractionSource() }
-    return this.clickable(
-        interactionSource = interactionSource,
-        indication = null,
-        onClick = onClick,
-    )
 }

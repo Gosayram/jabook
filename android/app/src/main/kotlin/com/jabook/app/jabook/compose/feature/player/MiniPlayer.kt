@@ -25,7 +25,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -142,7 +142,6 @@ public fun MiniPlayer(
     val dismissActionLabel = stringResource(R.string.dismissAction)
     val nextChapterActionLabel = stringResource(R.string.nextChapter)
     val previousChapterActionLabel = stringResource(R.string.previousChapter)
-    val interactionSource = remember { MutableInteractionSource() }
 
     Surface(
         modifier =
@@ -164,12 +163,8 @@ public fun MiniPlayer(
                                 true
                             },
                         )
-                }.clickable(
-                    role = Role.Button,
-                    interactionSource = interactionSource,
-                    indication = null,
-                    onClick = currentOnMiniPlayerClick,
-                ),
+                }.clip(RoundedCornerShape(12.dp))
+                .clickable(role = Role.Button, onClick = currentOnMiniPlayerClick),
         shape = RoundedCornerShape(12.dp),
         tonalElevation = SurfaceElevationTokens.Level3,
     ) {
