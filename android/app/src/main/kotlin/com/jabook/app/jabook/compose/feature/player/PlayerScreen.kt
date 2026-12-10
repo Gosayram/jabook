@@ -73,6 +73,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.List
@@ -176,7 +177,6 @@ import com.jabook.app.jabook.compose.designsystem.component.EmptyState
 import com.jabook.app.jabook.compose.designsystem.component.ErrorScreen
 import com.jabook.app.jabook.compose.designsystem.component.JabookModalBottomSheet
 import com.jabook.app.jabook.compose.domain.model.BookmarkItem
-import com.jabook.app.jabook.compose.feature.player.SquigglySlider
 import com.jabook.app.jabook.compose.util.rememberClickDebouncer
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
@@ -234,7 +234,6 @@ public fun PlayerScreen(
     val normalizeEnabled by viewModel.normalizeChapterTitles.collectAsStateWithLifecycle()
     val audioSettings by viewModel.audioSettings.collectAsStateWithLifecycle()
     val visualizerWaveformDataRaw by viewModel.visualizerWaveformData.collectAsStateWithLifecycle()
-    val seekbarWaveformDataRaw by viewModel.seekbarWaveformData.collectAsStateWithLifecycle()
     val nextBookAutoplayState by viewModel.nextBookAutoplayState.collectAsStateWithLifecycle()
     val visualizerMode by viewModel.visualizerMode.collectAsStateWithLifecycle()
     val playerStats by viewModel.playerStats.collectAsStateWithLifecycle()
@@ -248,7 +247,6 @@ public fun PlayerScreen(
     }
     val emptyWaveform = remember { FloatArray(0) }
     val visualizerWaveformData = if (waveformReady) visualizerWaveformDataRaw else emptyWaveform
-    val seekbarWaveformData = if (waveformReady) seekbarWaveformDataRaw else emptyWaveform
     val reduceMotion = rememberReduceMotion()
     val hapticFeedback = LocalHapticFeedback.current
     // ponytail: Media3 1.11 PlaybackSpeedState — system UI slider reflects 3× boost via temporarilyOverride
@@ -906,7 +904,6 @@ public fun PlayerScreen(
                                             normalizeEnabled = normalizeEnabled,
                                             chapterRepeatMode = state.chapterRepeatMode,
                                             visualizerWaveformData = visualizerWaveformData,
-                                            seekbarWaveformData = seekbarWaveformData,
                                             abRepeatState = abRepeatState,
                                             onABRepeatClick = {
                                                 HapticManager.performTap(hapticFeedback)
@@ -1312,7 +1309,6 @@ private fun PlayerLandscapeLayout(
     onBookmarkNoteSheetVisibilityChanged: (Boolean) -> Unit,
     snackbarHostState: androidx.compose.material3.SnackbarHostState,
     currentPositionMs: Long,
-    seekbarWaveformData: FloatArray,
     sharedTransitionScope: androidx.compose.animation.SharedTransitionScope?,
     animatedVisibilityScope: androidx.compose.animation.AnimatedVisibilityScope?,
 ) {
@@ -1432,30 +1428,26 @@ private fun PlayerLandscapeLayout(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            SquigglySlider(
+            WavySeekBar(
                 value = seekState.displayedProgress.value,
                 onValueChange = { newProgress ->
-                    onScrubbingMode(true)
                     seekState.onSliderValueChange(newProgress, hapticFeedback)
                 },
                 onValueChangeFinished = {
                     HapticManager.performTap(hapticFeedback)
-                    onScrubbingMode(false)
                     seekState.onSliderValueChangeFinished(onSeek, onSelectChapter)
                 },
+                onScrubbingChange = onScrubbingMode,
                 onLongPress = { pressedProgress ->
-                    if (seekState.timeline.totalDurationMs <= 0) return@SquigglySlider
+                    if (seekState.timeline.totalDurationMs <= 0) return@WavySeekBar
                     HapticManager.performTap(hapticFeedback)
                     onAddBookmarkAtPosition(state.currentChapterIndex, seekState.chapterPositionAt(pressedProgress)) { }
                 },
                 isPlaying = state.isPlaying,
                 bookmarkMarkersFractions = seekState.bookmarkMarkersFractions.value,
                 abRepeatRange = seekState.abRepeatFractions.value,
-                waveformData = seekbarWaveformData,
-                waveformHeight = 48.dp,
-                activeTrackColor = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = adaptiveOnSurface.copy(alpha = 0.22f),
-                valueFormatter = seekState.valueFormatter,
+                activeColor = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
+                trackColor = adaptiveOnSurface.copy(alpha = 0.22f),
                 modifier =
                     Modifier
                         .fillMaxWidth()
@@ -1597,7 +1589,6 @@ private fun PlayerContent(
     normalizeEnabled: Boolean,
     chapterRepeatMode: ChapterRepeatMode,
     visualizerWaveformData: FloatArray,
-    seekbarWaveformData: FloatArray,
     abRepeatState: ABRepeatState = ABRepeatState(),
     onABRepeatClick: () -> Unit = {},
     onPlayPause: () -> Unit,
@@ -1834,7 +1825,6 @@ private fun PlayerContent(
                 onBookmarkNoteSheetVisibilityChanged = onBookmarkNoteSheetVisibilityChanged,
                 snackbarHostState = snackbarHostState,
                 currentPositionMs = currentPositionMs,
-                seekbarWaveformData = seekbarWaveformData,
                 sharedTransitionScope = sharedTransitionScope,
                 animatedVisibilityScope = animatedVisibilityScope,
             )
@@ -1870,9 +1860,22 @@ private fun PlayerContent(
                             Modifier
                         }
 
+                    val coverScale by androidx.compose.animation.core.animateFloatAsState(
+                        targetValue = if (state.isPlaying || reduceMotion) 1f else 0.92f,
+                        animationSpec =
+                            androidx.compose.animation.core.spring(
+                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                                stiffness = androidx.compose.animation.core.Spring.StiffnessLow,
+                            ),
+                        label = "coverScale",
+                    )
                     PlayerCoverSection(
                         state = state,
-                        imageModifier = imageModifier,
+                        imageModifier =
+                            imageModifier.graphicsLayer {
+                                scaleX = coverScale
+                                scaleY = coverScale
+                            },
                         coverWidth = coverWidth,
                         showingLyrics = effectiveShowingLyrics,
                         showLyrics = { wantsShow -> if (wantsShow != effectiveShowingLyrics) onToggleLyrics() },
@@ -1888,67 +1891,66 @@ private fun PlayerContent(
                 // Book info — title maxLines 2 with ellipsis; full text exposed via semantics for TalkBack.
                 // ponytail: TooltipBox on truncated detection via TextLayoutResult.hasVisualOverflow/isLineEllipsized — add when overflow heuristic needed; contentDescription already covers a11y.
                 item {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = if (isCompact) 8.dp else 0.dp),
-                    ) {
+                    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
                         // ponytail: TooltipBox on truncated title (writing/page.md)
                         PlayerTruncatedTitle(
                             text = state.book.title,
-                            style = if (isCompact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                            style =
+                                (if (isCompact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium)
+                                    .copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
                             color = adaptiveOnSurface,
-                            textAlign = TextAlign.Center,
+                            textAlign = TextAlign.Start,
                         )
                         if (displayAuthor != state.book.title) {
                             Text(
                                 text = displayAuthor,
                                 style = MaterialTheme.typography.bodyMedium,
-                                textAlign = TextAlign.Center,
                                 color = adaptiveOnSurfaceVariant,
-                                maxLines = if (isCompact) 1 else 2,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.semantics { contentDescription = displayAuthor },
-                            )
-                        }
-                    }
-                }
-
-                // Current chapter: one tappable line (opens the chapter list) instead of a
-                // "Ch N of M" chip plus a second chapter button further down.
-                item {
-                    state.currentChapter?.let { chapter ->
-                        androidx.compose.material3.TextButton(
-                            onClick = onChapterClick,
-                            colors = ButtonDefaults.textButtonColors(contentColor = adaptiveOnSurface),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.List,
-                                contentDescription = null,
-                                modifier = Modifier.size(ButtonDefaults.IconSize),
-                            )
-                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text(
-                                text =
-                                    com.jabook.app.jabook.compose.core.util.ChapterUtils.formatChapterName(
-                                        chapter,
-                                        state.currentChapterIndex,
-                                        stringResource(R.string.chapter_prefix),
-                                        normalizeEnabled,
-                                    ),
-                                style = MaterialTheme.typography.titleSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false),
+                                modifier = Modifier.padding(top = 2.dp).semantics { contentDescription = displayAuthor },
                             )
-                            Text(
-                                text = "  ${state.currentChapterIndex + 1}/${state.chapters.size}",
-                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                                color = adaptiveOnSurfaceVariant,
-                            )
+                        }
+                        // Current chapter card: opens the chapter list.
+                        state.currentChapter?.let { chapter ->
+                            androidx.compose.material3.Surface(
+                                onClick = onChapterClick,
+                                shape = RoundedCornerShape(16.dp),
+                                color = adaptiveOnSurface.copy(alpha = 0.08f),
+                                contentColor = adaptiveOnSurface,
+                                modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 44.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                ) {
+                                    Text(
+                                        text =
+                                            com.jabook.app.jabook.compose.core.util.ChapterUtils.formatChapterName(
+                                                chapter,
+                                                state.currentChapterIndex,
+                                                stringResource(R.string.chapter_prefix),
+                                                normalizeEnabled,
+                                            ),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        text = "${state.currentChapterIndex + 1} / ${state.chapters.size}",
+                                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                        color = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.padding(horizontal = 8.dp),
+                                    )
+                                    Icon(
+                                        imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = adaptiveOnSurfaceVariant,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -2006,26 +2008,22 @@ private fun PlayerContent(
                             }
                         }
 
-                        SquigglySlider(
+                        WavySeekBar(
                             value = seekState.displayedProgress.value,
                             onValueChange = { newProgress ->
-                                onScrubbingMode(true)
                                 seekState.onSliderValueChange(newProgress, hapticFeedback)
                             },
                             onValueChangeFinished = {
                                 HapticManager.performTap(hapticFeedback)
-                                onScrubbingMode(false)
                                 seekState.onSliderValueChangeFinished(onSeek, onSelectChapter)
                             },
                             onLongPress = addBookmarkAtProgress,
+                            onScrubbingChange = onScrubbingMode,
                             isPlaying = state.isPlaying,
                             bookmarkMarkersFractions = seekState.bookmarkMarkersFractions.value,
                             abRepeatRange = seekState.abRepeatFractions.value,
-                            waveformData = seekbarWaveformData,
-                            waveformHeight = if (isCompact) 52.dp else 64.dp,
-                            activeTrackColor = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
-                            inactiveTrackColor = adaptiveOnSurface.copy(alpha = 0.22f),
-                            valueFormatter = seekState.valueFormatter,
+                            activeColor = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
+                            trackColor = adaptiveOnSurface.copy(alpha = 0.22f),
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
@@ -2114,24 +2112,27 @@ private fun PlayerContent(
                             val remainingMs = (book.totalDurationMs - book.globalPositionMs).coerceAtLeast(0L)
                             val speed = state.playbackSpeed
                             val realRemainingMs = if (speed > 0f) (remainingMs / speed).toLong() else remainingMs
-                            Row(
+                            BookSegmentsBar(
+                                chapterDurationsMs = state.chapters.map { it.duration.inWholeMilliseconds },
+                                currentChapterIndex = state.currentChapterIndex,
+                                chapterFraction = seekState.displayedProgress.value,
+                                color = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
+                                trackColor = adaptiveOnSurface.copy(alpha = 0.14f),
                                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
-                                androidx.compose.material3.LinearProgressIndicator(
-                                    progress = { bookFraction },
-                                    modifier = Modifier.weight(1f).height(4.dp),
+                                Text(
+                                    text = stringResource(R.string.timeRemaining, UiFormatters.formatDurationCompact(realRemainingMs)),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                     color = adaptiveOnSurfaceVariant,
-                                    trackColor = adaptiveOnSurface.copy(alpha = 0.12f),
-                                    drawStopIndicator = {},
                                 )
                                 Text(
-                                    text =
-                                        "${(bookFraction * 100).toInt()}% · " +
-                                            stringResource(R.string.timeRemaining, UiFormatters.formatDurationCompact(realRemainingMs)),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    text = "${(bookFraction * 100).toInt()}%",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                     color = adaptiveOnSurfaceVariant,
-                                    modifier = Modifier.padding(start = 12.dp),
                                 )
                             }
                         }

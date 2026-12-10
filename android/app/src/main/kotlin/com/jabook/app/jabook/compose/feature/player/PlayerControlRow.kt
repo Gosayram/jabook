@@ -14,6 +14,7 @@
 
 package com.jabook.app.jabook.compose.feature.player
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -78,12 +79,13 @@ internal fun PlayerControlRow(
     val iconSize = if (isCompact) 24.dp else 26.dp
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         PlayerActionItem(
             icon = Icons.Filled.Speed,
             label = playbackSpeedLabel,
             color = if (playbackSpeedLabel != "1x") activeColor else contentColor,
+            active = playbackSpeedLabel != "1x",
             iconSize = iconSize,
             onClick = onSpeedButtonClick,
             interactionSource = speedButtonInteractionSource,
@@ -93,6 +95,7 @@ internal fun PlayerControlRow(
             icon = if (sleepTimerState is SleepTimerState.Idle) Icons.Outlined.Timer else Icons.Filled.Timer,
             label = sleepTimerLabel,
             color = if (sleepTimerState is SleepTimerState.Idle) contentColor else activeColor,
+            active = sleepTimerState !is SleepTimerState.Idle,
             iconSize = iconSize,
             onClick = onSleepTimerClick,
             modifier = Modifier.weight(1f),
@@ -124,6 +127,7 @@ private fun PlayerActionItem(
     iconSize: androidx.compose.ui.unit.Dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    active: Boolean = false,
     interactionSource: MutableInteractionSource? = null,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
@@ -132,8 +136,9 @@ private fun PlayerActionItem(
         verticalArrangement = Arrangement.Center,
         modifier =
             modifier
-                .heightIn(min = 56.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .heightIn(min = 58.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(color.copy(alpha = if (active) 0.18f else 0.08f))
                 .clickable(
                     interactionSource = source,
                     indication = ripple(),
@@ -144,7 +149,7 @@ private fun PlayerActionItem(
         Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(iconSize))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
             color = color,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

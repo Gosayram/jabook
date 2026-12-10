@@ -21,8 +21,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.audio.PlaylistItem
-import com.jabook.app.jabook.audio.WaveformCache
-import com.jabook.app.jabook.audio.WaveformExtractor
 import com.jabook.app.jabook.audio.data.repository.ListeningSessionRepository
 import com.jabook.app.jabook.audio.data.repository.PlaybackPositionRepository
 import com.jabook.app.jabook.audio.processors.SpeedMemoryHierarchy
@@ -146,17 +144,6 @@ public class PlayerViewModel
                     initialValue = 0,
                 )
 
-        private val seekbarWaveformHandler =
-            PlayerSeekbarWaveformHandler(
-                bookId = bookId,
-                getChaptersUseCase = getChaptersUseCase,
-                playerController = playerController,
-                waveformExtractor = WaveformExtractor(context),
-                waveformCache = WaveformCache(context),
-                viewModelScope = viewModelScope,
-            )
-
-        public val seekbarWaveformData: StateFlow<FloatArray> = seekbarWaveformHandler.seekbarWaveformData
         public val bookmarks: StateFlow<List<BookmarkItem>> =
             bookmarkRepository
                 .observeBookmarks(bookId)
@@ -873,7 +860,6 @@ public class PlayerViewModel
             sessionHintsHandler.observePhoneCallBookmarkHint()
             speedHandler.observeHoldToBoostSpeedSetting()
             resumeAfterLongPauseHandler.observe()
-            seekbarWaveformHandler.observe()
             abRepeatHandler.observePosition()
             sessionHintsHandler.observeEqRecommendation()
 

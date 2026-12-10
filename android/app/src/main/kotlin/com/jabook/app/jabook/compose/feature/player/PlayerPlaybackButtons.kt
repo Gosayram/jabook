@@ -15,6 +15,7 @@
 package com.jabook.app.jabook.compose.feature.player
 
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,29 +23,20 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.Text
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -56,13 +48,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jabook.app.jabook.R
-import com.jabook.app.jabook.compose.designsystem.component.CircularIconButton
 
 /**
- * Primary playback control buttons: skip previous, seek backward, play/pause, seek forward, skip next.
- * Used in both portrait and landscape layouts.
+ * Primary transport: previous chapter, seek back, play/pause, seek forward, next chapter.
+ * M3 Expressive styling: tonal pill buttons that squeeze on press, and a Play button that
+ * morphs from a circle (paused) to a rounded square (playing).
  */
 @Composable
 internal fun PlayerPlaybackButtons(
@@ -83,148 +78,155 @@ internal fun PlayerPlaybackButtons(
     onPrimaryColor: Color = MaterialTheme.colorScheme.onPrimary,
     modifier: Modifier = Modifier,
     contentColor: Color = LocalContentColor.current,
-) = CompositionLocalProvider(LocalContentColor provides contentColor) {
-    val skipButtonSize = if (isCompact) 56.dp else 64.dp
-    val seekButtonSize = if (isCompact) 48.dp else 56.dp
-    val playPauseButtonSize = if (isCompact) 72.dp else 80.dp
-    val skipIconSize = if (isCompact) 40.dp else 48.dp
-    val seekIconSize = if (isCompact) 32.dp else 40.dp
-    val playPauseIconSize = if (isCompact) 40.dp else 48.dp
-
+) {
+    val pillWidth = if (isCompact) 60.dp else 68.dp
+    val pillHeight = if (isCompact) 52.dp else 56.dp
+    val pillColor = contentColor.copy(alpha = 0.10f)
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.Center,
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CircularIconButton(
-            icon = Icons.Filled.SkipPrevious,
-            contentDescription = stringResource(R.string.previousChapter),
+        PillButton(
             onClick = onSkipPrevious,
             enabled = hasPreviousChapter,
-            modifier = Modifier.size(skipButtonSize),
-            size = skipIconSize,
-        )
-
-        SeekIntervalButton(
-            seconds = rewindInterval,
-            forward = false,
-            contentDescription = stringResource(R.string.seekBackwardDescription, rewindInterval),
-            onClick = onSeekBackward,
-            modifier = Modifier.size(seekButtonSize),
-            iconSize = seekIconSize,
-        )
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        val playbackStateDescription =
-            if (isPlaying) {
-                stringResource(R.string.playbackStatePlaying)
-            } else {
-                stringResource(R.string.playbackStatePaused)
-            }
-
-        // ponytail: M3 Expressive press-scale — Rhythm pattern 0.96f spring MediumBouncy/StiffnessLow
-        val pressInteractionSource = remember { MutableInteractionSource() }
-        val isPressed by pressInteractionSource.collectIsPressedAsState()
-        val pressScale by animateFloatAsState(
-            targetValue = if (isPressed) 0.96f else 1f,
-            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-            label = "pressScale",
-        )
-
-        // State layers per M3 foundations/interaction/states/page.md:64 — 40dp layer in 48dp target
-        // Hover 8% / Focus 10% / Press 10% / Drag 16% via StateLayerTokens; M3 ripple already uses these opacities
-        // ponytail: custom overlay would be onPrimaryColor.copy(alpha = StateLayerTokens.HoverOpacity) etc.
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier =
-                Modifier
-                    .size(playPauseButtonSize * 1.2f)
-                    .graphicsLayer {
-                        val s = playPauseButtonScale * pressScale
-                        scaleX = s
-                        scaleY = s
-                    },
+            width = pillWidth,
+            height = pillHeight,
+            containerColor = pillColor,
+            contentColor = contentColor,
         ) {
-            FilledIconButton(
-                onClick = onPlayPause,
-                interactionSource = pressInteractionSource,
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .semantics {
-                            stateDescription = playbackStateDescription
-                        },
-                shape = CircleShape,
-                colors =
-                    IconButtonDefaults.filledIconButtonColors(
-                        containerColor = primaryColor,
-                        contentColor = onPrimaryColor,
-                    ),
-            ) {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription =
-                        if (isPlaying) {
-                            stringResource(R.string.pauseButton)
-                        } else {
-                            stringResource(R.string.playButton)
-                        },
-                    modifier =
-                        Modifier
-                            .size(playPauseIconSize * 1.2f)
-                            .graphicsLayer {
-                                scaleX = playPauseIconScale
-                                scaleY = playPauseIconScale
-                            },
-                )
-            }
+            Icon(Icons.Filled.SkipPrevious, stringResource(R.string.previousChapter), Modifier.size(28.dp))
         }
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        SeekIntervalButton(
-            seconds = forwardInterval,
-            forward = true,
-            contentDescription = stringResource(R.string.seekForwardDescription, forwardInterval),
-            onClick = onSeekForward,
-            modifier = Modifier.size(seekButtonSize),
-            iconSize = seekIconSize,
+        PillButton(onClick = onSeekBackward, width = pillWidth, height = pillHeight, containerColor = pillColor, contentColor = contentColor) {
+            SeekIntervalIcon(rewindInterval, forward = false, stringResource(R.string.seekBackwardDescription, rewindInterval))
+        }
+        PlayPauseButton(
+            isPlaying = isPlaying,
+            onClick = onPlayPause,
+            width = if (isCompact) 88.dp else 96.dp,
+            height = if (isCompact) 70.dp else 76.dp,
+            containerColor = primaryColor,
+            contentColor = onPrimaryColor,
+            externalScale = playPauseButtonScale,
+            iconScale = playPauseIconScale,
         )
-
-        CircularIconButton(
-            icon = Icons.Filled.SkipNext,
-            contentDescription = stringResource(R.string.nextChapter),
+        PillButton(onClick = onSeekForward, width = pillWidth, height = pillHeight, containerColor = pillColor, contentColor = contentColor) {
+            SeekIntervalIcon(forwardInterval, forward = true, stringResource(R.string.seekForwardDescription, forwardInterval))
+        }
+        PillButton(
             onClick = onSkipNext,
             enabled = hasNextChapter,
-            modifier = Modifier.size(skipButtonSize),
-            size = skipIconSize,
-        )
+            width = pillWidth,
+            height = pillHeight,
+            containerColor = pillColor,
+            contentColor = contentColor,
+        ) {
+            Icon(Icons.Filled.SkipNext, stringResource(R.string.nextChapter), Modifier.size(28.dp))
+        }
     }
 }
 
-/** Circular-arrow seek button with the interval inside, mirrored for forward. */
 @Composable
-private fun SeekIntervalButton(
+private fun PillButton(
+    onClick: () -> Unit,
+    width: Dp,
+    height: Dp,
+    containerColor: Color,
+    contentColor: Color,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val bouncy = spring<Dp>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+    val animatedWidth by animateDpAsState(if (pressed) width - 10.dp else width, bouncy, label = "pillWidth")
+    val corner by animateDpAsState(if (pressed) height / 3 else height / 2, bouncy, label = "pillCorner")
+    Box(Modifier.size(width, height), contentAlignment = Alignment.Center) {
+        Surface(
+            onClick = onClick,
+            enabled = enabled,
+            interactionSource = interaction,
+            shape = RoundedCornerShape(corner),
+            color = containerColor,
+            contentColor = if (enabled) contentColor else contentColor.copy(alpha = 0.38f),
+            modifier = Modifier.size(animatedWidth, height),
+        ) {
+            Box(contentAlignment = Alignment.Center) { content() }
+        }
+    }
+}
+
+@Composable
+private fun PlayPauseButton(
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+    width: Dp,
+    height: Dp,
+    containerColor: Color,
+    contentColor: Color,
+    externalScale: Float,
+    iconScale: Float,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        label = "playPress",
+    )
+    // Circle while paused, rounded square while playing (Pixel / M3 Expressive media morph).
+    val corner by animateDpAsState(
+        targetValue = if (isPlaying) 26.dp else height / 2,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        label = "playCorner",
+    )
+    val stateLabel = stringResource(if (isPlaying) R.string.playbackStatePlaying else R.string.playbackStatePaused)
+    Surface(
+        onClick = onClick,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(corner),
+        color = containerColor,
+        contentColor = contentColor,
+        modifier =
+            Modifier
+                .size(width, height)
+                .graphicsLayer {
+                    val s = externalScale * pressScale
+                    scaleX = s
+                    scaleY = s
+                }.semantics { stateDescription = stateLabel },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                contentDescription = stringResource(if (isPlaying) R.string.pauseButton else R.string.playButton),
+                modifier =
+                    Modifier.size(38.dp).graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    },
+            )
+        }
+    }
+}
+
+/** Circular arrow with the interval inside, mirrored for forward. */
+@Composable
+private fun SeekIntervalIcon(
     seconds: Int,
     forward: Boolean,
     contentDescription: String,
-    onClick: () -> Unit,
-    iconSize: Dp,
-    modifier: Modifier = Modifier,
 ) {
-    IconButton(onClick = onClick, modifier = modifier) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = Icons.Filled.Replay,
-                contentDescription = contentDescription,
-                modifier = Modifier.size(iconSize).graphicsLayer { if (forward) scaleX = -1f },
-            )
-            Text(
-                text = seconds.toString(),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
-                modifier = Modifier.padding(top = 3.dp),
-            )
-        }
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.semantics { this.contentDescription = contentDescription }) {
+        Icon(
+            imageVector = Icons.Filled.Replay,
+            contentDescription = null,
+            modifier = Modifier.size(30.dp).graphicsLayer { if (forward) scaleX = -1f },
+        )
+        Text(
+            text = seconds.toString(),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+            modifier = Modifier.padding(top = 3.dp),
+        )
     }
 }

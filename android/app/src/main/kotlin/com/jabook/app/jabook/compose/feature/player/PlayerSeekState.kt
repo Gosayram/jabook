@@ -51,7 +51,6 @@ internal class PlayerSeekState internal constructor(
     internal var currentChapterIndex by mutableIntStateOf(0)
     internal var bookmarks by mutableStateOf<List<BookmarkItem>>(emptyList())
     internal var abRepeat by mutableStateOf(ABRepeatState())
-    internal var valueFormatter: ValueFormatter = ValueFormatter { "" }
 
     var dragPosition by mutableStateOf<Float?>(null)
         internal set
@@ -183,13 +182,6 @@ internal fun rememberPlayerSeekState(
             .filter { it.chapterIndex == state.currentChapterIndex }
             .map { it.copy(chapterIndex = 0) }
     seekState.abRepeat = abRepeatState
-    seekState.valueFormatter =
-        remember(chapterTimeline.totalDurationMs) {
-            ValueFormatter { progressValue: Float ->
-                val clamped = progressValue.coerceIn(0f, 1f)
-                PlayerTimeFormatter.formatDuration((chapterTimeline.totalDurationMs * clamped).toLong())
-            }
-        }
     val playerProgress = chapterTimeline.progress
 
     // Coalesce rapid progress deltas to reduce jitter/recomposition pressure on slider.
