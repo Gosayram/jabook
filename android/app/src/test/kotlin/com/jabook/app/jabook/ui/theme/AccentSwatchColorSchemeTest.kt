@@ -17,6 +17,8 @@ package com.jabook.app.jabook.ui.theme
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import com.jabook.app.jabook.compose.core.theme.getAccentSwatch
+import com.jabook.app.jabook.compose.core.theme.getAllAccentSwatches
+import com.jabook.app.jabook.compose.core.util.ContrastPolicy
 import com.materialkolor.hct.Hct
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -35,6 +37,16 @@ class AccentSwatchColorSchemeTest {
     fun `out of range index returns null`() {
         assertNull(accentSwatchColorScheme(-1, isDark = true))
         assertNull(accentSwatchColorScheme(99, isDark = true))
+    }
+
+    @Test
+    fun `swatch onPrimary reaches 4_5 to 1 on its primary`() {
+        val low =
+            getAllAccentSwatches().filter {
+                val c = it.toPlayerThemeColors()
+                ContrastPolicy.contrastRatio(c.onPrimaryColor, c.primaryColor) < 4.5
+            }
+        assertTrue("Low onPrimary contrast: ${low.map { it.name }}", low.isEmpty())
     }
 
     @Test

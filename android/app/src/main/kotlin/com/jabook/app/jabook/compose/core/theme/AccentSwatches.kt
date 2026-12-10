@@ -15,7 +15,7 @@
 package com.jabook.app.jabook.compose.core.theme
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import com.jabook.app.jabook.compose.core.util.ContrastPolicy
 
 /**
  * Curated accent swatches for fallback when no cover is available.
@@ -30,7 +30,7 @@ public data class AccentSwatch(
     public fun toPlayerThemeColors(): PlayerThemeColors =
         PlayerThemeColors(
             primaryColor = primary,
-            onPrimaryColor = if (primary.luminance() < 0.5) Color.White else Color.Black,
+            onPrimaryColor = ContrastPolicy.preferredOnColor(primary),
             secondaryColor = secondary,
             surfaceColor = Color(0xFF1C1B1F),
             onSurfaceColor = Color(0xFFE6E1E5),

@@ -55,7 +55,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -68,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.theme.SurfaceElevationTokens
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
+import com.jabook.app.jabook.compose.core.util.ContrastPolicy
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.domain.model.Book
 import kotlinx.collections.immutable.ImmutableList
@@ -331,7 +331,7 @@ private fun GenreTile(
             Text(
                 text = genre.title,
                 style = MaterialTheme.typography.titleMedium,
-                color = if (genre.color.luminance() > 0.45f) Color.Black else Color.White,
+                color = ContrastPolicy.preferredOnColor(genre.color),
                 fontWeight = FontWeight.Medium,
             )
         }

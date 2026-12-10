@@ -60,7 +60,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -71,11 +70,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -343,7 +340,9 @@ private fun EQCurveVisualizer(
     val accentColor = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
     val textMeasurer = rememberTextMeasurer()
-    val axisStyle = TextStyle(fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val axisStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val tooltipStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onPrimary)
+    val onAccentColor = MaterialTheme.colorScheme.onPrimary
     var selectedBand by rememberSaveable { mutableStateOf(-1) }
 
     Canvas(
@@ -417,7 +416,7 @@ private fun EQCurveVisualizer(
             val freq = frequencies[selectedBand].toInt()
             val db = animatedDbs[selectedBand]
             val tooltip = "${if (freq >= 1000) "${freq / 1000} kHz" else "$freq Hz"}\n${String.format(Locale.US, "%.1f dB", db)}"
-            val tl = textMeasurer.measure(tooltip, TextStyle(color = Color.White, fontSize = 10.sp))
+            val tl = textMeasurer.measure(tooltip, tooltipStyle)
             val tw = tl.size.width + 12.dp.toPx()
             val th = tl.size.height + 8.dp.toPx()
             val tx = (pt2.x - tw / 2f).coerceIn(4.dp.toPx(), size.width - tw - 4.dp.toPx())
@@ -425,7 +424,7 @@ private fun EQCurveVisualizer(
             drawRoundRect(accentColor, Offset(tx, ty), Size(tw, th), CornerRadius(6.dp.toPx()))
             drawText(tl, topLeft = Offset(tx + 6.dp.toPx(), ty + 4.dp.toPx()))
             drawCircle(accentColor, 6.dp.toPx(), pt2)
-            drawCircle(Color.White, 2.5.dp.toPx(), pt2)
+            drawCircle(onAccentColor, 2.5.dp.toPx(), pt2)
         }
     }
 }

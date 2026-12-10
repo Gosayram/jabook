@@ -50,7 +50,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -60,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.theme.getAllAccentSwatches
+import com.jabook.app.jabook.compose.core.util.ContrastPolicy
 import com.jabook.app.jabook.compose.data.model.AppTheme
 
 @Composable
@@ -306,12 +306,7 @@ internal fun AccentSwatchSelector(
                         imageVector = Icons.Filled.Check,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
-                        tint =
-                            if (swatch.primary.luminance() < 0.5f) {
-                                androidx.compose.ui.graphics.Color.White
-                            } else {
-                                androidx.compose.ui.graphics.Color.Black
-                            },
+                        tint = ContrastPolicy.preferredOnColor(swatch.primary),
                     )
                 }
             }
