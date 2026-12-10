@@ -101,6 +101,8 @@ internal class SleepTimerManager(
 
     companion object {
         public const val ACTION_SLEEP_TIMER_EXPIRED = "com.jabook.app.jabook.audio.SLEEP_TIMER_EXPIRED"
+        private const val EXTEND_CUE_VOLUME = 60 // ToneGenerator scale 0..100, quiet enough for bedtime
+        private const val EXTEND_CUE_MS = 150
     }
 
     /**
@@ -399,6 +401,18 @@ internal class SleepTimerManager(
         shakeDetector.processAccelerometer(0f, 0f, jolt)
     }
 
+    private suspend fun playExtendCue() {
+        val tone =
+            runCatching { android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, EXTEND_CUE_VOLUME) }
+                .getOrNull() ?: return
+        try {
+            tone.startTone(android.media.ToneGenerator.TONE_PROP_ACK, EXTEND_CUE_MS)
+            kotlinx.coroutines.delay(EXTEND_CUE_MS + 100L)
+        } finally {
+            tone.release()
+        }
+    }
+
     private fun extendTimer() {
         if (isAutomotiveActive) return
         if (!isSleepTimerActive() || sleepTimerMode != SleepTimerMode.FIXED_DURATION) return
@@ -414,6 +428,8 @@ internal class SleepTimerManager(
             LogUtils.d("AudioPlayerService", "Shake detected! Extending timer to $newDurationMinutes minutes")
 
             // Show toast on Main thread
+            // Audible confirmation: the shake happens in the dark, the toast goes unseen.
+            playerServiceScope.launch { playExtendCue() }
             playerServiceScope.launch(Dispatchers.Main) {
                 try {
                     Toast.makeText(context, R.string.sleepTimerExtended, Toast.LENGTH_SHORT).show()
