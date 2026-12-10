@@ -259,7 +259,12 @@ public fun SettingsScreen(
             )
 
             // Language (consolidated from General + Appearance)
-            var selectedLang by remember(userPreferences?.languageCode) { mutableStateOf(userPreferences?.languageCode ?: "ru") }
+            // Show the language actually on screen: with no per-app locale the UI follows the system,
+            // while the stored default ("ru") made the picker claim Russian over an English UI.
+            val shownLanguage =
+                androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
+                    .let { if (it == "ru") "ru" else "en" }
+            var selectedLang by remember(shownLanguage) { mutableStateOf(shownLanguage) }
             StackedSegmentedControl(
                 label = stringResource(R.string.settingsLanguage),
                 options = listOf("Русский" to "ru", "English" to "en"),
@@ -1885,7 +1890,7 @@ internal fun SettingsSection(
             modifier
                 .fillMaxWidth()
                 .semantics { heading() }
-                .padding(start = 72.dp, top = itemSpacing, end = contentPadding, bottom = 4.dp),
+                .padding(start = contentPadding, top = itemSpacing, end = contentPadding, bottom = 4.dp), // rows have no leading icons
     )
 }
 
@@ -2018,7 +2023,9 @@ internal fun SettingsSwitchItem(
                     value = checked,
                     onValueChange = onCheckedChange,
                     role = Role.Switch,
-                ).padding(horizontal = contentPadding, vertical = itemSpacing / 2),
+                // ListItem already insets its content by 16dp; adding the full contentPadding pushed
+                // switch rows 16dp right of every other row
+                ).padding(horizontal = (contentPadding - 16.dp).coerceAtLeast(0.dp), vertical = itemSpacing / 2),
     )
 }
 

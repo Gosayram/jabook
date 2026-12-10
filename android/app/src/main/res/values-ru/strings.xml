@@ -308,7 +308,7 @@
     <!-- Заголовок настройки аудио -->
     <string name="audioTitle">Аудио</string>
     <!-- Описание настройки аудио -->
-    <string name="audioDescription">Настройки аудио</string>
+    <string name="audioDescription">Эквалайзер, компрессия и шумоподавление</string>
     <string name="audioSettingsTitle">Настройки аудио</string>
 
     <string name="playback_general">Общие настройки</string>
@@ -2444,7 +2444,7 @@
     <!-- В ходе выполнения -->
     <string name="inProgress">В ходе выполнения</string>
     <!-- Внутреннее хранилище приложений (по умолчанию) -->
-    <string name="internalAppStorageDefault">Внутреннее хранилище приложений (по умолчанию)</string>
+    <string name="internalAppStorageDefault">Загрузки/JabookAudio (по умолчанию)</string>
     <!-- Резервное копирование Jabook -->
     <string name="jabookBackup">Резервное копирование Jabook</string>
     <!-- Jabook необходим доступ к вашим файлам для загрузки книг, управления торрентами и сканирования вашей местной библиотеки. -->

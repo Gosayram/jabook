@@ -607,7 +607,16 @@ public class SettingsViewModel
 
         public fun loadTorrentStorageSize() {
             viewModelScope.launch {
-                val path = protoSettings.value.downloadPath
+                // Empty = default; downloads then land in public Downloads/JabookAudio (TopicViewModel)
+                val path =
+                    protoSettings.value.downloadPath.ifEmpty {
+                        File(
+                            android.os.Environment.getExternalStoragePublicDirectory(
+                                android.os.Environment.DIRECTORY_DOWNLOADS,
+                            ),
+                            "JabookAudio",
+                        ).absolutePath
+                    }
                 if (path.isNotEmpty()) {
                     // getDirectorySize throws if the dir vanishes mid-walk (ejected SD card):
                     // IO dispatcher + swallow, or an uncaught error kills the process.

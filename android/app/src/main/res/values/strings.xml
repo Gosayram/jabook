@@ -331,7 +331,7 @@
     <string name="audioTitle">Audio</string>
     <string name="audioSettingsTitle">Audio Settings</string>
     <!-- Description for audio settings -->
-    <string name="audioDescription">Audio settings</string>
+    <string name="audioDescription">Equalizer, compression and noise gate</string>
     
     <string name="playback_general">General Playback</string>
     <string name="auto_rewind_title">Rewind on Pause</string>
@@ -2484,7 +2484,7 @@
     <!-- In Progress -->
     <string name="inProgress">In Progress</string>
     <!-- Internal App Storage (Default) -->
-    <string name="internalAppStorageDefault">Internal App Storage (Default)</string>
+    <string name="internalAppStorageDefault">Downloads/JabookAudio (Default)</string>
     <!-- Jabook Backup -->
     <string name="jabookBackup">Jabook Backup</string>
     <!-- JaBook needs full file access to manage your audiobook library. This enables browsing any folder, USB/OTG storage support, torrent downloads, and seamless file transfers between storage locations. -->
@@ -3120,7 +3120,7 @@
     <string name="statistics">Statistics</string>
     <string name="showStatistics">Show statistics</string>
     <string name="hideStatistics">Hide statistics</string>
-    <string name="discovery">Подборка</string>
+    <string name="discovery">Discover</string>
 
     <!-- Library accessibility & localization -->
     <string name="scrollToTop">Scroll to top</string>
