@@ -15,7 +15,6 @@
 package com.jabook.app.jabook.compose.feature.torrent
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,7 +28,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -66,6 +64,7 @@ import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.core.util.UiFormatters
 import com.jabook.app.jabook.compose.data.torrent.TorrentFile
+import com.jabook.app.jabook.compose.designsystem.component.LoadingScreen
 import kotlinx.coroutines.flow.collect
 import java.io.File
 
@@ -137,9 +136,7 @@ public fun TorrentDetailsScreen(
         }
 
         if (state == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            LoadingScreen(modifier = Modifier.padding(padding))
         } else {
             val isBuffering by viewModel.isBuffering.collectAsStateWithLifecycle()
             val monitoredHash by viewModel.monitoredHash.collectAsStateWithLifecycle()

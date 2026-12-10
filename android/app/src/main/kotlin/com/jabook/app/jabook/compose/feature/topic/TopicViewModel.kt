@@ -312,7 +312,8 @@ public class TopicViewModel
                     throw e
                 } catch (e: Exception) {
                     logger.e({ "Failed to refresh topic details" }, e)
-                    if (silent) emitMessage(e.message) else _uiState.value = TopicUiState.Error(e.message ?: "Unknown error")
+                    val message = context.getString(R.string.failedToLoadTopic)
+                    if (silent) emitMessage(message) else _uiState.value = TopicUiState.Error(message)
                 } finally {
                     _isRefreshing.value = false
                 }

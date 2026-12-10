@@ -139,5 +139,5 @@ internal class PlayerBookmarkHandler(
     }
 
     private fun resolveDeleteBookmarkFailureReason(result: Result<Unit>): String? =
-        result.exceptionOrNull()?.let { "${context.getString(R.string.failed_to_delete_bookmark)}: ${it.message}" }
+        result.exceptionOrNull()?.let { context.getString(R.string.failed_to_delete_bookmark) }
 }

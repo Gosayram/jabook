@@ -215,7 +215,7 @@ public class RutrackerSearchViewModel
                         throw e
                     } catch (e: Exception) {
                         logger.e(e) { "Search flow failed for query '$query'" }
-                        _searchState.value = SearchState.Error(e.message ?: "Unknown error")
+                        _searchState.value = SearchState.Error(null) // UI shows the localized fallback; details are logged above
                     }
                     // Flow completed without a fresh network result (e.g. offline
                     // cache-only emission) — don't leave the user on an eternal spinner.

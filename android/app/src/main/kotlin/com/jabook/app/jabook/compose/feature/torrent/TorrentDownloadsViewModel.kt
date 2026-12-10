@@ -367,13 +367,17 @@ public class TorrentDownloadsViewModel
                             .addTorrent(magnetLink, path)
                             .onSuccess { _pendingMagnetLink.value = null }
                             .onFailure {
-                                _snackbarEvent.send(context.getString(R.string.failed_to_add_torrent, it.message ?: ""))
+                                logger.e({ "Failed to add torrent" }, it)
+                                _snackbarEvent.send(
+                                    context.getString(R.string.failed_to_add_torrent, context.getString(R.string.unknown_error)),
+                                )
                             }
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    _snackbarEvent.send(context.getString(R.string.failed_to_add_torrent, e.message ?: ""))
+                    logger.e({ "Failed to add torrent" }, e)
+                    _snackbarEvent.send(context.getString(R.string.failed_to_add_torrent, context.getString(R.string.unknown_error)))
                 }
             }
         }
