@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -238,6 +239,8 @@ public fun TorrentDownloadsScreen(
                         modifier =
                             Modifier
                                 .padding(top = 16.dp)
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
                                 .toggleable(
                                     value = deleteFiles,
                                     role = Role.Checkbox,
@@ -259,7 +262,7 @@ public fun TorrentDownloadsScreen(
                         downloadToDelete = null
                     },
                 ) {
-                    Text(stringResource(R.string.delete_download))
+                    Text(stringResource(R.string.delete_download), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -276,6 +279,7 @@ public fun TorrentDownloadsScreen(
             title = stringResource(R.string.delete_download),
             text = stringResource(R.string.deleteAllCompletedConfirmMessage),
             confirmLabel = stringResource(R.string.delete_download),
+            destructive = true,
             onConfirm = {
                 viewModel.deleteAllCompleted()
                 showDeleteCompletedDialog = false

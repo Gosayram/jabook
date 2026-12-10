@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -757,6 +758,7 @@ public fun SettingsScreen(
                     title = stringResource(R.string.resetAllBookSettings),
                     text = stringResource(R.string.resetAllBookSettingsConfirmation),
                     confirmLabel = stringResource(R.string.resetButton),
+                    destructive = true,
                     onConfirm = {
                         viewModel.resetAllBookSettings()
                         showResetBookSettingsDialog = false
@@ -1067,6 +1069,7 @@ public fun SettingsScreen(
                     title = stringResource(R.string.deleteAllDownloads),
                     text = stringResource(R.string.deleteAllConfirmation),
                     confirmLabel = stringResource(R.string.deleteButton),
+                    destructive = true,
                     onConfirm = {
                         viewModel.deleteAllTorrents(true)
                         showDeleteAllDialog = false
@@ -1121,6 +1124,7 @@ public fun SettingsScreen(
                     title = stringResource(R.string.importBackup),
                     text = stringResource(R.string.thisWillReplaceYourCurrentSettingsAreYouSureYouWan),
                     confirmLabel = stringResource(R.string.importButton),
+                    destructive = true,
                     onConfirm = {
                         selectedBackupUri?.let { viewModel.importData(it) }
                         showImportConfirmation = false
@@ -1362,6 +1366,7 @@ public fun SettingsScreen(
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
                                     .toggleable(
                                         value = checked,
                                         role = Role.Checkbox,
@@ -1585,6 +1590,7 @@ public fun SettingsScreen(
                             title = stringResource(R.string.resetIndexDialogTitle),
                             text = stringResource(R.string.resetIndexDialogMessage, indexTopicsCount),
                             confirmLabel = stringResource(R.string.reset),
+                            destructive = true,
                             onConfirm = {
                                 showClearConfirmDialog = false
                                 coroutineScope.launch {
