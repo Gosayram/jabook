@@ -2676,7 +2676,7 @@
     <!-- Пользовательские папки не добавлены -->
     <string name="noCustomFoldersAdded">Пользовательские папки не добавлены</string>
     <!-- Сканирование папок по умолчанию: аудиокниги, подкасты. -->
-    <string name="scanningDefaultFoldersAudiobooksPodcasts">Сканирование папок по умолчанию: аудиокниги, подкасты.</string>
+    <string name="scanningDefaultFoldersAudiobooksPodcasts">Сканируются Audiobooks, Books, Podcasts и загрузки JaBook. Добавленные папки сканируются вместе с загрузками JaBook.</string>
     <!-- Строки уведомлений -->
     <string name="notification_title">JaBook Аудио</string>
     <string name="notification_channel_name">Воспроизведение JaBook</string>

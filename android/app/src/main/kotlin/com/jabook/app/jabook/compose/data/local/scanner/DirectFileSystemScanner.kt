@@ -96,9 +96,17 @@ public class DirectFileSystemScanner
                             logger.w { "Skipping unavailable scan path ($status): ${entity.path}" }
                         }
                     }
-                    val customPaths = scannable.map { it.second }.distinct()
+                    // The app's own download folder is always a root: adding a custom folder switches the
+                    // library to this scanner, and books downloaded by JaBook dropped out of the library.
+                    val appDownloads =
+                        File(
+                            android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS),
+                            "JabookAudio",
+                        ).takeIf { it.isDirectory }
+                            ?.absolutePath
+                    val customPaths = (scannable.map { it.second } + listOfNotNull(appDownloads)).distinct()
 
-                    if (customPaths.isEmpty()) {
+                    if (scannable.isEmpty()) {
                         return@withContext Result.Success(emptyList())
                     }
 

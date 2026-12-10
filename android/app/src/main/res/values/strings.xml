@@ -2686,7 +2686,7 @@
     <!-- No custom folders added -->
     <string name="noCustomFoldersAdded">No custom folders added</string>
     <!-- Scanning default folders: Audiobooks, Podcasts -->
-    <string name="scanningDefaultFoldersAudiobooksPodcasts">Scanning default folders: Audiobooks, Podcasts</string>
+    <string name="scanningDefaultFoldersAudiobooksPodcasts">Scanning Audiobooks, Books, Podcasts and JaBook downloads. Added folders are scanned together with JaBook downloads.</string>
     <!-- Notification strings -->
     <string name="notification_title">JaBook Audio</string>
     <string name="notification_channel_name">JaBook Audio Playback</string>
