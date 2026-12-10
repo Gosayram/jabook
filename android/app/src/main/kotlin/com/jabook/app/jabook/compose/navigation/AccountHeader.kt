@@ -37,8 +37,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
@@ -67,24 +67,6 @@ public fun AccountHeader(
                 .height(170.dp) // Standard Material Drawer Header Height
                 .background(MaterialTheme.colorScheme.primaryContainer),
     ) {
-        // Background Image (if any, typically a gradient or image)
-        // For now, using a gradient overlay
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        brush =
-                            Brush.verticalGradient(
-                                colors =
-                                    listOf(
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
-                                    ),
-                            ),
-                    ),
-        )
-
         // Content
         Column(
             modifier =
@@ -103,7 +85,7 @@ public fun AccountHeader(
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surface)
                         .border(2.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f), CircleShape)
-                        .clickable { onAccountClick() },
+                        .clickable(onClickLabel = stringResource(R.string.cdSwitchAccount), role = Role.Button, onClick = onAccountClick),
                 contentAlignment = Alignment.Center,
             ) {
                 // Placeholder or Coil Image
