@@ -16,22 +16,41 @@ package com.jabook.app.jabook.compose.feature.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.data.local.scanner.ScanPathValidator
 import com.jabook.app.jabook.compose.data.repository.BooksRepository
+import com.jabook.app.jabook.compose.data.worker.LibraryScanWorker
 import com.jabook.app.jabook.util.FileUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+/** Folder-screen scan feedback: nothing, a running scan, or the result of the scan this screen started. */
+public sealed interface FolderScanStatus {
+    public data object Idle : FolderScanStatus
+
+    public data class Scanning(
+        val status: String?,
+    ) : FolderScanStatus
+
+    public data class Done(
+        val booksFound: Int,
+    ) : FolderScanStatus
+}
 
 @HiltViewModel
 public class ScanSettingsViewModel
     @Inject
     constructor(
         private val booksRepository: BooksRepository,
+        private val workManager: WorkManager,
         private val loggerFactory: LoggerFactory,
     ) : ViewModel() {
         public val scanPaths: StateFlow<List<String>> =
@@ -42,6 +61,24 @@ public class ScanSettingsViewModel
                     started = SharingStarted.WhileSubscribed(5000),
                     initialValue = emptyList(),
                 )
+
+        // Only a scan started from this screen reports "Done" — an old finished scan must not.
+        private val scanRequested = MutableStateFlow(false)
+
+        public val scanStatus: StateFlow<FolderScanStatus> =
+            combine(
+                workManager.getWorkInfosForUniqueWorkFlow(LibraryScanWorker.WORK_NAME),
+                scanRequested,
+            ) { infos, requested ->
+                val info = infos.lastOrNull()
+                when {
+                    info?.state == WorkInfo.State.RUNNING || info?.state == WorkInfo.State.ENQUEUED ->
+                        FolderScanStatus.Scanning(info.progress.getString("status"))
+                    requested && info?.state == WorkInfo.State.SUCCEEDED ->
+                        FolderScanStatus.Done(info.outputData.getInt("booksFound", 0))
+                    else -> FolderScanStatus.Idle
+                }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), FolderScanStatus.Idle)
 
         public fun addScanPath(uriString: String) {
             val path = ScanPathValidator.normalize(FileUtils.resolvePathFromUri(uriString))
@@ -55,15 +92,19 @@ public class ScanSettingsViewModel
             }
             viewModelScope.launch {
                 booksRepository.addScanPath(path)
-                // Trigger rescan? The scanner runs on startup or manual refresh.
-                booksRepository.refresh()
+                rescan()
             }
         }
 
         public fun removeScanPath(path: String) {
             viewModelScope.launch {
                 booksRepository.removeScanPath(path)
-                booksRepository.refresh()
+                rescan()
             }
+        }
+
+        private fun rescan() {
+            scanRequested.value = true
+            LibraryScanWorker.enqueue(workManager)
         }
     }

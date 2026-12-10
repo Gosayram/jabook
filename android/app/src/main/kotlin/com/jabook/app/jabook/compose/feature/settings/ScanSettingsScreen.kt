@@ -35,6 +35,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -46,6 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -62,6 +66,7 @@ public fun ScanSettingsScreen(
     viewModel: ScanSettingsViewModel = hiltViewModel(),
 ) {
     val scanPaths by viewModel.scanPaths.collectAsStateWithLifecycle()
+    val scanStatus by viewModel.scanStatus.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val persistedTreePermissionGuard =
         remember(context) {
@@ -128,6 +133,21 @@ public fun ScanSettingsScreen(
                     .fillMaxSize()
                     .padding(padding),
         ) {
+            when (val status = scanStatus) {
+                is FolderScanStatus.Scanning -> {
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    ScanStatusText(status.status ?: stringResource(R.string.scanningLibrary))
+                }
+                is FolderScanStatus.Done ->
+                    ScanStatusText(
+                        if (status.booksFound == 0) {
+                            stringResource(R.string.scanCompleteNoBooks)
+                        } else {
+                            stringResource(R.string.foundBooksMessage, status.booksFound)
+                        },
+                    )
+                FolderScanStatus.Idle -> Unit
+            }
             if (scanPaths.isEmpty()) {
                 Column(
                     modifier =
@@ -176,6 +196,20 @@ public fun ScanSettingsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun ScanStatusText(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // Polite live region: TalkBack announces scan progress/result without stealing focus.
+        modifier =
+            Modifier
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 @Composable

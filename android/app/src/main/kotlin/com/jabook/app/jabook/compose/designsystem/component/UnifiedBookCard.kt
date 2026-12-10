@@ -371,7 +371,7 @@ private fun GridBookCard(
                             .align(Alignment.TopStart)
                             .padding(start = 8.dp, top = badgeTopPadding),
                 )
-            } else if (actionsProvider.showDownloadStatus) {
+            } else if (actionsProvider.showDownloadStatus && book.showsDownloadBadge()) {
                 DownloadStatusBadge(
                     status = book.downloadStatus,
                     modifier =
@@ -585,7 +585,7 @@ private fun ListBookCard(
                                 .align(Alignment.BottomEnd)
                                 .padding(4.dp),
                     )
-                } else if (actionsProvider.showDownloadStatus) {
+                } else if (actionsProvider.showDownloadStatus && book.showsDownloadBadge()) {
                     DownloadStatusBadge(
                         status = book.downloadStatus,
                         modifier =
@@ -727,6 +727,9 @@ private fun ListBookCard(
         }
     }
 }
+
+// A book scanned from the user's own folder is "downloaded" too, but labelling it so is misleading.
+private fun Book.showsDownloadBadge(): Boolean = downloadStatus != DownloadStatus.DOWNLOADED || isJabookDownload
 
 @Composable
 private fun DownloadStatusBadge(

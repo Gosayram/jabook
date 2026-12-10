@@ -19,8 +19,6 @@ import android.webkit.MimeTypeMap
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.jabook.app.jabook.audio.domain.usecase.ListeningStatsUseCase
@@ -31,7 +29,6 @@ import com.jabook.app.jabook.compose.data.model.LibraryViewMode
 import com.jabook.app.jabook.compose.data.repository.FavoritesRepository
 import com.jabook.app.jabook.compose.data.repository.UserPreferencesRepository
 import com.jabook.app.jabook.compose.data.worker.LibraryScanWorker
-import com.jabook.app.jabook.compose.data.worker.WorkConstraintsPolicy
 import com.jabook.app.jabook.compose.domain.model.Book
 import com.jabook.app.jabook.compose.domain.model.Chapter
 import com.jabook.app.jabook.compose.domain.model.toFavoriteItem
@@ -457,22 +454,12 @@ public class LibraryViewModel
                 viewModelScope.launch {
                     // No configured folders is fine: the scanner then reads the default locations
                     // (Audiobooks/Books/JabookAudio), where torrent downloads land.
-                    val scanRequest =
-                        OneTimeWorkRequestBuilder<LibraryScanWorker>()
-                            .setConstraints(WorkConstraintsPolicy.libraryScan())
-                            .build()
-
+                    val scanWorkId = LibraryScanWorker.enqueue(workManager)
                     // Track work ID for cancellation
-                    currentScanWorkId = scanRequest.id
-                    workManager.enqueueUniqueWork(
-                        LibraryScanWorker.WORK_NAME,
-                        // REPLACE: if a previous scan is stuck/watchdog-killed, replace it
-                        ExistingWorkPolicy.REPLACE,
-                        scanRequest,
-                    )
+                    currentScanWorkId = scanWorkId
 
                     // Observe work progress
-                    workManager.getWorkInfoByIdFlow(scanRequest.id).collect { workInfo ->
+                    workManager.getWorkInfoByIdFlow(scanWorkId).collect { workInfo ->
                         _scanState.value =
                             when (workInfo?.state) {
                                 WorkInfo.State.RUNNING -> {

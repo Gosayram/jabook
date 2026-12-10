@@ -67,6 +67,17 @@ public class LibraryScanWorker
             private const val NOTIFICATION_ID: Int = 3_105
             private const val NOTIFICATION_CHANNEL_ID: String = "library_scan_work"
             private const val MAX_SCAN_ATTEMPTS: Int = 3
+
+            /** Enqueues a library scan, replacing a stuck/older one; returns the request id to observe. */
+            public fun enqueue(workManager: androidx.work.WorkManager): UUID {
+                val request =
+                    androidx.work
+                        .OneTimeWorkRequestBuilder<LibraryScanWorker>()
+                        .setConstraints(WorkConstraintsPolicy.libraryScan())
+                        .build()
+                workManager.enqueueUniqueWork(WORK_NAME, androidx.work.ExistingWorkPolicy.REPLACE, request)
+                return request.id
+            }
         }
 
         override suspend fun getForegroundInfo(): ForegroundInfo {

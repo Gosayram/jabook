@@ -455,7 +455,7 @@ private fun BookDetailPaneContent(
                                 ) {
                                     Icon(
                                         imageVector =
-                                            if (book.isDownloaded) {
+                                            if (book.isJabookDownload) {
                                                 Icons.Default.CheckCircle
                                             } else {
                                                 Icons.Default.Download
@@ -466,7 +466,7 @@ private fun BookDetailPaneContent(
                                     Spacer(modifier = Modifier.width(AdaptiveUtils.getItemSpacing(windowSizeClass) * 0.5f))
                                     Text(
                                         text =
-                                            if (book.isDownloaded) {
+                                            if (book.isJabookDownload) {
                                                 stringResource(R.string.downloadedLabel)
                                             } else {
                                                 stringResource(R.string.downloadLabel)
@@ -519,7 +519,7 @@ private fun BookDetailPaneContent(
                                         contentDescription = stringResource(R.string.progress),
                                     )
                                 }
-                                if (book.isDownloaded) {
+                                if (book.isJabookDownload) {
                                     MetadataPill(
                                         text = stringResource(R.string.downloaded),
                                         contentDescription = stringResource(R.string.downloadStatus),

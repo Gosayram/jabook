@@ -105,6 +105,10 @@ public data class Book(
     val isAvailableOffline: Boolean
         get() = isDownloaded
 
+    /** Downloaded by JaBook itself (torrent into JabookAudio), not merely scanned from a user folder. */
+    val isJabookDownload: Boolean
+        get() = isDownloaded && localPath?.contains("/JabookAudio/") == true
+
     /**
      * Whether the book is completed (progress >= 0.98).
      * Uses 98% threshold to account for floating point precision.
