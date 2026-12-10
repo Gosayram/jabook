@@ -45,9 +45,9 @@ public class LoudnessNormalizer(
     private var outputAudioFormat: AudioProcessor.AudioFormat? = null
     private var isActive = false
 
-    // Target RMS level (normalized, -1.0 to 1.0 range)
-    // For speech, target RMS around 0.3-0.4 provides good loudness
-    private val targetRms = 0.35f
+    // Target RMS ~-20 dBFS, the usual level of mastered speech. The old 0.35 (-9 dBFS) gave
+    // normal recordings ~3.5x gain and pushed every speech peak into the soft limiter (muddy sound).
+    private val targetRms = 0.1f
 
     // RMS measurement window: 400ms
     private val windowSizeMs = 400
@@ -279,19 +279,19 @@ public class LoudnessNormalizer(
                 rms
             }
 
-        // Calculate gain adjustment to reach target RMS
-        if (avgRms > 0.001f) { // Avoid division by zero
+        val previousGain = gainMultiplier
+        // Pauses/breaths (buffer RMS below -40 dBFS) keep the gain: otherwise it climbs
+        // in every pause and the next word starts too loud.
+        if (rms > SPEECH_GATE_RMS && avgRms > 0.001f) {
             val targetGain = targetRms / avgRms
             // Smooth gain changes to avoid artifacts
             gainMultiplier = gainMultiplier * 0.9f + targetGain * 0.1f
-            // Cap at 4x: at 10x a breath (RMS ~0.005) ramped gain to the cap within a few
-            // hundred ms and the next word came out blasted.
             gainMultiplier = gainMultiplier.coerceIn(0.1f, MAX_GAIN)
         }
 
         // Reset input position and apply gain
         input.position(originalPosition)
-        applyGain(input, output, samples, channels, gainMultiplier)
+        applyGain(input, output, samples, channels, previousGain, gainMultiplier)
     }
 
     /**
@@ -303,25 +303,29 @@ public class LoudnessNormalizer(
         samples: Int,
         channels: Int,
     ) {
-        applyGain(input, output, samples, channels, gainMultiplier)
+        applyGain(input, output, samples, channels, gainMultiplier, gainMultiplier)
     }
 
     /**
-     * Applies gain multiplier to audio samples.
-     * Optimized: pre-compute constants and use direct buffer access.
+     * Applies gain to audio samples, ramping linearly from [startGain] to [endGain]
+     * across the buffer (a gain step at buffer edges is an audible zipper/click).
      */
     private fun applyGain(
         input: ByteBuffer,
         output: ByteBuffer,
         samples: Int,
         channels: Int,
-        gain: Float,
+        startGain: Float,
+        endGain: Float,
     ) {
         // Pre-compute constants to avoid repeated calculations
         val invMaxValue = 1.0f / Short.MAX_VALUE
         val maxValue = Short.MAX_VALUE.toFloat()
+        val gainStep = if (samples > 0) (endGain - startGain) / samples else 0f
+        var gain = startGain
 
         for (i in 0 until samples) {
+            gain += gainStep
             for (ch in 0 until channels) {
                 val sample = input.short
                 val normalized = sample * invMaxValue // Faster than division
@@ -374,7 +378,9 @@ public class LoudnessNormalizer(
     }
 
     public companion object {
-        private const val MAX_GAIN = 4.0f
+        // Quiet recordings get at most ~+10 dB; more amplifies hiss and breaths.
+        private const val MAX_GAIN = 3.0f
+        private const val SPEECH_GATE_RMS = 0.01f
         private val EMPTY_BUFFER = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
     }
 }

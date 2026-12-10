@@ -33,7 +33,7 @@ import kotlin.random.Random
 /**
  * Worst-case gain staging across the real [AudioProcessorFactory] chain with all
  * level-manipulating stages at maximum:
- * LoudnessNormalizer (RMS target 0.35, gain clamp 0.1..10) ->
+ * LoudnessNormalizer (RMS target 0.1, gain clamp 0.1..3) ->
  * VolumeBoostProcessor (+200% = 3x, own soft limiter at -0.3 dBFS) ->
  * AutoVolumeLeveler (LUFS target -16, soft limiter 0.95, slew 0.5 dB/s).
  *
@@ -50,13 +50,13 @@ class WorstCaseGainStagingTest {
 
     @Test
     fun `quiet sine with all gain stages at max does not exceed full scale`() {
-        // RMS ~0.03 drives LoudnessNormalizer toward its 10x clamp; 3x boost then
-        // pushes sine peaks past the boost limiter knee.
+        // RMS ~0.03 drives LoudnessNormalizer to its 3x clamp; the 3x boost stacks on top.
         val input = sine(rms = 0.03f, seconds = 3)
         val peak = runChain(input)
         println("WorstCaseGainStaging [quiet sine RMS 0.03]: measured peak=$peak")
 
-        assertTrue("chain must process audio, peak=$peak looks like a dead drain", peak > 0.5f)
+        // Input peak is ~0.042: anything above 0.2 proves the gain stages ran.
+        assertTrue("chain must process audio, peak=$peak looks like a dead drain", peak > 0.2f)
         assertTrue(
             "quiet sine (RMS 0.03, normalize+boost200+autolevel): measured peak=$peak exceeds 1.0",
             peak <= 1.0f + EPS,
