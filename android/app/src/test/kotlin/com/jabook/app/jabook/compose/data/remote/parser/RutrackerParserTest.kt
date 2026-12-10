@@ -1166,6 +1166,22 @@ class RutrackerParserTest {
         assertEquals("Моя книга", result2)
     }
 
+    @Test
+    fun `forum name is the last breadcrumb without the section tag`() {
+        val method = RutrackerParser::class.java.getDeclaredMethod("extractForumNameFromHTML", String::class.java)
+        method.isAccessible = true
+        val html =
+            """
+            <html><body><table><tr><td class="nav">
+              <a href="index.php?c=33">Аудиокниги</a> &raquo;
+              <a href="viewforum.php?f=2387">Фантастика, фэнтези, мистика, ужасы, фанфики</a> &raquo;
+              <a href="viewforum.php?f=2388">[Аудио] Российская фантастика, фэнтези, мистика, ужасы, фанфики</a>
+            </td></tr></table></body></html>
+            """.trimIndent()
+
+        assertEquals("Российская фантастика, фэнтези, мистика, ужасы, фанфики", method.invoke(parser, html))
+    }
+
     // ============ readCappedBody Tests ============
 
     @Test

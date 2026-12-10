@@ -1824,8 +1824,9 @@ public class RutrackerParser
                 if (breadcrumbs != null) {
                     val links = breadcrumbs.select("a")
                     if (links.size >= 2) {
-                        // Second element is usually the forum name
-                        val forumName = links[1].text().trim().withoutSectionTag()
+                        // Last crumb is the forum itself ("Аудиокниги » Фантастика… » [Аудио] Российская фантастика");
+                        // the second one is only its parent section.
+                        val forumName = links.lastOrNull()?.text()?.trim()?.withoutSectionTag().orEmpty()
                         if (forumName.isNotBlank()) {
                             logger.d { "Extracted forum name from breadcrumbs: '$forumName'" }
                             return forumName
