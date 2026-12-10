@@ -3219,4 +3219,6 @@
     <string name="autoBookmarkManual">Bookmark</string>
     <string name="notificationChannelLoudness">Loudness analysis</string>
     <string name="notificationChannelIndexing">Indexing</string>
+    <string name="decreaseSpeed">Decrease speed</string>
+    <string name="increaseSpeed">Increase speed</string>
 </resources>

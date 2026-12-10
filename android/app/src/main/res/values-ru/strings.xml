@@ -3263,4 +3263,6 @@
     <string name="autoBookmarkManual">Закладка</string>
     <string name="notificationChannelLoudness">Анализ громкости</string>
     <string name="notificationChannelIndexing">Индексация</string>
+    <string name="decreaseSpeed">Уменьшить скорость</string>
+    <string name="increaseSpeed">Увеличить скорость</string>
 </resources>

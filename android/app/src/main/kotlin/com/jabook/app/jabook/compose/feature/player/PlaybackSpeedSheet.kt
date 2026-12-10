@@ -123,7 +123,7 @@ public fun PlaybackSpeedSheet(
                     },
                     modifier = Modifier.size(48.dp),
                 ) {
-                    Icon(imageVector = Icons.Filled.Remove, contentDescription = "-0.1")
+                    Icon(imageVector = Icons.Filled.Remove, contentDescription = stringResource(R.string.decreaseSpeed))
                 }
                 Text(
                     text = SpeedDialPolicy.formatSpeed(sliderSpeed),
@@ -141,7 +141,7 @@ public fun PlaybackSpeedSheet(
                     },
                     modifier = Modifier.size(48.dp),
                 ) {
-                    Icon(imageVector = Icons.Filled.Add, contentDescription = "+0.1")
+                    Icon(imageVector = Icons.Filled.Add, contentDescription = stringResource(R.string.increaseSpeed))
                 }
             }
 

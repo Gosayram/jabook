@@ -55,6 +55,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
@@ -232,6 +233,7 @@ internal fun FontSelector(
             fonts.forEach { font ->
                 DropdownMenuItem(
                     text = { Text(font.displayName) },
+                    modifier = Modifier.semantics { if (selectedFont == font) selected = true },
                     onClick = {
                         onFontSelected(font)
                         expanded = false

@@ -14,7 +14,6 @@
 
 package com.jabook.app.jabook.compose.designsystem.component
 
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +34,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.data.model.BookSortOrder
@@ -66,7 +69,7 @@ public fun SortOrderBottomSheet(
         Text(
             text = stringResource(R.string.sort_by),
             style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
         )
         val sortEntries = BookSortOrder.entries
         Column(
@@ -91,7 +94,12 @@ public fun SortOrderBottomSheet(
                                 Spacer(modifier = Modifier.size(24.dp))
                             }
                         },
-                        modifier = Modifier.combinedClickable(onClick = { onSortOrderChanged(order) }),
+                        modifier =
+                            Modifier.selectable(
+                                selected = order == currentSortOrder,
+                                role = Role.RadioButton,
+                                onClick = { onSortOrderChanged(order) },
+                            ),
                     )
                 }
             }

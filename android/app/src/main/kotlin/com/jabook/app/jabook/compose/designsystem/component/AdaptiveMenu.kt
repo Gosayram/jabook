@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 
 /**
@@ -123,7 +125,8 @@ public fun AdaptiveMenu(
                                 .fillMaxWidth()
                                 // M3: unavailable items stay visible but appear disabled (0.38 content alpha)
                                 .alpha(if (item.enabled) 1f else 0.38f)
-                                .clickable(enabled = item.enabled) { item.onClick() },
+                                .clickable(enabled = item.enabled) { item.onClick() }
+                                .semantics { if (item.isSelected) selected = true },
                     )
                 }
             }
@@ -152,6 +155,7 @@ public fun AdaptiveMenu(
                         }
                     },
                     onClick = item.onClick,
+                    modifier = Modifier.semantics { if (item.isSelected) selected = true },
                     enabled = item.enabled,
                     leadingIcon = {
                         if (item.leadingIcon != null) {

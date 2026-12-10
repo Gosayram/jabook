@@ -91,6 +91,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -648,7 +651,7 @@ private fun SearchHistorySuggestions(
             text = stringResource(R.string.recentSearches),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
         )
         suggestions.forEach { item ->
             ListItem(
@@ -663,7 +666,7 @@ private fun SearchHistorySuggestions(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .clickable { onItemClick(item.query) },
+                        .clickable(role = Role.Button) { onItemClick(item.query) },
             )
         }
     }
@@ -690,6 +693,7 @@ private fun SearchHistoryList(
                 text = stringResource(R.string.recentSearches),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.semantics { heading() },
             )
             TextButton(onClick = onClearHistory) {
                 Text(stringResource(R.string.clearAll))
@@ -726,7 +730,7 @@ private fun SearchHistoryList(
                     modifier =
                         Modifier
                             .fillMaxWidth()
-                            .clickable { onItemClick(item.query) },
+                            .clickable(role = Role.Button) { onItemClick(item.query) },
                 )
             }
         }
