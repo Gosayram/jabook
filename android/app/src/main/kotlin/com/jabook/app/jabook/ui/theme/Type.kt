@@ -50,12 +50,15 @@ private fun scaledLineHeight(
 
 /** Builds variable-axis settings shared by bundled variable fonts and downloaded Google Fonts. */
 public fun brandSettings(
+    weight: FontWeight,
     width: Float = 100f,
     grade: Int? = null,
     opsz: TextUnit? = null,
 ): FontVariation.Settings {
     val list = mutableListOf<FontVariation.Setting>()
-    // wdth axis — if inter_variable.ttf lacks it, ignored gracefully (no crash)
+    // wght must be set explicitly: a variable font ignores FontWeight and renders its default (400).
+    list.add(FontVariation.weight(weight.weight))
+    // wdth axis — ignored by static fonts (no crash)
     list.add(FontVariation.width(width))
     if (grade != null) list.add(FontVariation.grade(grade))
     if (opsz != null) list.add(FontVariation.opticalSizing(opsz))
@@ -81,17 +84,16 @@ public val InterFontFamily: FontFamily =
     )
 
 /**
- * Variable brand family — single inter_variable.ttf covering all weights.
+ * Brand family — static Inter files per weight (the bundled "inter_variable.ttf" had no fvar axes, so every weight rendered Regular).
  * wdth 100 default (plain width); opsz tuned per-size via settings where needed.
- * ponytail: 856k variable file replaces 4 statics for brand; plain keeps statics for body/label.
  * If wdth absent in file, width setting is ignored — fallback graceful (verify via FontVariation allowed).
  */
 public val InterVariableFontFamily: FontFamily =
     FontFamily(
-        Font(R.font.inter_variable, FontWeight.Normal, FontStyle.Normal, variationSettings = brandSettings(100f, opsz = 16.sp)),
-        Font(R.font.inter_variable, FontWeight.Medium, FontStyle.Normal, variationSettings = brandSettings(100f, opsz = 16.sp)),
-        Font(R.font.inter_variable, FontWeight.SemiBold, FontStyle.Normal, variationSettings = brandSettings(100f, opsz = 32.sp)),
-        Font(R.font.inter_variable, FontWeight.Bold, FontStyle.Normal, variationSettings = brandSettings(100f, opsz = 57.sp)),
+        Font(R.font.inter_regular, FontWeight.Normal, FontStyle.Normal, variationSettings = brandSettings(FontWeight.Normal, 100f, opsz = 16.sp)),
+        Font(R.font.inter_medium, FontWeight.Medium, FontStyle.Normal, variationSettings = brandSettings(FontWeight.Medium, 100f, opsz = 16.sp)),
+        Font(R.font.inter_semibold, FontWeight.SemiBold, FontStyle.Normal, variationSettings = brandSettings(FontWeight.SemiBold, 100f, opsz = 32.sp)),
+        Font(R.font.inter_bold, FontWeight.Bold, FontStyle.Normal, variationSettings = brandSettings(FontWeight.Bold, 100f, opsz = 57.sp)),
     )
 
 /**
@@ -101,15 +103,15 @@ public val InterVariableFontFamily: FontFamily =
  */
 public val InterVariableEmphasizedFamily: FontFamily =
     FontFamily(
-        Font(R.font.inter_variable, FontWeight.Normal, FontStyle.Normal, variationSettings = brandSettings(110f, opsz = 16.sp)),
-        Font(R.font.inter_variable, FontWeight.Medium, FontStyle.Normal, variationSettings = brandSettings(110f, opsz = 16.sp)),
+        Font(R.font.inter_regular, FontWeight.Normal, FontStyle.Normal, variationSettings = brandSettings(FontWeight.Normal, 110f, opsz = 16.sp)),
+        Font(R.font.inter_medium, FontWeight.Medium, FontStyle.Normal, variationSettings = brandSettings(FontWeight.Medium, 110f, opsz = 16.sp)),
         Font(
-            R.font.inter_variable,
+            R.font.inter_semibold,
             FontWeight.SemiBold,
             FontStyle.Normal,
-            variationSettings = brandSettings(110f, grade = 12, opsz = 32.sp),
+            variationSettings = brandSettings(FontWeight.SemiBold, 110f, grade = 12, opsz = 32.sp),
         ),
-        Font(R.font.inter_variable, FontWeight.Bold, FontStyle.Normal, variationSettings = brandSettings(110f, grade = 18, opsz = 57.sp)),
+        Font(R.font.inter_bold, FontWeight.Bold, FontStyle.Normal, variationSettings = brandSettings(FontWeight.Bold, 110f, grade = 18, opsz = 57.sp)),
     )
 
 /**

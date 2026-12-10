@@ -56,25 +56,25 @@ public object FontUtils {
                 googleFont = GoogleFont(fontName),
                 fontProvider = provider,
                 weight = FontWeight.Normal,
-                variationSettings = brandSettings(opsz = 16.sp),
+                variationSettings = brandSettings(FontWeight.Normal, opsz = 16.sp),
             ),
             Font(
                 googleFont = GoogleFont(fontName),
                 fontProvider = provider,
                 weight = FontWeight.Medium,
-                variationSettings = brandSettings(opsz = 16.sp),
+                variationSettings = brandSettings(FontWeight.Medium, opsz = 16.sp),
             ),
             Font(
                 googleFont = GoogleFont(fontName),
                 fontProvider = provider,
                 weight = FontWeight.SemiBold,
-                variationSettings = brandSettings(opsz = 32.sp),
+                variationSettings = brandSettings(FontWeight.SemiBold, opsz = 32.sp),
             ),
             Font(
                 googleFont = GoogleFont(fontName),
                 fontProvider = provider,
                 weight = FontWeight.Bold,
-                variationSettings = brandSettings(opsz = 57.sp),
+                variationSettings = brandSettings(FontWeight.Bold, opsz = 57.sp),
             ),
         )
 
