@@ -152,6 +152,10 @@ class LibraryViewModelTest {
         whenever(userPreferencesRepository.userData).thenReturn(userDataFlow)
         whenever(listeningStatsUseCase.observeSummary(any(), any()))
             .thenReturn(flowOf(ListeningStatsSummary(0L, 0L, 0, 0)))
+        // A bare mock answers 0 (= PERMISSION_GRANTED); default to no storage access so an
+        // empty library does not auto-start a scan in unrelated tests.
+        whenever(application.checkPermission(any(), any(), any()))
+            .thenReturn(android.content.pm.PackageManager.PERMISSION_DENIED)
     }
 
     @After
@@ -552,5 +556,19 @@ class LibraryViewModelTest {
             advanceUntilIdle()
 
             assertEquals("Alpha", viewModel.searchQuery.value)
+        }
+
+    @Test
+    fun `empty library with storage access starts a scan on its own`() =
+        runTest(testDispatcher.scheduler) {
+            stubSucceededScan(booksFound = 0)
+            whenever(application.getString(any())).thenReturn("none")
+            whenever(application.checkPermission(any(), any(), any()))
+                .thenReturn(android.content.pm.PackageManager.PERMISSION_GRANTED)
+
+            viewModel = createViewModel(books = emptyList())
+            advanceUntilIdle()
+
+            verify(workManager).enqueueUniqueWork(any<String>(), any(), any<androidx.work.OneTimeWorkRequest>())
         }
 }

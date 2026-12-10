@@ -126,13 +126,6 @@ public class LibraryViewModel
                     _spotlightCompleted.value = userData.spotlightCompleted
                 }
             }
-            // First run / reinstall: books already sitting in the default folders must show up
-            // without the user discovering pull-to-refresh. Only with access already granted.
-            viewModelScope.launch {
-                if (getLibraryUseCase(BookSortOrder.BY_ACTIVITY).first().isEmpty() && hasStorageAccess()) {
-                    startLibraryScan()
-                }
-            }
         }
 
         private fun hasStorageAccess(): Boolean {
@@ -539,6 +532,18 @@ public class LibraryViewModel
         // ponytail: trySend on BUFFERED(64); UNLIMITED if a burst is ever observed.
         private fun emitSideEffect(effect: SideEffect) {
             _sideEffects.trySend(effect)
+        }
+
+        // Last in the class: Kotlin runs initializers top-down, and with an immediate
+        // dispatcher this can reach startLibraryScan() before later fields would exist.
+        init {
+            // First run / reinstall: books already sitting in the default folders must show up
+            // without the user discovering pull-to-refresh. Only with access already granted.
+            viewModelScope.launch {
+                if (getLibraryUseCase(BookSortOrder.BY_ACTIVITY).first().isEmpty() && hasStorageAccess()) {
+                    startLibraryScan()
+                }
+            }
         }
     }
 

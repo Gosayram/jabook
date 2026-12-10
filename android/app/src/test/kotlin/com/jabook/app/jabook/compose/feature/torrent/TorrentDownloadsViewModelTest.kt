@@ -427,6 +427,7 @@ class TorrentDownloadsViewModelTest {
                     state = TorrentState.COMPLETED,
                     progress = 1f,
                     totalSize = 50_000_000L,
+                    downloadedSize = 50_000_000L,
                 )
             val downloadingDownload =
                 TorrentDownload(
@@ -435,6 +436,7 @@ class TorrentDownloadsViewModelTest {
                     state = TorrentState.DOWNLOADING,
                     progress = 0.5f,
                     totalSize = 30_000_000L,
+                    downloadedSize = 15_000_000L,
                 )
 
             whenever(torrentManager.downloadsFlow).thenReturn(
@@ -466,8 +468,8 @@ class TorrentDownloadsViewModelTest {
 
                 val success = viewModel.uiState.value as TorrentDownloadsUiState.Success
 
-                // Audiobook storage = only completed downloads
-                assertEquals(50_000_000L, success.audiobookStorageUsed)
+                // Audiobook storage = bytes already on disk, including in-progress downloads
+                assertEquals(65_000_000L, success.audiobookStorageUsed)
                 // Total storage = all downloads
                 assertEquals(80_000_000L, success.totalStorageUsed)
                 // Available storage should be non-negative (StatFs may return 0 in test env)
