@@ -44,6 +44,9 @@ internal class PlayerSeekState internal constructor(
     initialTimeline: ChapterSeekbarTimeline,
 ) {
     internal var timeline by mutableStateOf(initialTimeline)
+
+    /** Whole-book timeline; [timeline] spans only the current chapter. */
+    internal var bookTimeline by mutableStateOf(initialTimeline)
     internal var chapters by mutableStateOf<List<Chapter>>(emptyList())
     internal var currentChapterIndex by mutableIntStateOf(0)
     internal var bookmarks by mutableStateOf<List<BookmarkItem>>(emptyList())
@@ -67,15 +70,6 @@ internal class PlayerSeekState internal constructor(
                 liveProgress = coalescedPlayerProgress,
                 dragProgress = dragPosition,
                 pendingSeekProgress = pendingSeekPosition,
-            )
-        }
-
-    val previewSeekTarget: State<ChapterSeekTarget> =
-        derivedStateOf {
-            ChapterSeekbarPolicy.resolveSeekTarget(
-                chapters = chapters,
-                progress = displayedProgress.value,
-                fallbackDurationMs = timeline.totalDurationMs,
             )
         }
 
@@ -106,6 +100,10 @@ internal class PlayerSeekState internal constructor(
             } else {
                 timeline.globalPositionMs
             }
+
+    /** Position inside the current chapter for a seekbar [progress]. */
+    internal fun chapterPositionAt(progress: Float): Long =
+        (progress.coerceIn(0f, 1f) * timeline.totalDurationMs.toFloat()).toLong()
 
     internal fun onSliderValueChange(
         newProgress: Float,
@@ -158,18 +156,32 @@ internal fun rememberPlayerSeekState(
     currentPositionMs: Long,
 ): PlayerSeekState {
     // ponytail: computed inline — derivedStateOf keyed on currentPosition was pure per-tick overhead
+    // The seekbar spans the current chapter only: the waveform is per chapter file, and a
+    // whole-book bar with one tick per chapter was unreadable on long books.
+    val scopedChapters = listOfNotNull(state.chapters.getOrNull(state.currentChapterIndex))
+    val position = currentPositionMs.coerceAtLeast(0L)
     val chapterTimeline =
         ChapterSeekbarPolicy.buildTimeline(
-            chapters = state.chapters,
-            currentChapterIndex = state.currentChapterIndex,
-            currentChapterPositionMs = currentPositionMs.coerceAtLeast(0L),
+            chapters = scopedChapters,
+            currentChapterIndex = 0,
+            currentChapterPositionMs = position,
             fallbackDurationMs = state.book.totalDuration.inWholeMilliseconds,
         )
     val seekState = remember { PlayerSeekState(chapterTimeline) }
     seekState.timeline = chapterTimeline
-    seekState.chapters = state.chapters
-    seekState.currentChapterIndex = state.currentChapterIndex
-    seekState.bookmarks = state.bookmarks
+    seekState.bookTimeline =
+        ChapterSeekbarPolicy.buildTimeline(
+            chapters = state.chapters,
+            currentChapterIndex = state.currentChapterIndex,
+            currentChapterPositionMs = position,
+            fallbackDurationMs = state.book.totalDuration.inWholeMilliseconds,
+        )
+    seekState.chapters = scopedChapters
+    seekState.currentChapterIndex = 0
+    seekState.bookmarks =
+        state.bookmarks
+            .filter { it.chapterIndex == state.currentChapterIndex }
+            .map { it.copy(chapterIndex = 0) }
     seekState.abRepeat = abRepeatState
     seekState.valueFormatter =
         remember(chapterTimeline.totalDurationMs) {

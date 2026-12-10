@@ -151,6 +151,7 @@ public fun SquigglySlider(
     bookmarkMarkersFractions: List<Float> = emptyList(),
     abRepeatRange: Pair<Float, Float>? = null,
     waveformData: FloatArray = FloatArray(0),
+    waveformHeight: Dp = 0.dp, // > 0: always render as a waveform this tall (ghost bars until data loads)
     activeTrackColor: Color = MaterialTheme.colorScheme.primary,
     inactiveTrackColor: Color = MaterialTheme.colorScheme.secondaryContainer,
     abRepeatRangeColor: Color = activeTrackColor.copy(alpha = 0.35f),
@@ -363,13 +364,21 @@ public fun SquigglySlider(
                 },
         contentAlignment = Alignment.Center,
     ) {
+        val waveBars =
+            remember(waveformData, waveformHeight) {
+                when {
+                    waveformData.isNotEmpty() -> normalizeWaveformBars(waveformData)
+                    waveformHeight > 0.dp -> FloatArray(SEEKBAR_WAVEFORM_BARS)
+                    else -> null
+                }
+            }
         // Custom Track Drawing
         Canvas(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     // ponytail: at least track + 8dp so waveform stays visible around the thicker M3 track
-                    .height(maxOf(effectiveThumbRadius * 2, effectiveTrackHeight + 8.dp)),
+                    .height(maxOf(effectiveThumbRadius * 2, effectiveTrackHeight + 8.dp, waveformHeight)),
         ) {
             val width = size.width
             val height = size.height
@@ -391,24 +400,34 @@ public fun SquigglySlider(
             // Waveform IS the track when data exists: bars before the playhead use the
             // active color, bars after it the dimmed inactive color. No flat/squiggle
             // track is drawn on top — the transparent Material Slider keeps gestures/a11y.
-            if (waveformData.isNotEmpty()) {
-                val baseline = centerY
-                // ponytail: track half-height + 4dp — waveform pokes past the 16dp track instead of hiding under it
-                val availableHalfHeight = (effectiveTrackHeight.toPx() / 2f + 4.dp.toPx()).coerceAtLeast(2f)
-                val stepX = width / waveformData.size.toFloat()
-                var x = 0f
-                for (sample in waveformData) {
-                    val amplitude = sample.coerceIn(0f, 1f).coerceAtLeast(0.05f)
-                    val yOffset = amplitude * availableHalfHeight
-                    val played = if (isRtl) x >= width - activeWidth else x <= activeWidth
-                    drawLine(
-                        color = if (played) activeTrackColor else inactiveTrackColor.copy(alpha = 0.35f),
-                        start = Offset(x, baseline - yOffset),
-                        end = Offset(x, baseline + yOffset),
-                        strokeWidth = 2.dp.toPx(),
-                        cap = StrokeCap.Round,
-                    )
-                    x += stepX
+            if (waveBars != null) {
+                val stepX = width / waveBars.size.toFloat()
+                val barWidth = (stepX * 0.6f).coerceAtLeast(2.dp.toPx())
+                // Round caps add barWidth/2 at each end, so keep them inside the canvas.
+                val maxHalf = (height / 2f - barWidth / 2f).coerceAtLeast(1f)
+                val minHalf = maxHalf * 0.1f
+                val playheadX = if (isRtl) width - activeWidth else activeWidth
+
+                fun drawBars(color: Color) {
+                    waveBars.forEachIndexed { index, sample ->
+                        val x = stepX * (index + 0.5f)
+                        val half = minHalf + (maxHalf - minHalf) * sample
+                        drawLine(
+                            color = color,
+                            start = Offset(x, centerY - half),
+                            end = Offset(x, centerY + half),
+                            strokeWidth = barWidth,
+                            cap = StrokeCap.Round,
+                        )
+                    }
+                }
+                // Unplayed bars dimmed, played bars clipped up to the playhead so a bar fills
+                // smoothly instead of switching colour as a whole.
+                clipRect(left = if (isRtl) 0f else playheadX, right = if (isRtl) playheadX else width) {
+                    drawBars(inactiveTrackColor)
+                }
+                clipRect(left = if (isRtl) playheadX else 0f, right = if (isRtl) width else playheadX) {
+                    drawBars(activeTrackColor)
                 }
             } else {
                 // Squiggle + track — AOSP SquigglyProgress draw: one full-width sine drawn twice
@@ -505,7 +524,7 @@ public fun SquigglySlider(
             }
 
             // ponytail: stop dot 4dp diameter at inactive end when track contrast <3:1 (sliders/page.md, progress-indicators/page.md)
-            val shouldDrawStopDot = drawStopDot ?: (inactiveTrackColor.alpha < 0.4f)
+            val shouldDrawStopDot = waveBars == null && (drawStopDot ?: (inactiveTrackColor.alpha < 0.4f))
             if (shouldDrawStopDot) {
                 val dotRadius = 2.dp.toPx()
                 val stopX = if (isRtl) 0f else width
@@ -522,7 +541,14 @@ public fun SquigglySlider(
                 val bF = abRepeatRange.second.coerceIn(0f, 1f)
                 val aX = if (isRtl) width * (1f - bF) else width * aF
                 val bX = if (isRtl) width * (1f - aF) else width * bF
-                if (aX >= 0f && bX > aX) {
+                if (aX >= 0f && bX > aX && waveBars != null) {
+                    drawRoundRect(
+                        color = abRepeatRangeColor,
+                        topLeft = Offset(aX, 0f),
+                        size = androidx.compose.ui.geometry.Size(bX - aX, height),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()),
+                    )
+                } else if (aX >= 0f && bX > aX) {
                     drawLine(
                         color = abRepeatRangeColor,
                         start = Offset(aX, centerY),
@@ -673,4 +699,15 @@ internal fun clampSliderTooltipOffset(
     val rawOffset = xOffsetDp - tooltipWidthDp / 2
     val maxOffset = (sliderWidthDp - tooltipWidthDp).coerceAtLeast(0.dp)
     return rawOffset.coerceIn(0.dp, maxOffset)
+}
+
+/**
+ * Scales [bars] so the loudest bar is 1 and stretches quiet-to-loud contrast; speech peaks sit in a
+ * narrow band, so raw values render as an almost flat comb.
+ */
+internal fun normalizeWaveformBars(bars: FloatArray): FloatArray {
+    val max = bars.maxOrNull()?.takeIf { it > 0f } ?: return FloatArray(bars.size)
+    val min = bars.minOrNull()?.coerceAtMost(max * 0.5f) ?: 0f
+    val span = (max - min).coerceAtLeast(max * 0.2f)
+    return FloatArray(bars.size) { ((bars[it] - min) / span).coerceIn(0f, 1f) }
 }

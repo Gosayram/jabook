@@ -14,47 +14,45 @@
 
 package com.jabook.app.jabook.compose.feature.player
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
-import com.jabook.app.jabook.compose.designsystem.component.connectedItemShape
 import com.jabook.app.jabook.compose.domain.model.SleepTimerState
 
 /**
- * Secondary player control buttons — Level 2 single row per wireframe:
- * Speed | Sleep Timer | Chapters | Bookmarks. Level 3 (Lyrics, Tune/EQ, visualizer,
- * chapter repeat, A-B repeat, stats) lives in overflow.
- * Compact widths use two rows so labels remain visible.
- *
- * ponytail: ButtonGroup (M3 1.5 alpha) downgraded to stable FlowRow + connectedItemShape + weight(1f)
- * spacedBy 2.dp faux — add ButtonGroup(expandedRatio=0.15f) when M3 1.5 stable.
+ * Secondary player actions — Speed | Sleep Timer | Chapters | Bookmarks — as one quiet row of
+ * icon-over-label items so they don't compete with Play. Level 3 actions live in overflow.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PlayerControlRow(
     isCompact: Boolean,
@@ -67,9 +65,9 @@ internal fun PlayerControlRow(
     onChaptersClick: () -> Unit,
     onBookmarksClick: () -> Unit,
     modifier: Modifier = Modifier,
+    contentColor: Color = MaterialTheme.colorScheme.onSurface,
+    activeColor: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val controlButtonHeight = if (isCompact) 48.dp else 56.dp
-    val controlButtonIconSize = if (isCompact) 22.dp else 24.dp
     val sleepTimerLabel =
         when (sleepTimerState) {
             is SleepTimerState.Active -> formatSleepTimerRemaining(sleepTimerState.remainingSeconds)
@@ -77,70 +75,80 @@ internal fun PlayerControlRow(
             is SleepTimerState.EndOfTrack -> stringResource(R.string.endOfTrackLabel)
             SleepTimerState.Idle -> stringResource(R.string.sleepTimer)
         }
-    // ponytail: two compact rows preserve labels and 48dp targets; use ButtonGroup when stable.
-    FlowRow(
+    val iconSize = if (isCompact) 24.dp else 26.dp
+    Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
-        itemVerticalAlignment = Alignment.CenterVertically,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-        maxItemsInEachRow = if (isCompact) 2 else 4,
+        horizontalArrangement = Arrangement.SpaceEvenly,
     ) {
-        Button(
+        PlayerActionItem(
+            icon = Icons.Filled.Speed,
+            label = playbackSpeedLabel,
+            color = if (playbackSpeedLabel != "1x") activeColor else contentColor,
+            iconSize = iconSize,
             onClick = onSpeedButtonClick,
             interactionSource = speedButtonInteractionSource,
-            shape = connectedItemShape(0, 4),
-            contentPadding = PaddingValues(horizontal = if (isCompact) 8.dp else 12.dp),
-            modifier = Modifier.weight(1f).height(controlButtonHeight),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Speed,
-                contentDescription = null,
-                modifier = Modifier.size(controlButtonIconSize),
-            )
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(playbackSpeedLabel)
-        }
-        Button(
+            modifier = Modifier.weight(1f),
+        )
+        PlayerActionItem(
+            icon = if (sleepTimerState is SleepTimerState.Idle) Icons.Outlined.Timer else Icons.Filled.Timer,
+            label = sleepTimerLabel,
+            color = if (sleepTimerState is SleepTimerState.Idle) contentColor else activeColor,
+            iconSize = iconSize,
             onClick = onSleepTimerClick,
-            shape = connectedItemShape(1, 4),
-            contentPadding = PaddingValues(horizontal = if (isCompact) 8.dp else 12.dp),
-            modifier = Modifier.weight(1f).height(controlButtonHeight),
-        ) {
-            Icon(
-                imageVector = if (sleepTimerState is SleepTimerState.Idle) Icons.Outlined.Timer else Icons.Filled.Timer,
-                contentDescription = null,
-                modifier = Modifier.size(controlButtonIconSize),
-            )
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(sleepTimerLabel)
-        }
-        Button(
+            modifier = Modifier.weight(1f),
+        )
+        PlayerActionItem(
+            icon = Icons.AutoMirrored.Filled.List,
+            label = stringResource(R.string.chaptersLabel),
+            color = contentColor,
+            iconSize = iconSize,
             onClick = onChaptersClick,
-            shape = connectedItemShape(2, 4),
-            contentPadding = PaddingValues(horizontal = if (isCompact) 8.dp else 12.dp),
-            modifier = Modifier.weight(1f).height(controlButtonHeight),
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.List,
-                contentDescription = null,
-                modifier = Modifier.size(controlButtonIconSize),
-            )
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(stringResource(R.string.chaptersLabel))
-        }
-        Button(
+            modifier = Modifier.weight(1f),
+        )
+        PlayerActionItem(
+            icon = if (bookmarkCount > 0) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
+            label = stringResource(R.string.bookmarks),
+            color = contentColor,
+            iconSize = iconSize,
             onClick = onBookmarksClick,
-            shape = connectedItemShape(3, 4),
-            contentPadding = PaddingValues(horizontal = if (isCompact) 8.dp else 12.dp),
-            modifier = Modifier.weight(1f).height(controlButtonHeight),
-        ) {
-            Icon(
-                imageVector = if (bookmarkCount > 0) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
-                contentDescription = null,
-                modifier = Modifier.size(controlButtonIconSize),
-            )
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(stringResource(R.string.bookmarks))
-        }
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun PlayerActionItem(
+    icon: ImageVector,
+    label: String,
+    color: Color,
+    iconSize: androidx.compose.ui.unit.Dp,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    interactionSource: MutableInteractionSource? = null,
+) {
+    val source = interactionSource ?: remember { MutableInteractionSource() }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+        modifier =
+            modifier
+                .heightIn(min = 56.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(
+                    interactionSource = source,
+                    indication = ripple(),
+                    role = Role.Button,
+                    onClick = onClick,
+                ).padding(vertical = 6.dp, horizontal = 4.dp),
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(iconSize))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }

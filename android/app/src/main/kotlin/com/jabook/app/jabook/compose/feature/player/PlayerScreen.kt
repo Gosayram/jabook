@@ -1445,21 +1445,16 @@ private fun PlayerLandscapeLayout(
                 },
                 onLongPress = { pressedProgress ->
                     if (seekState.timeline.totalDurationMs <= 0) return@SquigglySlider
-                    val target =
-                        ChapterSeekbarPolicy.resolveSeekTarget(
-                            chapters = state.chapters,
-                            progress = pressedProgress.coerceIn(0f, 1f),
-                        )
                     HapticManager.performTap(hapticFeedback)
-                    onAddBookmarkAtPosition(target.chapterIndex, target.chapterPositionMs) { }
+                    onAddBookmarkAtPosition(state.currentChapterIndex, seekState.chapterPositionAt(pressedProgress)) { }
                 },
                 isPlaying = state.isPlaying,
-                chapterMarkersFractions = seekState.timeline.chapterMarkersFractions,
                 bookmarkMarkersFractions = seekState.bookmarkMarkersFractions.value,
                 abRepeatRange = seekState.abRepeatFractions.value,
                 waveformData = seekbarWaveformData,
+                waveformHeight = 48.dp,
                 activeTrackColor = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = (themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary).copy(alpha = 0.24f),
+                inactiveTrackColor = adaptiveOnSurface.copy(alpha = 0.22f),
                 valueFormatter = seekState.valueFormatter,
                 modifier =
                     Modifier
@@ -1471,16 +1466,7 @@ private fun PlayerLandscapeLayout(
                             progressBarRangeInfo = ProgressBarRangeInfo(seekState.displayedProgress.value, 0f..1f)
                             setProgress { targetProgress ->
                                 if (seekState.timeline.totalDurationMs <= 0) return@setProgress false
-                                val target =
-                                    ChapterSeekbarPolicy.resolveSeekTarget(
-                                        chapters = state.chapters,
-                                        progress = targetProgress.coerceIn(0f, 1f),
-                                    )
-                                if (target.chapterIndex != state.currentChapterIndex) {
-                                    onSelectChapter(target.chapterIndex, target.chapterPositionMs)
-                                } else {
-                                    onSeek(target.chapterPositionMs)
-                                }
+                                onSeek(seekState.chapterPositionAt(targetProgress))
                                 true
                             }
                             customActions =
@@ -1501,12 +1487,10 @@ private fun PlayerLandscapeLayout(
                                         label = addBookmarkActionLabel,
                                     ) {
                                         if (seekState.timeline.totalDurationMs > 0) {
-                                            val target =
-                                                ChapterSeekbarPolicy.resolveSeekTarget(
-                                                    chapters = state.chapters,
-                                                    progress = seekState.displayedProgress.value.coerceIn(0f, 1f),
-                                                )
-                                            onAddBookmarkAtPosition(target.chapterIndex, target.chapterPositionMs) { }
+                                            onAddBookmarkAtPosition(
+                                                state.currentChapterIndex,
+                                                seekState.chapterPositionAt(seekState.displayedProgress.value),
+                                            ) { }
                                         }
                                         true
                                     },
@@ -1515,7 +1499,8 @@ private fun PlayerLandscapeLayout(
             )
 
             val elapsedFormatted = formatDuration(seekState.currentGlobalPositionMs)
-            val totalFormatted = formatDuration(seekState.timeline.totalDurationMs)
+            val totalFormatted =
+                "-" + formatDuration((seekState.timeline.totalDurationMs - seekState.currentGlobalPositionMs).coerceAtLeast(0L))
             Row(
                 modifier = Modifier.fillMaxWidth().semantics { invisibleToUser() },
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1548,6 +1533,7 @@ private fun PlayerLandscapeLayout(
                 isCompact = isCompact,
                 primaryColor = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
                 onPrimaryColor = themeColors?.onPrimaryColor ?: MaterialTheme.colorScheme.onPrimary,
+                contentColor = adaptiveOnSurface,
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -1870,22 +1856,6 @@ private fun PlayerContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(itemSpacing),
             ) {
-                // Author from metadata (above cover) - hidden on compact to save space
-                if (!isCompact) {
-                    item {
-                        Text(
-                            text = displayAuthor,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = adaptiveOnSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = smallItemSpacing),
-                        )
-                    }
-                }
-
                 // Book cover
                 item {
                     val imageModifier =
@@ -1932,13 +1902,13 @@ private fun PlayerContent(
                             color = adaptiveOnSurface,
                             textAlign = TextAlign.Center,
                         )
-                        if (displayAuthor != state.book.title && !isCompact) {
+                        if (displayAuthor != state.book.title) {
                             Text(
                                 text = displayAuthor,
                                 style = MaterialTheme.typography.bodyMedium,
                                 textAlign = TextAlign.Center,
                                 color = adaptiveOnSurfaceVariant,
-                                maxLines = 2,
+                                maxLines = if (isCompact) 1 else 2,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.semantics { contentDescription = displayAuthor },
                             )
@@ -1946,27 +1916,41 @@ private fun PlayerContent(
                     }
                 }
 
-                // Chapter chip (clickable, opens chapter sheet)
+                // Current chapter: one tappable line (opens the chapter list) instead of a
+                // "Ch N of M" chip plus a second chapter button further down.
                 item {
-                    androidx.compose.material3.AssistChip(
-                        onClick = onChapterClick,
-                        label = {
+                    state.currentChapter?.let { chapter ->
+                        androidx.compose.material3.TextButton(
+                            onClick = onChapterClick,
+                            colors = ButtonDefaults.textButtonColors(contentColor = adaptiveOnSurface),
+                            modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.List,
+                                contentDescription = null,
+                                modifier = Modifier.size(ButtonDefaults.IconSize),
+                            )
+                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                             Text(
                                 text =
-                                    stringResource(
-                                        R.string.chapterOf,
-                                        state.currentChapterIndex + 1,
-                                        state.chapters.size,
+                                    com.jabook.app.jabook.compose.core.util.ChapterUtils.formatChapterName(
+                                        chapter,
+                                        state.currentChapterIndex,
+                                        stringResource(R.string.chapter_prefix),
+                                        normalizeEnabled,
                                     ),
+                                style = MaterialTheme.typography.titleSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
-                        },
-                        modifier = Modifier,
-                    )
-                }
-
-                // Spacer after book title
-                item {
-                    Spacer(modifier = Modifier.height(if (isCompact) 8.dp else 12.dp))
+                            Text(
+                                text = "  ${state.currentChapterIndex + 1}/${state.chapters.size}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = adaptiveOnSurfaceVariant,
+                            )
+                        }
+                    }
                 }
 
                 // Progress section
@@ -1987,13 +1971,11 @@ private fun PlayerContent(
                         val addBookmarkActionLabel = stringResource(R.string.addBookmark)
                         val addBookmarkAtProgress: (Float) -> Unit = { pressedProgress ->
                             if (seekState.timeline.totalDurationMs > 0) {
-                                val target =
-                                    ChapterSeekbarPolicy.resolveSeekTarget(
-                                        chapters = state.chapters,
-                                        progress = pressedProgress.coerceIn(0f, 1f),
-                                    )
                                 HapticManager.performTap(hapticFeedback)
-                                onAddBookmarkAtPosition(target.chapterIndex, target.chapterPositionMs) { createdBookmark ->
+                                onAddBookmarkAtPosition(
+                                    state.currentChapterIndex,
+                                    seekState.chapterPositionAt(pressedProgress),
+                                ) { createdBookmark ->
                                     if (createdBookmark != null) {
                                         showBookmarkMomentStamp = true
                                         seekScope.launch {
@@ -2037,15 +2019,12 @@ private fun PlayerContent(
                             },
                             onLongPress = addBookmarkAtProgress,
                             isPlaying = state.isPlaying,
-                            chapterMarkersFractions = seekState.timeline.chapterMarkersFractions,
                             bookmarkMarkersFractions = seekState.bookmarkMarkersFractions.value,
                             abRepeatRange = seekState.abRepeatFractions.value,
                             waveformData = seekbarWaveformData,
+                            waveformHeight = if (isCompact) 52.dp else 64.dp,
                             activeTrackColor = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
-                            inactiveTrackColor =
-                                (themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary).copy(
-                                    alpha = 0.24f,
-                                ),
+                            inactiveTrackColor = adaptiveOnSurface.copy(alpha = 0.22f),
                             valueFormatter = seekState.valueFormatter,
                             modifier =
                                 Modifier
@@ -2057,16 +2036,7 @@ private fun PlayerContent(
                                         progressBarRangeInfo = ProgressBarRangeInfo(seekState.displayedProgress.value, 0f..1f)
                                         setProgress { targetProgress ->
                                             if (seekState.timeline.totalDurationMs <= 0) return@setProgress false
-                                            val target =
-                                                ChapterSeekbarPolicy.resolveSeekTarget(
-                                                    chapters = state.chapters,
-                                                    progress = targetProgress.coerceIn(0f, 1f),
-                                                )
-                                            if (target.chapterIndex != state.currentChapterIndex) {
-                                                onSelectChapter(target.chapterIndex, target.chapterPositionMs)
-                                            } else {
-                                                onSeek(target.chapterPositionMs)
-                                            }
+                                            onSeek(seekState.chapterPositionAt(targetProgress))
                                             true
                                         }
                                         customActions =
@@ -2109,28 +2079,13 @@ private fun PlayerContent(
                             )
                         }
 
-                        if (seekState.isDragging) {
-                            val previewTitle =
-                                state.chapters
-                                    .getOrNull(seekState.previewSeekTarget.value.chapterIndex)
-                                    ?.title
-                                    .orEmpty()
-                            Text(
-                                text = "${seekState.previewSeekTarget.value.chapterIndex + 1}. $previewTitle",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = adaptiveOnSurfaceVariant,
-                                modifier =
-                                    Modifier
-                                        .align(Alignment.CenterHorizontally)
-                                        .padding(bottom = 4.dp),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-
-                        // Time labels (tabular figures so digits don't jump)
+                        // Time labels (tabular figures so digits don't jump): chapter elapsed | chapter remaining
                         val elapsedFormatted = formatDuration(seekState.currentGlobalPositionMs)
-                        val totalFormatted = formatDuration(seekState.timeline.totalDurationMs)
+                        val totalFormatted =
+                            "-" +
+                                formatDuration(
+                                    (seekState.timeline.totalDurationMs - seekState.currentGlobalPositionMs).coerceAtLeast(0L),
+                                )
                         Row(
                             modifier = Modifier.fillMaxWidth().semantics { invisibleToUser() },
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -2152,36 +2107,33 @@ private fun PlayerContent(
                             )
                         }
 
-// Smart Info (Chapter index & Time remaining)
-                        val chapterText =
-                            stringResource(
-                                R.string.chapterOf,
-                                state.currentChapterIndex + 1,
-                                state.chapters.size,
-                            )
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 4.dp),
-                            horizontalArrangement = Arrangement.Center,
-                        ) {
-                            val remainingMs = (seekState.timeline.totalDurationMs - seekState.currentGlobalPositionMs).coerceAtLeast(0L)
+                        // Whole-book progress: the waveform covers only the current chapter.
+                        val book = seekState.bookTimeline
+                        if (book.totalDurationMs > 0L) {
+                            val bookFraction = (book.globalPositionMs.toFloat() / book.totalDurationMs).coerceIn(0f, 1f)
+                            val remainingMs = (book.totalDurationMs - book.globalPositionMs).coerceAtLeast(0L)
                             val speed = state.playbackSpeed
                             val realRemainingMs = if (speed > 0f) (remainingMs / speed).toLong() else remainingMs
-                            val remainingText =
-                                if (realRemainingMs > 0L) {
-                                    "-${UiFormatters.formatDurationCompact(realRemainingMs)}"
-                                } else {
-                                    ""
-                                }
-
-                            Text(
-                                text = if (remainingText.isNotEmpty()) "$chapterText • $remainingText" else chapterText,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = adaptiveOnSurfaceVariant.copy(alpha = 0.86f),
-                                modifier = Modifier.semantics { invisibleToUser() },
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                androidx.compose.material3.LinearProgressIndicator(
+                                    progress = { bookFraction },
+                                    modifier = Modifier.weight(1f).height(4.dp),
+                                    color = adaptiveOnSurfaceVariant,
+                                    trackColor = adaptiveOnSurface.copy(alpha = 0.12f),
+                                    drawStopIndicator = {},
+                                )
+                                Text(
+                                    text =
+                                        "${(bookFraction * 100).toInt()}% · " +
+                                            stringResource(R.string.timeRemaining, UiFormatters.formatDurationCompact(realRemainingMs)),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = adaptiveOnSurfaceVariant,
+                                    modifier = Modifier.padding(start = 12.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -2199,52 +2151,6 @@ private fun PlayerContent(
                             onInitializeVisualizer = onInitializeVisualizer,
                             onSetVisualizerEnabled = onSetVisualizerEnabled,
                         )
-                    }
-                }
-
-                // Spacer before chapter button
-                item {
-                    Spacer(modifier = Modifier.height(if (isCompact) 8.dp else 12.dp))
-                }
-
-                // Current Chapter Button
-                item {
-                    state.currentChapter?.let { chapter ->
-                        FilledTonalButton(
-                            onClick = onChapterClick,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth(if (isCompact) 0.98f else 0.95f)
-                                    .wrapContentWidth(Alignment.CenterHorizontally)
-                                    .heightIn(min = if (isCompact) 48.dp else 52.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-                            colors =
-                                ButtonDefaults.filledTonalButtonColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
-                                    contentColor = MaterialTheme.colorScheme.onSurface,
-                                ),
-                        ) {
-                            Icon(
-                                // opens the chapter list; a skip-next glyph read as "next chapter"
-                                imageVector = Icons.AutoMirrored.Filled.List,
-                                contentDescription = null,
-                                modifier = Modifier.size(ButtonDefaults.IconSize),
-                            )
-                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text(
-                                text =
-                                    com.jabook.app.jabook.compose.core.util.ChapterUtils.formatChapterName(
-                                        chapter,
-                                        state.currentChapterIndex,
-                                        stringResource(R.string.chapter_prefix),
-                                        normalizeEnabled,
-                                    ),
-                                style = MaterialTheme.typography.labelLarge,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
                     }
                 }
 
@@ -2271,6 +2177,7 @@ private fun PlayerContent(
                         playPauseIconScale = playPauseIconScale,
                         primaryColor = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
                         onPrimaryColor = themeColors?.onPrimaryColor ?: MaterialTheme.colorScheme.onPrimary,
+                        contentColor = adaptiveOnSurface,
                         modifier =
                             Modifier
                                 .fillMaxWidth()
@@ -2301,6 +2208,8 @@ private fun PlayerContent(
                         onSleepTimerClick = onSleepTimerClick,
                         onChaptersClick = onChapterClick,
                         onBookmarksClick = onBookmarksClick,
+                        contentColor = adaptiveOnSurface,
+                        activeColor = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
                     )
                 }
             }

@@ -28,13 +28,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -75,7 +82,8 @@ internal fun PlayerPlaybackButtons(
     primaryColor: Color = MaterialTheme.colorScheme.primary,
     onPrimaryColor: Color = MaterialTheme.colorScheme.onPrimary,
     modifier: Modifier = Modifier,
-) {
+    contentColor: Color = LocalContentColor.current,
+) = CompositionLocalProvider(LocalContentColor provides contentColor) {
     val skipButtonSize = if (isCompact) 56.dp else 64.dp
     val seekButtonSize = if (isCompact) 48.dp else 56.dp
     val playPauseButtonSize = if (isCompact) 72.dp else 80.dp
@@ -97,12 +105,13 @@ internal fun PlayerPlaybackButtons(
             size = skipIconSize,
         )
 
-        CircularIconButton(
-            icon = Icons.Filled.Replay,
+        SeekIntervalButton(
+            seconds = rewindInterval,
+            forward = false,
             contentDescription = stringResource(R.string.seekBackwardDescription, rewindInterval),
             onClick = onSeekBackward,
             modifier = Modifier.size(seekButtonSize),
-            size = seekIconSize,
+            iconSize = seekIconSize,
         )
 
         Spacer(modifier = Modifier.width(16.dp))
@@ -174,12 +183,13 @@ internal fun PlayerPlaybackButtons(
 
         Spacer(modifier = Modifier.width(16.dp))
 
-        CircularIconButton(
-            icon = Icons.Filled.FastForward,
+        SeekIntervalButton(
+            seconds = forwardInterval,
+            forward = true,
             contentDescription = stringResource(R.string.seekForwardDescription, forwardInterval),
             onClick = onSeekForward,
             modifier = Modifier.size(seekButtonSize),
-            size = seekIconSize,
+            iconSize = seekIconSize,
         )
 
         CircularIconButton(
@@ -190,5 +200,31 @@ internal fun PlayerPlaybackButtons(
             modifier = Modifier.size(skipButtonSize),
             size = skipIconSize,
         )
+    }
+}
+
+/** Circular-arrow seek button with the interval inside, mirrored for forward. */
+@Composable
+private fun SeekIntervalButton(
+    seconds: Int,
+    forward: Boolean,
+    contentDescription: String,
+    onClick: () -> Unit,
+    iconSize: Dp,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(onClick = onClick, modifier = modifier) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Filled.Replay,
+                contentDescription = contentDescription,
+                modifier = Modifier.size(iconSize).graphicsLayer { if (forward) scaleX = -1f },
+            )
+            Text(
+                text = seconds.toString(),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+                modifier = Modifier.padding(top = 3.dp),
+            )
+        }
     }
 }
