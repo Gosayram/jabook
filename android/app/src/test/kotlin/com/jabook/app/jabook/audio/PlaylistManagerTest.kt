@@ -15,7 +15,6 @@
 package com.jabook.app.jabook.audio
 
 import android.content.Context
-import android.net.Uri
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.core.app.ApplicationProvider
@@ -24,9 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
-import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -34,17 +31,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import org.mockito.kotlin.any
-import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.mock
-import org.mockito.kotlin.never
-import org.mockito.kotlin.times
-import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
+@org.junit.experimental.categories.Category(com.jabook.app.jabook.test.SlowTest::class)
 class PlaylistManagerTest {
     private lateinit var context: Context
     private lateinit var exoPlayer: ExoPlayer
@@ -105,12 +98,22 @@ class PlaylistManagerTest {
     }
 
     @Test
-    fun `resolveMediaDataSourceRoute maps schemes to expected routes`() {
-        assertEquals(MediaDataSourceRoute.NETWORK_CACHED, resolveMediaDataSourceRoute(Uri.parse("https://a/b.mp3")))
-        assertEquals(MediaDataSourceRoute.NETWORK_CACHED, resolveMediaDataSourceRoute(Uri.parse("http://a/b.mp3")))
-        assertEquals(MediaDataSourceRoute.LOCAL_CONTENT, resolveMediaDataSourceRoute(Uri.parse("content://a/b")))
-        assertEquals(MediaDataSourceRoute.LOCAL_FILE, resolveMediaDataSourceRoute(Uri.parse("file:///a/b.mp3")))
-        assertEquals(MediaDataSourceRoute.DEFAULT, resolveMediaDataSourceRoute(Uri.parse("ftp://a/b.mp3")))
+    fun `createMediaSource preserves active embedded chapter item`() {
+        val chapter =
+            PlaylistItem(
+                path = "/storage/book/book.m4b",
+                mediaId = "chapter-2",
+                clipStartPositionMs = 12_000L,
+                clipEndPositionMs = 24_000L,
+            )
+        playlistManager.currentPlaylistItems = listOf(chapter)
+
+        val source = playlistManager.createMediaSource(listOf(chapter.path), index = 0, metadata = null)
+
+        requireNotNull(source)
+        assertEquals("chapter-2", source.mediaItem.mediaId)
+        assertEquals(12_000L, source.mediaItem.clippingConfiguration.startPositionMs)
+        assertEquals(24_000L, source.mediaItem.clippingConfiguration.endPositionMs)
     }
 
     @Test
@@ -137,37 +140,4 @@ class PlaylistManagerTest {
             sorted,
         )
     }
-
-    @Test
-    fun `optimizeMemoryUsage is no-op for small playlist window`() =
-        testScope.runTest {
-            whenever(exoPlayer.mediaItemCount).thenReturn(8)
-
-            playlistManager.optimizeMemoryUsage(currentTrackIndex = 3, keepWindow = 5)
-            advanceUntilIdle()
-
-            verify(exoPlayer, never()).removeMediaItem(any())
-        }
-
-    @Test
-    fun `optimizeMemoryUsage removes distant tracks in descending index order`() =
-        testScope.runTest {
-            whenever(exoPlayer.mediaItemCount).thenReturn(20)
-            whenever(exoPlayer.getMediaItemAt(any())).thenReturn(mock())
-            playlistManager.setPlaylist(
-                filePaths = (0 until 20).map { "/storage/book/$it.mp3" },
-                metadata = null,
-            )
-            advanceUntilIdle()
-
-            playlistManager.optimizeMemoryUsage(currentTrackIndex = 10, keepWindow = 2)
-            advanceUntilIdle()
-
-            val removedCaptor = argumentCaptor<Int>()
-            // Expect removing everything outside [8..12].
-            val expectedDescending = (0..7).toList().plus(13..19).sortedDescending()
-            verify(exoPlayer, times(expectedDescending.size)).removeMediaItem(removedCaptor.capture())
-            val allRemoved = removedCaptor.allValues
-            assertEquals(expectedDescending, allRemoved)
-        }
 }

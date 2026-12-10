@@ -22,3 +22,20 @@ public data class SavedPlaybackState(
     val currentPosition: Long,
     val isPlaying: Boolean,
 )
+
+internal object PlaybackStartPolicy {
+    /**
+     * Position to keep across a player recreation. A player that has not yet applied the requested
+     * start of the same track still reports 0, so the requested position wins in that case.
+     */
+    fun positionToKeep(
+        currentIndex: Int,
+        currentPosition: Long,
+        requestedStart: SavedPlaybackState?,
+    ): Long =
+        if (currentPosition <= 0L && requestedStart != null && requestedStart.currentIndex == currentIndex) {
+            requestedStart.currentPosition
+        } else {
+            currentPosition
+        }
+}

@@ -178,4 +178,6 @@ knowledge_base:
       - ".github/copilot-instructions.md"
       - ".github/instructions/*.instructions.md"
       - "**/AGENTS.md"
+      - "CLAUDE.md"
+      - ".claude/rules/*.md"
       - "**/.cursorrules"

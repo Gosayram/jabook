@@ -6,7 +6,7 @@
 
 .PHONY: run
 run: ## Install and run dev debug APK on connected device
-	@APK_PATH="android/app/build/outputs/apk/dev/debug/app-dev-debug.apk"; \
+	@APK_PATH="build/app/outputs/apk/dev/debug/app-dev-debug.apk"; \
 	if [ ! -f "$$APK_PATH" ]; then \
 		echo "Error: APK not found at $$APK_PATH"; \
 		echo "Please build the APK first using: make build-dev"; \
@@ -49,6 +49,37 @@ install-prod: ## Install prod release APK via Gradle
 uninstall: ## Uninstall app from connected device
 	@adb uninstall com.jabook.app.jabook || echo "App not installed"
 	@echo "✅ App uninstalled"
+
+## Emulator
+
+ANDROID_SDK ?= $(HOME)/Library/Android/sdk
+EMULATOR ?= $(ANDROID_SDK)/emulator/emulator
+AVD ?= kinogo
+DEV_PACKAGE := com.jabook.app.jabook.dev
+MAIN_ACTIVITY := com.jabook.app.jabook.compose.ComposeMainActivity
+
+.PHONY: emu-start
+emu-start: ## Boot AVD (default kinogo, override AVD=name) unless an emulator is running; wait for boot
+	@adb devices | grep -q '^emulator-' || { echo "Starting AVD $(AVD) (log: /tmp/jabook-emulator.log)..."; nohup "$(EMULATOR)" -avd "$(AVD)" > /tmp/jabook-emulator.log 2>&1 & }
+	@adb -e wait-for-device
+	@until [ "$$(adb -e shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done
+	@echo "✅ Emulator ready"
+
+.PHONY: emu-reinstall
+emu-reinstall: emu-start ## Clean reinstall of the dev debug build on the emulator (wipes app data) and launch it
+	@SERIAL=$$(adb devices | awk '/^emulator-/{print $$1; exit}'); \
+	adb -s "$$SERIAL" uninstall $(DEV_PACKAGE) > /dev/null 2>&1 || true; \
+	(cd android && ANDROID_SERIAL="$$SERIAL" ./gradlew :app:installDevDebug) && \
+	adb -s "$$SERIAL" shell am start -n $(DEV_PACKAGE)/$(MAIN_ACTIVITY) > /dev/null && \
+	echo "✅ Dev build reinstalled and launched on $$SERIAL"
+
+.PHONY: emu-update
+emu-update: emu-start ## Install the dev debug build over the existing one (keeps login/data) and relaunch it
+	@SERIAL=$$(adb devices | awk '/^emulator-/{print $$1; exit}'); \
+	(cd android && ANDROID_SERIAL="$$SERIAL" ./gradlew :app:installDevDebug) && \
+	adb -s "$$SERIAL" shell am force-stop $(DEV_PACKAGE) && \
+	adb -s "$$SERIAL" shell am start -n $(DEV_PACKAGE)/$(MAIN_ACTIVITY) > /dev/null && \
+	echo "✅ Dev build updated and relaunched on $$SERIAL"
 
 .PHONY: run-beta
 run-beta: build-signed-apk-beta ## Build, install, and launch beta on device with logs

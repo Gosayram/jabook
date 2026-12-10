@@ -14,7 +14,21 @@
 
 package com.jabook.app.jabook.ui.theme
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+
+// ponytail: vibrant ceiling — SchemeVibrant/SchemeExpressive (styles/color/system page.md, building-with-m3-expressive vibrant tactic)
+// requires com.google.android.material:material-color-utilities (MCU) — SchemeVibrant/SchemeExpressive via HCT.
+// Checked: ~/.gradle/caches/modules-2/files-2.1/com.google.android.material/material-color-utilities = missing (find ~/.gradle -name "*color-util*" = 0 hits).
+// Checked: androidx.compose.material3:material3:1.5.0-alpha19 POM/module = no MCU transitive dep (grep material-color = 0).
+// Keeping static Beta/Prod schemes; adding MCU needs network + verification-metadata SHA. Upgrade path:
+//   1. libs.versions.toml: materialColorUtilities = "0.3.0", material-color-utilities = { group="com.google.android.material", name="material-color-utilities", version.ref="materialColorUtilities" }
+//   2. app/build.gradle.kts: implementation(libs.material.color.utilities)
+//   3. Color.kt: fun vibrantScheme(seed: Int, isDark: Boolean) = SchemeVibrant(Hct.fromInt(seed), isDark, 0.0).toColorScheme()
+//      Theme.kt: val scheme = if (isBetaFlavor) vibrantScheme(BetaPrimaryColor) else vibrantScheme(ProdPrimaryColor)
 
 // ====================
 // NEUTRAL COLORS (Based on Material 3 Guidelines)
@@ -47,8 +61,10 @@ public val beta_light_surface: Color = NeutralColors.Neutral100
 public val beta_light_onSurface: Color = Color(0xFF1A1C1E)
 public val beta_light_surfaceVariant: Color = NeutralColors.Neutral200
 public val beta_light_onSurfaceVariant: Color = Color(0xFF44474E)
-public val beta_light_primary: Color = BetaPrimaryColor
-public val beta_light_onPrimary: Color = Color(0xFF003300) // Dark green text on neon
+
+// Neon lime is ~1.2:1 on light surfaces; light theme uses the same hue at tone 40 (6:1), like prod gold.
+public val beta_light_primary: Color = Color(0xFF2E6B00)
+public val beta_light_onPrimary: Color = Color(0xFFFFFFFF)
 public val beta_light_primaryContainer: Color = Color(0xFFB8F5A2)
 public val beta_light_onPrimaryContainer: Color = Color(0xFF002200)
 public val beta_light_secondary: Color = Color(0xFF00B4D8) // Electric Blue
@@ -131,3 +147,48 @@ public val prod_dark_onTertiary: Color = Color(0xFF402D00)
 public val prod_dark_error: Color = Color(0xFFFFB4AB)
 public val prod_dark_onError: Color = Color(0xFF690005)
 public val prod_dark_outline: Color = Color(0xFF948F99)
+
+// ====================
+// GENRE ACCENT COLORS (Discovery genre chips)
+// Mid-luminance accents, legible on both light and dark surfaces.
+// ====================
+
+public val GenreAccentColors: List<Color> =
+    listOf(
+        Color(0xFF0D6EFD), // Blue
+        Color(0xFF00A884), // Teal
+        Color(0xFFFF7A00), // Orange
+        Color(0xFFE91E63), // Pink
+        Color(0xFF6F42C1), // Purple
+        Color(0xFF0099CC), // Cyan
+    )
+
+// ====================
+// MIRROR HEALTH INDICATOR COLORS
+// ====================
+
+public val MirrorHealthGreen: Color = Color(0xFF4CAF50)
+public val MirrorHealthYellow: Color = Color(0xFFFFC107)
+public val MirrorHealthRed: Color = Color(0xFFF44336)
+
+// ====================
+// TORRENT STATS COLORS
+// ====================
+
+public val SeederGreen: Color = Color(0xFF4CAF50)
+public val LeecherOrange: Color = Color(0xFFFF9800)
+
+// Light-theme tones: the bright status colors above are under 3:1 on light surfaces (WCAG 1.4.11).
+public val MirrorHealthGreenLight: Color = Color(0xFF2E7D32)
+public val MirrorHealthYellowLight: Color = Color(0xFF8A5A00)
+public val MirrorHealthRedLight: Color = Color(0xFFC62828)
+public val SeederGreenLight: Color = Color(0xFF2E7D32)
+public val LeecherOrangeLight: Color = Color(0xFFB34700)
+
+/** Picks the status tone that stays readable on the current surface. */
+@Composable
+@ReadOnlyComposable
+public fun statusTint(
+    onDark: Color,
+    onLight: Color,
+): Color = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) onDark else onLight

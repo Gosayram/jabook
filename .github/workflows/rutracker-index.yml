@@ -1,0 +1,46 @@
+name: RuTracker index snapshot
+
+# Daily snapshot of the audiobook forums (public RuTracker API) published to a separate
+# Pages repo, so the app syncs one small file instead of crawling every forum page.
+# Setup: repo variable INDEX_REPO (owner/name of the Pages repo) and secret INDEX_DEPLOY_KEY
+# (private half of a write-enabled deploy key on that repo).
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rutracker-index
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    if: vars.INDEX_REPO != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build snapshot
+        run: python3 tools/rutracker-index/build_index.py out
+
+      - name: Publish to the Pages repo
+        env:
+          INDEX_REPO: ${{ vars.INDEX_REPO }}
+          DEPLOY_KEY: ${{ secrets.INDEX_DEPLOY_KEY }}
+        run: |
+          install -m 600 /dev/null ~/deploy_key
+          printf '%s\n' "$DEPLOY_KEY" > ~/deploy_key
+          export GIT_SSH_COMMAND="ssh -i ~/deploy_key -o StrictHostKeyChecking=accept-new"
+          cd out
+          touch .nojekyll
+          git init -q -b main
+          git add -A
+          git -c user.name=index-bot -c user.email=index-bot@users.noreply.github.com commit -q -m "snapshot"
+          # Single orphan commit, force-pushed: the data repo never accumulates history.
+          git push -q --force "git@github.com:${INDEX_REPO}.git" main
+          rm -f ~/deploy_key

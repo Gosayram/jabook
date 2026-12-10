@@ -16,6 +16,7 @@ package com.jabook.app.jabook.audio.processors
 
 import android.util.Log
 import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.AudioProcessor.StreamMetadata
 import androidx.media3.common.util.UnstableApi
 import com.jabook.app.jabook.util.LogUtils
 import java.nio.ByteBuffer
@@ -63,13 +64,16 @@ public class LoudnessNormalizer(
     private var rmsWindowFrames = 0
 
     // Gain adjustment (in linear scale)
+    @Volatile
     private var gainMultiplier = 1.0f
 
     // ReplayGain from metadata (if available)
+    @Volatile
     private var replayGainDb: Float? = null
 
     // Input/output buffers
-    private val inputBuffers = mutableListOf<ByteBuffer>()
+    private var queuedInputBuffer: ByteBuffer? = null
+    private var queuedInputCapacity: Int = 0
     private var queuedInputBytes = 0
     private var outputBuffer: ByteBuffer? = null
     private var inputEnded = false
@@ -86,7 +90,7 @@ public class LoudnessNormalizer(
         rmsBuffer.clear()
         rmsWeightedSum = 0.0f
         rmsWindowFrames = 0
-        inputBuffers.clear()
+        queuedInputBuffer?.clear()
         queuedInputBytes = 0
         outputBuffer = null
         inputEnded = false
@@ -107,7 +111,7 @@ public class LoudnessNormalizer(
                 "isActive=$isActive",
         )
 
-        return outputAudioFormat!!
+        return checkNotNull(outputAudioFormat)
     }
 
     override fun isActive(): Boolean = isActive
@@ -120,13 +124,24 @@ public class LoudnessNormalizer(
 
         // Store input buffer for processing
         if (inputBuffer.hasRemaining()) {
-            val buffer = ByteBuffer.allocateDirect(inputBuffer.remaining())
-            buffer.order(ByteOrder.nativeOrder())
-            buffer.put(inputBuffer)
-            buffer.flip()
-            inputBuffers.add(buffer)
-            queuedInputBytes += buffer.remaining()
+            val remaining = inputBuffer.remaining()
+            ensureQueuedInputCapacity(remaining)
+            queuedInputBytes += remaining
+            checkNotNull(queuedInputBuffer).put(inputBuffer)
         }
+    }
+
+    private fun ensureQueuedInputCapacity(additionalBytes: Int) {
+        val required = queuedInputBytes + additionalBytes
+        if (required <= queuedInputCapacity) return
+        val newCapacity = maxOf(required, queuedInputCapacity * 2, 4096)
+        val newBuffer = ByteBuffer.allocateDirect(newCapacity).order(ByteOrder.nativeOrder())
+        queuedInputBuffer?.let { old ->
+            old.flip()
+            newBuffer.put(old)
+        }
+        queuedInputBuffer = newBuffer
+        queuedInputCapacity = newCapacity
     }
 
     override fun queueEndOfStream() {
@@ -134,15 +149,12 @@ public class LoudnessNormalizer(
     }
 
     override fun getOutput(): ByteBuffer {
-        if (!isActive || inputBuffers.isEmpty()) {
-            return EMPTY_BUFFER
-        }
+        val existingOutputBuffer = outputBuffer
+        if (existingOutputBuffer?.hasRemaining() == true) return existingOutputBuffer
+        if (!isActive || queuedInputBytes == 0) return EMPTY_BUFFER
 
         // Process all input buffers
         val totalSize = queuedInputBytes
-        if (totalSize == 0) {
-            return EMPTY_BUFFER
-        }
 
         // Performance profiling (only in debug builds)
         val startTime =
@@ -154,21 +166,22 @@ public class LoudnessNormalizer(
 
         // Reuse output buffer when possible to avoid frequent allocations
         val preparedOutputBuffer =
-            if (outputBuffer == null || outputBuffer!!.capacity() < totalSize) {
+            if (existingOutputBuffer == null || existingOutputBuffer.capacity() < totalSize) {
                 ByteBuffer.allocateDirect(totalSize).order(ByteOrder.nativeOrder()).also {
                     outputBuffer = it
                 }
             } else {
-                outputBuffer!!.clear()
-                outputBuffer
-            } ?: return EMPTY_BUFFER
+                existingOutputBuffer.clear()
+                existingOutputBuffer
+            }
 
         // Process each input buffer
-        for (inputBuffer in inputBuffers) {
-            processBuffer(inputBuffer, preparedOutputBuffer)
+        queuedInputBuffer?.let { buf ->
+            buf.flip()
+            processBuffer(buf, preparedOutputBuffer)
         }
 
-        inputBuffers.clear()
+        queuedInputBuffer?.clear()
         queuedInputBytes = 0
         preparedOutputBuffer.flip()
 
@@ -238,7 +251,12 @@ public class LoudnessNormalizer(
             }
         }
 
-        val rms = kotlin.math.sqrt(sumSquares / (samples * channels)).toFloat()
+        val rms =
+            if (samples > 0) {
+                kotlin.math.sqrt(sumSquares / (samples * channels)).toFloat()
+            } else {
+                0.0f
+            }
 
         // Update RMS sliding window using frame-weighted running average.
         // This keeps the intended 400ms horizon independent from varying input buffer sizes.
@@ -266,8 +284,9 @@ public class LoudnessNormalizer(
             val targetGain = targetRms / avgRms
             // Smooth gain changes to avoid artifacts
             gainMultiplier = gainMultiplier * 0.9f + targetGain * 0.1f
-            // Limit gain to reasonable range (0.1x to 10x)
-            gainMultiplier = gainMultiplier.coerceIn(0.1f, 10.0f)
+            // Cap at 4x: at 10x a breath (RMS ~0.005) ramped gain to the cap within a few
+            // hundred ms and the next word came out blasted.
+            gainMultiplier = gainMultiplier.coerceIn(0.1f, MAX_GAIN)
         }
 
         // Reset input position and apply gain
@@ -306,32 +325,33 @@ public class LoudnessNormalizer(
             for (ch in 0 until channels) {
                 val sample = input.short
                 val normalized = sample * invMaxValue // Faster than division
-                val amplified = (normalized * gain).coerceIn(-1.0f, 1.0f)
+                // Soft knee instead of coerceIn: peaks of normal speech at the target gain
+                // otherwise hard-clip at full scale.
+                val amplified = softLimit(normalized * gain)
                 val outputSample = (amplified * maxValue).toInt().toShort()
                 output.putShort(outputSample)
             }
         }
     }
 
-    override fun isEnded(): Boolean = inputEnded && inputBuffers.isEmpty()
+    override fun isEnded(): Boolean = inputEnded && queuedInputBytes == 0
 
-    @Suppress("OVERRIDE_DEPRECATION")
-    override fun flush() {
+    override fun flush(streamMetadata: StreamMetadata) {
         rmsBuffer.clear()
         rmsWeightedSum = 0.0f
         rmsWindowFrames = 0
-        inputBuffers.clear()
+        queuedInputBuffer?.clear()
         queuedInputBytes = 0
         outputBuffer = null
         inputEnded = false
-        // Reset gain only if not using ReplayGain
-        if (replayGainDb == null) {
-            gainMultiplier = 1.0f
-        }
+        // Clear per-stream state so the metadata handler re-arms for each new stream;
+        // otherwise ReplayGain from the previous track poisons untagged ones.
+        replayGainDb = null
+        gainMultiplier = 1.0f
     }
 
     override fun reset() {
-        flush()
+        flush(StreamMetadata.DEFAULT)
         inputAudioFormat = null
         outputAudioFormat = null
         isActive = false
@@ -354,6 +374,7 @@ public class LoudnessNormalizer(
     }
 
     public companion object {
+        private const val MAX_GAIN = 4.0f
         private val EMPTY_BUFFER = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
     }
 }

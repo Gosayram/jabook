@@ -14,7 +14,7 @@
 
 package com.jabook.app.jabook.audio
 
-import android.media.AudioFormat
+import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import com.jabook.app.jabook.audio.processors.SkipSilenceAudioProcessor
 import com.jabook.app.jabook.audio.processors.SkipSilenceMode
@@ -45,7 +45,7 @@ class SkipSilenceAudioProcessorTest {
             AudioProcessor.AudioFormat(
                 1000,
                 1,
-                AudioFormat.ENCODING_PCM_16BIT,
+                C.ENCODING_PCM_16BIT,
             ),
         )
     }
@@ -110,7 +110,7 @@ class SkipSilenceAudioProcessorTest {
             AudioProcessor.AudioFormat(
                 1000,
                 1,
-                AudioFormat.ENCODING_PCM_16BIT,
+                C.ENCODING_PCM_16BIT,
             )
         skipProcessor.configure(format)
         speedUpProcessor.configure(format)
@@ -147,7 +147,7 @@ class SkipSilenceAudioProcessorTest {
             AudioProcessor.AudioFormat(
                 44_100,
                 1,
-                AudioFormat.ENCODING_PCM_FLOAT,
+                C.ENCODING_PCM_FLOAT,
             ),
         )
         assertFalse(unsupported.isActive())
@@ -165,7 +165,7 @@ class SkipSilenceAudioProcessorTest {
             AudioProcessor.AudioFormat(
                 44_100,
                 1,
-                AudioFormat.ENCODING_PCM_16BIT,
+                C.ENCODING_PCM_16BIT,
             ),
         )
         assertFalse(disabled.isActive())
@@ -195,7 +195,7 @@ class SkipSilenceAudioProcessorTest {
                 retainWindowMs = 65,
             )
         retainProcessor.configure(
-            AudioProcessor.AudioFormat(1000, 1, AudioFormat.ENCODING_PCM_16BIT),
+            AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT),
         )
 
         val samples = mutableListOf<Int>()
@@ -229,7 +229,7 @@ class SkipSilenceAudioProcessorTest {
                 retainWindowMs = 65,
             )
         retainProcessor.configure(
-            AudioProcessor.AudioFormat(1000, 1, AudioFormat.ENCODING_PCM_16BIT),
+            AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT),
         )
 
         val samples = mutableListOf<Int>()
@@ -256,7 +256,7 @@ class SkipSilenceAudioProcessorTest {
                 retainWindowMs = 30, // below min, should be clamped to 50
             )
         clampedProcessor.configure(
-            AudioProcessor.AudioFormat(1000, 1, AudioFormat.ENCODING_PCM_16BIT),
+            AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT),
         )
 
         // 100 silence frames: 3 minSilence + 50 retain = 53 silence kept
@@ -285,7 +285,7 @@ class SkipSilenceAudioProcessorTest {
                 retainWindowMs = 65,
             )
         retainProcessor.configure(
-            AudioProcessor.AudioFormat(1000, 1, AudioFormat.ENCODING_PCM_16BIT),
+            AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT),
         )
 
         val samples = mutableListOf<Int>()
@@ -323,7 +323,7 @@ class SkipSilenceAudioProcessorTest {
                 retainWindowMs = 65,
             )
         metricProcessor.configure(
-            AudioProcessor.AudioFormat(1000, 1, AudioFormat.ENCODING_PCM_16BIT),
+            AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT),
         )
 
         val samples = mutableListOf<Int>()
@@ -348,7 +348,7 @@ class SkipSilenceAudioProcessorTest {
                 retainWindowMs = 65,
             )
         metricProcessor.configure(
-            AudioProcessor.AudioFormat(1000, 1, AudioFormat.ENCODING_PCM_16BIT),
+            AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT),
         )
 
         val samples = mutableListOf<Int>()
@@ -386,7 +386,7 @@ class SkipSilenceAudioProcessorTest {
                 retainWindowMs = 65,
             )
         flushProcessor.configure(
-            AudioProcessor.AudioFormat(1000, 1, AudioFormat.ENCODING_PCM_16BIT),
+            AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT),
         )
 
         val samples = mutableListOf<Int>()
@@ -400,7 +400,7 @@ class SkipSilenceAudioProcessorTest {
         assertTrue(flushProcessor.getSkippedDurationMs() > 0)
 
         @Suppress("DEPRECATION")
-        flushProcessor.flush()
+        flushProcessor.flush(androidx.media3.common.audio.AudioProcessor.StreamMetadata.DEFAULT)
 
         assertEquals(0L, flushProcessor.getSkippedDurationMs())
     }
@@ -420,14 +420,16 @@ class SkipSilenceAudioProcessorTest {
                 retainWindowMs = 65,
             )
         zaProcessor.configure(
-            AudioProcessor.AudioFormat(1000, 1, AudioFormat.ENCODING_PCM_16BIT),
+            AudioProcessor.AudioFormat(1000, 1, C.ENCODING_PCM_16BIT),
         )
 
-        // Cycle 1: short silence (no skipping)
+        // Cycle 1: 500 is below the 0.02 threshold, so all four frames are silence. The
+        // fourth exceeds the 3-frame minimum and waits in the retain ring: it is emitted
+        // when speech resumes, not at the end of this buffer (which skipped nothing).
         zaProcessor.queueInput(pcm16Buffer(500, 0, 0, 500))
         val out1 = zaProcessor.getOutput().order(ByteOrder.nativeOrder())
         val s1 = ShortArray(out1.remaining() / 2) { out1.short }
-        assertArrayEquals(shortArrayOf(500, 0, 0, 500), s1)
+        assertArrayEquals(shortArrayOf(500, 0, 0), s1)
 
         // Cycle 2: long silence (200 frames, skipping with retain window)
         val longSamples = mutableListOf<Int>()
@@ -437,7 +439,9 @@ class SkipSilenceAudioProcessorTest {
         zaProcessor.queueInput(pcm16Buffer(*longSamples.toIntArray()))
         val out2 = zaProcessor.getOutput().order(ByteOrder.nativeOrder())
         val s2 = ShortArray(out2.remaining() / 2) { out2.short }
-        assertEquals(1000.toShort(), s2.first())
+        // The held frame from cycle 1 is flushed right before the speech frame.
+        assertEquals(500.toShort(), s2[0])
+        assertEquals(1000.toShort(), s2[1])
         assertEquals(1000.toShort(), s2.last())
         assertTrue(s2.size < 202) // some silence was dropped
     }

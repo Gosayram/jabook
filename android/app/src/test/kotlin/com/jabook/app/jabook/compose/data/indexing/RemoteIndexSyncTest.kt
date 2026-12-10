@@ -1,0 +1,68 @@
+// Copyright 2026 Jabook Contributors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package com.jabook.app.jabook.compose.data.indexing
+
+import com.google.common.truth.Truth.assertThat
+import org.junit.Test
+
+class RemoteIndexSyncTest {
+    private val hash = "F92A88033362D9044A110A087DFCAB74EE612155"
+
+    @Test
+    fun `parses a full snapshot line and builds a magnet from the info hash`() {
+        val topic = parseSnapshotLine("252384\t2387\t10\t1\t1180132820\t174063741\t${hash.lowercase()}\tАвтор - Книга [Чтец, 2007]")!!
+
+        assertThat(topic.topicId).isEqualTo("252384")
+        assertThat(topic.forumId).isEqualTo("2387")
+        assertThat(topic.seeders).isEqualTo(10)
+        assertThat(topic.sizeBytes).isEqualTo(174063741L)
+        assertThat(topic.title).isEqualTo("Автор - Книга [Чтец, 2007]")
+        assertThat(topic.magnetUrl).isEqualTo("magnet:?xt=urn:btih:$hash")
+    }
+
+    @Test
+    fun `empty title column means unknown title`() {
+        assertThat(parseSnapshotLine("1\t2\t0\t0\t0\t0\t$hash\t")!!.title).isNull()
+    }
+
+    @Test
+    fun `malformed lines are rejected`() {
+        assertThat(parseSnapshotLine("")).isNull()
+        assertThat(parseSnapshotLine("x1\t2\t0\t0\t0\t0\t$hash\t")).isNull()
+        assertThat(parseSnapshotLine("1\t2\t0\t0\t0\t0\tnot-a-hash\t")).isNull()
+        assertThat(parseSnapshotLine("1\t2\t0\t0\t0\t0\t$hash")).isNull()
+    }
+
+    @Test
+    fun `plan deletes vanished topics, refreshes known ones and lists new ones`() {
+        val snapshot = listOf("1", "2", "3").associateWith { topic(it) }
+
+        val plan = planRemoteSync(localIds = listOf("2", "3", "9"), snapshot = snapshot)
+
+        assertThat(plan.toDelete).containsExactly("9")
+        assertThat(plan.toUpdate.map { it.topicId }).containsExactly("2", "3")
+        assertThat(plan.newTopics.map { it.topicId }).containsExactly("1")
+    }
+
+    @Test
+    fun `a snapshot under half the local index is treated as partial and deletes nothing`() {
+        val plan = planRemoteSync(localIds = (1..10).map(Int::toString), snapshot = mapOf("1" to topic("1")))
+
+        assertThat(plan.toDelete).isEmpty()
+        assertThat(plan.toUpdate.map { it.topicId }).containsExactly("1")
+    }
+
+    private fun topic(id: String) = parseSnapshotLine("$id\t2387\t1\t0\t0\t0\t$hash\t")!!
+}

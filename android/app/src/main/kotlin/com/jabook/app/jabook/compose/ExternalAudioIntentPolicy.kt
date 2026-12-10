@@ -20,7 +20,13 @@ import android.net.Uri
 internal object ExternalAudioIntentPolicy {
     private const val EXTERNAL_GROUP_PREFIX = "external-share:"
 
-    internal fun extractAudioUris(intent: Intent?): List<Uri> {
+    // Only local content is playable; a magnet:/jabook: link whose name merely ends in
+    // ".m4b" must fall through to the deep-link handler, not the player.
+    private val PLAYABLE_SCHEMES = setOf("content", "file")
+
+    internal fun extractAudioUris(intent: Intent?): List<Uri> = extractCandidates(intent).filter { it.scheme in PLAYABLE_SCHEMES }
+
+    private fun extractCandidates(intent: Intent?): List<Uri> {
         if (intent == null) {
             return emptyList()
         }
@@ -39,16 +45,26 @@ internal object ExternalAudioIntentPolicy {
                 if (!isAudioMime(intent.type)) {
                     return emptyList()
                 }
-                @Suppress("DEPRECATION")
-                listOfNotNull(intent.getParcelableExtra(Intent.EXTRA_STREAM))
+                val uri =
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                        intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+                    } else {
+                        @Suppress("DEPRECATION")
+                        intent.getParcelableExtra(Intent.EXTRA_STREAM)
+                    }
+                listOfNotNull(uri)
             }
 
             Intent.ACTION_SEND_MULTIPLE -> {
                 if (!isAudioMime(intent.type)) {
                     return emptyList()
                 }
-                @Suppress("DEPRECATION")
-                intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM).orEmpty()
+                }
             }
 
             else -> emptyList()

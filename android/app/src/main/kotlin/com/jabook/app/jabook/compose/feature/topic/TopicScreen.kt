@@ -24,11 +24,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -39,14 +41,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.OpenInBrowser
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,7 +55,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
@@ -67,21 +65,27 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
-import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -92,8 +96,18 @@ import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.HtmlToAnnotatedString
+import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
+import com.jabook.app.jabook.compose.designsystem.component.ErrorScreen
+import com.jabook.app.jabook.compose.designsystem.component.LoadingScreen
 import com.jabook.app.jabook.compose.designsystem.component.RemoteImage
 import com.jabook.app.jabook.compose.domain.model.RutrackerTopicDetails
+import com.jabook.app.jabook.ui.theme.LeecherOrange
+import com.jabook.app.jabook.ui.theme.LeecherOrangeLight
+import com.jabook.app.jabook.ui.theme.SeederGreen
+import com.jabook.app.jabook.ui.theme.SeederGreenLight
+import com.jabook.app.jabook.ui.theme.statusTint
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 
 /**
  * Topic Screen - displays detailed information about a RuTracker topic.
@@ -115,7 +129,6 @@ public fun TopicScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
     val authStatus by viewModel.authStatus.collectAsStateWithLifecycle()
-    val message by viewModel.message.collectAsStateWithLifecycle()
     val isLoadingMoreComments by viewModel.isLoadingMoreComments.collectAsStateWithLifecycle()
     val navigationClickGuard = remember { NavigationClickGuard() }
     val safeNavigateBack = dropUnlessResumed { navigationClickGuard.run(onNavigateBack) }
@@ -124,22 +137,26 @@ public fun TopicScreen(
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
-    var commentsExpanded by remember { mutableStateOf(false) }
+    var commentsExpanded by rememberSaveable { mutableStateOf(false) }
 
     // Show messages
-    LaunchedEffect(message) {
-        message?.let {
-            snackbarHostState.showSnackbar(it)
-        }
+    LaunchedEffect(viewModel) {
+        viewModel.messages.collect { snackbarHostState.showSnackbar(it) }
     }
 
     Scaffold(
+        // TopAppBar applies statusBars insets itself; zeroed to avoid double inset under NavigationSuiteScaffold.
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
                 title = {
                     Text(
                         when (uiState) {
-                            is TopicUiState.Success -> (uiState as TopicUiState.Success).details.title
+                            is TopicUiState.Success ->
+                                // Author and narrator have their own rows below; the bar shows the book title only
+                                com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
+                                    .parse((uiState as TopicUiState.Success).details.title)
+                                    .title
                             else -> stringResource(R.string.bookDetails)
                         },
                         style = MaterialTheme.typography.titleMedium,
@@ -200,17 +217,13 @@ public fun TopicScreen(
     ) { padding ->
         when (val state = uiState) {
             is TopicUiState.Loading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator()
-                }
+                LoadingScreen(modifier = Modifier.padding(padding))
             }
 
             is TopicUiState.Success -> {
                 TopicDetailsContent(
                     details = state.details,
+                    hasMorePages = state.hasMorePages,
                     viewModel = viewModel,
                     isRefreshing = isRefreshing,
                     isLoadingMoreComments = isLoadingMoreComments,
@@ -223,7 +236,7 @@ public fun TopicScreen(
             }
 
             is TopicUiState.Error -> {
-                ErrorContent(
+                ErrorScreen(
                     message = state.message,
                     onRetry = viewModel::retry,
                     modifier =
@@ -243,6 +256,7 @@ public fun TopicScreen(
 @Composable
 private fun TopicDetailsContent(
     details: RutrackerTopicDetails,
+    hasMorePages: Boolean,
     viewModel: TopicViewModel,
     isRefreshing: Boolean,
     isLoadingMoreComments: Boolean,
@@ -252,12 +266,7 @@ private fun TopicDetailsContent(
     onCommentsExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val activity =
-        context as? android.app.Activity
-            ?: (context as? androidx.appcompat.view.ContextThemeWrapper)?.baseContext as? android.app.Activity
-    val rawWindowSizeClass = activity?.let { calculateWindowSizeClass(it) }
-    val windowSizeClass = AdaptiveUtils.resolveWindowSizeClassOrNull(rawWindowSizeClass, context)
+    val windowSizeClass = LocalWindowSizeClass.current
     val isCompact = windowSizeClass?.widthSizeClass == WindowWidthSizeClass.Compact
     val isMediumOrExpanded = windowSizeClass?.widthSizeClass != WindowWidthSizeClass.Compact
 
@@ -265,7 +274,24 @@ private fun TopicDetailsContent(
     val itemSpacing = AdaptiveUtils.getItemSpacingOrDefault(windowSizeClass)
 
     var showDownloadMenu by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+
+    // Auto-load more comments when the outer list is scrolled to the bottom.
+    // Comments are flattened into this list (a nested LazyColumn inside an item would
+    // be measured with infinite max height and crash — see ExpandableComments).
+    LaunchedEffect(listState, commentsExpanded, isLoadingMoreComments, hasMorePages) {
+        snapshotFlow { listState.canScrollForward to listState.isScrollInProgress }
+            .distinctUntilChanged()
+            .filter { (canScrollForward, isScrolling) -> !canScrollForward && !isScrolling }
+            .collect {
+                if (commentsExpanded && hasMorePages && !isLoadingMoreComments) {
+                    viewModel.loadMoreComments()
+                }
+            }
+    }
+
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = contentPadding, vertical = itemSpacing),
         verticalArrangement = Arrangement.spacedBy(itemSpacing),
@@ -305,102 +331,7 @@ private fun TopicDetailsContent(
             }
         }
 
-        // Compact info row: Author, Performer, Duration, Size
-        // Compact info row: Author, Performer, Duration, Size
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Metadata List (Label: Value)
-                if (!details.author.isNullOrBlank()) {
-                    MetadataRow(stringResource(R.string.authorLabel), details.author)
-                }
-                if (!details.performer.isNullOrBlank()) {
-                    MetadataRow(stringResource(R.string.performerLabel), details.performer)
-                }
-                if (!details.series.isNullOrBlank()) {
-                    MetadataRow(stringResource(R.string.seriesLabel), details.series)
-                }
-                // Size
-                MetadataRow(stringResource(R.string.sizeLabel), details.size)
-
-                // Render all other metadata fields
-                details.allMetadata.forEach { (label, value) ->
-                    // Skip fields already handled or standard ones if we want to customize them
-                    val standardLabels =
-                        setOf(
-                            "Автор",
-                            "Author",
-                            "author",
-                            "Исполнитель",
-                            "Narrator",
-                            "performer",
-                            "Цикл",
-                            "Серия",
-                            "series",
-                            "Время звучания",
-                            "Duration",
-                            "duration",
-                            "bitrate",
-                            "codec",
-                            "genre",
-                            "publisher",
-                            "year",
-                            "addedDate",
-                        )
-                    if (label !in standardLabels) {
-                        MetadataRow(label, value)
-                    }
-                }
-
-                // Registered / Downloaded
-                if (!details.registeredDate.isNullOrBlank()) {
-                    val downloadText =
-                        if (!details.downloadsCount.isNullOrBlank()) {
-                            " • " +
-                                stringResource(R.string.downloadedLabel) +
-                                stringResource(R.string.downloadedTimes, details.downloadsCount).trim()
-                        } else {
-                            ""
-                        }
-                    MetadataRow(stringResource(R.string.registeredLabel), details.registeredDate + downloadText)
-                }
-
-                // Seeders/Leechers (Split Left/Right)
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AssistChip(
-                        onClick = {},
-                        label = { Text(details.seeders.toString()) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.ArrowUpward,
-                                contentDescription = stringResource(R.string.seeders),
-                                tint = Color(0xFF4CAF50), // Green
-                            )
-                        },
-                    )
-
-                    AssistChip(
-                        onClick = {},
-                        label = { Text(details.leechers.toString()) },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Filled.ArrowDownward,
-                                contentDescription = stringResource(R.string.leechers),
-                                tint = Color(0xFFFF9800), // Orange
-                            )
-                        },
-                    )
-                }
-            }
-        }
-
-        // Download button with menu
+        // Primary action sits right under the cover; it used to come after two screens of metadata
         item {
             if (details.magnetUrl != null || details.torrentUrl.isNotBlank()) {
                 Box {
@@ -420,8 +351,10 @@ private fun TopicDetailsContent(
                         expanded = showDownloadMenu,
                         onDismissRequest = { showDownloadMenu = false },
                     ) {
-                        // 1. Download torrent release (content) - highest priority
-                        if (details.magnetUrl != null || details.torrentUrl.isNotBlank()) {
+                        // 1. Download torrent release (content) - requires a magnet URI;
+                        // with only an https .torrent URL this would always fail validation
+                        // (item #3 below covers that path).
+                        if (details.magnetUrl != null) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.downloadTorrentRelease)) },
                                 leadingIcon = {
@@ -495,9 +428,89 @@ private fun TopicDetailsContent(
             }
         }
 
-        // Bitrate and Codec (Duration already shown in compact row)
-        if (!details.bitrate.isNullOrBlank() || !details.audioCodec.isNullOrBlank()) {
-            item {
+        // Compact info row: Author, Performer, Duration, Size
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Metadata List (Label: Value)
+                if (!details.author.isNullOrBlank()) {
+                    MetadataRow(stringResource(R.string.authorLabel), details.author)
+                }
+                if (!details.performer.isNullOrBlank()) {
+                    MetadataRow(stringResource(R.string.performerLabel), details.performer)
+                }
+                if (!details.series.isNullOrBlank()) {
+                    MetadataRow(stringResource(R.string.seriesLabel), details.series)
+                }
+                // Size
+                MetadataRow(stringResource(R.string.sizeLabel), details.size)
+
+                // Render all other metadata fields
+                details.allMetadata.forEach { (label, value) ->
+                    // Skip fields already handled or standard ones if we want to customize them
+                    val standardLabels =
+                        setOf(
+                            "Автор",
+                            "Author",
+                            "author",
+                            "Исполнитель",
+                            "Narrator",
+                            "performer",
+                            "Цикл",
+                            "Серия",
+                            "series",
+                            "Время звучания",
+                            "Duration",
+                            "duration",
+                            "bitrate",
+                            "codec",
+                            "genre",
+                            "publisher",
+                            "year",
+                            "addedDate",
+                        )
+                    // The parser also stores normalized camelCase keys (bitrateMode, music) next to the
+                    // site labels; they duplicate rows in English. "Описание" has its own section below.
+                    val isInternalKey = label.matches(INTERNAL_METADATA_KEY)
+                    if (label !in standardLabels && !isInternalKey && label != "Описание") {
+                        MetadataRow(label, value)
+                    }
+                }
+
+                // Registered / Downloaded
+                if (!details.registeredDate.isNullOrBlank()) {
+                    val downloadText =
+                        if (!details.downloadsCount.isNullOrBlank()) {
+                            " • " +
+                                stringResource(R.string.downloadedLabel) +
+                                stringResource(R.string.downloadedTimes, details.downloadsCount).trim()
+                        } else {
+                            ""
+                        }
+                    MetadataRow(stringResource(R.string.registeredLabel), details.registeredDate + downloadText)
+                }
+
+                // Seeders/Leechers (Split Left/Right)
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PeerStat(
+                        icon = Icons.Filled.ArrowUpward,
+                        label = stringResource(R.string.seeders),
+                        count = details.seeders,
+                        tint = statusTint(SeederGreen, SeederGreenLight),
+                    )
+                    PeerStat(
+                        icon = Icons.Filled.ArrowDownward,
+                        label = stringResource(R.string.leechers),
+                        count = details.leechers,
+                        tint = statusTint(LeecherOrange, LeecherOrangeLight),
+                    )
+                }
             }
         }
 
@@ -512,12 +525,46 @@ private fun TopicDetailsContent(
                     onRefresh = onRefresh,
                     currentPage = details.currentPage,
                     totalPages = details.totalPages,
-                    isLoadingMore = isLoadingMoreComments,
-                    onLoadMore = { viewModel.loadMoreComments() },
                     onNavigateToTopic = onNavigateToTopic,
                     commentsExpanded = commentsExpanded,
                     onCommentsExpandedChange = onCommentsExpandedChange,
                 )
+            }
+        }
+
+        // Expanded comments rendered as items of this (outer) list. Nesting a LazyColumn
+        // inside the section item above crashes: the inner list is measured with infinite
+        // max height (weight bounds width, not height on wide layouts).
+        if (commentsExpanded) {
+            itemsIndexed(
+                items = details.comments,
+                key = { _, comment -> comment.id },
+                contentType = { _, _ -> "comment" },
+            ) { _, comment ->
+                CommentItem(
+                    comment = comment,
+                    onNavigateToTopic = onNavigateToTopic,
+                )
+            }
+
+            // Loading indicator at bottom
+            if (isLoadingMoreComments || hasMorePages) {
+                item(contentType = { "commentsFooter" }) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isLoadingMoreComments) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.height(24.dp).width(24.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -529,7 +576,7 @@ private fun TopicDetailsContent(
                     Text(
                         text = stringResource(R.string.videoLabel),
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(vertical = 8.dp),
+                        modifier = Modifier.padding(vertical = 8.dp).semantics { heading() },
                     )
                 }
                 itemsIndexed(
@@ -576,7 +623,7 @@ private fun TopicDetailsContent(
                     Text(
                         text = stringResource(R.string.audioLabel),
                         style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(vertical = 8.dp),
+                        modifier = Modifier.padding(vertical = 8.dp).semantics { heading() },
                     )
                 }
                 itemsIndexed(
@@ -629,43 +676,13 @@ private fun TopicDetailsContent(
 }
 
 /**
- * Seeders and Leechers chips.
- */
-@Composable
-private fun SeedersLeechersChip(
-    seeders: Int,
-    leechers: Int,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AssistChip(
-            onClick = {},
-            label = { Text(seeders.toString()) },
-            leadingIcon = {
-                Icon(
-                    Icons.Filled.ArrowUpward,
-                    contentDescription = stringResource(R.string.seeders),
-                    tint = Color(0xFF4CAF50), // Green
-                )
-            },
-        )
-
-        AssistChip(
-            onClick = {},
-            label = { Text(leechers.toString()) },
-            leadingIcon = {
-                Icon(
-                    Icons.Filled.ArrowDownward,
-                    contentDescription = stringResource(R.string.leechers),
-                    tint = Color(0xFFFF9800), // Orange
-                )
-            },
-        )
-    }
-}
-
-/**
  * Description and Comments section with adaptive layout.
  * Shows side by side on larger screens, stacked on smaller screens.
+ *
+ * Comments themselves are NOT hosted here — they are flattened into the outer
+ * LazyList in [TopicDetailsContent] (a nested scrollable inside an item is measured
+ * with infinite max height and crashes). This composable only hosts the header,
+ * expand/collapse toggle and the description.
  */
 @Composable
 @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
@@ -677,19 +694,12 @@ private fun DescriptionAndCommentsSection(
     onRefresh: () -> Unit,
     currentPage: Int = 1,
     totalPages: Int = 1,
-    isLoadingMore: Boolean = false,
-    onLoadMore: (() -> Unit)? = null,
     onNavigateToTopic: (String) -> Unit = {},
     commentsExpanded: Boolean,
     onCommentsExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val activity =
-        context as? android.app.Activity
-            ?: (context as? androidx.appcompat.view.ContextThemeWrapper)?.baseContext as? android.app.Activity
-    val rawWindowSizeClass = activity?.let { calculateWindowSizeClass(it) }
-    val windowSizeClass = AdaptiveUtils.resolveWindowSizeClassOrNull(rawWindowSizeClass, context)
+    val windowSizeClass = LocalWindowSizeClass.current
     val isNarrow = windowSizeClass?.widthSizeClass == WindowWidthSizeClass.Compact
 
     val itemSpacing = AdaptiveUtils.getItemSpacingOrDefault(windowSizeClass)
@@ -708,11 +718,8 @@ private fun DescriptionAndCommentsSection(
                     comments = comments,
                     isRefreshing = isRefreshing,
                     onRefresh = onRefresh,
-                    onNavigateToTopic = onNavigateToTopic,
                     currentPage = currentPage,
                     totalPages = totalPages,
-                    isLoadingMore = isLoadingMore,
-                    onLoadMore = onLoadMore,
                     expanded = commentsExpanded,
                     onExpandedChange = onCommentsExpandedChange,
                 )
@@ -741,11 +748,8 @@ private fun DescriptionAndCommentsSection(
                     comments = comments,
                     isRefreshing = isRefreshing,
                     onRefresh = onRefresh,
-                    onNavigateToTopic = onNavigateToTopic,
                     currentPage = currentPage,
                     totalPages = totalPages,
-                    isLoadingMore = isLoadingMore,
-                    onLoadMore = onLoadMore,
                     expanded = commentsExpanded,
                     onExpandedChange = onCommentsExpandedChange,
                 )
@@ -765,18 +769,10 @@ private fun ExpandableDescription(
     onNavigateToTopic: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val activity =
-        context as? android.app.Activity
-            ?: (context as? androidx.appcompat.view.ContextThemeWrapper)?.baseContext as? android.app.Activity
+    var expanded by rememberSaveable { mutableStateOf(false) }
 
     // Get window size class for adaptive sizing
-    val rawWindowSizeClass =
-        activity?.let {
-            calculateWindowSizeClass(it)
-        }
-    val windowSizeClass = AdaptiveUtils.resolveWindowSizeClassOrNull(rawWindowSizeClass, context)
+    val windowSizeClass = LocalWindowSizeClass.current
     val isCompact =
         windowSizeClass?.widthSizeClass == androidx.compose.material3.windowsizeclass.WindowWidthSizeClass.Compact
 
@@ -813,16 +809,8 @@ private fun ExpandableDescription(
             val linkColor = MaterialTheme.colorScheme.primary
             val blocks =
                 remember(descriptionHtml, linkColor) {
-                    // Clean HTML description before parsing
-                    val cleanedHtml =
-                        descriptionHtml
-                            .replace(
-                                Regex("<span[^>]*class=\"post-br\"[^>]*>.*?</span>", RegexOption.DOT_MATCHES_ALL),
-                                "<br>",
-                            ).replace(Regex("<br\\s*/?>\\s*<br\\s*/?>+"), "<br><br>") // Normalize multiple <br> tags
-                            .trim()
                     com.jabook.app.jabook.compose.core.util.HtmlBlockParser
-                        .parse(cleanedHtml, linkColor)
+                        .parse(descriptionHtml, linkColor)
                 }
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -852,61 +840,30 @@ private fun ExpandableDescription(
 }
 
 /**
- * File list item showing file name and size.
- */
-@Composable
-private fun FileListItem(
-    file: String,
-    modifier: Modifier = Modifier,
-) {
-    ListItem(
-        headlineContent = { Text(file) },
-        leadingContent = {
-            Icon(
-                Icons.Filled.AudioFile,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-            )
-        },
-        modifier = modifier,
-    )
-}
-
-/**
- * Expandable comments section with infinite scroll.
+ * Expandable comments section header.
+ *
+ * Only hosts the comments count, page indicator, refresh spinner and the
+ * expand/collapse toggle. The comment items themselves are flattened into the
+ * outer LazyList in [TopicDetailsContent] — see the note in the body below.
  */
 @Composable
 private fun ExpandableComments(
     comments: List<com.jabook.app.jabook.compose.domain.model.RutrackerComment>,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
-    onNavigateToTopic: (String) -> Unit,
     currentPage: Int = 1,
     totalPages: Int = 1,
-    isLoadingMore: Boolean = false,
-    onLoadMore: (() -> Unit)? = null,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Refresh when expanded
+    // Refresh only on the FIRST expand — re-running onRefresh resets loadedComments
+    // to page 1 and wipes accumulated reverse-pagination pages.
+    var hasTriggeredInitialRefresh by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(expanded) {
-        if (expanded) {
+        if (expanded && !hasTriggeredInitialRefresh) {
+            hasTriggeredInitialRefresh = true
             onRefresh()
-        }
-    }
-
-    // LazyListState for tracking scroll position
-    val listState = rememberLazyListState()
-
-    // Auto-load more when scrolled near bottom
-    LaunchedEffect(listState.canScrollForward, listState.isScrollInProgress) {
-        if (!listState.canScrollForward &&
-            !listState.isScrollInProgress &&
-            !isLoadingMore &&
-            currentPage < totalPages
-        ) {
-            onLoadMore?.invoke()
         }
     }
 
@@ -953,46 +910,12 @@ private fun ExpandableComments(
             }
         }
 
-        if (expanded) {
-            Spacer(Modifier.height(8.dp))
-            // Use LazyColumn for better performance with many comments
-            LazyColumn(
-                state = listState,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                // Comments (newest to oldest)
-                itemsIndexed(
-                    items = comments,
-                    key = { _, comment -> comment.id },
-                ) { _, comment ->
-                    CommentItem(
-                        comment = comment,
-                        onNavigateToTopic = onNavigateToTopic,
-                    )
-                }
-
-                // Loading indicator at bottom
-                if (isLoadingMore || currentPage < totalPages) {
-                    item {
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 16.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (isLoadingMore) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.height(24.dp).width(24.dp),
-                                    strokeWidth = 2.dp,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        // No scrollable content here by design: expanded comments are rendered as items
+        // of the outer LazyColumn in TopicDetailsContent. A nested LazyColumn inside an
+        // item of another LazyColumn is measured with infinite max height and throws
+        // IllegalStateException ("Vertically scrollable component was measured with an
+        // infinity maximum height constraint") — also under Row weight, which bounds
+        // width but not height.
     }
 }
 
@@ -1020,9 +943,8 @@ private fun CommentItem(
             Box(
                 modifier =
                     Modifier
-                        .width(40.dp)
-                        .height(40.dp)
-                        .aspectRatio(1f),
+                        .size(40.dp)
+                        .clip(CircleShape),
             ) {
                 comment.avatarUrl?.let { url ->
                     RemoteImage(
@@ -1030,7 +952,7 @@ private fun CommentItem(
                         contentDescription = null,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        cornerRadius = null, // Circle crop handled by contentScale
+                        cornerRadius = null,
                     )
                 } ?: run {
                     // Placeholder when no avatar - show first letter of username
@@ -1128,33 +1050,7 @@ private fun CommentItem(
     }
 }
 
-/**
- * Error content with retry button.
- */
-@Composable
-private fun ErrorContent(
-    message: String,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text = message.ifEmpty { stringResource(R.string.anErrorOccurred) },
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.error,
-        )
-
-        Spacer(Modifier.height(16.dp))
-
-        Button(onClick = onRetry) {
-            Text(stringResource(R.string.retry))
-        }
-    }
-}
+private val INTERNAL_METADATA_KEY = Regex("^[a-z][A-Za-z]*$")
 
 @Composable
 private fun MetadataRow(
@@ -1176,5 +1072,23 @@ private fun MetadataRow(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+/** Read-only peer counter; was a clickable AssistChip with a no-op click (TalkBack announced a dead button). */
+@Composable
+private fun PeerStat(
+    icon: ImageVector,
+    label: String,
+    count: Int,
+    tint: Color,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "$label: $count" },
+    ) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(4.dp))
+        Text(text = count.toString(), style = MaterialTheme.typography.labelLarge)
     }
 }

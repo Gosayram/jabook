@@ -136,9 +136,6 @@ dev/
 # Lint baseline
 **/**/lint-baseline.xml
 
-# detekt
-detekt-baseline.xml
-
 # Build artifacts
 bin/
 
@@ -260,9 +257,6 @@ test_results/**
 
 # Issue docs
 issue*.md
-
-# Room database schemas
-android/app/schemas/
 
 # XML backup files
 *.xml.backup

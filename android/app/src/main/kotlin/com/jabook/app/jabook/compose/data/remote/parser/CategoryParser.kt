@@ -28,7 +28,7 @@ import javax.inject.Singleton
  * Parses the category structure from RuTracker forum pages,
  * focusing on the audiobooks section (c=33).
  *
- * Based on Flutter implementation with defensive programming enhancements.
+ * Uses defensive programming patterns for robust parsing.
  */
 @Singleton
 public class CategoryParser
@@ -164,7 +164,7 @@ public class CategoryParser
             // Extract forum link
             val forumLink = row.selectFirst(FORUM_LINK_SELECTOR) ?: return null
 
-            val forumName = forumLink.text().trim()
+            val forumName = forumLink.text().trim().withoutSectionTag()
             // Use absUrl() for proper absolute URL resolution (requires baseUri in parse())
             val forumUrl = forumLink.absUrl("href")
             val forumId = row.id().removePrefix("f-")
@@ -200,7 +200,7 @@ public class CategoryParser
             val subforumLinks = subforumsElement.select("a")
 
             for (link in subforumLinks) {
-                val name = link.text().trim()
+                val name = link.text().trim().withoutSectionTag()
                 // Use absUrl() for proper absolute URL resolution (requires baseUri in parse())
                 val url = link.absUrl("href")
                 val id = extractForumId(url)
@@ -239,7 +239,7 @@ public class CategoryParser
          * @return true if should be ignored
          */
         private fun shouldIgnoreForum(forumName: String): Boolean {
-            val lowerName = forumName.lowercase()
+            val lowerName = forumName.lowercase(java.util.Locale.ROOT)
             return FORUM_BLACKLIST.any { lowerName.contains(it) }
         }
 
@@ -250,7 +250,7 @@ public class CategoryParser
          * @return true if should be ignored
          */
         private fun shouldIgnoreCategory(categoryName: String): Boolean {
-            val lowerName = categoryName.lowercase()
+            val lowerName = categoryName.lowercase(java.util.Locale.ROOT)
             return CATEGORY_BLACKLIST.any { lowerName.contains(it) }
         }
     }

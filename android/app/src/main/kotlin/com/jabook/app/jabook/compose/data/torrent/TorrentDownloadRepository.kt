@@ -28,6 +28,7 @@ public class TorrentDownloadRepository
     @Inject
     constructor(
         private val dao: TorrentDownloadDao,
+        private val resumeDao: TorrentResumeDao,
         private val loggerFactory: LoggerFactory,
     ) {
         private val logger = loggerFactory.get("TorrentDownloadRepository")
@@ -37,14 +38,6 @@ public class TorrentDownloadRepository
          */
         public fun getAllFlow(): Flow<List<TorrentDownload>> =
             dao.getAllFlow().map { entities ->
-                entities.map { it.toDomain() }
-            }
-
-        /**
-         * Get active downloads
-         */
-        public fun getActiveFlow(): Flow<List<TorrentDownload>> =
-            dao.getActiveFlow().map { entities ->
                 entities.map { it.toDomain() }
             }
 
@@ -59,28 +52,37 @@ public class TorrentDownloadRepository
         public suspend fun getByHash(hash: String): TorrentDownload? = dao.getByHash(hash)?.toDomain()
 
         /**
-         * Save download
-         */
-        public suspend fun save(download: TorrentDownload) {
-            try {
-                val entity = TorrentDownloadEntity.fromDomain(download)
-                dao.insert(entity)
-                logger.d { "Saved torrent: ${download.hash}" }
-            } catch (e: Exception) {
-                logger.e({ "Failed to save torrent: ${download.hash}" }, e)
-            }
-        }
-
-        /**
-         * Save multiple downloads
+         * Sync live download snapshots to the database.
+         *
+         * Inserts rows for new torrents and updates the synced columns of existing ones
+         * without touching resumeData, so libtorrent resume BLOBs survive progress writes.
          */
         public suspend fun saveAll(downloads: List<TorrentDownload>) {
             try {
-                val entities = downloads.map { TorrentDownloadEntity.fromDomain(it) }
-                dao.insertAll(entities)
-                logger.d { "Saved ${downloads.size} torrents" }
+                dao.upsertSyncFields(downloads.map { TorrentDownloadEntity.fromDomain(it) })
             } catch (e: Exception) {
                 logger.e({ "Failed to save torrents" }, e)
+            }
+        }
+
+        /** Records (or clears with null) a user pause so a restart keeps the torrent paused. */
+        public suspend fun setPauseReason(
+            hash: String,
+            reason: PauseReason?,
+        ) {
+            try {
+                dao.updatePauseReason(hash, reason)
+            } catch (e: Exception) {
+                logger.e({ "Failed to save pause reason for $hash" }, e)
+            }
+        }
+
+        /** Puts an ERROR/STOPPED row back in the restore set (restoreActiveDownloads skips terminal states). */
+        public suspend fun requeue(hash: String) {
+            try {
+                dao.updateState(hash, TorrentState.QUEUED)
+            } catch (e: Exception) {
+                logger.e({ "Failed to requeue torrent: $hash" }, e)
             }
         }
 
@@ -89,51 +91,11 @@ public class TorrentDownloadRepository
          */
         public suspend fun delete(hash: String) {
             try {
-                dao.deleteByHash(hash)
+                // Remove the resume row together with the torrent row (single transaction).
+                resumeDao.deleteTorrent(dao, hash)
                 logger.d { "Deleted torrent: $hash" }
             } catch (e: Exception) {
                 logger.e({ "Failed to delete torrent: $hash" }, e)
-            }
-        }
-
-        /**
-         * Update download state
-         */
-        public suspend fun updateState(
-            hash: String,
-            state: TorrentState,
-        ) {
-            try {
-                dao.updateState(hash, state)
-            } catch (e: Exception) {
-                logger.e({ "Failed to update state for: $hash" }, e)
-            }
-        }
-
-        /**
-         * Update download progress
-         */
-        public suspend fun updateProgress(
-            hash: String,
-            progress: Float,
-            downloadedSize: Long,
-        ) {
-            try {
-                dao.updateProgress(hash, progress, downloadedSize)
-            } catch (e: Exception) {
-                logger.e({ "Failed to update progress for: $hash" }, e)
-            }
-        }
-
-        /**
-         * Delete all completed downloads
-         */
-        public suspend fun deleteAllCompleted() {
-            try {
-                dao.deleteAllCompleted()
-                logger.d { "Deleted all completed torrents" }
-            } catch (e: Exception) {
-                logger.e({ "Failed to delete completed torrents" }, e)
             }
         }
     }

@@ -1,0 +1,62 @@
+// Copyright 2026 Jabook Contributors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package com.jabook.app.jabook.compose.domain.model
+
+/**
+ * A RuTracker audiobook topic title split for display. RuTracker titles follow
+ * `Author - Title [Narrator, Year, Bitrate, Format]`.
+ *
+ * @property author Part before the first " - " / " – " / " — ", if any
+ * @property title The book title alone
+ * @property details Bracket block items without the container format (e.g. "Иван Литвинов", "2008", "160 kbps")
+ */
+public data class RutrackerTitleParts(
+    val author: String?,
+    val title: String,
+    val details: List<String>,
+) {
+    public companion object {
+        private val TRAILING_BLOCK = Regex("""\s*\[([^\[\]]*)]\s*$""")
+        private val LEGACY_TAIL = Regex(""",\s*((?:19|20)\d{2}(?:\s*г\.?)?(?:\s*,[^\[\]]*)?)$""")
+        private val AUTHOR_SEPARATOR = Regex("""\s+[-–—]\s+""")
+        private val FORMAT_TOKEN = Regex("""^(mp3|m4b|m4a|aac|flac|ogg|opus|wma|wav)$""", RegexOption.IGNORE_CASE)
+
+        /** Splits [raw]; titles without the bracket block come back whole in [title]. */
+        public fun parse(raw: String): RutrackerTitleParts {
+            val trimmed = raw.trim()
+            // Index rows saved before brackets were kept: split at ", <year>" instead.
+            val block = TRAILING_BLOCK.find(trimmed) ?: LEGACY_TAIL.find(trimmed)
+            val head = if (block != null) trimmed.substring(0, block.range.first).trim() else trimmed
+            val details =
+                block
+                    ?.groupValues
+                    ?.get(1)
+                    ?.split(',')
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotEmpty() && !FORMAT_TOKEN.matches(it) }
+                    .orEmpty()
+            val separator = AUTHOR_SEPARATOR.find(head)
+            return if (separator != null && separator.range.first > 0) {
+                RutrackerTitleParts(
+                    author = head.substring(0, separator.range.first).trim(),
+                    title = head.substring(separator.range.last + 1).trim().ifEmpty { head },
+                    details = details,
+                )
+            } else {
+                RutrackerTitleParts(author = null, title = head.ifEmpty { trimmed }, details = details)
+            }
+        }
+    }
+}

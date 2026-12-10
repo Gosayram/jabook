@@ -17,7 +17,11 @@ package com.jabook.app.jabook.tv
 import android.view.ViewGroup
 import androidx.leanback.widget.ImageCardView
 import androidx.leanback.widget.Presenter
+import coil3.dispose
 import coil3.load
+import coil3.request.error
+import coil3.request.fallback
+import coil3.request.placeholder
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.domain.model.Book
 import java.io.File
@@ -51,28 +55,24 @@ public class TvCardPresenter : Presenter() {
         cardView.titleText = book.title
         cardView.contentText = book.author
 
-        // Load cover image
         val coverUrl = book.coverUrl
-        if (!coverUrl.isNullOrBlank()) {
-            if (coverUrl.startsWith("/") || coverUrl.startsWith("file://")) {
-                // Local file
-                val file = File(coverUrl.removePrefix("file://"))
-                if (file.exists()) {
-                    cardView.mainImageView?.load(file)
-                } else {
-                    cardView.mainImageView?.setImageResource(R.mipmap.ic_launcher)
-                }
-            } else {
-                // Remote URL
-                cardView.mainImageView?.load(coverUrl)
+        val cover: Any? =
+            when {
+                coverUrl.isNullOrBlank() -> null
+                coverUrl.startsWith("/") || coverUrl.startsWith("file://") -> File(coverUrl.removePrefix("file://"))
+                else -> coverUrl
             }
-        } else {
-            cardView.mainImageView?.setImageResource(R.mipmap.ic_launcher)
+        // Coil reads the file off the main thread; missing file, failed download or no cover all show the app icon.
+        cardView.mainImageView?.load(cover) {
+            placeholder(R.mipmap.ic_launcher)
+            error(R.mipmap.ic_launcher)
+            fallback(R.mipmap.ic_launcher)
         }
     }
 
     override fun onUnbindViewHolder(viewHolder: ViewHolder) {
         val cardView = viewHolder.view as ImageCardView
+        cardView.mainImageView?.dispose() // a recycled card must not receive the previous book's cover
         cardView.mainImage = null
     }
 

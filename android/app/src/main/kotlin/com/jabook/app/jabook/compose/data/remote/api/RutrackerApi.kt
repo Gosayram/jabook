@@ -81,14 +81,6 @@ public interface RutrackerApi {
     /**
      * Login to Rutracker.
      *
-     * @param username Username
-     * @param password Password
-     * @return HTML response (will set cookies on success)
-     */
-
-    /**
-     * Login to Rutracker.
-     *
      * @param body Form-url-encoded body with CP1251 encoded credentials
      * @return Response body (raw bytes for CP1251 decoding)
      */
@@ -105,8 +97,11 @@ public interface RutrackerApi {
     @GET("profile.php?mode=viewprofile")
     public suspend fun getProfile(): Response<ResponseBody>
 
+    /** [category] = "33" opens the audiobooks page, the only one listing its sub-subforums. */
     @GET("index.php")
-    public suspend fun getIndex(): Response<ResponseBody>
+    public suspend fun getIndex(
+        @Query("c") category: String? = null,
+    ): Response<ResponseBody>
 
     /**
      * Get forum page with topics.
