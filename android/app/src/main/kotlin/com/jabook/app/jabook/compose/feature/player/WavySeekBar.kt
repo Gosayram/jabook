@@ -74,8 +74,9 @@ internal fun WavySeekBar(
     val currentOnLongPress by rememberUpdatedState(onLongPress)
     val currentOnScrubbing by rememberUpdatedState(onScrubbingChange)
     val progress = value.coerceIn(0f, 1f).takeIf { it.isFinite() } ?: 0f
-    // The wave calms down while paused or scrubbing, like the Pixel media player.
-    val waveAmplitude by animateFloatAsState(if (isPlaying && !dragging && !reduceMotion) 1f else 0f, label = "waveAmp")
+    // Playing: wave moves. Paused: wave stays but freezes. Scrubbing or reduced motion: flat line for precise seeking.
+    val waveAmplitude by animateFloatAsState(if (dragging || reduceMotion) 0f else 1f, label = "waveAmp")
+    val waveSpeed by animateDpAsState(if (isPlaying && !dragging && !reduceMotion) 34.dp else 0.dp, label = "waveSpeed")
     val handleHeight by animateDpAsState(if (dragging) 36.dp else 28.dp, label = "handleHeight")
     val density = LocalDensity.current
     val strokePx = with(density) { 6.dp.toPx() }
@@ -132,7 +133,7 @@ internal fun WavySeekBar(
             trackStroke = Stroke(width = strokePx, cap = StrokeCap.Round),
             amplitude = { waveAmplitude },
             wavelength = 34.dp,
-            waveSpeed = if (reduceMotion) 0.dp else 34.dp,
+            waveSpeed = waveSpeed,
         )
         Canvas(modifier = Modifier.fillMaxWidth().height(44.dp)) {
             val width = size.width

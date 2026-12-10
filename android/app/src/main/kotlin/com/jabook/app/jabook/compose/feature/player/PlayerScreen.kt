@@ -1655,6 +1655,7 @@ private fun PlayerContent(
                             onLongPress = addBookmarkAtProgress,
                             onScrubbingChange = onScrubbingMode,
                             isPlaying = state.isPlaying,
+                            reduceMotion = reduceMotion,
                             bookmarkMarkersFractions = seekState.bookmarkMarkersFractions.value,
                             abRepeatRange = seekState.abRepeatFractions.value,
                             activeColor = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
