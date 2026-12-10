@@ -365,6 +365,14 @@ public fun JabookApp(
                             } == true
                         ) {
                             androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType.None
+                        } else if (
+                            LocalWindowSizeClass.current?.widthSizeClass?.let {
+                                it != androidx.compose.material3.windowsizeclass.WindowWidthSizeClass.Compact
+                            } == true
+                        ) {
+                            // Wide but short windows (phone in landscape) get a rail: the default
+                            // bottom bar took a third of the height there.
+                            androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType.NavigationRail
                         } else {
                             androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
                                 .calculateFromAdaptiveInfo(androidx.compose.material3.adaptive.currentWindowAdaptiveInfo())

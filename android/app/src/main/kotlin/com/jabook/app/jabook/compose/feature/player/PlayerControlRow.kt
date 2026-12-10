@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Bookmark
@@ -45,8 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.domain.model.SleepTimerState
 
@@ -66,6 +67,7 @@ internal fun PlayerControlRow(
     onChaptersClick: () -> Unit,
     onBookmarksClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showChapters: Boolean = true,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     activeColor: Color = MaterialTheme.colorScheme.primary,
 ) {
@@ -100,7 +102,7 @@ internal fun PlayerControlRow(
             onClick = onSleepTimerClick,
             modifier = Modifier.weight(1f),
         )
-        PlayerActionItem(
+        if (showChapters) PlayerActionItem(
             icon = Icons.AutoMirrored.Filled.List,
             label = stringResource(R.string.chaptersLabel),
             color = contentColor,
@@ -152,7 +154,7 @@ private fun PlayerActionItem(
             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
             color = color,
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp),
             modifier = Modifier.padding(top = 4.dp),
         )
     }

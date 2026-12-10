@@ -254,14 +254,14 @@ private fun BooksListLayout(
     )
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Use two-column grid for compact list on expanded layouts
+        // Compact list as a grid on expanded layouts; columns follow the pane width
         val isExpandedWidth = AdaptiveUtils.isLargeScreen(windowSizeClass)
         if (isExpandedWidth && displayMode == BookDisplayMode.LIST_COMPACT) {
             val gridState = rememberLazyGridState()
             LazyVerticalGrid(
                 columns =
                     GridCells
-                        .Fixed(2),
+                        .Adaptive(minSize = 360.dp), // by pane width: the list pane beside book details is too narrow for 2
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = contentPadding, vertical = contentPadding * 0.75f),

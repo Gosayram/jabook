@@ -76,10 +76,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -277,34 +279,41 @@ private fun BookDetailPaneContent(
                                     cornerRadius = 16f, // 16dp rounded corners for detail view
                                 ).build()
 
-                        AsyncImage(
-                            model = imageRequest,
-                            contentDescription = book.title,
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(1f)
-                                    .graphicsLayer {
-                                        translationY = parallaxOffset
-                                    }.clip(RoundedCornerShape(16.dp)),
-                            contentScale = ContentScale.Crop,
-                        )
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(1f)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors =
-                                                listOf(
-                                                    Color.Transparent,
-                                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                        // clipToBounds: the parallax shift must not paint the cover over the title below
+                        Box(modifier = Modifier.fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+                            // Cap by width and by screen height so short (landscape) windows still show title and Play
+                            val coverMax = minOf(360, (LocalConfiguration.current.screenHeightDp * 0.45f).toInt()).dp
+                            Box(modifier = Modifier.widthIn(max = coverMax)) {
+                                AsyncImage(
+                                    model = imageRequest,
+                                    contentDescription = book.title,
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f)
+                                            .graphicsLayer {
+                                                translationY = parallaxOffset
+                                            }.clip(RoundedCornerShape(16.dp)),
+                                    contentScale = ContentScale.Crop,
+                                )
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(1f)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    colors =
+                                                        listOf(
+                                                            Color.Transparent,
+                                                            MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                                                        ),
                                                 ),
-                                        ),
-                                    ),
-                        )
+                                            ),
+                                )
+                            }
+                        }
                     }
 
                     // Book title and author with adaptive text sizes

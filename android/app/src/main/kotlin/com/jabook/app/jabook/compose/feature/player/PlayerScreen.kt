@@ -58,6 +58,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -894,6 +895,9 @@ public fun PlayerScreen(
                                         isPlaying = state.isPlaying,
                                     ) {
                                         PlayerContent(
+                                            chaptersPaneVisible =
+                                                scaffoldNavigator.scaffoldValue[SupportingPaneScaffoldRole.Supporting] ==
+                                                    androidx.compose.material3.adaptive.layout.PaneAdaptedValue.Expanded,
                                             state = state,
                                             parseChapterMetadata = viewModel::parseChapterMetadata,
                                             playbackSpeed = playbackSpeed,
@@ -1263,313 +1267,6 @@ private fun NextBookCountdownCard(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun PlayerLandscapeLayout(
-    state: PlayerState.Active,
-    isCompact: Boolean,
-    showingLyrics: Boolean,
-    showLyrics: (Boolean) -> Unit,
-    isVinylMode: Boolean,
-    displayAuthor: String,
-    adaptiveOnSurface: androidx.compose.ui.graphics.Color,
-    adaptiveOnSurfaceVariant: androidx.compose.ui.graphics.Color,
-    themeColors: PlayerThemeColors?,
-    hasLyrics: Boolean,
-    abRepeatState: ABRepeatState,
-    onABRepeatClick: () -> Unit,
-    onPlayPause: () -> Unit,
-    onSkipNext: () -> Unit,
-    onSkipPrevious: () -> Unit,
-    hasNextChapter: Boolean,
-    hasPreviousChapter: Boolean,
-    onSeek: (Long) -> Unit,
-    onScrubbingMode: (Boolean) -> Unit,
-    onSeekForward: () -> Unit,
-    onSeekBackward: () -> Unit,
-    onSelectChapter: (Int, Long) -> Unit,
-    onChapterClick: () -> Unit,
-    onSpeedClick: () -> Unit,
-    onHoldToBoostStart: () -> Unit,
-    onHoldToBoostEnd: () -> Unit,
-    onAudioSettingsClick: () -> Unit,
-    onSleepTimerClick: () -> Unit,
-    onChapterRepeatClick: () -> Unit,
-    onStatsClick: () -> Unit,
-    onBookmarksClick: () -> Unit,
-    onAddBookmarkAtPosition: (Int, Long, (com.jabook.app.jabook.compose.domain.model.BookmarkItem?) -> Unit) -> Unit,
-    onUpdateBookmark: (String, String?, String?) -> Unit,
-    onDeleteBookmark: (String) -> Unit,
-    hasRecordAudioPermission: Boolean,
-    onRequestRecordAudioPermission: () -> Unit,
-    onInitializeVisualizer: () -> Unit,
-    onSetVisualizerEnabled: (Boolean) -> Unit,
-    visualizerMode: Int,
-    onVisualizerModeCycle: () -> Unit,
-    onBookmarkNoteSheetVisibilityChanged: (Boolean) -> Unit,
-    snackbarHostState: androidx.compose.material3.SnackbarHostState,
-    currentPositionMs: Long,
-    sharedTransitionScope: androidx.compose.animation.SharedTransitionScope?,
-    animatedVisibilityScope: androidx.compose.animation.AnimatedVisibilityScope?,
-) {
-    val hapticFeedback = LocalHapticFeedback.current
-    val context = LocalContext.current
-    val seekState = rememberPlayerSeekState(state = state, abRepeatState = abRepeatState, currentPositionMs = currentPositionMs)
-    val playbackPositionLabel = stringResource(R.string.playbackPositionLabel)
-    val seekBackwardActionLabel = stringResource(R.string.seekBackwardDescription, state.rewindInterval)
-    val seekForwardActionLabel = stringResource(R.string.seekForwardDescription, state.forwardInterval)
-    val addBookmarkActionLabel = stringResource(R.string.addBookmark)
-
-    Row(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars)) {
-        Box(
-            modifier = Modifier.weight(0.4f).fillMaxHeight(),
-            contentAlignment = Alignment.Center,
-        ) {
-            val imageModifier =
-                if (sharedTransitionScope != null && animatedVisibilityScope != null) {
-                    with(sharedTransitionScope) {
-                        Modifier.sharedElement(
-                            sharedContentState = rememberSharedContentState(key = "cover_${state.book.id}"),
-                            animatedVisibilityScope = animatedVisibilityScope,
-                        )
-                    }
-                } else {
-                    Modifier
-                }
-            val imageRequest =
-                CoverUtils
-                    .createCoverImageRequest(
-                        book = state.book,
-                        context = context,
-                        placeholderColor = MaterialTheme.colorScheme.surfaceVariant,
-                        errorColor = MaterialTheme.colorScheme.surfaceVariant,
-                        fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        cornerRadius = 16f,
-                    ).build()
-
-            // Full-bleed blurred cover as the column background (Spotify-style),
-            // with the full cover shown un-cropped on top.
-            // Resolve the cover model like PremiumPlayerBackground does — a Book has no
-            // Coil mapper, so .data(state.book) always failed and left the bg blank.
-            val bgRequest =
-                coil3.request.ImageRequest
-                    .Builder(context)
-                    .data(CoverUtils.getCoverModel(state.book, context))
-                    .size(512)
-                    .scale(coil3.size.Scale.FILL)
-                    .build()
-            AsyncImage(
-                model = bgRequest,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (Build.VERSION.SDK_INT >= 31) {
-                                Modifier.blur(radiusX = 24.dp, radiusY = 24.dp)
-                            } else {
-                                Modifier
-                            },
-                        ).graphicsLayer(alpha = 0.35f, scaleX = 1.1f, scaleY = 1.1f),
-            )
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colorStops =
-                                    arrayOf(
-                                        0.0f to Color.Transparent,
-                                        0.6f to Color.Black.copy(alpha = 0.3f),
-                                        1.0f to Color.Black.copy(alpha = 0.6f),
-                                    ),
-                            ),
-                        ),
-            )
-
-            val coverScale = 0.85f
-            AsyncImage(
-                model = imageRequest,
-                contentDescription = stringResource(R.string.playerCoverAccessibilityDescription, state.book.title, state.book.author),
-                contentScale = ContentScale.Fit,
-                modifier =
-                    imageModifier
-                        .fillMaxWidth(coverScale)
-                        .aspectRatio(1f)
-                        .clip(RoundedCornerShape(24.dp))
-                        .combinedClickable(
-                            onClick = { if (hasLyrics) showLyrics(!showingLyrics) },
-                            onDoubleClick = onStatsClick,
-                        ),
-            )
-        }
-
-        Column(
-            modifier = Modifier.weight(0.6f).fillMaxHeight().padding(start = 8.dp, end = 16.dp),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            // ponytail: TooltipBox shows full title on long-press when truncated
-            PlayerTruncatedTitle(
-                text = state.book.title,
-                style = MaterialTheme.typography.titleLarge,
-                color = adaptiveOnSurface,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            AssistChip(
-                onClick = onChapterClick,
-                label = { Text(text = stringResource(R.string.chapterOf, state.currentChapterIndex + 1, state.chapters.size)) },
-                modifier = Modifier,
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            WavySeekBar(
-                value = seekState.displayedProgress.value,
-                onValueChange = { newProgress ->
-                    seekState.onSliderValueChange(newProgress, hapticFeedback)
-                },
-                onValueChangeFinished = {
-                    HapticManager.performTap(hapticFeedback)
-                    seekState.onSliderValueChangeFinished(onSeek, onSelectChapter)
-                },
-                onScrubbingChange = onScrubbingMode,
-                onLongPress = { pressedProgress ->
-                    if (seekState.timeline.totalDurationMs <= 0) return@WavySeekBar
-                    HapticManager.performTap(hapticFeedback)
-                    onAddBookmarkAtPosition(state.currentChapterIndex, seekState.chapterPositionAt(pressedProgress)) { }
-                },
-                isPlaying = state.isPlaying,
-                bookmarkMarkersFractions = seekState.bookmarkMarkersFractions.value,
-                abRepeatRange = seekState.abRepeatFractions.value,
-                activeColor = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
-                trackColor = adaptiveOnSurface.copy(alpha = 0.22f),
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp)
-                        .semantics {
-                            contentDescription = playbackPositionLabel
-                            // ponytail: no stateDescription with live time — TalkBack would spam "14:23...14:24" every second
-                            progressBarRangeInfo = ProgressBarRangeInfo(seekState.displayedProgress.value, 0f..1f)
-                            setProgress { targetProgress ->
-                                if (seekState.timeline.totalDurationMs <= 0) return@setProgress false
-                                onSeek(seekState.chapterPositionAt(targetProgress))
-                                true
-                            }
-                            customActions =
-                                listOf(
-                                    CustomAccessibilityAction(
-                                        label = seekBackwardActionLabel,
-                                    ) {
-                                        onSeekBackward()
-                                        true
-                                    },
-                                    CustomAccessibilityAction(
-                                        label = seekForwardActionLabel,
-                                    ) {
-                                        onSeekForward()
-                                        true
-                                    },
-                                    CustomAccessibilityAction(
-                                        label = addBookmarkActionLabel,
-                                    ) {
-                                        if (seekState.timeline.totalDurationMs > 0) {
-                                            onAddBookmarkAtPosition(
-                                                state.currentChapterIndex,
-                                                seekState.chapterPositionAt(seekState.displayedProgress.value),
-                                            ) { }
-                                        }
-                                        true
-                                    },
-                                )
-                        },
-            )
-
-            val elapsedFormatted = formatDuration(seekState.currentGlobalPositionMs)
-            val totalFormatted =
-                "-" + formatDuration((seekState.timeline.totalDurationMs - seekState.currentGlobalPositionMs).coerceAtLeast(0L))
-            Row(
-                modifier = Modifier.fillMaxWidth().semantics { invisibleToUser() },
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = elapsedFormatted,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = adaptiveOnSurfaceVariant,
-                )
-                Text(
-                    text = totalFormatted,
-                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                    color = adaptiveOnSurfaceVariant,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            PlayerPlaybackButtons(
-                isPlaying = state.isPlaying,
-                rewindInterval = state.rewindInterval,
-                forwardInterval = state.forwardInterval,
-                onPlayPause = onPlayPause,
-                onSkipNext = onSkipNext,
-                onSkipPrevious = onSkipPrevious,
-                hasNextChapter = hasNextChapter,
-                hasPreviousChapter = hasPreviousChapter,
-                onSeekForward = onSeekForward,
-                onSeekBackward = onSeekBackward,
-                isCompact = isCompact,
-                primaryColor = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
-                onPrimaryColor = themeColors?.onPrimaryColor ?: MaterialTheme.colorScheme.onPrimary,
-                contentColor = adaptiveOnSurface,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            val controlButtonHeight = if (isCompact) 44.dp else 52.dp
-            val controlButtonIconSize = if (isCompact) 20.dp else 22.dp
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            ) {
-                FilledTonalButton(
-                    onClick = onSpeedClick,
-                    modifier = Modifier.weight(1f).height(controlButtonHeight),
-                ) {
-                    Icon(Icons.Filled.Speed, stringResource(R.string.playbackSpeedTitle), Modifier.size(controlButtonIconSize))
-                }
-                FilledTonalButton(
-                    onClick = onSleepTimerClick,
-                    modifier = Modifier.weight(1f).height(controlButtonHeight),
-                ) {
-                    Icon(Icons.Outlined.Timer, stringResource(R.string.sleepTimer), Modifier.size(controlButtonIconSize))
-                }
-                FilledTonalButton(
-                    onClick = onChapterClick,
-                    modifier = Modifier.weight(1f).height(controlButtonHeight),
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.chaptersLabel), Modifier.size(controlButtonIconSize))
-                }
-                FilledTonalButton(
-                    onClick = onBookmarksClick,
-                    modifier = Modifier.weight(1f).height(controlButtonHeight),
-                ) {
-                    Icon(
-                        if (state.bookmarks.isNotEmpty()) Icons.Filled.Bookmark else Icons.Outlined.Bookmark,
-                        stringResource(R.string.bookmarks),
-                        Modifier.size(controlButtonIconSize),
-                    )
-                }
-            }
-        }
-    }
-}
-
 @OptIn(
     ExperimentalFoundationApi::class,
     androidx.compose.animation.ExperimentalSharedTransitionApi::class,
@@ -1579,6 +1276,7 @@ private fun PlayerLandscapeLayout(
 @RequiresApi(android.os.Build.VERSION_CODES.S)
 @Composable
 private fun PlayerContent(
+    chaptersPaneVisible: Boolean,
     state: PlayerState.Active,
     parseChapterMetadata: suspend (String) -> com.jabook.app.jabook.compose.data.local.parser.AudioMetadata?,
     playbackSpeed: Float,
@@ -1773,81 +1471,18 @@ private fun PlayerContent(
             adaptiveOnSurface.copy(alpha = 0.82f)
         }
 
-    // Orientation-aware layout: landscape = Row (cover left, controls right)
-    val configuration = LocalConfiguration.current
-    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-
-    // Main Content
-    // We use a Box to contain the LazyColumn (and potential overlays like visualizer if moved, but visualizer is inside list)
+    // Layout follows the width this pane actually gets (not orientation): two columns from 600dp —
+    // foldables, phones in landscape and the tablet main pane beside the persistent chapters pane.
     Box(modifier = modifier.fillMaxSize()) {
-        if (isLandscape) {
-            PlayerLandscapeLayout(
-                state = state,
-                isCompact = isCompact,
-                showingLyrics = effectiveShowingLyrics,
-                showLyrics = { wantsShow -> if (wantsShow != effectiveShowingLyrics) onToggleLyrics() },
-                isVinylMode = isVinylMode,
-                displayAuthor = displayAuthor,
-                adaptiveOnSurface = adaptiveOnSurface,
-                adaptiveOnSurfaceVariant = adaptiveOnSurfaceVariant,
-                themeColors = themeColors,
-                hasLyrics = effectiveHasLyrics,
-                abRepeatState = abRepeatState,
-                onABRepeatClick = onABRepeatClick,
-                onPlayPause = onPlayPause,
-                onSkipNext = onSkipNext,
-                onSkipPrevious = onSkipPrevious,
-                hasNextChapter = hasNextChapter,
-                hasPreviousChapter = hasPreviousChapter,
-                onSeek = onSeek,
-                onScrubbingMode = onScrubbingMode,
-                onSeekForward = onSeekForward,
-                onSeekBackward = onSeekBackward,
-                onSelectChapter = onSelectChapter,
-                onChapterClick = onChapterClick,
-                onSpeedClick = onSpeedClick,
-                onHoldToBoostStart = onHoldToBoostStart,
-                onHoldToBoostEnd = onHoldToBoostEnd,
-                onAudioSettingsClick = onAudioSettingsClick,
-                onSleepTimerClick = onSleepTimerClick,
-                onChapterRepeatClick = onChapterRepeatClick,
-                onStatsClick = onStatsClick,
-                onBookmarksClick = onBookmarksClick,
-                onAddBookmarkAtPosition = onAddBookmarkAtPosition,
-                onUpdateBookmark = onUpdateBookmark,
-                onDeleteBookmark = onDeleteBookmark,
-                hasRecordAudioPermission = hasRecordAudioPermission,
-                onRequestRecordAudioPermission = onRequestRecordAudioPermission,
-                onInitializeVisualizer = onInitializeVisualizer,
-                onSetVisualizerEnabled = onSetVisualizerEnabled,
-                visualizerMode = visualizerMode,
-                onVisualizerModeCycle = onVisualizerModeCycle,
-                onBookmarkNoteSheetVisibilityChanged = onBookmarkNoteSheetVisibilityChanged,
-                snackbarHostState = snackbarHostState,
-                currentPositionMs = currentPositionMs,
-                sharedTransitionScope = sharedTransitionScope,
-                animatedVisibilityScope = animatedVisibilityScope,
-            )
-        } else {
-            // Existing portrait layout
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val twoColumn = maxWidth >= 600.dp
+            val paneMaxHeight = maxHeight
+            // Low windows (phone in landscape): drop the chapter card and book strip so transport stays on screen
+            val isShortPane = maxHeight < 480.dp
             val density = LocalDensity.current
             val navBarBottomDp = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
             val minBottomPadding = if (isCompact) 56.dp else 96.dp
-            androidx.compose.foundation.lazy.LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding =
-                    androidx.compose.foundation.layout
-                        .PaddingValues(
-                            start = contentPadding,
-                            end = contentPadding,
-                            top = if (isCompact) 0.dp else 8.dp,
-                            bottom = maxOf(minBottomPadding, navBarBottomDp + 16.dp),
-                        ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(itemSpacing),
-            ) {
-                // Book cover
-                item {
+            val coverItem: @Composable () -> Unit = {
                     val imageModifier =
                         if (sharedTransitionScope != null && animatedVisibilityScope != null) {
                             with(sharedTransitionScope) {
@@ -1876,7 +1511,7 @@ private fun PlayerContent(
                                 scaleX = coverScale
                                 scaleY = coverScale
                             },
-                        coverWidth = coverWidth,
+                        coverWidth = if (twoColumn) 1f else coverWidth,
                         showingLyrics = effectiveShowingLyrics,
                         showLyrics = { wantsShow -> if (wantsShow != effectiveShowingLyrics) onToggleLyrics() },
                         isVinylMode = isVinylMode,
@@ -1886,8 +1521,8 @@ private fun PlayerContent(
                         onSeek = onSeek,
                         currentPositionMs = currentPositionMs,
                     )
-                }
-
+            }
+            val controlItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
                 // Book info — title maxLines 2 with ellipsis; full text exposed via semantics for TalkBack.
                 // ponytail: TooltipBox on truncated detection via TextLayoutResult.hasVisualOverflow/isLineEllipsized — add when overflow heuristic needed; contentDescription already covers a11y.
                 item {
@@ -1912,7 +1547,7 @@ private fun PlayerContent(
                             )
                         }
                         // Current chapter card: opens the chapter list.
-                        state.currentChapter?.let { chapter ->
+                        state.currentChapter?.takeIf { !isShortPane }?.let { chapter ->
                             androidx.compose.material3.Surface(
                                 onClick = onChapterClick,
                                 shape = RoundedCornerShape(16.dp),
@@ -1943,7 +1578,7 @@ private fun PlayerContent(
                                         color = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(horizontal = 8.dp),
                                     )
-                                    Icon(
+                                    if (!chaptersPaneVisible) Icon(
                                         imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                         contentDescription = null,
                                         tint = adaptiveOnSurfaceVariant,
@@ -2107,7 +1742,7 @@ private fun PlayerContent(
 
                         // Whole-book progress: the waveform covers only the current chapter.
                         val book = seekState.bookTimeline
-                        if (book.totalDurationMs > 0L) {
+                        if (book.totalDurationMs > 0L && !isShortPane) {
                             val bookFraction = (book.globalPositionMs.toFloat() / book.totalDurationMs).coerceIn(0f, 1f)
                             val remainingMs = (book.totalDurationMs - book.globalPositionMs).coerceAtLeast(0L)
                             val speed = state.playbackSpeed
@@ -2139,8 +1774,8 @@ private fun PlayerContent(
                     }
                 }
 
-                // Audio Visualizer - hidden on compact screens to save space
-                if (!isCompact) {
+                // Audio visualizer on wider screens once enabled (the enable entry lives in the overflow menu)
+                if (!isCompact && hasRecordAudioPermission) {
                     item {
                         PlayerVisualizerSection(
                             hasRecordAudioPermission = hasRecordAudioPermission,
@@ -2208,10 +1843,43 @@ private fun PlayerContent(
                         },
                         onSleepTimerClick = onSleepTimerClick,
                         onChaptersClick = onChapterClick,
+                        showChapters = !chaptersPaneVisible,
                         onBookmarksClick = onBookmarksClick,
                         contentColor = adaptiveOnSurface,
                         activeColor = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
                     )
+                }
+            }
+            if (twoColumn) {
+                Row(
+                    modifier = Modifier.fillMaxSize().padding(horizontal = contentPadding),
+                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.widthIn(max = paneMaxHeight * 0.8f)) { coverItem() }
+                    }
+                    androidx.compose.foundation.lazy.LazyColumn(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = navBarBottomDp + 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(itemSpacing, Alignment.CenterVertically),
+                    ) { controlItems() }
+                }
+            } else {
+                androidx.compose.foundation.lazy.LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding =
+                        androidx.compose.foundation.layout.PaddingValues(
+                            start = contentPadding,
+                            end = contentPadding,
+                            top = if (isCompact) 0.dp else 8.dp,
+                            bottom = maxOf(minBottomPadding, navBarBottomDp + 16.dp),
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(itemSpacing),
+                ) {
+                    item { coverItem() }
+                    controlItems()
                 }
             }
         }

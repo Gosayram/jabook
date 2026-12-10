@@ -23,7 +23,10 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -84,20 +87,21 @@ internal fun PlayerPlaybackButtons(
     val pillColor = contentColor.copy(alpha = 0.10f)
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PillButton(
             onClick = onSkipPrevious,
             enabled = hasPreviousChapter,
             width = pillWidth,
+            modifier = Modifier.weight(1f),
             height = pillHeight,
             containerColor = pillColor,
             contentColor = contentColor,
         ) {
             Icon(Icons.Filled.SkipPrevious, stringResource(R.string.previousChapter), Modifier.size(28.dp))
         }
-        PillButton(onClick = onSeekBackward, width = pillWidth, height = pillHeight, containerColor = pillColor, contentColor = contentColor) {
+        PillButton(onClick = onSeekBackward, modifier = Modifier.weight(1f), width = pillWidth, height = pillHeight, containerColor = pillColor, contentColor = contentColor) {
             SeekIntervalIcon(rewindInterval, forward = false, stringResource(R.string.seekBackwardDescription, rewindInterval))
         }
         PlayPauseButton(
@@ -108,15 +112,17 @@ internal fun PlayerPlaybackButtons(
             containerColor = primaryColor,
             contentColor = onPrimaryColor,
             externalScale = playPauseButtonScale,
+            modifier = Modifier.weight(1.4f),
             iconScale = playPauseIconScale,
         )
-        PillButton(onClick = onSeekForward, width = pillWidth, height = pillHeight, containerColor = pillColor, contentColor = contentColor) {
+        PillButton(onClick = onSeekForward, modifier = Modifier.weight(1f), width = pillWidth, height = pillHeight, containerColor = pillColor, contentColor = contentColor) {
             SeekIntervalIcon(forwardInterval, forward = true, stringResource(R.string.seekForwardDescription, forwardInterval))
         }
         PillButton(
             onClick = onSkipNext,
             enabled = hasNextChapter,
             width = pillWidth,
+            modifier = Modifier.weight(1f),
             height = pillHeight,
             containerColor = pillColor,
             contentColor = contentColor,
@@ -133,15 +139,16 @@ private fun PillButton(
     height: Dp,
     containerColor: Color,
     contentColor: Color,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val bouncy = spring<Dp>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
-    val animatedWidth by animateDpAsState(if (pressed) width - 10.dp else width, bouncy, label = "pillWidth")
+    val widthFraction by animateFloatAsState(if (pressed) 0.85f else 1f, label = "pillWidth")
     val corner by animateDpAsState(if (pressed) height / 3 else height / 2, bouncy, label = "pillCorner")
-    Box(Modifier.size(width, height), contentAlignment = Alignment.Center) {
+    Box(modifier.widthIn(max = width).height(height), contentAlignment = Alignment.Center) {
         Surface(
             onClick = onClick,
             enabled = enabled,
@@ -149,7 +156,7 @@ private fun PillButton(
             shape = RoundedCornerShape(corner),
             color = containerColor,
             contentColor = if (enabled) contentColor else contentColor.copy(alpha = 0.38f),
-            modifier = Modifier.size(animatedWidth, height),
+            modifier = Modifier.fillMaxWidth(widthFraction).height(height),
         ) {
             Box(contentAlignment = Alignment.Center) { content() }
         }
@@ -166,6 +173,7 @@ private fun PlayPauseButton(
     contentColor: Color,
     externalScale: Float,
     iconScale: Float,
+    modifier: Modifier = Modifier,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -188,8 +196,9 @@ private fun PlayPauseButton(
         color = containerColor,
         contentColor = contentColor,
         modifier =
-            Modifier
-                .size(width, height)
+            modifier
+                .widthIn(max = width)
+                .height(height)
                 .graphicsLayer {
                     val s = externalScale * pressScale
                     scaleX = s
