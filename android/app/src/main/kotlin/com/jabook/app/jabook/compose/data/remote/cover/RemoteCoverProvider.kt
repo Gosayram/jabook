@@ -29,8 +29,9 @@ import java.io.ByteArrayOutputStream
 import java.net.URLEncoder
 
 /**
- * Silent remote cover lookup against public sources (Author.Today, then
- * OpenLibrary, then Google Books).
+ * Silent remote cover lookup against public sources (Author.Today, OpenLibrary,
+ * Google Books, iTunes audiobooks). Only documented public APIs: scraping a search
+ * engine (e.g. DuckDuckGo images) hits its anti-bot challenge and its terms.
  *
  * Three metadata GETs max per lookup (one search page per source); candidates
  * from all sources are scored by [CoverMatchPolicy], ranked, and the top ones
@@ -45,12 +46,15 @@ public class RemoteCoverProvider(
     googleBaseUrl: String = GOOGLE_BOOKS_BASE,
     olCoverBaseUrl: String = OPENLIBRARY_COVER_BASE,
     authorTodayBaseUrl: String = AuthorTodayCoverSource.SEARCH_URL_BASE,
+    /** iTunes Search (audiobooks: narrated editions, square art); null disables the source. */
+    itunesBaseUrl: String? = ITUNES_BASE,
 ) {
     private val logger = loggerFactory.get(TAG)
     private val json = Json { ignoreUnknownKeys = true }
     private val openLibraryUrl = olBaseUrl.trimEnd('/') + "/search.json"
     private val googleBooksUrl = googleBaseUrl.trimEnd('/') + "/books/v1/volumes"
     private val openLibraryCoverUrl = olCoverBaseUrl.trimEnd('/')
+    private val itunesSearchUrl = itunesBaseUrl?.trimEnd('/')?.plus("/search")
     private val authorToday =
         AuthorTodayCoverSource(client, loggerFactory, searchUrlBase = authorTodayBaseUrl)
 
@@ -69,6 +73,7 @@ public class RemoteCoverProvider(
                     addAll(collectAuthorToday(title, author))
                     addAll(collectOpenLibrary(title, author))
                     addAll(collectGoogleBooks(title, author))
+                    addAll(collectItunesAudiobooks(title, author))
                 }.sortedByDescending { it.second }
 
             for ((index, candidate) in candidates.withIndex()) {
@@ -121,6 +126,34 @@ public class RemoteCoverProvider(
             if (match > 0f) candidates.add("$openLibraryCoverUrl/b/id/$coverId-L.jpg" to match)
         }
         return candidates
+    }
+
+    /**
+     * iTunes Search for audiobooks: the audio edition's square art, often the exact cover of
+     * the narrated release. `artworkUrl100` is resized to 600px by its path segment.
+     */
+    private fun collectItunesAudiobooks(
+        title: String,
+        author: String,
+    ): List<Pair<String, Float>> {
+        val searchUrl = itunesSearchUrl ?: return emptyList()
+        val url =
+            "$searchUrl?term=${URLEncoder.encode("$title $author", "UTF-8")}" +
+                "&media=audiobook&limit=5&country=US"
+        val root = fetchJson(url) ?: return emptyList()
+        val results = root.jsonObject["results"]?.jsonArray ?: return emptyList()
+        return results.mapNotNull { item ->
+            val obj = item.jsonObject
+            val artwork = obj["artworkUrl100"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val match =
+                CoverMatchPolicy.score(
+                    obj["collectionName"]?.jsonPrimitive?.content,
+                    listOfNotNull(obj["artistName"]?.jsonPrimitive?.content),
+                    title,
+                    author,
+                )
+            if (match > 0f) itunesArtworkAt600(artwork) to match else null
+        }
     }
 
     private fun collectGoogleBooks(
@@ -216,7 +249,11 @@ public class RemoteCoverProvider(
         const val OPENLIBRARY_BASE = "https://openlibrary.org"
         const val OPENLIBRARY_COVER_BASE = "https://covers.openlibrary.org"
         const val GOOGLE_BOOKS_BASE = "https://www.googleapis.com"
+        const val ITUNES_BASE = "https://itunes.apple.com"
         const val MAX_IMAGE_DOWNLOADS = 3
         const val MAX_IMAGE_BYTES = 2 * 1024 * 1024
     }
 }
+
+/** iTunes art URLs carry their size as a path segment ("100x100bb"): ask for 600px instead. */
+internal fun itunesArtworkAt600(url: String): String = url.replace(Regex("/\\d+x\\d+bb\\."), "/600x600bb.")

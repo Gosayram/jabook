@@ -73,8 +73,21 @@ class RemoteCoverProviderTest {
                 googleBaseUrl = base,
                 olCoverBaseUrl = base,
                 authorTodayBaseUrl = server.url("/search").toString(),
+                // Most tests script the first three sources; iTunes has its own tests below.
+                itunesBaseUrl = null,
             )
     }
+
+    private fun providerWithItunes() =
+        RemoteCoverProvider(
+            OkHttpClient(),
+            NoopLoggerFactory,
+            olBaseUrl = server.url("/").toString(),
+            googleBaseUrl = server.url("/").toString(),
+            olCoverBaseUrl = server.url("/").toString(),
+            authorTodayBaseUrl = server.url("/search").toString(),
+            itunesBaseUrl = server.url("/").toString(),
+        )
 
     @After
     fun tearDown() {
@@ -448,5 +461,46 @@ class RemoteCoverProviderTest {
             throwable: Throwable?,
             message: () -> String,
         ) = Unit
+    }
+
+    @Test
+    fun `itunes audiobook art is requested at 600px`() =
+        runBlocking {
+            server.enqueue(atEmpty())
+            server.enqueue(jsonBody("""{"docs":[]}"""))
+            server.enqueue(jsonBody("""{"items":[]}"""))
+            val art = server.url("/image/thumb/Music126/v4/ab/source/100x100bb.jpg").toString()
+            server.enqueue(
+                jsonBody("""{"results":[{"collectionName":"Война и мир","artistName":"Лев Толстой","artworkUrl100":"$art"}]}"""),
+            )
+            server.enqueue(portraitImage())
+
+            assertEquals(
+                server.url("/image/thumb/Music126/v4/ab/source/600x600bb.jpg").toString(),
+                providerWithItunes().lookup("Война и мир", "Лев Толстой"),
+            )
+            val itunesRequest = recordedPaths(4)[3]
+            assertEquals("/search", itunesRequest)
+        }
+
+    @Test
+    fun `itunes result for another book is ignored`() =
+        runBlocking {
+            server.enqueue(atEmpty())
+            server.enqueue(jsonBody("""{"docs":[]}"""))
+            server.enqueue(jsonBody("""{"items":[]}"""))
+            server.enqueue(
+                jsonBody("""{"results":[{"collectionName":"Совсем другая книга","artistName":"Кто-то","artworkUrl100":"https://x/100x100bb.jpg"}]}"""),
+            )
+
+            assertEquals(null, providerWithItunes().lookup("Война и мир", "Лев Толстой"))
+        }
+
+    @Test
+    fun `itunes artwork size segment is rewritten`() {
+        assertEquals(
+            "https://is1-ssl.mzstatic.com/image/thumb/a/b/source/600x600bb.jpg",
+            itunesArtworkAt600("https://is1-ssl.mzstatic.com/image/thumb/a/b/source/100x100bb.jpg"),
+        )
     }
 }
