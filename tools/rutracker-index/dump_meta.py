@@ -14,6 +14,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 
 DUMP_TOPIC_ID = "5591249"
@@ -50,8 +51,97 @@ def short_description(content, limit=DESCRIPTION_LIMIT):
     return (cut[: cut.rfind(" ")] if " " in cut else cut).rstrip(" ,.;:-") + "…"
 
 
+_LINE_FIELD = re.compile(r"^[ \t]*([А-ЯЁA-Z][А-ЯЁа-яёA-Za-z .()/-]{1,40}?)[ \t]*:[ \t]*", re.MULTILINE)
+# Post labels -> field; "_" marks known fields that only end the description block.
+LABELS = {
+    "описание": "description", "аннотация": "description", "о книге": "description", "сюжет": "description",
+    "исполнитель": "narrator", "исполнители": "narrator", "читает": "narrator", "чтец": "narrator",
+    "год выпуска": "year", "год издания": "year", "год": "year",
+    "жанр": "genre",
+    "время звучания": "duration", "продолжительность": "duration", "длительность": "duration",
+}
+_ENDS_DESCRIPTION = (
+    "автор", "фамилия автора", "имя автора", "издательство", "тип аудиокниги", "аудиокодек", "битрейт", "битрейт аудио",
+    "формат", "качество", "доп. информация", "дополнительная информация", "цикл", "серия", "цикл/серия", "номер книги",
+    "перевод", "переводчик", "язык", "примечание", "музыка", "звукорежиссер", "обложка", "иллюстрации", "размер",
+)
+_INLINE_FIELD = re.compile(r"(?:^|[.;\s])[А-ЯЁ][а-яё]+(?: [а-яё]+)?: ")
+_JUNK = re.compile(r"(скача|торрент|раздач|битрейт|kbps|\bmp3\b|\bflac\b|сидир|зеркал|релиз|https?://|www\.)", re.IGNORECASE)
+
+
+def post_fields(content):
+    """{field: raw value} from the 'Label: value' lines of a release post; the description runs until the next known label."""
+    text = _DROP_BLOCKS.sub("\n", content or "")
+    text = html.unescape(_TAG.sub("", text)).replace("\r", "")
+    labels = [(m, m.group(1).strip().lower()) for m in _LINE_FIELD.finditer(text)]
+    known = [(m, label) for m, label in labels if label in LABELS or label in _ENDS_DESCRIPTION]
+    fields = {}
+    for i, (match, label) in enumerate(known):
+        key = LABELS.get(label)
+        if not key or key in fields:
+            continue
+        end = known[i + 1][0].start() if i + 1 < len(known) else len(text)
+        value = text[match.end():end] if key == "description" else text[match.end():].split("\n", 1)[0]
+        fields[key] = value.strip()
+    return fields
+
+
+def clean_description(text, limit=DESCRIPTION_LIMIT):
+    """The annotation or '' when it reads like release notes, links or a field list rather than a book description."""
+    text = re.sub(r"\s+", " ", text or "").strip()
+    # A leading "Серия: Мир Полудня (4)" / "Цикл: ..." line is catalog data, not the annotation.
+    text = re.sub(r"^(?:Серия|Цикл)\s*:\s*[^«.]{1,80}?\(\d+\)\s*", "", text)
+    if len(text) < 80 or len(_JUNK.findall(text)) >= 2 or len(_INLINE_FIELD.findall(text)) >= 3:
+        return ""
+    return short_description(text, limit)
+
+
+def clean_narrator(text):
+    text = re.sub(r"\s+", " ", (text or "").split("\n")[0]).strip(" .,;-")
+    if not text or len(text) > 80 or re.search(r"\d|https?://|[\[\]{}<>]", text) or text.lower() in ("нет", "не указан", "неизвестен"):
+        return ""
+    return text
+
+
+def clean_year(text):
+    years = [int(y) for y in re.findall(r"\b(19\d\d|20\d\d)\b", text or "")]
+    return str(years[0]) if years and years[0] <= time.gmtime().tm_year + 1 else ""
+
+
+def clean_duration(text):
+    """'14:22:11', '14:22', '14 ч. 22 мин' -> '14:22:11' / '14:22:00'; '' when it is not a duration."""
+    text = (text or "").lower()
+    match = re.search(r"\b(\d{1,3}):([0-5]\d)(?::([0-5]\d))?\b", text)
+    if match:
+        hours, minutes, seconds = int(match.group(1)), int(match.group(2)), int(match.group(3) or 0)
+    else:
+        h = re.search(r"(\d{1,3})\s*ч", text)
+        m = re.search(r"(\d{1,2})\s*мин", text)
+        if not h and not m:
+            return ""
+        hours, minutes, seconds = int(h.group(1)) if h else 0, int(m.group(1)) if m else 0, 0
+    return f"{hours}:{minutes:02d}:{seconds:02d}" if hours or minutes else ""
+
+
+def clean_genre(text):
+    text = re.sub(r"\s+", " ", (text or "").split("\n")[0]).strip(" .,;-")
+    return "" if not text or len(text) > 80 or re.search(r"https?://|\d{3,}", text) else text
+
+
+def release_details(content):
+    """(description, narrator, year, genre, duration) from a release post, each validated or ''."""
+    fields = post_fields(content)
+    return (
+        clean_description(fields.get("description")),
+        clean_narrator(fields.get("narrator")),
+        clean_year(fields.get("year")),
+        clean_genre(fields.get("genre")),
+        clean_duration(fields.get("duration")),
+    )
+
+
 def parse_dump(stream, forum_ids):
-    """{topic_id: (title, poster_url, description)} for topics of forum_ids, streamed (the dump is ~30 GB of XML)."""
+    """{topic_id: (title, poster_url, description, narrator, year, genre, duration)} for topics of forum_ids, streamed."""
     wanted = set(map(str, forum_ids))
     meta = {}
     depth = 0
@@ -74,7 +164,7 @@ def parse_dump(stream, forum_ids):
             content = elem.findtext("content") or ""
             title = re.sub(r"\s+", " ", elem.findtext("title") or "").strip()
             if title:
-                meta[topic_id] = (title, poster_url(content), short_description(content))
+                meta[topic_id] = (title, poster_url(content), *release_details(content))
         # Cleared releases still hang off the root as empty nodes; millions of them would exhaust memory.
         root.clear()
     return meta

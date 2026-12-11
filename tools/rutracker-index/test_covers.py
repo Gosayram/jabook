@@ -107,6 +107,9 @@ class MatchTest(unittest.TestCase):
 
     def test_another_book_of_the_series_is_not_a_match(self):
         self.assertFalse(titles_match("Метро 2033", "Метро 2033: Последнее убежище"))
+        self.assertFalse(titles_match("Ревизор: Возвращение в СССР 64", "Ревизор: возвращение в СССР"))
+        self.assertFalse(titles_match("Ревизор: возвращение в СССР 66", "Ревизор: возвращение в СССР 6"))
+        self.assertTrue(titles_match("Ревизор: возвращение в СССР 6", "Ревизор. Возвращение в СССР 6"))
         self.assertTrue(titles_match("Мастер и Маргарита", "Мастер и Маргарита (Аудиоспектакль)"))
         self.assertTrue(titles_match("Мастер и Маргарита", "Михаил Булгаков. Мастер и Маргарита", "Булгаков Михаил"))
 

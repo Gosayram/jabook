@@ -30,6 +30,7 @@ import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 
+import catalogs as catalogs_mod
 import dump_meta
 
 from covers import CoverFinder
@@ -152,17 +153,91 @@ def previous_shards(pages, kind, width):
         return {}, {}
 
 
+# Fields parsed from the dump; bump DUMP_META_VERSION when parsing changes so the dump is re-read.
+DUMP_META_FIELDS = ["topic_id", "title", "poster_url", "description", "narrator", "year", "genre", "duration"]
+DUMP_META_VERSION = 2
+DETAILS_FIELDS = ["topic_id", "description", "narrator", "duration", "year", "genre", "catalog_url", "cover_url", "checked"]
+
+
 def previous_meta(pages):
-    """(dump_hash, {topic_id: (title, poster, description)}) from the last published snapshot, or (None, {})."""
-    manifest, rows = previous_shards(pages, "meta", 4)
-    meta = {tid: (cols[0], cols[1] or None, cols[2]) for tid, cols in rows.items()}
-    return manifest.get("dump", {}).get("hash"), meta
+    """(dump_hash, {topic_id: (title, poster, description, narrator, year, genre, duration)}) parsed from the last
+    dump, kept in the snapshot as dm.tsv.gz; (None, {}) when absent or parsed by an older version."""
+    try:
+        manifest = json.loads(fetch_bytes(pages + "manifest2.json"))
+        dump = manifest.get("dump") or {}
+        if dump.get("meta_version") != DUMP_META_VERSION:
+            # Older parser: keep its titles and posters as a fallback, but report no hash so the dump is re-read.
+            _, rows = previous_shards(pages, "meta", 4)
+            return None, {tid: (cols[0], cols[1] or None, "", "", "", "", "") for tid, cols in rows.items()}
+        meta = {}
+        for line in gzip.decompress(fetch_bytes(pages + "dm.tsv.gz")).decode().splitlines():
+            cols = line.split("\t")
+            if len(cols) == len(DUMP_META_FIELDS):
+                meta[cols[0]] = (cols[1], cols[2] or None, *cols[3:])
+        return dump.get("hash"), meta
+    except (urllib.error.URLError, KeyError, ValueError, OSError) as exc:
+        print(f"  no previous dump metadata: {exc!r}", file=sys.stderr)
+        return None, {}
 
 
 COVER_RETRY_SEC = 30 * 86400
 
 
-def resolve_covers(rows, meta, args):
+def resolve_details(rows, meta, args, finder):
+    """{topic_id: (description, narrator, duration, year, genre, catalog_url, cover_url, checked)}: RuTracker's validated
+    fields, completed from open catalogs for a budgeted batch of releases that lack a description (most seeded first)."""
+    _, cached = previous_shards(args.pages, "details", len(DETAILS_FIELDS))
+    details = {tid: cols for tid, cols in cached.items()}
+    now = int(time.time())
+
+    def own(tid):
+        _title, _poster, description, narrator, year, genre, duration =(meta.get(tid) or ("", None, "", "", "", "", ""))
+        return {"description": description, "narrator": narrator, "duration": duration, "year": year, "genre": genre}
+
+    def stale(tid):
+        cols = details.get(tid)
+        return cols is None or (not cols[5] and now - int(cols[7] or 0) > COVER_RETRY_SEC)
+
+    todo = [
+        row for row in sorted(rows, key=lambda r: -int(r[2] or 0))
+        if row[7] and not own(str(row[0]))["description"] and stale(str(row[0]))
+    ][: args.details_budget]
+    catalogs = catalogs_mod.load_catalogs(finder._text) if todo else []
+    print(f"details: {len(todo)} lookups, catalogs {[(c.name, sum(map(len, c.by_word.values()))) for c in catalogs]}", file=sys.stderr)
+    deadline = time.monotonic() + args.details_minutes * 60
+
+    def look(row):
+        if time.monotonic() > deadline:
+            return None
+        for catalog in catalogs:
+            record = catalog.lookup(row[7], finder._text)
+            if record:
+                return str(row[0]), {**record, "source": catalog.name}
+        return str(row[0]), None
+
+    with concurrent.futures.ThreadPoolExecutor(args.cover_workers) as pool:
+        found = {tid: record for tid, record in (r for r in pool.map(look, todo) if r)}
+    print(f"details: {sum(1 for r in found.values() if r)}/{len(found)} found this run", file=sys.stderr)
+
+    result = {}
+    for row in rows:
+        tid = str(row[0])
+        prev = details.get(tid)
+        if tid in found:
+            record = found[tid] or {}
+            url, cover, checked = record.get("url", ""), record.get("cover", ""), now
+        elif prev:
+            record = dict(zip(DETAILS_FIELDS[1:6], prev[:5]))
+            url, cover, checked = prev[5], prev[6], int(prev[7] or 0)
+        else:
+            record, url, cover, checked = {}, "", "", 0
+        merged = catalogs_mod.merge(own(tid), record)
+        if any(merged.values()) or checked:
+            result[tid] = (merged["description"], merged["narrator"], merged["duration"], merged["year"], merged["genre"], url, cover, checked)
+    return result
+
+
+def resolve_covers(rows, meta, args, details=None):
     """{topic_id: (url, source, checked)}: the cached links plus a budgeted batch of new lookups, most seeded first."""
     _, cached = previous_shards(args.pages, "covers", 4)
     covers = {tid: (cols[0], cols[1], int(cols[2] or 0)) for tid, cols in cached.items()}
@@ -178,7 +253,9 @@ def resolve_covers(rows, meta, args):
         if time.monotonic() > deadline:
             return None
         tid = str(row[0])
-        url, source = finder.find(row[7], (meta.get(tid) or (None, None, None))[1])
+        catalog_cover = (details or {}).get(tid, ("",) * 8)[6]
+        extra = [("catalog", catalog_cover)] if catalog_cover else []
+        url, source = finder.find(row[7], (meta.get(tid) or (None, None))[1], extra)
         return tid, (url or "", source or "", now)
 
     with concurrent.futures.ThreadPoolExecutor(args.cover_workers) as pool:
@@ -215,6 +292,8 @@ def main():
     parser.add_argument("--cover-budget", type=int, default=3000, help="max new cover lookups per run")
     parser.add_argument("--cover-minutes", type=int, default=60, help="time cap for cover lookups")
     parser.add_argument("--cover-workers", type=int, default=8)
+    parser.add_argument("--details-budget", type=int, default=3000, help="max catalog lookups per run (releases without a description)")
+    parser.add_argument("--details-minutes", type=int, default=40, help="time cap for catalog lookups")
     args = parser.parse_args()
 
     forum_ids = args.forums.split(",") if args.forums else default_forum_ids()
@@ -233,7 +312,8 @@ def main():
         if not row[7] and str(row[0]) in meta:
             row[7] = meta[str(row[0])][0]
     has_titles = any(row[7] for row in rows)
-    covers = resolve_covers(rows, meta, args)
+    details = resolve_details(rows, meta, args, CoverFinder())
+    covers = resolve_covers(rows, meta, args, details)
 
     rows.sort(key=lambda row: row[0])
     generated = int(time.time())
@@ -242,6 +322,10 @@ def main():
     (out / "s").mkdir(parents=True, exist_ok=True)
     (out / "m").mkdir(parents=True, exist_ok=True)
     (out / "c").mkdir(parents=True, exist_ok=True)
+    (out / "d").mkdir(parents=True, exist_ok=True)
+    # Parsed dump fields, reused by the next run while the dump is unchanged (the app does not read this file).
+    (out / "dm.tsv.gz").write_bytes(tsv(sorted((tid, *values) for tid, values in meta.items())))
+    dump = {**dump, "meta_version": DUMP_META_VERSION}
 
     # v1: one file, kept for installed app versions (now with titles from the dump).
     payload = tsv(rows)
@@ -262,13 +346,19 @@ def main():
     shards = []
     for forum_id in forum_ids:
         forum_rows_ = [row for row in rows if str(row[1]) == str(forum_id)]
-        forum_meta = sorted((tid, *meta[tid]) for tid in (str(row[0]) for row in forum_rows_) if tid in meta)
+        tids = [str(row[0]) for row in forum_rows_]
+        # The app reads 4 columns; the description is the merged one (RuTracker annotation, else a catalog's).
+        forum_meta = sorted(
+            (tid, meta[tid][0], meta[tid][1], details[tid][0] if tid in details else meta[tid][2]) for tid in tids if tid in meta
+        )
+        forum_details = sorted((tid, *details[tid]) for tid in tids if tid in details)
         forum_covers = sorted((tid, *covers[tid]) for tid in (str(row[0]) for row in forum_rows_) if tid in covers)
         entry = {"forum": str(forum_id)}
         files = (
             ("stats", "s", tsv(forum_rows_), len(forum_rows_)),
             ("meta", "m", tsv(forum_meta), len(forum_meta)),
             ("covers", "c", tsv(forum_covers), sum(1 for c in forum_covers if c[1])),
+            ("details", "d", tsv(forum_details), sum(1 for d in forum_details if any(d[1:6]))),
         )
         for kind, folder, data, count in files:
             path = f"{folder}/{forum_id}.tsv.gz"
@@ -285,6 +375,8 @@ def main():
         "meta_fields": ["topic_id", "title", "poster_url", "description"],
         # Verified live image per topic in priority order rutracker > fantlab > itunes > openlibrary; empty url = none yet.
         "covers_fields": ["topic_id", "cover_url", "source", "checked"],
+        # Validated RuTracker post fields completed from open catalogs (baza-knig.info, audiokniga.pro); '' = unknown.
+        "details_fields": DETAILS_FIELDS,
         "shards": shards,
     }
     (out / "manifest2.json").write_text(json.dumps(manifest2, indent=1, ensure_ascii=False), encoding="utf-8")

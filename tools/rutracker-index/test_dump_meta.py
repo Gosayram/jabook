@@ -5,7 +5,19 @@ import lzma
 import tempfile
 import unittest
 
-from dump_meta import find_dump_hash, parse_dump, poster_url, read_dump, short_description
+from dump_meta import (
+    clean_description,
+    clean_duration,
+    clean_genre,
+    clean_narrator,
+    clean_year,
+    find_dump_hash,
+    parse_dump,
+    poster_url,
+    read_dump,
+    release_details,
+    short_description,
+)
 
 DUMP = """<?xml version="1.0" encoding="UTF-8"?>
 <torrents>
@@ -14,9 +26,15 @@ DUMP = """<?xml version="1.0" encoding="UTF-8"?>
  <torrent hash="007A2C2A0CBC0F406B2CE97E464227BE1FCF2727" tracker_id="3"/>
  <forum id="2387">Российская фантастика</forum>
  <content>[img=right]http://i.fastpic.org/big/2017/0517/aa/poster.jpg[/img]
+[b]Год выпуска[/b]: 2005
 [b]Автор[/b]: Булгаков М. &amp; Ко
+[b]Исполнитель[/b]: Литвинов Иван
+[b]Жанр[/b]: Роман
+[b]Битрейт[/b]: 128 kbps
+[b]Время звучания[/b]: 14:22:11
+[b]Описание[/b]: Роман о дьяволе, посетившем Москву в тридцатые годы, о Мастере, написавшем роман о Понтии Пилате, и о его возлюбленной.
 [spoiler="Содержание"]Глава 1. Никогда не разговаривайте с неизвестными[/spoiler]
-Роман о дьяволе, посетившем Москву.</content>
+[b]Доп. информация[/b]: рип с CD, скачано с сайта издательства</content>
  <dir name="Master"><file size="1" name="01.mp3"/></dir>
 </torrent>
 <torrent id="200" registred_at="2020.01.01 10:00:00" unixts="1577872800" size="1">
@@ -64,16 +82,37 @@ class DescriptionTest(unittest.TestCase):
         self.assertTrue(text.endswith("слово…"))
 
 
+class ReleaseDetailsTest(unittest.TestCase):
+    def test_release_notes_and_field_lists_are_not_a_description(self):
+        self.assertEqual("", clean_description("Рип с CD. Битрейт 128 kbps, скачать торрент можно с зеркала, раздача стабильная и быстрая."))
+        self.assertEqual("", clean_description("Слишком коротко."))
+        self.assertEqual("", clean_description("Автор: Иванов. Исполнитель: Петров. Жанр: роман. Издательство: Союз. Это всё, что известно про релиз."))
+
+    def test_series_prefix_is_dropped(self):
+        text = "Серия: Мир Полудня (4) «Трудно быть богом» — одна из самых популярных книг Стругацких, в ней и приключения, и философия."
+        self.assertTrue(clean_description(text).startswith("«Трудно быть богом»"))
+
+    def test_messy_fields_are_rejected_or_normalized(self):
+        self.assertEqual(("", "Иванов Пётр"), (clean_narrator("http://x.ru 128"), clean_narrator(" Иванов Пётр. ")))
+        self.assertEqual(("2015", ""), (clean_year("2015 г."), clean_year("неизвестен")))
+        self.assertEqual(("14:05:00", "3:07:09", ""), (clean_duration("14 ч. 05 мин."), clean_duration("03:07:09"), clean_duration("MP3")))
+        self.assertEqual("", clean_genre("https://rutracker.org/forum/tracker.php"))
+
+    def test_post_without_labels_gives_nothing(self):
+        self.assertEqual(("", "", "", "", ""), release_details("Просто текст без полей, зато длинный " * 5))
+
+
 class ParseDumpTest(unittest.TestCase):
     def test_only_wanted_forums_with_titles(self):
         meta = parse_dump(io.BytesIO(DUMP.encode()), ["2387"])
         self.assertEqual({"16095", "300"}, set(meta))
-        title, poster, description = meta["16095"]
+        title, poster, description, narrator, year, genre, duration = meta["16095"]
         self.assertEqual("Булгаков М. - Мастер и Маргарита [Литвинов И., 2005, 128 kbps, MP3]", title)
         self.assertEqual("https://i.fastpic.org/big/2017/0517/aa/poster.jpg", poster)
-        self.assertIn("Булгаков М. & Ко", description)
+        self.assertTrue(description.startswith("Роман о дьяволе"))
         self.assertNotIn("Глава 1", description)
-        self.assertEqual(("Без постера", None, ""), meta["300"])
+        self.assertEqual(("Литвинов Иван", "2005", "Роман", "14:22:11"), (narrator, year, genre, duration))
+        self.assertEqual(("Без постера", None, "", "", "", "", ""), meta["300"])
 
     def test_reads_xz(self):
         with tempfile.NamedTemporaryFile(suffix=".xml.xz") as f:

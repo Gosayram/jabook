@@ -125,6 +125,9 @@ def titles_match(wanted, found, author=""):
     got = set(normalize(_BRACKETS.sub(" ", found or "")).split()) - set(normalize(author).split())
     if not want or not got:
         return False
+    # Volume numbers must agree: "Ревизор 64" is not "Ревизор" (book 1) nor "Ревизор 6".
+    if {w for w in want if w.isdigit()} != {w for w in got if w.isdigit()}:
+        return False
     common = len(want & got)
     return common / len(want) >= 0.75 and common / len(got) >= 0.6
 
@@ -249,8 +252,9 @@ class CoverFinder:
                 return f"https://covers.openlibrary.org/b/id/{doc['cover_i']}-L.jpg"
         return None
 
-    def find(self, raw_title, poster=None):
-        """(url, source) of the first live cover, or (None, None)."""
+    def find(self, raw_title, poster=None, extra=()):
+        """(url, source) of the first live cover, or (None, None). extra: already matched (source, url) pairs,
+        such as a catalog page's cover, tried after the narrator-matched audiobook sites."""
         if self.is_image(poster):
             return poster, "rutracker"
         author, title = split_title(raw_title)
@@ -261,6 +265,7 @@ class CoverFinder:
             ("knigavuhe", lambda a, t: self.knigavuhe(a, t, narrator)),
             ("akniga", lambda a, t: self.akniga(a, t, narrator)),
             ("knigavsluh", lambda a, t: self.knigavsluh(a, t, narrator)),
+            *((name, lambda a, t, url=url: url) for name, url in extra),
             ("libraudio", lambda a, t: self.libraudio(a, t, narrator)),
             ("itunes", self.itunes),
             ("deezer", self.deezer),
