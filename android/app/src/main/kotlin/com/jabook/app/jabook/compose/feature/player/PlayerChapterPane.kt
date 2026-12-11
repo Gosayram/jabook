@@ -122,7 +122,8 @@ public fun PlayerChapterPane(
                 Modifier
                     .fillMaxWidth()
                     .windowInsetsPadding(WindowInsets.statusBars),
-            tonalElevation = 1.dp,
+            // Same surface as the sheet/pane below: no band behind the title.
+            color = Color.Transparent,
         ) {
             Column(
                 modifier =
@@ -146,42 +147,45 @@ public fun PlayerChapterPane(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                // A short book is scanned at a glance; search only earns its space on long chapter lists.
+                if (chapters.size >= CHAPTER_SEARCH_MIN_COUNT) {
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                // Search field
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text(stringResource(R.string.search)) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                        )
-                    },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(
-                                    imageVector = Icons.Default.Clear,
-                                    contentDescription = stringResource(R.string.clearSearch),
-                                )
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = { Text(stringResource(R.string.search)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = null,
+                            )
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Clear,
+                                        contentDescription = stringResource(R.string.clearSearch),
+                                    )
+                                }
                             }
-                        }
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions =
-                        KeyboardActions(onDone = {
-                            // Hide keyboard
-                            defaultKeyboardAction(ImeAction.Done)
-                        }),
-                )
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions =
+                            KeyboardActions(onDone = {
+                                // Hide keyboard
+                                defaultKeyboardAction(ImeAction.Done)
+                            }),
+                    )
+                }
             }
         }
 
-        HorizontalDivider()
+        // Divider only once the list scrolls under the header.
+        if (lazyListState.canScrollBackward) HorizontalDivider()
 
         // Filter chapters
         val chapterPrefix = stringResource(R.string.chapter_prefix)
@@ -358,7 +362,13 @@ private fun ChapterListItem(
                     Text(
                         text = chapterProgressLabel(chapter),
                         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // onSurfaceVariant is too faint on the selected container.
+                        color =
+                            if (isSelected) {
+                                MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
                     )
                 }
 
@@ -381,7 +391,8 @@ private fun ChapterListItem(
                 }
             }
 
-            if (chapter.duration.inWholeMilliseconds > 0 && !chapter.isFinished) {
+            // Untouched chapters skip the empty bar: it is noise, the duration already says it all.
+            if (chapter.duration.inWholeMilliseconds > 0 && !chapter.isFinished && (chapter.isStarted || isSelected)) {
                 Spacer(modifier = Modifier.height(6.dp))
                 LinearWavyProgressIndicator(
                     progress = { chapter.progress },
@@ -406,3 +417,5 @@ private fun chapterProgressLabel(chapter: Chapter): String {
     val current = PlayerTimeFormatter.formatDuration(chapter.position.inWholeMilliseconds)
     return "$current / $total"
 }
+
+private const val CHAPTER_SEARCH_MIN_COUNT = 12
