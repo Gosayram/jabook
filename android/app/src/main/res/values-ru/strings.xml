@@ -3087,10 +3087,10 @@
     <string name="audioVisualizerPermissionHint">Аудиовизуализатору нужно разрешение на микрофон</string>
 
     <plurals name="indexTopicsCount">
-        <item quantity="one">%d тема</item>
-        <item quantity="few">%d темы</item>
-        <item quantity="many">%d тем</item>
-        <item quantity="other">%d темы</item>
+        <item quantity="one">%,d тема</item>
+        <item quantity="few">%,d темы</item>
+        <item quantity="many">%,d тем</item>
+        <item quantity="other">%,d темы</item>
     </plurals>
     <plurals name="indexTopicsIndexed">
         <item quantity="one">Проиндексировано: %d тема</item>

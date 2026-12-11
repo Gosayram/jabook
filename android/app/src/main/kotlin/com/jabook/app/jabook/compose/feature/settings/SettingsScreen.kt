@@ -35,7 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -97,10 +96,12 @@ import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.core.util.UiFormatters
+import com.jabook.app.jabook.compose.data.indexing.IndexingProgress
 import com.jabook.app.jabook.compose.data.model.AppTheme
 import com.jabook.app.jabook.compose.data.model.ScanProgress
 import com.jabook.app.jabook.compose.data.network.MirrorHealth
 import com.jabook.app.jabook.compose.data.permissions.PersistedTreeUriPermissionGuard
+import com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode
 import com.jabook.app.jabook.compose.designsystem.component.ConfirmDialog
 import com.jabook.app.jabook.compose.designsystem.component.WavySlider
 import com.jabook.app.jabook.compose.feature.indexing.ForumSelection
@@ -191,7 +192,7 @@ public fun SettingsScreen(
     val weeklyRecap by viewModel.weeklyRecapState.collectAsStateWithLifecycle()
     val yearRecap by viewModel.yearRecapState.collectAsStateWithLifecycle()
     val dailyListeningMinutes by viewModel.dailyListeningMinutes.collectAsStateWithLifecycle()
-    var showStatsExpanded by remember { mutableStateOf(false) }
+    var showStatsExpanded by rememberSaveable { mutableStateOf(false) }
     // Categories start folded so the screen reads as a short list; the open ones survive rotation.
     var expandedSections by rememberSaveable { mutableStateOf(emptyList<String>()) }
 
@@ -231,44 +232,8 @@ public fun SettingsScreen(
 
             HorizontalDivider()
 
-            // Active downloads: live status sits on top, right under the profile.
-            val activeDownloads by viewModel.activeDownloads.collectAsStateWithLifecycle()
-
-            if (activeDownloads.isNotEmpty()) {
-                val totalSpeed = activeDownloads.sumOf { it.downloadSpeed }
-                val downloadCount =
-                    activeDownloads.count {
-                        it.state == com.jabook.app.jabook.compose.data.torrent.TorrentState.DOWNLOADING
-                    }
-
-                SettingsItemWithContent(
-                    title = stringResource(R.string.active_downloads),
-                    subtitle =
-                        if (downloadCount > 0) {
-                            stringResource(
-                                R.string.downloading_count_speed,
-                                downloadCount,
-                                UiFormatters.formatSpeedBytes(totalSpeed.toLong()),
-                            )
-                        } else {
-                            pluralStringResource(
-                                R.plurals.downloads_active_plural,
-                                activeDownloads.size,
-                                activeDownloads.size,
-                            )
-                        },
-                    onClick = { safeNavigateToDownloads() },
-                ) {
-                    androidx.compose.material3.LinearWavyProgressIndicator(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp),
-                    )
-                }
-
-                HorizontalDivider()
-            }
+            // Own restart scope: download ticks (every second) recompose only this row, not the whole screen.
+            ActiveDownloadsRow(viewModel = viewModel, onClick = { safeNavigateToDownloads() })
 
             // ─── 2. Account ────────────────────────────────────────────────
             // Guests already get "Sign in" on the profile card; the section only adds logout.
@@ -298,12 +263,12 @@ public fun SettingsScreen(
                 onToggle = { expandedSections = expandedSections.toggled("appearance") },
                 contentPadding = contentPadding,
             ) {
-
                 // Language (consolidated from General + Appearance)
                 // Show the language actually on screen: with no per-app locale the UI follows the system,
                 // while the stored default ("ru") made the picker claim Russian over an English UI.
                 val shownLanguage =
-                    androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
+                    androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                        .language
                         .let { if (it == "ru") "ru" else "en" }
                 var selectedLang by remember(shownLanguage) { mutableStateOf(shownLanguage) }
                 StackedSegmentedControl(
@@ -412,7 +377,6 @@ public fun SettingsScreen(
                 onToggle = { expandedSections = expandedSections.toggled("playback") },
                 contentPadding = contentPadding,
             ) {
-
                 SettingsSwitchItem(
                     title = stringResource(R.string.autoplayNextChapter),
                     subtitle = stringResource(R.string.automaticallyPlayNextChapterWhenCurrentEnds),
@@ -466,7 +430,8 @@ public fun SettingsScreen(
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
-                            selected = protoSettings.resumeRewindMode == com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.SMART,
+                            selected =
+                                protoSettings.resumeRewindMode == com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.SMART,
                             onClick = {
                                 viewModel.updateAudioSettings(
                                     resumeRewindMode = com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.SMART,
@@ -477,11 +442,13 @@ public fun SettingsScreen(
                                 Modifier.semantics {
                                     role = Role.Checkbox
                                     selected =
-                                        protoSettings.resumeRewindMode == com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.SMART
+                                        protoSettings.resumeRewindMode ==
+                                        com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.SMART
                                 },
                         )
                         FilterChip(
-                            selected = protoSettings.resumeRewindMode == com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.FIXED,
+                            selected =
+                                protoSettings.resumeRewindMode == com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.FIXED,
                             onClick = {
                                 viewModel.updateAudioSettings(
                                     resumeRewindMode = com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.FIXED,
@@ -492,7 +459,8 @@ public fun SettingsScreen(
                                 Modifier.semantics {
                                     role = Role.Checkbox
                                     selected =
-                                        protoSettings.resumeRewindMode == com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.FIXED
+                                        protoSettings.resumeRewindMode ==
+                                        com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.FIXED
                                 },
                         )
                     }
@@ -754,10 +722,11 @@ public fun SettingsScreen(
                     ) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
-                                selected = protoSettings.skipSilenceMode == com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode.SKIP,
+                                selected =
+                                    protoSettings.skipSilenceMode == SkipSilenceMode.SKIP,
                                 onClick = {
                                     viewModel.updateAudioSettings(
-                                        skipSilenceMode = com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode.SKIP,
+                                        skipSilenceMode = SkipSilenceMode.SKIP,
                                     )
                                 },
                                 label = { Text(stringResource(R.string.skip_silence_mode_skip)) },
@@ -765,15 +734,16 @@ public fun SettingsScreen(
                                     Modifier.semantics {
                                         role = Role.Checkbox
                                         selected =
-                                            protoSettings.skipSilenceMode == com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode.SKIP
+                                            protoSettings.skipSilenceMode ==
+                                            SkipSilenceMode.SKIP
                                     },
                             )
                             FilterChip(
                                 selected =
-                                    protoSettings.skipSilenceMode == com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode.SPEED_UP,
+                                    protoSettings.skipSilenceMode == SkipSilenceMode.SPEED_UP,
                                 onClick = {
                                     viewModel.updateAudioSettings(
-                                        skipSilenceMode = com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode.SPEED_UP,
+                                        skipSilenceMode = SkipSilenceMode.SPEED_UP,
                                     )
                                 },
                                 label = { Text(stringResource(R.string.skip_silence_mode_speed_up)) },
@@ -782,7 +752,7 @@ public fun SettingsScreen(
                                         role = Role.Checkbox
                                         selected =
                                             protoSettings.skipSilenceMode ==
-                                            com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode.SPEED_UP
+                                            SkipSilenceMode.SPEED_UP
                                     },
                             )
                         }
@@ -801,7 +771,7 @@ public fun SettingsScreen(
                 )
 
                 // Reset Global Book Settings
-                var showResetBookSettingsDialog by remember { mutableStateOf(false) }
+                var showResetBookSettingsDialog by rememberSaveable { mutableStateOf(false) }
 
                 SettingsItem(
                     title = stringResource(R.string.resetAllBookSettings),
@@ -828,7 +798,6 @@ public fun SettingsScreen(
                     )
                 }
 
-
                 SettingsItem(
                     title = stringResource(R.string.audioSettingsTitle),
                     subtitle = stringResource(R.string.audioDescription),
@@ -845,7 +814,6 @@ public fun SettingsScreen(
                 onToggle = { expandedSections = expandedSections.toggled("library") },
                 contentPadding = contentPadding,
             ) {
-
                 val scanProgress by viewModel.scanProgress.collectAsStateWithLifecycle()
                 SettingsItemWithContent(
                     title = stringResource(R.string.scan_library),
@@ -970,7 +938,6 @@ public fun SettingsScreen(
                 onToggle = { expandedSections = expandedSections.toggled("downloads") },
                 contentPadding = contentPadding,
             ) {
-
                 val folderLauncher =
                     androidx.activity.compose.rememberLauncherForActivityResult(
                         contract =
@@ -1063,7 +1030,7 @@ public fun SettingsScreen(
                     subtitle = stringResource(R.string.storageUsedFormat, UiFormatters.formatFileSize(torrentStorageSize)),
                 )
 
-                var showDeleteAllDialog by remember { mutableStateOf(false) }
+                var showDeleteAllDialog by rememberSaveable { mutableStateOf(false) }
 
                 SettingsItem(
                     title = stringResource(R.string.deleteAllDownloads),
@@ -1095,11 +1062,10 @@ public fun SettingsScreen(
                 onToggle = { expandedSections = expandedSections.toggled("data") },
                 contentPadding = contentPadding,
             ) {
-
                 // Backup & Restore
                 val backupState by viewModel.backupState.collectAsStateWithLifecycle()
 
-                var showImportConfirmation by remember { mutableStateOf(false) }
+                var showImportConfirmation by rememberSaveable { mutableStateOf(false) }
                 var selectedBackupUri by remember { mutableStateOf<android.net.Uri?>(null) }
 
                 val importFilePicker =
@@ -1184,7 +1150,7 @@ public fun SettingsScreen(
                 val cacheStats by viewModel.cacheStats.collectAsStateWithLifecycle()
                 val cacheOperation by viewModel.cacheOperation.collectAsStateWithLifecycle()
 
-                var showClearCacheDialog by remember { mutableStateOf(false) }
+                var showClearCacheDialog by rememberSaveable { mutableStateOf(false) }
 
                 LaunchedEffect(Unit) {
                     viewModel.loadCacheStatistics()
@@ -1275,7 +1241,7 @@ public fun SettingsScreen(
                 val clearingInProgress by indexingViewModel.clearingInProgress.collectAsStateWithLifecycle()
                 val forumStatuses by indexingViewModel.forumStatuses.collectAsStateWithLifecycle()
 
-                var showIndexingDialog by remember { mutableStateOf(false) }
+                var showIndexingDialog by rememberSaveable { mutableStateOf(false) }
                 var indexSize by remember { mutableStateOf(0) }
                 var indexMetadata by remember {
                     mutableStateOf<com.jabook.app.jabook.compose.data.local.dao.IndexMetadata?>(
@@ -1303,7 +1269,7 @@ public fun SettingsScreen(
                 }
 
                 LaunchedEffect(indexingProgress) {
-                    if (indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Completed) {
+                    if (indexingProgress is IndexingProgress.Completed) {
                         indexSize = indexingViewModel.getIndexSize()
                         indexMetadata = indexingViewModel.getIndexMetadata()
                     }
@@ -1461,7 +1427,7 @@ public fun SettingsScreen(
 
                 if (isIndexing || indexSize > 0 || clearingInProgress) {
                     val statusOnlyProgress =
-                        (indexingProgress as? com.jabook.app.jabook.compose.data.indexing.IndexingProgress.InProgress)
+                        (indexingProgress as? IndexingProgress.InProgress)
                             ?.detail
                             ?.takeUnless { it.hasDetailedProgress }
                     SettingsItemWithContent(
@@ -1474,8 +1440,8 @@ public fun SettingsScreen(
                         subtitle =
                             when {
                                 clearingInProgress -> stringResource(R.string.pleaseWait)
-                                indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.InProgress -> {
-                                    val progress = indexingProgress as com.jabook.app.jabook.compose.data.indexing.IndexingProgress.InProgress
+                                indexingProgress is IndexingProgress.InProgress -> {
+                                    val progress = indexingProgress as IndexingProgress.InProgress
                                     val timeText = if (elapsedTimeStr.isNotEmpty()) " • $elapsedTimeStr" else ""
                                     if (progress.detail.hasDetailedProgress) {
                                         stringResource(
@@ -1490,9 +1456,9 @@ public fun SettingsScreen(
                                             .ifBlank { stringResource(R.string.indexingPreparing) }
                                     }
                                 }
-                                indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Completed -> {
+                                indexingProgress is IndexingProgress.Completed -> {
                                     val completed =
-                                        indexingProgress as com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Completed
+                                        indexingProgress as IndexingProgress.Completed
                                     val displayCount =
                                         if (indexSize > 0) {
                                             indexSize
@@ -1500,7 +1466,7 @@ public fun SettingsScreen(
                                             completed.totalTopics
                                         }
                                     val durationMs =
-                                        (indexingProgress as com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Completed)
+                                        (indexingProgress as IndexingProgress.Completed)
                                             .durationMs
                                     val durationText =
                                         if (durationMs > 0) {
@@ -1516,10 +1482,10 @@ public fun SettingsScreen(
                                         )
                                     stringResource(R.string.indexCompletedCompactStatus, completedTopicsCount, durationText)
                                 }
-                                indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Error ->
+                                indexingProgress is IndexingProgress.Error ->
                                     stringResource(
                                         R.string.errorWithMessage,
-                                        (indexingProgress as com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Error)
+                                        (indexingProgress as IndexingProgress.Error)
                                             .message
                                             .ifBlank { stringResource(R.string.unknownError) },
                                     )
@@ -1533,9 +1499,9 @@ public fun SettingsScreen(
                             },
                     ) {
                         if (isIndexing &&
-                            indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.InProgress
+                            indexingProgress is IndexingProgress.InProgress
                         ) {
-                            val progress = indexingProgress as com.jabook.app.jabook.compose.data.indexing.IndexingProgress.InProgress
+                            val progress = indexingProgress as IndexingProgress.InProgress
 
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 if (progress.detail.hasDetailedProgress) {
@@ -1584,7 +1550,7 @@ public fun SettingsScreen(
                     }
 
                     if (indexSize > 0 && !isIndexing && !clearingInProgress) {
-                        var showClearConfirmDialog by remember { mutableStateOf(false) }
+                        var showClearConfirmDialog by rememberSaveable { mutableStateOf(false) }
 
                         SettingsItem(
                             title = stringResource(R.string.resetIndexTitle),
@@ -1647,7 +1613,7 @@ public fun SettingsScreen(
                 }
 
                 if (showIndexingDialog &&
-                    indexingProgress !is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Idle
+                    indexingProgress !is IndexingProgress.Idle
                 ) {
                     com.jabook.app.jabook.compose.feature.indexing.IndexingProgressDialog(
                         progress = indexingProgress,
@@ -1655,9 +1621,9 @@ public fun SettingsScreen(
                         forumStatuses = forumStatuses,
                         indexingStartTime = indexingStartTime ?: 0L,
                         onDismiss = {
-                            if (indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Completed ||
-                                indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Error ||
-                                indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Paused
+                            if (indexingProgress is IndexingProgress.Completed ||
+                                indexingProgress is IndexingProgress.Error ||
+                                indexingProgress is IndexingProgress.Paused
                             ) {
                                 showIndexingDialog = false
                                 coroutineScope.launch {
@@ -1684,7 +1650,7 @@ public fun SettingsScreen(
             val currentMirror by viewModel.currentMirror.collectAsStateWithLifecycle()
             val availableMirrors by viewModel.availableMirrors.collectAsStateWithLifecycle()
 
-            var showAddMirrorDialog by remember { mutableStateOf(false) }
+            var showAddMirrorDialog by rememberSaveable { mutableStateOf(false) }
             var customMirrorUrl by rememberSaveable { mutableStateOf("") }
             var healthCheckInProgress by remember { mutableStateOf<String?>(null) }
             val healthStatus = remember { mutableStateOf<Map<String, MirrorHealth?>>(emptyMap()) }
@@ -1697,7 +1663,6 @@ public fun SettingsScreen(
                 onToggle = { expandedSections = expandedSections.toggled("network") },
                 contentPadding = contentPadding,
             ) {
-
                 SettingsItem(
                     title = stringResource(R.string.currentMirror),
                     subtitle = currentMirror,
@@ -1801,7 +1766,6 @@ public fun SettingsScreen(
                 onToggle = { expandedSections = expandedSections.toggled("about") },
                 contentPadding = contentPadding,
             ) {
-
                 SettingsItem(
                     title = stringResource(R.string.version),
                     subtitle = getVersionName(context),
@@ -1877,10 +1841,54 @@ public fun SettingsScreen(
                         onClick = { safeNavigateToDebug() },
                     )
                 }
-
             }
             Spacer(modifier = Modifier.height(itemSpacing))
         }
+    }
+}
+
+/** Live download status under the profile; hidden when nothing is downloading. */
+@Composable
+private fun ActiveDownloadsRow(
+    viewModel: SettingsViewModel,
+    onClick: () -> Unit,
+) {
+    val activeDownloads by viewModel.activeDownloads.collectAsStateWithLifecycle()
+
+    if (activeDownloads.isNotEmpty()) {
+        val totalSpeed = activeDownloads.sumOf { it.downloadSpeed }
+        val downloadCount =
+            activeDownloads.count {
+                it.state == com.jabook.app.jabook.compose.data.torrent.TorrentState.DOWNLOADING
+            }
+
+        SettingsItemWithContent(
+            title = stringResource(R.string.active_downloads),
+            subtitle =
+                if (downloadCount > 0) {
+                    stringResource(
+                        R.string.downloading_count_speed,
+                        downloadCount,
+                        UiFormatters.formatSpeedBytes(totalSpeed.toLong()),
+                    )
+                } else {
+                    pluralStringResource(
+                        R.plurals.downloads_active_plural,
+                        activeDownloads.size,
+                        activeDownloads.size,
+                    )
+                },
+            onClick = onClick,
+        ) {
+            androidx.compose.material3.LinearWavyProgressIndicator(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+            )
+        }
+
+        HorizontalDivider()
     }
 }
 
@@ -1912,6 +1920,7 @@ internal fun SettingsItem(
     onClick: (() -> Unit)? = null,
 ) {
     ListItem(
+        colors = transparentListItemColors(),
         headlineContent = {
             Text(
                 text = title,
@@ -1960,6 +1969,7 @@ internal fun SettingsItemWithContent(
     content: @Composable () -> Unit,
 ) {
     ListItem(
+        colors = transparentListItemColors(),
         headlineContent = {
             Text(
                 text = title,
@@ -2004,6 +2014,7 @@ internal fun SettingsSwitchItem(
     modifier: Modifier = Modifier,
 ) {
     ListItem(
+        colors = transparentListItemColors(),
         headlineContent = {
             Text(
                 text = title,
@@ -2032,8 +2043,8 @@ internal fun SettingsSwitchItem(
                     value = checked,
                     onValueChange = onCheckedChange,
                     role = Role.Switch,
-                // ListItem already insets its content by 16dp; adding the full contentPadding pushed
-                // switch rows 16dp right of every other row
+                    // ListItem already insets its content by 16dp; adding the full contentPadding pushed
+                    // switch rows 16dp right of every other row
                 ).padding(horizontal = (contentPadding - 16.dp).coerceAtLeast(0.dp), vertical = itemSpacing / 2),
     )
 }
@@ -2137,7 +2148,8 @@ private fun CollapsibleSettingsSection(
     contentPadding: androidx.compose.ui.unit.Dp,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    val chevronRotation by androidx.compose.animation.core.animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
+    val chevronRotation by androidx.compose.animation.core
+        .animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
     val state = stringResource(if (expanded) R.string.sectionExpanded else R.string.sectionCollapsed)
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -2174,7 +2186,20 @@ private fun CollapsibleSettingsSection(
             enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
             exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut(),
         ) {
-            Column(modifier = Modifier.fillMaxWidth(), content = content)
+            // A tonal card shows where the category's rows end; flush rows read as one endless list.
+            androidx.compose.material3.Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), content = content)
+            }
         }
     }
 }
+
+/** Rows sit on the category card (or the screen); an opaque surface fill would stripe the card. */
+@Composable
+private fun transparentListItemColors() =
+    androidx.compose.material3.ListItemDefaults
+        .colors(containerColor = androidx.compose.ui.graphics.Color.Transparent)

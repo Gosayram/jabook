@@ -3045,8 +3045,8 @@
     <string name="audioVisualizerPermissionHint">Audio visualizer needs microphone permission</string>
 
     <plurals name="indexTopicsCount">
-        <item quantity="one">%d topic</item>
-        <item quantity="other">%d topics</item>
+        <item quantity="one">%,d topic</item>
+        <item quantity="other">%,d topics</item>
     </plurals>
     <plurals name="indexTopicsIndexed">
         <item quantity="one">Indexed: %d topic</item>
