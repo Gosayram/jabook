@@ -15,6 +15,7 @@ from dump_meta import (
     parse_dump,
     poster_url,
     read_dump,
+    scan_dump,
     release_details,
     short_description,
 )
@@ -113,6 +114,11 @@ class ParseDumpTest(unittest.TestCase):
         self.assertNotIn("Глава 1", description)
         self.assertEqual(("Литвинов Иван", "2005", "Роман", "14:22:11"), (narrator, year, genre, duration))
         self.assertEqual(("Без постера", None, "", "", "", "", ""), meta["300"])
+
+    def test_fast_scan_matches_the_full_parse_across_block_boundaries(self):
+        full = parse_dump(io.BytesIO(DUMP.encode()), ["2387", "99"])
+        for chunk in (7, 64, 500, 1 << 20):
+            self.assertEqual(full, scan_dump(io.BytesIO(DUMP.encode()), ["2387", "99"], chunk_size=chunk))
 
     def test_reads_xz(self):
         with tempfile.NamedTemporaryFile(suffix=".xml.xz") as f:

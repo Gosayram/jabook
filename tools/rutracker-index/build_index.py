@@ -183,48 +183,85 @@ def previous_meta(pages):
 COVER_RETRY_SEC = 30 * 86400
 
 
-def resolve_details(rows, meta, args, finder):
-    """{topic_id: (description, narrator, duration, year, genre, catalog_url, cover_url, checked)}: RuTracker's validated
-    fields, completed from open catalogs for a budgeted batch of releases that lack a description (most seeded first)."""
-    _, cached = previous_shards(args.pages, "details", len(DETAILS_FIELDS))
-    details = {tid: cols for tid, cols in cached.items()}
+def enrich(rows, meta, args, finder, catalogs_future):
+    """(details, covers) for the snapshot, with one pipeline per release instead of two sequential passes.
+
+    details: {topic_id: (description, narrator, duration, year, genre, catalog_url, cover_url, checked)} — RuTracker's
+    validated fields completed from open catalogs for releases that lack a description.
+    covers: {topic_id: (url, source, checked)} — the first live cover in priority order.
+    Each worker takes one release (most seeded first): catalog lookup, then the cover search with the catalog's cover
+    as a candidate. All hosts are queried at once, each politely (one request per second per host, CoverFinder), so the
+    run takes as long as its busiest host instead of the sum of both passes. Results are cached in the published
+    snapshot: hits are never looked up again, misses are retried after COVER_RETRY_SEC.
+    """
+    _, cached_details = previous_shards(args.pages, "details", len(DETAILS_FIELDS))
+    _, cached_covers = previous_shards(args.pages, "covers", 4)
+    details_prev = dict(cached_details)
+    covers = {tid: (cols[0], cols[1], int(cols[2] or 0)) for tid, cols in cached_covers.items()}
     now = int(time.time())
 
     def own(tid):
-        _title, _poster, description, narrator, year, genre, duration =(meta.get(tid) or ("", None, "", "", "", "", ""))
+        _title, _poster, description, narrator, year, genre, duration = meta.get(tid) or ("", None, "", "", "", "", "")
         return {"description": description, "narrator": narrator, "duration": duration, "year": year, "genre": genre}
 
-    def stale(tid):
-        cols = details.get(tid)
-        return cols is None or (not cols[5] and now - int(cols[7] or 0) > COVER_RETRY_SEC)
+    def details_due(tid):
+        cols = details_prev.get(tid)
+        return not own(tid)["description"] and (cols is None or (not cols[5] and now - int(cols[7] or 0) > COVER_RETRY_SEC))
 
-    todo = [
-        row for row in sorted(rows, key=lambda r: -int(r[2] or 0))
-        if row[7] and not own(str(row[0]))["description"] and stale(str(row[0]))
-    ][: args.details_budget]
-    catalogs = catalogs_mod.load_catalogs(finder._text) if todo else []
-    print(f"details: {len(todo)} lookups, catalogs {[(c.name, sum(map(len, c.by_word.values()))) for c in catalogs]}", file=sys.stderr)
-    deadline = time.monotonic() + args.details_minutes * 60
+    def cover_due(tid):
+        return tid not in covers or (not covers[tid][0] and now - covers[tid][2] > COVER_RETRY_SEC)
 
-    def look(row):
+    ranked = [row for row in sorted(rows, key=lambda r: -int(r[2] or 0)) if row[7]]
+    want_details = set([str(row[0]) for row in ranked if details_due(str(row[0]))][: args.details_budget])
+    want_cover = set([str(row[0]) for row in ranked if cover_due(str(row[0]))][: args.cover_budget])
+    todo = [row for row in ranked if str(row[0]) in want_details or str(row[0]) in want_cover]
+
+    catalogs = catalogs_future.result() if want_details else []
+    print(
+        f"enrich: {len(want_details)} catalog + {len(want_cover)} cover lookups over {len(todo)} releases, "
+        f"catalogs {[(c.name, len({u for e in c.by_word.values() for u, _ in e})) for c in catalogs]}",
+        file=sys.stderr,
+    )
+    deadline = time.monotonic() + args.enrich_minutes * 60
+
+    def work(row):
         if time.monotonic() > deadline:
             return None
-        for catalog in catalogs:
-            record = catalog.lookup(row[7], finder._text)
-            if record:
-                return str(row[0]), {**record, "source": catalog.name}
-        return str(row[0]), None
+        tid = str(row[0])
+        record = None
+        if tid in want_details:
+            record = next((r for c in catalogs if (r := c.lookup(row[7], finder._text))), None) or {}
+        cover = None
+        if tid in want_cover:
+            catalog_cover = (record or {}).get("cover") or (details_prev.get(tid) or ("",) * 8)[6]
+            extra = [("catalog", catalog_cover)] if catalog_cover else []
+            url, source = finder.find(row[7], (meta.get(tid) or (None, None))[1], extra)
+            cover = (url or "", source or "", now)
+        return tid, record, cover
 
-    with concurrent.futures.ThreadPoolExecutor(args.cover_workers) as pool:
-        found = {tid: record for tid, record in (r for r in pool.map(look, todo) if r)}
-    print(f"details: {sum(1 for r in found.values() if r)}/{len(found)} found this run", file=sys.stderr)
+    found_details, found_covers = {}, {}
+    with concurrent.futures.ThreadPoolExecutor(args.workers) as pool:
+        for result in pool.map(work, todo):
+            if result:
+                tid, record, cover = result
+                if record is not None:
+                    found_details[tid] = record
+                if cover is not None:
+                    found_covers[tid] = cover
+    covers.update(found_covers)
+    print(
+        f"enrich: catalogs {sum(1 for r in found_details.values() if r)}/{len(found_details)}, "
+        f"covers {sum(1 for u, _s, _c in found_covers.values() if u)}/{len(found_covers)} found this run, "
+        f"{sum(1 for u, _s, _c in covers.values() if u)} covers total",
+        file=sys.stderr,
+    )
 
-    result = {}
+    details = {}
     for row in rows:
         tid = str(row[0])
-        prev = details.get(tid)
-        if tid in found:
-            record = found[tid] or {}
+        prev = details_prev.get(tid)
+        if tid in found_details:
+            record = found_details[tid]
             url, cover, checked = record.get("url", ""), record.get("cover", ""), now
         elif prev:
             record = dict(zip(DETAILS_FIELDS[1:6], prev[:5]))
@@ -233,36 +270,8 @@ def resolve_details(rows, meta, args, finder):
             record, url, cover, checked = {}, "", "", 0
         merged = catalogs_mod.merge(own(tid), record)
         if any(merged.values()) or checked:
-            result[tid] = (merged["description"], merged["narrator"], merged["duration"], merged["year"], merged["genre"], url, cover, checked)
-    return result
-
-
-def resolve_covers(rows, meta, args, details=None):
-    """{topic_id: (url, source, checked)}: the cached links plus a budgeted batch of new lookups, most seeded first."""
-    _, cached = previous_shards(args.pages, "covers", 4)
-    covers = {tid: (cols[0], cols[1], int(cols[2] or 0)) for tid, cols in cached.items()}
-    now = int(time.time())
-    todo = [
-        row for row in sorted(rows, key=lambda r: -int(r[2] or 0))
-        if row[7] and (str(row[0]) not in covers or (not covers[str(row[0])][0] and now - covers[str(row[0])][2] > COVER_RETRY_SEC))
-    ][: args.cover_budget]
-    finder = CoverFinder()
-    deadline = time.monotonic() + args.cover_minutes * 60
-
-    def look(row):
-        if time.monotonic() > deadline:
-            return None
-        tid = str(row[0])
-        catalog_cover = (details or {}).get(tid, ("",) * 8)[6]
-        extra = [("catalog", catalog_cover)] if catalog_cover else []
-        url, source = finder.find(row[7], (meta.get(tid) or (None, None))[1], extra)
-        return tid, (url or "", source or "", now)
-
-    with concurrent.futures.ThreadPoolExecutor(args.cover_workers) as pool:
-        found = [result for result in pool.map(look, todo) if result]
-    covers.update(found)
-    print(f"covers: {sum(1 for _, (u, _s, _c) in found if u)}/{len(found)} found this run, {sum(1 for u, _s, _c in covers.values() if u)} total", file=sys.stderr)
-    return covers
+            details[tid] = (merged["description"], merged["narrator"], merged["duration"], merged["year"], merged["genre"], url, cover, checked)
+    return details, covers
 
 
 def load_meta(forum_ids, args):
@@ -290,13 +299,16 @@ def main():
     parser.add_argument("--dump-dir", default="/tmp/rutracker-dump", help="where the XML dump torrent is fetched")
     parser.add_argument("--no-dump", action="store_true", help="never download the dump (local runs)")
     parser.add_argument("--cover-budget", type=int, default=3000, help="max new cover lookups per run")
-    parser.add_argument("--cover-minutes", type=int, default=60, help="time cap for cover lookups")
-    parser.add_argument("--cover-workers", type=int, default=8)
+    parser.add_argument("--workers", type=int, default=16, help="releases enriched at once (each host stays at 1 req/s)")
     parser.add_argument("--details-budget", type=int, default=3000, help="max catalog lookups per run (releases without a description)")
-    parser.add_argument("--details-minutes", type=int, default=40, help="time cap for catalog lookups")
+    parser.add_argument("--enrich-minutes", type=int, default=60, help="time cap for catalog and cover lookups together")
     args = parser.parse_args()
 
     forum_ids = args.forums.split(",") if args.forums else default_forum_ids()
+    # Catalog sitemaps (~1 min of polite requests) load in the background while the API and the dump are read.
+    finder = CoverFinder()
+    background = concurrent.futures.ThreadPoolExecutor(1)
+    catalogs_future = background.submit(catalogs_mod.load_catalogs, finder._text)
     rows = []
     for forum_id in forum_ids:
         forum = forum_rows(forum_id)
@@ -312,8 +324,8 @@ def main():
         if not row[7] and str(row[0]) in meta:
             row[7] = meta[str(row[0])][0]
     has_titles = any(row[7] for row in rows)
-    details = resolve_details(rows, meta, args, CoverFinder())
-    covers = resolve_covers(rows, meta, args, details)
+    details, covers = enrich(rows, meta, args, finder, catalogs_future)
+    background.shutdown(wait=False)
 
     rows.sort(key=lambda row: row[0])
     generated = int(time.time())

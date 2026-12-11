@@ -9,9 +9,11 @@ The dump is fetched only when its info_hash changes (every few months); otherwis
 """
 
 import html
+import io
 import lzma
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -44,7 +46,11 @@ def short_description(content, limit=DESCRIPTION_LIMIT):
     text = _DROP_BLOCKS.sub(" ", content or "")
     text = _TAG.sub("", text)
     text = html.unescape(text)
-    text = re.sub(r"\s+", " ", text).strip()
+    return _cut(" ".join(text.split()), limit)
+
+
+def _cut(text, limit):
+    """text cut at a word boundary to at most limit characters (plus an ellipsis)."""
     if len(text) <= limit:
         return text
     cut = text[:limit]
@@ -65,8 +71,9 @@ _ENDS_DESCRIPTION = (
     "формат", "качество", "доп. информация", "дополнительная информация", "цикл", "серия", "цикл/серия", "номер книги",
     "перевод", "переводчик", "язык", "примечание", "музыка", "звукорежиссер", "обложка", "иллюстрации", "размер",
 )
-_INLINE_FIELD = re.compile(r"(?:^|[.;\s])[А-ЯЁ][а-яё]+(?: [а-яё]+)?: ")
-_JUNK = re.compile(r"(скача|торрент|раздач|битрейт|kbps|\bmp3\b|\bflac\b|сидир|зеркал|релиз|https?://|www\.)", re.IGNORECASE)
+_INLINE_FIELD = re.compile(r"\b[А-ЯЁ][а-яё]+(?: [а-яё]+)?: ")
+_JUNK = re.compile(r"(скача|торрент|раздач|битрейт|kbps|\bmp3\b|\bflac\b|сидир|зеркал|релиз|https?://|www\.)")  # matched on lowercased text
+_SERIES_PREFIX = re.compile(r"^(?:Серия|Цикл)\s*:\s*[^«.]{1,80}?\(\d+\)\s*")
 
 
 def post_fields(content):
@@ -88,12 +95,14 @@ def post_fields(content):
 
 def clean_description(text, limit=DESCRIPTION_LIMIT):
     """The annotation or '' when it reads like release notes, links or a field list rather than a book description."""
-    text = re.sub(r"\s+", " ", text or "").strip()
+    # Only the opening is looked at: it decides junk vs annotation and is all that is kept (fast on huge posts).
+    text = " ".join((text or "")[: limit * 4].split())
     # A leading "Серия: Мир Полудня (4)" / "Цикл: ..." line is catalog data, not the annotation.
-    text = re.sub(r"^(?:Серия|Цикл)\s*:\s*[^«.]{1,80}?\(\d+\)\s*", "", text)
-    if len(text) < 80 or len(_JUNK.findall(text)) >= 2 or len(_INLINE_FIELD.findall(text)) >= 3:
+    text = _SERIES_PREFIX.sub("", text, count=1)
+    head = text[: limit * 2]
+    if len(text) < 80 or len(_JUNK.findall(head.lower())) >= 2 or len(_INLINE_FIELD.findall(head)) >= 3:
         return ""
-    return short_description(text, limit)
+    return _cut(text, limit)
 
 
 def clean_narrator(text):
@@ -188,7 +197,7 @@ def download_dump(info_hash, work_dir):
     subprocess.run(
         [
             "aria2c", "--dir", str(work_dir), "--seed-time=0", "--enable-dht=true", "--bt-enable-lpd=true",
-            "--bt-stop-timeout=1800", "--max-connection-per-server=8", "--summary-interval=60",
+            "--bt-stop-timeout=1800", "--max-connection-per-server=8", "--summary-interval=60", "--file-allocation=falloc", "--show-console-readout=false",
             "--console-log-level=warn", magnet,
         ],
         check=True,
@@ -199,6 +208,44 @@ def download_dump(info_hash, work_dir):
     return dumps[-1]
 
 
+_RELEASE_END = b"</torrent>"
+
+
+def scan_dump(stream, forum_ids, chunk_size=8 << 20):
+    """Same result as parse_dump, much faster: releases are cut on raw bytes and only the ~4% in wanted forums
+    are handed to the XML parser. A release closes with </torrent> (its nested <torrent hash=.../> self-closes)."""
+    # Only wanted forum tags are searched for (one C-level regex pass per block); each hit is widened to its release.
+    wanted = re.compile(rb'<forum id="(?:' + b"|".join(re.escape(str(f).encode()) for f in forum_ids) + rb')"')
+    meta = {}
+    tail = b""
+    while True:
+        block = stream.read(chunk_size)
+        data = tail + block
+        end = data.rfind(_RELEASE_END)
+        if block and end < 0:
+            tail = data
+            continue
+        cut = end + len(_RELEASE_END) if end >= 0 else 0
+        for hit in wanted.finditer(data, 0, cut):
+            start = data.rfind(b"<torrent id=", 0, hit.start())
+            stop = data.find(_RELEASE_END, hit.end())
+            if start >= 0 and stop >= 0:
+                release = data[start : stop + len(_RELEASE_END)]
+                meta.update(parse_dump(io.BytesIO(b"<torrents>" + release + b"</torrents>"), forum_ids))
+        tail = data[cut:]
+        if not block:
+            return meta
+
+
 def read_dump(path, forum_ids):
-    with lzma.open(path, "rb") as stream:
-        return parse_dump(stream, forum_ids)
+    """Decompresses with xz in its own process (multi-threaded for multi-block files) when it is installed, so
+    decompression and scanning run on two cores; falls back to Python's lzma."""
+    xz = shutil.which("xz")
+    if not xz:
+        with lzma.open(path, "rb") as stream:
+            return scan_dump(stream, forum_ids)
+    with subprocess.Popen([xz, "-T0", "-dc", str(path)], stdout=subprocess.PIPE, bufsize=8 << 20) as proc:
+        meta = scan_dump(proc.stdout, forum_ids)
+    if proc.returncode:
+        raise lzma.LZMAError(f"xz exited with {proc.returncode}")
+    return meta
