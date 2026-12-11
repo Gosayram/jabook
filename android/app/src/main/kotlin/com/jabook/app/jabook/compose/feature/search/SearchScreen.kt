@@ -186,6 +186,7 @@ public fun SearchScreen(
     val context = LocalContext.current
     val isIndexing by indexingViewModel.isIndexing.collectAsStateWithLifecycle()
     val indexSize by indexingViewModel.indexSize.collectAsStateWithLifecycle()
+    val indexingProgress by indexingViewModel.indexingProgress.collectAsStateWithLifecycle()
 
     // Removed filter sheet - using adaptive pane instead
     val imagePickerLauncher =
@@ -406,6 +407,25 @@ public fun SearchScreen(
                                             style = MaterialTheme.typography.bodySmall,
                                             textAlign = TextAlign.Center,
                                         )
+                                        // The last attempt failed: say why instead of silently showing the same card again.
+                                        (indexingProgress as? com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Error)?.let { error ->
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Text(
+                                                text =
+                                                    stringResource(
+                                                        if (error.errorReason ==
+                                                            com.jabook.app.jabook.compose.data.indexing.IndexingProgress.ERROR_REASON_AUTH_REQUIRED
+                                                        ) {
+                                                            R.string.indexNeedsSignIn
+                                                        } else {
+                                                            R.string.indexingFailedRetry
+                                                        },
+                                                    ),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.error,
+                                                textAlign = TextAlign.Center,
+                                            )
+                                        }
                                         Spacer(modifier = Modifier.height(12.dp))
                                         Button(
                                             onClick = {

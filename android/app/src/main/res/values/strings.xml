@@ -3003,6 +3003,8 @@
     <string name="settingsSummaryData">Backup, cache, forum index</string>
     <string name="settingsSummaryNetwork">RuTracker mirror</string>
     <string name="settingsSummaryAbout">Version, licenses</string>
+    <string name="indexNeedsSignIn">Sign in to RuTracker in Settings to build the index: the shared daily index is not available yet.</string>
+    <string name="indexingFailedRetry">Indexing failed. Check the connection and try again.</string>
     <string name="sectionExpanded">Expanded</string>
     <string name="sectionCollapsed">Collapsed</string>
     <string name="deleteAllCompleted">Delete completed</string>

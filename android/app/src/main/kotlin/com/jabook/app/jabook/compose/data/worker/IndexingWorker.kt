@@ -60,6 +60,7 @@ public class IndexingWorker
         @Assisted params: WorkerParameters,
         private val forumIndexer: ForumIndexer,
         private val remoteIndexSync: RemoteIndexSync,
+        private val offlineSearchDao: com.jabook.app.jabook.compose.data.local.dao.OfflineSearchDao,
         private val authRepository: AuthRepository,
         private val settingsRepository: SettingsRepository,
         private val loggerFactory: LoggerFactory,
@@ -207,19 +208,29 @@ public class IndexingWorker
 
                     // Daily snapshot first (no login needed): drops vanished topics and refreshes
                     // seeders; the crawl below only fills what the snapshot can't (titles of new topics).
-                    try {
-                        remoteIndexSync.sync()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        logger.w { "Remote snapshot sync skipped: ${e.javaClass.simpleName}: ${e.message}" }
-                    }
+                    val snapshotChanged =
+                        try {
+                            remoteIndexSync.sync()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            logger.w { "Remote snapshot sync skipped: ${e.javaClass.simpleName}: ${e.message}" }
+                            null
+                        }
 
                     // Check auth before indexing — RuTracker requires login for forum pages
                     if (!authRepository.isLoggedIn()) {
-                        logger.w { "Not authenticated, skipping indexing" }
+                        // Guests still get a working offline search from the snapshot; only the crawl needs a login.
+                        if (offlineSearchDao.getTopicCount() > 0) {
+                            logger.i { "Not authenticated: index served from the snapshot ($snapshotChanged changed), crawl skipped" }
+                            return@withContext Result.success()
+                        }
+                        logger.w { "Not authenticated and the index is empty, skipping indexing" }
                         return@withContext Result.failure(
-                            workDataOf("error_message" to "Authentication required for indexing"),
+                            workDataOf(
+                                "error_message" to "Authentication required for indexing",
+                                KEY_ERROR_REASON to IndexingProgress.ERROR_REASON_AUTH_REQUIRED,
+                            ),
                         )
                     }
 

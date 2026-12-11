@@ -67,6 +67,8 @@ public sealed class IndexingProgress {
     public companion object {
         /** RuTracker session died mid-run; cursors preserved, re-login required. */
         public const val ERROR_REASON_AUTH_EXPIRED: String = "auth_expired"
+        /** Not signed in and no snapshot index to fall back on: the crawl needs a RuTracker login. */
+        public const val ERROR_REASON_AUTH_REQUIRED: String = "auth_required"
     }
 }
 

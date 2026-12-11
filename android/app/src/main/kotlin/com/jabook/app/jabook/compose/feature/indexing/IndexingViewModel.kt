@@ -398,7 +398,10 @@ public class IndexingViewModel
                                     }
                                     latestTerminal?.state == WorkInfo.State.FAILED -> {
                                         val errorMsg = latestTerminal.outputData.getString("error_message").orEmpty()
-                                        IndexingProgress.Error(errorMsg)
+                                        IndexingProgress.Error(
+                                            errorMsg,
+                                            errorReason = latestTerminal.outputData.getString(IndexingWorker.KEY_ERROR_REASON),
+                                        )
                                     }
                                     else -> {
                                         IndexingProgress.Error("")

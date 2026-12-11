@@ -3045,6 +3045,8 @@
     <string name="settingsSummaryData">Резервная копия, кэш, индекс форума</string>
     <string name="settingsSummaryNetwork">Зеркало RuTracker</string>
     <string name="settingsSummaryAbout">Версия, лицензии</string>
+    <string name="indexNeedsSignIn">Войдите в RuTracker в Настройках, чтобы построить индекс: общий ежедневный индекс пока недоступен.</string>
+    <string name="indexingFailedRetry">Не удалось построить индекс. Проверьте подключение и попробуйте ещё раз.</string>
     <string name="sectionExpanded">Развёрнуто</string>
     <string name="sectionCollapsed">Свёрнуто</string>
     <string name="deleteAllCompleted">Удалить завершённые</string>
