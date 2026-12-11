@@ -19,6 +19,7 @@ import com.jabook.app.jabook.compose.core.di.AppDispatchers
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.core.util.UiFormatters
 import com.jabook.app.jabook.compose.data.local.dao.OfflineSearchDao
+import com.jabook.app.jabook.compose.data.local.dao.RemoteTopicDetails
 import com.jabook.app.jabook.compose.data.local.dao.RemoteTopicMeta
 import com.jabook.app.jabook.compose.data.local.dao.RemoteTopicStats
 import com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity
@@ -70,6 +71,8 @@ internal data class RemoteShard(
     val meta: RemoteShardFile,
     // Verified cover links (live image, priority rutracker > fantlab > itunes > openlibrary); absent in older snapshots.
     val covers: RemoteShardFile? = null,
+    // Validated description, narrator, duration, year, genre (post fields + open catalogs); absent in older snapshots.
+    val details: RemoteShardFile? = null,
 )
 
 /** manifest2.json: per-forum shards so the app downloads only what changed, several at a time. */
@@ -80,6 +83,30 @@ internal data class RemoteIndexManifestV2(
     val forums: Map<String, String>,
     val shards: List<RemoteShard>,
 )
+
+/**
+ * One details line (topic_id, description, narrator, duration, year, genre, catalog_url, cover_url, checked);
+ * null when malformed or when it carries no field at all. Values were validated by the builder; lengths are capped here.
+ */
+internal fun parseDetailsLine(line: String): RemoteTopicDetails? {
+    val cols = line.split('\t')
+    if (cols.size != 9) return null
+    val topicId = cols[0].takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
+    fun field(index: Int, max: Int) = cols[index].trim().takeIf { it.isNotEmpty() && it.length <= max }
+    val details =
+        RemoteTopicDetails(
+            topicId = topicId,
+            description = field(1, MAX_DESCRIPTION),
+            narrator = field(2, 120),
+            duration = field(3, 12)?.takeIf { DURATION.matches(it) },
+            year = field(4, 4)?.takeIf { it.all(Char::isDigit) },
+            genre = field(5, 160),
+        )
+    return details.takeIf { listOfNotNull(it.description, it.narrator, it.duration, it.year, it.genre).isNotEmpty() }
+}
+
+private val DURATION = Regex("\\d{1,3}:[0-5]\\d:[0-5]\\d")
+private const val MAX_DESCRIPTION = 2000
 
 /** One covers line (topic_id, cover_url, source, checked) → topic and verified cover; null when none or malformed. */
 internal fun parseCoverLine(line: String): Pair<String, String>? {
@@ -215,7 +242,7 @@ public class RemoteIndexSync
             if (manifest.generated <= prefs.getLong(KEY_GENERATED, 0L)) return null
             val shards =
                 manifest.shards.filter { shard ->
-                    listOfNotNull(shard.stats, shard.meta, shard.covers).all { it.file.matches(SHARD_FILE) }
+                    listOfNotNull(shard.stats, shard.meta, shard.covers, shard.details).all { it.file.matches(SHARD_FILE) }
                 }
             val statsToFetch = shards.filter { it.stats.sha256 != prefs.getString(KEY_SHA + it.stats.file, null) }
             val stats = fetchShards(statsToFetch.map { it.stats }) ?: return null
@@ -235,8 +262,10 @@ public class RemoteIndexSync
             fun needs(file: RemoteShardFile, forum: String) = file.sha256 != prefs.getString(KEY_SHA + file.file, null) || forum in forumsWithInserts
             val metaToFetch = shards.filter { needs(it.meta, it.forum) }.map { it.meta }
             val coversToFetch = shards.mapNotNull { shard -> shard.covers?.takeIf { needs(it, shard.forum) } }
+            val detailsToFetch = shards.mapNotNull { shard -> shard.details?.takeIf { needs(it, shard.forum) } }
             val meta = fetchShards(metaToFetch) ?: return null
             val covers = fetchShards(coversToFetch) ?: return null
+            val details = fetchShards(detailsToFetch) ?: return null
             var described = 0
             meta.values.forEach { lines ->
                 // The dump poster is unverified (often a dead host); covers come from the checked covers shard.
@@ -250,16 +279,24 @@ public class RemoteIndexSync
                 rows.chunked(CHUNK).forEach { offlineSearchDao.updateTopicMeta(it) }
                 covered += rows.size
             }
+            var detailed = 0
+            details.values.forEach { lines ->
+                val rows = lines.mapNotNull(::parseDetailsLine)
+                rows.chunked(CHUNK).forEach { offlineSearchDao.updateTopicDetails(it) }
+                detailed += rows.size
+            }
 
             prefs
                 .edit()
                 .apply {
-                    (statsToFetch.map { it.stats } + metaToFetch + coversToFetch).forEach { putString(KEY_SHA + it.file, it.sha256) }
+                    (statsToFetch.map { it.stats } + metaToFetch + coversToFetch + detailsToFetch).forEach {
+                        putString(KEY_SHA + it.file, it.sha256)
+                    }
                     putLong(KEY_GENERATED, manifest.generated)
                 }.apply()
             logger.i {
                 "Snapshot v2 applied: ${statsToFetch.size}/${shards.size} stats, ${metaToFetch.size} meta, ${coversToFetch.size} covers shards; " +
-                    "$changed topics changed, $described described, $covered covers"
+                    "$changed topics changed, $described described, $covered covers, $detailed detailed"
             }
             return changed
         }
@@ -381,6 +418,6 @@ public class RemoteIndexSync
             const val KEY_GENERATED = "applied_generated"
             const val CHUNK = 500
             val FILE_NAME = Regex("[a-z0-9.]+")
-            val SHARD_FILE = Regex("[smc]/[0-9]+\\.tsv\\.gz")
+            val SHARD_FILE = Regex("[smcd]/[0-9]+\\.tsv\\.gz")
         }
     }

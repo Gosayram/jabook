@@ -95,6 +95,29 @@ public interface OfflineSearchDao {
         meta.forEach { updateTopicMeta(it.topicId, it.coverUrl, it.description) }
     }
 
+    /** Release details from the snapshot's details shard; a null value keeps what is stored. */
+    @Query(
+        """
+        UPDATE cached_topics
+        SET description = COALESCE(:description, description), narrator = COALESCE(:narrator, narrator),
+            duration = COALESCE(:duration, duration), release_year = COALESCE(:year, release_year), genre = COALESCE(:genre, genre)
+        WHERE topic_id = :topicId
+    """,
+    )
+    public suspend fun updateTopicDetails(
+        topicId: String,
+        description: String?,
+        narrator: String?,
+        duration: String?,
+        year: String?,
+        genre: String?,
+    )
+
+    @Transaction
+    public suspend fun updateTopicDetails(details: List<RemoteTopicDetails>) {
+        details.forEach { updateTopicDetails(it.topicId, it.description, it.narrator, it.duration, it.year, it.genre) }
+    }
+
     /**
      * Cover URLs already stored for the given topics (nulls excluded).
      */
@@ -384,4 +407,14 @@ public data class RemoteTopicMeta(
     val topicId: String,
     val coverUrl: String?,
     val description: String?,
+)
+
+/** Validated release details of one topic from the snapshot (any field may be absent). */
+public data class RemoteTopicDetails(
+    val topicId: String,
+    val description: String?,
+    val narrator: String?,
+    val duration: String?,
+    val year: String?,
+    val genre: String?,
 )

@@ -235,8 +235,6 @@ public class RutrackerRepositoryImpl
 
         override suspend fun getTopicDetails(topicId: String): Result<RutrackerTopicDetails, AppError> {
             val live = fetchTopicDetails(topicId)
-            if (live !is Result.Error) return live
-            // Offline, logged out or a broken page: the index snapshot still has title, cover, description and magnet.
             val cached =
                 try {
                     offlineSearchDao.getTopicById(topicId)
@@ -245,6 +243,10 @@ public class RutrackerRepositoryImpl
                 } catch (e: Exception) {
                     null
                 }
+            // The card shows everything known: the page's fields, gaps filled from the index (catalog data, cover, details).
+            if (live is Result.Success) return Result.Success(live.data.withIndexFallback(cached))
+            if (live !is Result.Error) return live
+            // Offline, logged out or a broken page: the index snapshot still has the release card.
             return cached?.let { Result.Success(it.toOfflineTopicDetails()) } ?: live
         }
 
@@ -438,18 +440,22 @@ public class RutrackerRepositoryImpl
 /** Parenthesized notes and a " / translated title" tail in RuTracker titles. */
 private val TITLE_NOISE = Regex("""\([^()]*\)|\s/\s.*$""")
 
-internal fun com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity.toOfflineTopicDetails(): RutrackerTopicDetails =
-    RutrackerTopicDetails(
+private val BITRATE = Regex("""\d{2,3}(?:-\d{2,3})?\s*kbps""", RegexOption.IGNORE_CASE)
+private val CODEC = Regex("""\b(MP3|M4B|M4A|AAC|FLAC|OGG|OPUS)\b""", RegexOption.IGNORE_CASE)
+private val YEAR = Regex("""\b(?:19|20)\d{2}\b""")
+
+/** Topic card built from the offline index (no network): index fields plus what the RuTracker title itself encodes. */
+internal fun com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity.toOfflineTopicDetails(): RutrackerTopicDetails {
+    val titleDetails =
+        com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
+            .parse(title)
+            .details
+    return RutrackerTopicDetails(
         topicId = topicId,
         title = title,
         author = author.ifBlank { null },
         // The narrator leads the bracket block ("[Литвинов Иван, 2005, MP3]"); a year or bitrate there means none.
-        performer =
-            com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
-                .parse(title)
-                .details
-                .firstOrNull()
-                ?.takeIf { detail -> detail.none(Char::isDigit) },
+        performer = narrator ?: titleDetails.firstOrNull()?.takeIf { detail -> detail.none(Char::isDigit) },
         category = category,
         size = size,
         seeders = seeders,
@@ -457,11 +463,33 @@ internal fun com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity.t
         magnetUrl = magnetUrl,
         torrentUrl = torrentUrl.orEmpty(),
         coverUrl = coverUrl,
-        genres = emptyList(),
+        genres = genre?.split(',')?.map(String::trim)?.filter(String::isNotEmpty).orEmpty(),
         addedDate = null,
-        duration = null,
-        bitrate = null,
-        audioCodec = null,
+        duration = duration,
+        bitrate = BITRATE.find(title)?.value,
+        audioCodec = CODEC.find(title)?.value?.uppercase(),
         description = description,
         relatedBooks = emptyList(),
+        year = releaseYear ?: titleDetails.firstNotNullOfOrNull { YEAR.find(it)?.value },
     )
+}
+
+/** Live page details with every empty field filled from the index entry (the page wins where it has a value). */
+internal fun RutrackerTopicDetails.withIndexFallback(
+    cached: com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity?,
+): RutrackerTopicDetails {
+    val pageYear = (allMetadata["Год выпуска"] ?: allMetadata["year"])?.let { YEAR.find(it)?.value }
+    val index = cached?.toOfflineTopicDetails() ?: return copy(year = year ?: pageYear)
+    return copy(
+        author = author?.takeIf(String::isNotBlank) ?: index.author,
+        performer = performer?.takeIf(String::isNotBlank) ?: index.performer,
+        magnetUrl = magnetUrl ?: index.magnetUrl,
+        coverUrl = coverUrl?.takeIf(String::isNotBlank) ?: index.coverUrl,
+        genres = genres.ifEmpty { index.genres },
+        duration = duration?.takeIf(String::isNotBlank) ?: index.duration,
+        bitrate = bitrate?.takeIf(String::isNotBlank) ?: index.bitrate,
+        audioCodec = audioCodec?.takeIf(String::isNotBlank) ?: index.audioCodec,
+        description = description?.takeIf(String::isNotBlank) ?: index.description,
+        year = year ?: pageYear ?: index.year,
+    )
+}

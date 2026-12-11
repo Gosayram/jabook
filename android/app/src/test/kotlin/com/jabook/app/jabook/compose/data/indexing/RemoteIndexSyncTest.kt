@@ -89,6 +89,19 @@ class RemoteIndexSyncTest {
     }
 
     @Test
+    fun `details line gives validated fields and drops malformed values`() {
+        val details = parseDetailsLine("7\tАннотация книги.\tКлюквин Александр\t16:53:32\t2005\tРоман, проза\thttps://c/1\thttps://c/1.jpg\t1")!!
+
+        assertThat(details.description).isEqualTo("Аннотация книги.")
+        assertThat(details.narrator).isEqualTo("Клюквин Александр")
+        assertThat(details.duration).isEqualTo("16:53:32")
+        assertThat(details.year).isEqualTo("2005")
+        assertThat(details.genre).isEqualTo("Роман, проза")
+        assertThat(parseDetailsLine("7\t\t\t16 часов\t20x5\t\t\t\t0")).isNull()
+        assertThat(parseDetailsLine("7\tтекст")).isNull()
+    }
+
+    @Test
     fun `cover line gives the verified link, empty or unsafe ones are skipped`() {
         assertThat(parseCoverLine("4351\thttps://fantlab.ru/images/editions/big/14161\tfantlab\t1796995442"))
             .isEqualTo("4351" to "https://fantlab.ru/images/editions/big/14161")

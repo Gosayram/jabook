@@ -1,0 +1,79 @@
+// Copyright 2026 Jabook Contributors
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package com.jabook.app.jabook.compose.data.repository
+
+import com.google.common.truth.Truth.assertThat
+import com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity
+import org.junit.Test
+
+class TopicDetailsMergeTest {
+    private val indexed =
+        CachedTopicEntity(
+            topicId = "1",
+            title = "Глуховский Дмитрий - Метро 2033 [Алексей Данков, 2020, 80 kbps, MP3]",
+            author = "Глуховский Дмитрий",
+            category = "Российская фантастика",
+            size = "673.0 MB",
+            seeders = 63,
+            leechers = 3,
+            magnetUrl = "magnet:?xt=urn:btih:abc",
+            coverUrl = "https://k/1.jpg",
+            description = "Они живут в московской подземке.",
+            genre = "Фантастика, Постапокалипсис",
+            duration = "21:51:42",
+        )
+
+    @Test
+    fun `offline card carries every index field and what the title encodes`() {
+        val card = indexed.toOfflineTopicDetails()
+
+        assertThat(card.performer).isEqualTo("Алексей Данков")
+        assertThat(card.year).isEqualTo("2020")
+        assertThat(card.bitrate).isEqualTo("80 kbps")
+        assertThat(card.audioCodec).isEqualTo("MP3")
+        assertThat(card.duration).isEqualTo("21:51:42")
+        assertThat(card.genres).containsExactly("Фантастика", "Постапокалипсис").inOrder()
+        assertThat(card.coverUrl).isEqualTo("https://k/1.jpg")
+    }
+
+    @Test
+    fun `index narrator wins over the title guess`() {
+        assertThat(indexed.copy(narrator = "Данков Алексей").toOfflineTopicDetails().performer).isEqualTo("Данков Алексей")
+    }
+
+    @Test
+    fun `live page keeps its values and gets the gaps from the index`() {
+        val page =
+            indexed.toOfflineTopicDetails().copy(
+                performer = "Данков А.",
+                coverUrl = null,
+                description = "",
+                duration = null,
+                genres = emptyList(),
+                year = null,
+                allMetadata = mapOf("Год выпуска" to "2021 г."),
+            )
+
+        val merged = page.withIndexFallback(indexed)
+
+        assertThat(merged.performer).isEqualTo("Данков А.")
+        assertThat(merged.year).isEqualTo("2021")
+        assertThat(merged.coverUrl).isEqualTo("https://k/1.jpg")
+        assertThat(merged.description).isEqualTo("Они живут в московской подземке.")
+        assertThat(merged.duration).isEqualTo("21:51:42")
+        assertThat(merged.genres).hasSize(2)
+        assertThat(page.withIndexFallback(null).year).isEqualTo("2021")
+    }
+}

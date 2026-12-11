@@ -36,10 +36,10 @@ import java.io.File
 /**
  * Exhaustive pairwise migration matrix (spotube-style): for every exported
  * schema version N (30..37), build a real DB at vN, run all migrations up to
- * v39, and validate the result against the exported 39.json schema.
+ * v40, and validate the result against the exported 40.json schema.
  *
  * Coverage is bounded by exported schemas: android/app/schemas/ only contains
- * JabookDatabase 30-39.json. Add 29.json (and older) to extend the matrix.
+ * JabookDatabase 30-40.json. Add 29.json (and older) to extend the matrix.
  *
  * The v34→v35 and v35→v36 hops additionally run the data-integrity invariants
  * (dedup of duplicate normalized search queries, preservation of distinct
@@ -63,22 +63,23 @@ class JabookMigrationMatrixTest {
             36 to MIGRATION_36_37,
             37 to MIGRATION_37_38,
             38 to MIGRATION_38_39,
+            39 to MIGRATION_39_40,
         )
 
     @Test
-    fun `migrate from v30 to v39`() = matrix(30)
+    fun `migrate from v30 to v40`() = matrix(30)
 
     @Test
-    fun `migrate from v31 to v39`() = matrix(31)
+    fun `migrate from v31 to v40`() = matrix(31)
 
     @Test
-    fun `migrate from v32 to v39`() = matrix(32)
+    fun `migrate from v32 to v40`() = matrix(32)
 
     @Test
-    fun `migrate from v33 to v39`() = matrix(33)
+    fun `migrate from v33 to v40`() = matrix(33)
 
     @Test
-    fun `migrate from v34 to v39 preserves and dedupes search history`() = matrix(34, seedSearchHistory = true)
+    fun `migrate from v34 to v40 preserves and dedupes search history`() = matrix(34, seedSearchHistory = true)
 
     @Test
     fun `migrate from v35 to v36 keeps healthy rows`() {
@@ -178,7 +179,7 @@ class JabookMigrationMatrixTest {
     }
 
     @Test
-    fun `migrate from v38 to v39 adds nullable description and keeps rows`() {
+    fun `migrate from v38 to v40 adds nullable description and keeps rows`() {
         val db = createSchemaAt(38)
         try {
             seedCachedTopic(db, topicId = "100", timestamp = 5_000L)
@@ -186,6 +187,27 @@ class JabookMigrationMatrixTest {
             db.version = 39
             validateAgainst(db, version = 39)
             assertEquals(1, count(db, "SELECT COUNT(*) FROM cached_topics WHERE topic_id = '100' AND description IS NULL"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `migrate from v39 to v40 adds nullable release details and keeps rows`() {
+        val db = createSchemaAt(39)
+        try {
+            seedCachedTopic(db, topicId = "200", timestamp = 6_000L)
+            MIGRATION_39_40.migrate(db)
+            db.version = 40
+            validateAgainst(db, version = 40)
+            assertEquals(
+                1,
+                count(
+                    db,
+                    "SELECT COUNT(*) FROM cached_topics WHERE topic_id = '200' AND narrator IS NULL AND duration IS NULL " +
+                        "AND release_year IS NULL AND genre IS NULL",
+                ),
+            )
         } finally {
             db.close()
         }
@@ -221,7 +243,7 @@ class JabookMigrationMatrixTest {
     @Test
     fun `room accepts the schema after migrating from every exported version`() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        for (version in 30..37) {
+        for (version in 30..39) {
             val name = "room_matrix_v$version.db"
             context.deleteDatabase(name)
             createSchemaAt(version, name).close()
@@ -253,8 +275,8 @@ class JabookMigrationMatrixTest {
                 .filter { (from, _) -> from >= startVersion }
                 .sortedBy { (from, _) -> from }
                 .forEach { (_, migration) -> migration.migrate(db) }
-            db.version = 39
-            validateAgainst(db, version = 39)
+            db.version = 40
+            validateAgainst(db, version = 40)
             if (seedSearchHistory) assertSearchHistoryInvariants(db)
         } finally {
             db.close()
