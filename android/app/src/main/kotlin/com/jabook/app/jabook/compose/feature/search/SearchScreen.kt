@@ -43,6 +43,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -71,8 +72,8 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.AdaptStrategy
+import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldDefaults
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldRole
@@ -258,10 +259,13 @@ public fun SearchScreen(
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                         keyboardActions = KeyboardActions(onSearch = { defaultKeyboardAction(ImeAction.Done) }),
+                                        // Pill like the library search bar, so the tab reads as search at a glance.
+                                        shape = CircleShape,
+                                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                                         colors =
                                             TextFieldDefaults.colors(
-                                                focusedContainerColor = Color.Transparent,
-                                                unfocusedContainerColor = Color.Transparent,
+                                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                                 focusedIndicatorColor = Color.Transparent,
                                                 unfocusedIndicatorColor = Color.Transparent,
                                             ),
@@ -320,12 +324,13 @@ public fun SearchScreen(
                                         ) {
                                             SearchSortOrder.entries.forEach { order ->
                                                 DropdownMenuItem(
-                                                    text = { Text(order.name.replace("_", " ")) },
+                                                    text = { Text(stringResource(order.labelRes())) },
                                                     onClick = {
                                                         viewModel.updateSortOrder(order)
                                                         showSortMenu = false
                                                     },
-                                                    leadingIcon =
+                                                    // Trailing check keeps every label on the same start edge.
+                                                    trailingIcon =
                                                         if (order == sortOrder) {
                                                             { Icon(Icons.Filled.Check, contentDescription = null) }
                                                         } else {
@@ -871,3 +876,14 @@ private fun SearchDiscoverySection(
         }
     }
 }
+
+internal fun SearchSortOrder.labelRes(): Int =
+    when (this) {
+        SearchSortOrder.RELEVANCE -> R.string.sort_relevance
+        SearchSortOrder.DATE_DESC -> R.string.sortByDateDesc
+        SearchSortOrder.DATE_ASC -> R.string.sortByDateAsc
+        SearchSortOrder.SIZE_DESC -> R.string.sort_size_desc
+        SearchSortOrder.SIZE_ASC -> R.string.sort_size_asc
+        SearchSortOrder.SEEDERS_DESC -> R.string.sort_seeders_desc
+        SearchSortOrder.TITLE_ASC -> R.string.sort_title_asc
+    }
