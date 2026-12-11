@@ -57,7 +57,7 @@ public val BetaPrimaryColor: Color = Color(0xFF39FF14) // Electric Lime / Neon G
 // Beta Light Theme
 public val beta_light_background: Color = NeutralColors.Neutral50
 public val beta_light_onBackground: Color = Color(0xFF1A1C1E)
-public val beta_light_surface: Color = NeutralColors.Neutral100
+public val beta_light_surface: Color = NeutralColors.Neutral50 // = background (M3): list rows must not band on the page
 public val beta_light_onSurface: Color = Color(0xFF1A1C1E)
 public val beta_light_surfaceVariant: Color = NeutralColors.Neutral200
 public val beta_light_onSurfaceVariant: Color = Color(0xFF44474E)
@@ -109,7 +109,7 @@ public val ProdPrimaryColor: Color = Color(0xFFFFD700) // Luxury Gold / Amber
 // Prod Light Theme
 public val prod_light_background: Color = NeutralColors.Neutral50
 public val prod_light_onBackground: Color = Color(0xFF1C1B1F)
-public val prod_light_surface: Color = NeutralColors.Neutral100
+public val prod_light_surface: Color = NeutralColors.Neutral50 // = background (M3): list rows must not band on the page
 public val prod_light_onSurface: Color = Color(0xFF1C1B1F)
 public val prod_light_surfaceVariant: Color = NeutralColors.Neutral200
 public val prod_light_onSurfaceVariant: Color = Color(0xFF49454E)

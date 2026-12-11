@@ -111,7 +111,7 @@ public fun JabookApp(
     // Beta: com.jabook.app.jabook.beta, Dev: .dev, Stage: .stage, Prod: com.jabook.app.jabook
     val context = LocalContext.current
     val packageName = context.packageName
-    val isBetaFlavor = packageName.endsWith(".beta") || packageName.endsWith(".dev") || packageName.endsWith(".stage")
+    val isBetaFlavor = com.jabook.app.jabook.ui.theme.isBetaFlavorPackage(packageName)
 
     // Effective WSC applies the user layout-mode override once at the shell, so every
     // LocalWindowSizeClass consumer (and rememberBreakpointValue) respects it.
