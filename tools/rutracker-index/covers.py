@@ -1,6 +1,7 @@
 """Cover links for the index: the first candidate that is a live image, in priority order.
 
-Order: RuTracker poster (from the XML dump) -> FantLab -> iTunes audiobooks -> Open Library.
+Order: RuTracker poster (from the XML dump) -> iTunes audiobooks -> Deezer (audiobooks published as
+albums by Russian labels) -> FantLab -> Open Library: audiobook artwork first, print editions after.
 Only documented public endpoints are used, one polite request at a time per host, with an honest
 User-Agent. A candidate is kept only if the title (and the author, when known) match, and the URL
 answers 200 with an image content type, so the app gets a link that actually loads.
@@ -104,6 +105,17 @@ class CoverFinder:
                 return re.sub(r"/\d+x\d+bb\.", "/600x600bb.", art)
         return None
 
+    def deezer(self, author, title):
+        # Audiobooks are albums here; the artist is often the narrator or label, the author sits in the album title.
+        data = self._json("https://api.deezer.com/search/album?" + urllib.parse.urlencode({"q": f"{title} {author}".strip(), "limit": 5}))
+        for album in (data or {}).get("data", []):
+            name = album.get("title", "")
+            cover = album.get("cover_xl")
+            people = f"{album.get('artist', {}).get('name', '')} {name}"
+            if cover and titles_match(title, name) and author_matches(author, people):
+                return cover
+        return None
+
     def openlibrary(self, author, title):
         params = {"title": title, "limit": 5, "fields": "title,author_name,cover_i"}
         if author:
@@ -121,7 +133,8 @@ class CoverFinder:
         author, title = split_title(raw_title)
         if not title:
             return None, None
-        for source, lookup in (("fantlab", self.fantlab), ("itunes", self.itunes), ("openlibrary", self.openlibrary)):
+        sources = (("itunes", self.itunes), ("deezer", self.deezer), ("fantlab", self.fantlab), ("openlibrary", self.openlibrary))
+        for source, lookup in sources:
             url = lookup(author, title)
             if url and self.is_image(url):
                 return url, source

@@ -32,11 +32,12 @@ class MatchTest(unittest.TestCase):
 
 
 class FindTest(unittest.TestCase):
-    def finder(self, live, fantlab=None, itunes=None, openlibrary=None):
+    def finder(self, live, fantlab=None, itunes=None, openlibrary=None, deezer=None):
         finder = CoverFinder()
         finder.is_image = lambda url: url in live
         finder.fantlab = lambda author, title: fantlab
         finder.itunes = lambda author, title: itunes
+        finder.deezer = lambda author, title: deezer
         finder.openlibrary = lambda author, title: openlibrary
         return finder
 
@@ -45,8 +46,12 @@ class FindTest(unittest.TestCase):
         self.assertEqual(("https://p/1.jpg", "rutracker"), finder.find("А - Б", "https://p/1.jpg"))
 
     def test_dead_poster_falls_through_in_priority_order(self):
-        finder = self.finder({"https://i/1.jpg", "https://o/1.jpg"}, fantlab="https://f/dead", itunes="https://i/1.jpg", openlibrary="https://o/1.jpg")
-        self.assertEqual(("https://i/1.jpg", "itunes"), finder.find("А - Б", "https://p/dead.jpg"))
+        finder = self.finder({"https://f/1.jpg", "https://o/1.jpg"}, itunes="https://i/dead", fantlab="https://f/1.jpg", openlibrary="https://o/1.jpg")
+        self.assertEqual(("https://f/1.jpg", "fantlab"), finder.find("А - Б", "https://p/dead.jpg"))
+
+    def test_audiobook_sources_come_before_print_editions(self):
+        finder = self.finder({"https://d/1.jpg", "https://f/1.jpg"}, deezer="https://d/1.jpg", fantlab="https://f/1.jpg")
+        self.assertEqual(("https://d/1.jpg", "deezer"), finder.find("А - Б", None))
 
     def test_nothing_found(self):
         self.assertEqual((None, None), self.finder(set()).find("А - Б", None))
