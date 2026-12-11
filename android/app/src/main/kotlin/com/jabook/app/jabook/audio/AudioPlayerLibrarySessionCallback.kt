@@ -744,47 +744,47 @@ public class AudioPlayerLibrarySessionCallback(
         // Building the root is cheap: no IO.
         Futures.immediateFuture(
             run {
-            val browseMode = resolveBrowseModeFromParams(params)
-            val rootMediaId = rootIdForBrowseMode(browseMode)
+                val browseMode = resolveBrowseModeFromParams(params)
+                val rootMediaId = rootIdForBrowseMode(browseMode)
 
-            // Log recommended media art size for optimization (Android Auto provides size hints)
-            val recommendedArtSize = MediaMetadataExtrasHelper.getRecommendedArtSize(params)
-            LogUtils.d(
-                "LibrarySession",
-                "Recommended media art size: ${recommendedArtSize}px (from Android Auto/browser)",
-            )
+                // Log recommended media art size for optimization (Android Auto provides size hints)
+                val recommendedArtSize = MediaMetadataExtrasHelper.getRecommendedArtSize(params)
+                LogUtils.d(
+                    "LibrarySession",
+                    "Recommended media art size: ${recommendedArtSize}px (from Android Auto/browser)",
+                )
 
-            // Create content style preferences for Android Auto
-            val rootExtras =
-                MediaMetadataExtrasHelper
-                    .createRootExtras()
-                    .apply {
-                        putString("jabook.library.root_mode", browseMode.name)
-                    }
+                // Create content style preferences for Android Auto
+                val rootExtras =
+                    MediaMetadataExtrasHelper
+                        .createRootExtras()
+                        .apply {
+                            putString("jabook.library.root_mode", browseMode.name)
+                        }
 
-            val rootItem =
-                MediaItem
-                    .Builder()
-                    .setMediaId(rootMediaId)
-                    .setMediaMetadata(
-                        MediaMetadata
-                            .Builder()
-                            .setTitle(service.getString(com.jabook.app.jabook.R.string.media3_library_root_title))
-                            .setIsBrowsable(true)
-                            .setIsPlayable(false)
-                            .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-                            .setExtras(rootExtras)
-                            .build(),
-                    ).build()
+                val rootItem =
+                    MediaItem
+                        .Builder()
+                        .setMediaId(rootMediaId)
+                        .setMediaMetadata(
+                            MediaMetadata
+                                .Builder()
+                                .setTitle(service.getString(com.jabook.app.jabook.R.string.media3_library_root_title))
+                                .setIsBrowsable(true)
+                                .setIsPlayable(false)
+                                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                                .setExtras(rootExtras)
+                                .build(),
+                        ).build()
 
-            // Return root with style preferences in params too
-            val resultParams =
-                MediaLibraryService.LibraryParams
-                    .Builder()
-                    .setExtras(rootExtras)
-                    .build()
+                // Return root with style preferences in params too
+                val resultParams =
+                    MediaLibraryService.LibraryParams
+                        .Builder()
+                        .setExtras(rootExtras)
+                        .build()
 
-            LibraryResult.ofItem(rootItem, resultParams)
+                LibraryResult.ofItem(rootItem, resultParams)
             },
         )
 
@@ -1699,7 +1699,12 @@ public class AudioPlayerLibrarySessionCallback(
 
     /** Car/voice search over the app library: every word must appear in the title or author. */
     private suspend fun searchLibraryBooks(query: String): List<MediaItem> {
-        val words = query.trim().lowercase().split(Regex("\\s+")).filter(String::isNotEmpty)
+        val words =
+            query
+                .trim()
+                .lowercase()
+                .split(Regex("\\s+"))
+                .filter(String::isNotEmpty)
         if (words.isEmpty()) return emptyList()
         return loadLibraryBooks()
             .filter { book ->
@@ -1777,7 +1782,7 @@ public class AudioPlayerLibrarySessionCallback(
         if (chapters.isEmpty()) return null
         val cover = coverFile(book)?.let { ArtworkContentProvider.uriFor(service, it) }
         val playlistItems =
-            chapters.map { PlaylistItem(it.fileUrl!!, it.id, it.startPositionMs, it.endPositionMs, it.title) }
+            chapters.map { PlaylistItem(checkNotNull(it.fileUrl), it.id, it.startPositionMs, it.endPositionMs, it.title) }
         val chapterPrefix = service.getString(com.jabook.app.jabook.R.string.chapter_prefix)
         val mediaItems =
             chapters.zip(playlistItems).mapIndexed { index, (chapter, item) ->
@@ -1855,7 +1860,11 @@ public class AudioPlayerLibrarySessionCallback(
     private fun rootTabs(): List<MediaItem> =
         listOf(
             Triple(ROOT_ID_RECENT, com.jabook.app.jabook.R.string.continueListening, com.jabook.app.jabook.R.drawable.ic_auto_tab_continue),
-            Triple(ROOT_ID_LIBRARY, com.jabook.app.jabook.R.string.media3_library_root_title, com.jabook.app.jabook.R.drawable.ic_auto_tab_library),
+            Triple(
+                ROOT_ID_LIBRARY,
+                com.jabook.app.jabook.R.string.media3_library_root_title,
+                com.jabook.app.jabook.R.drawable.ic_auto_tab_library,
+            ),
         ).map { (id, titleRes, iconRes) ->
             MediaItem
                 .Builder()

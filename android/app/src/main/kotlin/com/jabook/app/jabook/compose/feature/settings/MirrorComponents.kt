@@ -89,8 +89,12 @@ internal fun MirrorOption(
                         Modifier
                             .padding(start = 8.dp)
                             .size(16.dp),
-                    stroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
-                    trackStroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
+                    stroke =
+                        com.jabook.app.jabook.compose.designsystem.component
+                            .wavyStroke(2.dp),
+                    trackStroke =
+                        com.jabook.app.jabook.compose.designsystem.component
+                            .wavyStroke(2.dp),
                 )
             }
             healthStatus is MirrorHealth.Healthy -> {

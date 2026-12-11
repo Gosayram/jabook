@@ -378,8 +378,12 @@ private fun ForumStatusRow(status: ForumStatus) {
                         Modifier
                             .size(16.dp)
                             .semantics { contentDescription = inProgressLabel },
-                    stroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
-                    trackStroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
+                    stroke =
+                        com.jabook.app.jabook.compose.designsystem.component
+                            .wavyStroke(2.dp),
+                    trackStroke =
+                        com.jabook.app.jabook.compose.designsystem.component
+                            .wavyStroke(2.dp),
                 )
             }
             ForumState.FAILED -> {

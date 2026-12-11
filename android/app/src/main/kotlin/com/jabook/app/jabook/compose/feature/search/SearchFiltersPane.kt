@@ -22,8 +22,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -51,9 +51,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.util.UiFormatters
+import com.jabook.app.jabook.compose.designsystem.component.WavyRangeSlider
 import com.jabook.app.jabook.compose.domain.model.QualityFilter
 import com.jabook.app.jabook.compose.domain.model.SearchFilters
-import com.jabook.app.jabook.compose.designsystem.component.WavyRangeSlider
 
 /**
  * Side panel component for search filters on wide screens.

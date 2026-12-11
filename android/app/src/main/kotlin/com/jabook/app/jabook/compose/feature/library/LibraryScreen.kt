@@ -40,14 +40,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.DockedSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -511,7 +506,17 @@ public fun LibraryScreen(
                                             expanded = searchBarExpanded,
                                             onExpandedChange = { searchBarExpanded = it },
                                             // The top bar already handles the status bar; only the full-screen expanded state needs it.
-                                            windowInsets = if (searchBarExpanded) SearchBarDefaults.windowInsets else WindowInsets(0, 0, 0, 0),
+                                            windowInsets =
+                                                if (searchBarExpanded) {
+                                                    SearchBarDefaults.windowInsets
+                                                } else {
+                                                    WindowInsets(
+                                                        0,
+                                                        0,
+                                                        0,
+                                                        0,
+                                                    )
+                                                },
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()

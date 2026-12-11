@@ -90,7 +90,10 @@ class RemoteIndexSyncTest {
 
     @Test
     fun `details line gives validated fields and drops malformed values`() {
-        val details = parseDetailsLine("7\tАннотация книги.\tКлюквин Александр\t16:53:32\t2005\tРоман, проза\thttps://c/1\thttps://c/1.jpg\t1")!!
+        val details =
+            parseDetailsLine(
+                "7\tАннотация книги.\tКлюквин Александр\t16:53:32\t2005\tРоман, проза\thttps://c/1\thttps://c/1.jpg\t1",
+            )!!
 
         assertThat(details.description).isEqualTo("Аннотация книги.")
         assertThat(details.narrator).isEqualTo("Клюквин Александр")
@@ -113,9 +116,13 @@ class RemoteIndexSyncTest {
     @Test
     fun `gzip lines are read and the whole payload is hashed without closing the stream early`() {
         val payload =
-            java.io.ByteArrayOutputStream().also { out ->
-                java.util.zip.GZIPOutputStream(out).use { it.write("1\ta\n2\tb\n".toByteArray()) }
-            }.toByteArray()
+            java.io
+                .ByteArrayOutputStream()
+                .also { out ->
+                    java.util.zip
+                        .GZIPOutputStream(out)
+                        .use { it.write("1\ta\n2\tb\n".toByteArray()) }
+                }.toByteArray()
         val expected =
             java.security.MessageDigest
                 .getInstance("SHA-256")

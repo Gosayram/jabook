@@ -128,7 +128,11 @@ public object UiFormatters {
             java.time.Instant
                 .ofEpochSecond(it)
                 .atZone(java.time.ZoneId.systemDefault())
-                .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale))
+                .format(
+                    java.time.format.DateTimeFormatter
+                        .ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+                        .withLocale(locale),
+                )
         }
 
     public fun formatPercent(fraction: Float): String = "${(fraction.coerceIn(0f, 1f) * 100).toInt()}%"

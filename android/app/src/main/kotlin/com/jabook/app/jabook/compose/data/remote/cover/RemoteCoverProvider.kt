@@ -308,8 +308,22 @@ internal fun parseKnigavuhe(
             // "<id>-1.jpg" is a 154px thumbnail; "<id>.jpg" is the full cover (380x550).
             val cover = img.absUrl("src").ifBlank { return@mapNotNull null }.replace(KNIGAVUHE_THUMB, ".jpg")
             // Desktop and mobile (m.knigavuhe.org, served to phone UAs) share these links; the mobile img alt is just "img".
-            val title = item.selectFirst("a.bookitem_name")?.text()?.trim().orEmpty().ifBlank { img.attr("alt").trim() }
-            Triple(cover, title, item.selectFirst("a[href^=/author/]")?.text().orEmpty().trim())
+            val title =
+                item
+                    .selectFirst("a.bookitem_name")
+                    ?.text()
+                    ?.trim()
+                    .orEmpty()
+                    .ifBlank { img.attr("alt").trim() }
+            Triple(
+                cover,
+                title,
+                item
+                    .selectFirst("a[href^=/author/]")
+                    ?.text()
+                    .orEmpty()
+                    .trim(),
+            )
         }
 
 /** iTunes art URLs carry their size as a path segment ("100x100bb"): ask for 600px instead. */

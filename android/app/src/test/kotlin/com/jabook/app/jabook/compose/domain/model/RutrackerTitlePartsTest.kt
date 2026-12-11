@@ -21,7 +21,10 @@ import org.junit.Test
 class RutrackerTitlePartsTest {
     @Test
     fun `splits author, title and narrator block`() {
-        val parts = RutrackerTitleParts.parse("Стругацкий Аркадий, Стругацкий Борис - Пикник на обочине [Арестович Алексей, 2023, 128 kbps, MP3]")
+        val parts =
+            RutrackerTitleParts.parse(
+                "Стругацкий Аркадий, Стругацкий Борис - Пикник на обочине [Арестович Алексей, 2023, 128 kbps, MP3]",
+            )
         assertEquals("Стругацкий Аркадий, Стругацкий Борис", parts.author)
         assertEquals("Пикник на обочине", parts.title)
         assertEquals(listOf("Арестович Алексей", "2023", "128 kbps"), parts.details)

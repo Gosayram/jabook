@@ -68,7 +68,9 @@ internal fun PlayerCoverSection(
     currentPositionMs: Long = 0L,
 ) {
     val context = LocalContext.current
-    val coverModel = com.jabook.app.jabook.compose.core.util.rememberCoverModel(state.book)
+    val coverModel =
+        com.jabook.app.jabook.compose.core.util
+            .rememberCoverModel(state.book)
     val imageRequest =
         CoverUtils
             .createCoverImageRequest(

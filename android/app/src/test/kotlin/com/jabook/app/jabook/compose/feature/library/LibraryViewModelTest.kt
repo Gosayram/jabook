@@ -58,7 +58,6 @@ import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.mockito.kotlin.wheneverBlocking
 import java.util.UUID
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
@@ -583,8 +582,12 @@ class LibraryViewModelTest {
         runTest(testDispatcher.scheduler) {
             val chapters =
                 listOf(
-                    com.jabook.app.jabook.compose.domain.model.Chapter.preview().copy(chapterIndex = 0, duration = 60_000.milliseconds),
-                    com.jabook.app.jabook.compose.domain.model.Chapter.preview().copy(chapterIndex = 1, duration = 90_000.milliseconds),
+                    com.jabook.app.jabook.compose.domain.model.Chapter
+                        .preview()
+                        .copy(chapterIndex = 0, duration = 60_000.milliseconds),
+                    com.jabook.app.jabook.compose.domain.model.Chapter
+                        .preview()
+                        .copy(chapterIndex = 1, duration = 90_000.milliseconds),
                 )
             whenever(getChaptersUseCase.invoke("book-1")).thenReturn(flowOf(chapters))
             viewModel = createViewModel()
@@ -618,8 +621,12 @@ class LibraryViewModelTest {
     fun `finished position is the end of the highest chapter, none without chapters`() {
         val chapters =
             listOf(
-                com.jabook.app.jabook.compose.domain.model.Chapter.preview().copy(chapterIndex = 2, duration = 5_000.milliseconds),
-                com.jabook.app.jabook.compose.domain.model.Chapter.preview().copy(chapterIndex = 0, duration = 9_000.milliseconds),
+                com.jabook.app.jabook.compose.domain.model.Chapter
+                    .preview()
+                    .copy(chapterIndex = 2, duration = 5_000.milliseconds),
+                com.jabook.app.jabook.compose.domain.model.Chapter
+                    .preview()
+                    .copy(chapterIndex = 0, duration = 9_000.milliseconds),
             )
 
         org.junit.Assert.assertEquals(2 to 5_000L, finishedPosition(chapters))

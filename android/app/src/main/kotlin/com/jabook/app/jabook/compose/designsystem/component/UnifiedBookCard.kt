@@ -308,7 +308,9 @@ private fun GridBookCard(
             val context = LocalContext.current
             val placeholderColor = MaterialTheme.colorScheme.surfaceVariant
             val errorColor = MaterialTheme.colorScheme.surfaceVariant // missing cover is normal, not an alarm
-            val coverModel = com.jabook.app.jabook.compose.core.util.rememberCoverModel(book)
+            val coverModel =
+                com.jabook.app.jabook.compose.core.util
+                    .rememberCoverModel(book)
             val imageRequest =
                 remember(coverModel, book.id, context, placeholderColor, errorColor) {
                     CoverUtils
@@ -465,7 +467,6 @@ private fun GridBookCard(
                     }
                 }
             }
-
         }
     }
 }
@@ -551,7 +552,9 @@ private fun ListBookCard(
                 val context = LocalContext.current
                 val placeholderColor = MaterialTheme.colorScheme.surfaceVariant
                 val errorColor = MaterialTheme.colorScheme.surfaceVariant // missing cover is normal, not an alarm
-                val coverModel = com.jabook.app.jabook.compose.core.util.rememberCoverModel(book)
+                val coverModel =
+                    com.jabook.app.jabook.compose.core.util
+                        .rememberCoverModel(book)
                 val imageRequest =
                     remember(coverModel, book.id, context, placeholderColor, errorColor) {
                         CoverUtils

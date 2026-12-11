@@ -433,8 +433,12 @@ private fun ActiveTimerContent(
                 CircularWavyProgressIndicator(
                     progress = { progressFraction },
                     modifier = Modifier.size(96.dp),
-                    stroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(6.dp),
-                    trackStroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(6.dp),
+                    stroke =
+                        com.jabook.app.jabook.compose.designsystem.component
+                            .wavyStroke(6.dp),
+                    trackStroke =
+                        com.jabook.app.jabook.compose.designsystem.component
+                            .wavyStroke(6.dp),
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
                 Icon(

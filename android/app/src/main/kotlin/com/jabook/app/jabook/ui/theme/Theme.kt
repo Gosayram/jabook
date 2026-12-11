@@ -544,6 +544,7 @@ public fun rememberContrastLevel(highContrastEnabled: Boolean = false): Contrast
  * @param selectedFont The selected font preference (DEFAULT, SYSTEM, or Google Font)
  * @param content The composable content to be themed.
  */
+
 /** Beta branding (navy + neon) covers dev/stage/beta builds; prod keeps the royal palette. */
 public fun isBetaFlavorPackage(packageName: String): Boolean =
     packageName.endsWith(".beta") || packageName.endsWith(".dev") || packageName.endsWith(".stage")

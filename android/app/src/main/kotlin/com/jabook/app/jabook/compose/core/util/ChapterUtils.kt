@@ -82,15 +82,15 @@ public object ChapterUtils {
         val cleaned = raw.replace(AUDIO_EXTENSION, "").replace('_', ' ').trim()
         GENERIC_CHAPTER_TITLE_PATTERN.find(cleaned)?.let { match ->
             val suffix = match.groupValues[2].trim().trimStart('.', '-', ':', ' ')
-            return if (suffix.hasWords()) "$localizedPrefix ${match.groupValues[1].toInt()}. $suffix" else "$localizedPrefix ${match.groupValues[1].toInt()}"
+            val numbered = "$localizedPrefix ${match.groupValues[1].toInt()}"
+            return if (suffix.hasWords()) "$numbered. $suffix" else numbered
         }
         val withoutNumber = cleaned.replace(LEADING_NUMBER, "").trim()
         return if (withoutNumber.hasWords()) withoutNumber else "$localizedPrefix ${index + 1}"
     }
 
     // A "word": 3+ letters in a row that isn't a file-naming code (track, cd, disc, part…).
-    private fun String.hasWords(): Boolean =
-        WORD.findAll(this).any { it.value.lowercase() !in TECHNICAL_WORDS }
+    private fun String.hasWords(): Boolean = WORD.findAll(this).any { it.value.lowercase() !in TECHNICAL_WORDS }
 
     public fun formatChapterName(
         chapter: Chapter,

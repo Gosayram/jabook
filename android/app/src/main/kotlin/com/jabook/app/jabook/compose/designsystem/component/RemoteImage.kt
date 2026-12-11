@@ -131,8 +131,12 @@ public fun RemoteImage(
                     Modifier
                         .align(Alignment.Center)
                         .size(24.dp),
-                stroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
-                trackStroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
+                stroke =
+                    com.jabook.app.jabook.compose.designsystem.component
+                        .wavyStroke(2.dp),
+                trackStroke =
+                    com.jabook.app.jabook.compose.designsystem.component
+                        .wavyStroke(2.dp),
             )
         }
     }

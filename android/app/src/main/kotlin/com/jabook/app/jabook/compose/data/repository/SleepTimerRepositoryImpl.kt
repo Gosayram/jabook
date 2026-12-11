@@ -57,6 +57,7 @@ public class SleepTimerRepositoryImpl
         dispatchers: com.jabook.app.jabook.compose.core.di.AppDispatchers,
     ) : SleepTimerRepository {
         private val logger = loggerFactory.get("SleepTimerRepository")
+
         // Main: the MediaController is bound to the main looper and throws "called from a wrong
         // thread" otherwise — every sleep-timer button from the app silently failed on Default.
         private val scope = CoroutineScope(dispatchers.main + SupervisorJob())

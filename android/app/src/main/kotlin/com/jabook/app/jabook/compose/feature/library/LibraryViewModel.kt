@@ -136,7 +136,8 @@ public class LibraryViewModel
                 } else {
                     android.Manifest.permission.READ_EXTERNAL_STORAGE
                 }
-            return androidx.core.content.ContextCompat.checkSelfPermission(application, permission) ==
+            return androidx.core.content.ContextCompat
+                .checkSelfPermission(application, permission) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED
         }
 
@@ -421,7 +422,8 @@ public class LibraryViewModel
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    com.jabook.app.jabook.util.LogUtils.e("LibraryViewModel", "Failed to set book finished=$finished", e)
+                    com.jabook.app.jabook.util.LogUtils
+                        .e("LibraryViewModel", "Failed to set book finished=$finished", e)
                 }
             }
         }

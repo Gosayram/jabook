@@ -213,7 +213,10 @@ class CoverMatchPolicyTest {
     fun `another volume of the series is rejected`() {
         val author = listOf("Серж Винтеркей")
         assertEquals(0f, CoverMatchPolicy.score("Ревизор: возвращение в СССР", author, "Ревизор: возвращение в СССР 64", "Винтеркей Серж"))
-        assertEquals(0f, CoverMatchPolicy.score("Ревизор: возвращение в СССР 6", author, "Ревизор: возвращение в СССР 66", "Винтеркей Серж"))
+        assertEquals(
+            0f,
+            CoverMatchPolicy.score("Ревизор: возвращение в СССР 6", author, "Ревизор: возвращение в СССР 66", "Винтеркей Серж"),
+        )
         assertTrue(CoverMatchPolicy.isAcceptable("Метро 2033", listOf("Дмитрий Глуховский"), "Метро 2033", "Глуховский Дмитрий"))
     }
 }

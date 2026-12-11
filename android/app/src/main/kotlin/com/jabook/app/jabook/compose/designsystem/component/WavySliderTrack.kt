@@ -109,6 +109,7 @@ internal fun WavySliderTrack(
         val amplitude = 3.dp.toPx()
         val wavelength = 20.dp.toPx()
         val cy = size.height / 2f
+
         fun x(fraction: Float): Float {
             val f = fraction.coerceIn(0f, 1f).takeIf { it.isFinite() } ?: 0f
             return if (isRtl) size.width * (1f - f) else size.width * f

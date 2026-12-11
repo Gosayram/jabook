@@ -1431,7 +1431,9 @@ public class TorrentSessionManager
                     scheduleImmediateLibrarySync(torrentHash)
                     return@launch
                 }
-                val remaining = java.util.concurrent.atomic.AtomicInteger(paths.size)
+                val remaining =
+                    java.util.concurrent.atomic
+                        .AtomicInteger(paths.size)
                 android.media.MediaScannerConnection.scanFile(context, paths.toTypedArray(), null) { _, _ ->
                     if (remaining.decrementAndGet() == 0) scheduleImmediateLibrarySync(torrentHash)
                 }

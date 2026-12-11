@@ -215,7 +215,11 @@ public class RutrackerRepositoryImpl
                                 com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
                                     .parse(raw)
                             // "(аудиокнига с музыкой)", "/ It": release notes and translations only blur the search.
-                            val bookTitle = parts.title.replace(TITLE_NOISE, " ").trim().ifEmpty { parts.title }
+                            val bookTitle =
+                                parts.title
+                                    .replace(TITLE_NOISE, " ")
+                                    .trim()
+                                    .ifEmpty { parts.title }
                             remoteCoverProvider.lookup(bookTitle, parts.author ?: cached?.author.orEmpty())
                         }
                 logger.d { "Cover $topicId: page=${live::class.simpleName}, indexed=${cached != null}, found=${coverUrl != null}" }
@@ -437,12 +441,14 @@ public class RutrackerRepositoryImpl
     }
 
 /** Topic card built from the offline index (no network): the fields the snapshot carries, the rest empty. */
+
 /** Parenthesized notes and a " / translated title" tail in RuTracker titles. */
 private val TITLE_NOISE = Regex("""\([^()]*\)|\s/\s.*$""")
 
 private val BITRATE = Regex("""\d{2,3}(?:-\d{2,3})?\s*kbps""", RegexOption.IGNORE_CASE)
 private val CODEC = Regex("""\b(MP3|M4B|M4A|AAC|FLAC|OGG|OPUS)\b""", RegexOption.IGNORE_CASE)
 private val YEAR = Regex("""\b(?:19|20)\d{2}\b""")
+
 // "Год выпуска: 2018 Фамилия автора: …" — a field list stored by older snapshots, not an annotation.
 private val INLINE_FIELD = Regex("""(?:^|[.;\s])[А-ЯЁ][а-яё]+(?: [а-яё]+)?: """)
 
@@ -467,7 +473,12 @@ internal fun com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity.t
         magnetUrl = magnetUrl,
         torrentUrl = torrentUrl.orEmpty(),
         coverUrl = coverUrl,
-        genres = genre?.split(',')?.map(String::trim)?.filter(String::isNotEmpty).orEmpty(),
+        genres =
+            genre
+                ?.split(',')
+                ?.map(String::trim)
+                ?.filter(String::isNotEmpty)
+                .orEmpty(),
         addedDate = null,
         duration = duration,
         bitrate = BITRATE.find(title)?.value,

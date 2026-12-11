@@ -87,7 +87,11 @@ internal fun ThemeSelector(
                 selected = selected,
                 onClick = { onThemeSelected(theme) },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                icon = { SegmentedButtonDefaults.Icon(active = selected) { Icon(icon, contentDescription = null, modifier = Modifier.size(SegmentedButtonDefaults.IconSize)) } },
+                icon = {
+                    SegmentedButtonDefaults.Icon(active = selected) {
+                        Icon(icon, contentDescription = null, modifier = Modifier.size(SegmentedButtonDefaults.IconSize))
+                    }
+                },
                 label = { Text(stringResource(labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             )
         }
@@ -166,7 +170,9 @@ internal fun AccentSwatchSelector(
     val darkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     val defaultColor =
         com.jabook.app.jabook.ui.theme.brandPrimary(
-            isBetaFlavor = com.jabook.app.jabook.ui.theme.isBetaFlavorPackage(context.packageName),
+            isBetaFlavor =
+                com.jabook.app.jabook.ui.theme
+                    .isBetaFlavorPackage(context.packageName),
             darkTheme = darkTheme,
         )
     Row(

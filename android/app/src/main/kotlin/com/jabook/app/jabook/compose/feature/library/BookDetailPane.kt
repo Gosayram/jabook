@@ -270,7 +270,9 @@ private fun BookDetailPaneContent(
                     // Book cover
                     item {
                         val context = LocalContext.current
-                        val coverModel = com.jabook.app.jabook.compose.core.util.rememberCoverModel(book)
+                        val coverModel =
+                            com.jabook.app.jabook.compose.core.util
+                                .rememberCoverModel(book)
                         val imageRequest =
                             CoverUtils
                                 .createCoverImageRequest(

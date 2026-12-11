@@ -492,7 +492,9 @@ class RemoteCoverProviderTest {
             server.enqueue(jsonBody("""{"docs":[]}"""))
             server.enqueue(jsonBody("""{"items":[]}"""))
             server.enqueue(
-                jsonBody("""{"results":[{"collectionName":"Совсем другая книга","artistName":"Кто-то","artworkUrl100":"https://x/100x100bb.jpg"}]}"""),
+                jsonBody(
+                    """{"results":[{"collectionName":"Совсем другая книга","artistName":"Кто-то","artworkUrl100":"https://x/100x100bb.jpg"}]}""",
+                ),
             )
 
             assertEquals(null, providerWithItunes().lookup("Война и мир", "Лев Толстой"))

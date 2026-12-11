@@ -82,7 +82,10 @@ internal fun WavySeekBar(
     val density = LocalDensity.current
     val strokePx = with(density) { 6.dp.toPx() }
 
-    fun fractionAt(x: Float, width: Int): Float {
+    fun fractionAt(
+        x: Float,
+        width: Int,
+    ): Float {
         val raw = (x / width.toFloat()).coerceIn(0f, 1f)
         return if (isRtl) 1f - raw else raw
     }
@@ -140,6 +143,7 @@ internal fun WavySeekBar(
         Canvas(modifier = Modifier.fillMaxWidth().height(44.dp)) {
             val width = size.width
             val centerY = size.height / 2f
+
             fun xOf(fraction: Float) = if (isRtl) width * (1f - fraction) else width * fraction
 
             abRepeatRange?.let { (a, b) ->
@@ -201,7 +205,16 @@ internal fun BookSegmentsBar(
         val total = chapterDurationsMs.sumOf { it.coerceAtLeast(0L) }.toFloat()
         if (total <= 0f) return@Canvas
         val count = chapterDurationsMs.size
-        val gap = (if (count <= 40) 3.dp else if (count <= 100) 1.dp else 0.dp).toPx()
+        val gap =
+            (
+                if (count <= 40) {
+                    3.dp
+                } else if (count <= 100) {
+                    1.dp
+                } else {
+                    0.dp
+                }
+            ).toPx()
         val usable = size.width - gap * (count - 1)
         val radius = CornerRadius(size.height / 2f)
         var x = 0f

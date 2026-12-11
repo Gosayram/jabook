@@ -94,7 +94,7 @@ public object CoverUtils {
         // The placeholder key is available via result.data if the caller wants custom handling.
         return when (result.source) {
             CoverWaterfallPolicy.CoverSource.PLACEHOLDER -> null
-            else -> result.data?.also { resolvedCovers[cacheKey] = it }
+            else -> result.data.also { resolvedCovers[cacheKey] = it }
         }
     }
 

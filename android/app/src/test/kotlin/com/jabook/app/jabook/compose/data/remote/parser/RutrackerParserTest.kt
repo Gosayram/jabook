@@ -14,10 +14,10 @@
 
 package com.jabook.app.jabook.compose.data.remote.parser
 
-import com.jabook.app.jabook.compose.data.remote.mapper.toDomain
 import com.jabook.app.jabook.BuildConfig
 import com.jabook.app.jabook.compose.data.network.MirrorManager
 import com.jabook.app.jabook.compose.data.remote.encoding.RutrackerSimpleDecoder
+import com.jabook.app.jabook.compose.data.remote.mapper.toDomain
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody

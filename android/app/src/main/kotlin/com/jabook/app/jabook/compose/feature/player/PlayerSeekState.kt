@@ -94,8 +94,7 @@ internal class PlayerSeekState internal constructor(
             }
 
     /** Position inside the current chapter for a seekbar [progress]. */
-    internal fun chapterPositionAt(progress: Float): Long =
-        (progress.coerceIn(0f, 1f) * timeline.totalDurationMs.toFloat()).toLong()
+    internal fun chapterPositionAt(progress: Float): Long = (progress.coerceIn(0f, 1f) * timeline.totalDurationMs.toFloat()).toLong()
 
     internal fun onSliderValueChange(
         newProgress: Float,
@@ -240,6 +239,7 @@ internal fun abRepeatFractions(
     totalDurationMs: Long,
 ): Pair<Float, Float>? {
     if (totalDurationMs <= 0L) return null
+
     fun fractionOf(ms: Long) = (ms.toFloat() / totalDurationMs.toFloat()).coerceIn(0f, 1f)
     return when (abRepeat.phase) {
         ABRepeatPhase.ACTIVE -> Pair(fractionOf(abRepeat.pointA), fractionOf(abRepeat.pointB))

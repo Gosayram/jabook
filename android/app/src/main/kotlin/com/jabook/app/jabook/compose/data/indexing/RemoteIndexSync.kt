@@ -92,7 +92,11 @@ internal fun parseDetailsLine(line: String): RemoteTopicDetails? {
     val cols = line.split('\t')
     if (cols.size != 9) return null
     val topicId = cols[0].takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
-    fun field(index: Int, max: Int) = cols[index].trim().takeIf { it.isNotEmpty() && it.length <= max }
+
+    fun field(
+        index: Int,
+        max: Int,
+    ) = cols[index].trim().takeIf { it.isNotEmpty() && it.length <= max }
     val details =
         RemoteTopicDetails(
             topicId = topicId,
@@ -259,7 +263,10 @@ public class RemoteIndexSync
             }
 
             // New rows need their poster/description even when the metadata file itself did not change.
-            fun needs(file: RemoteShardFile, forum: String) = file.sha256 != prefs.getString(KEY_SHA + file.file, null) || forum in forumsWithInserts
+            fun needs(
+                file: RemoteShardFile,
+                forum: String,
+            ) = file.sha256 != prefs.getString(KEY_SHA + file.file, null) || forum in forumsWithInserts
             val metaToFetch = shards.filter { needs(it.meta, it.forum) }.map { it.meta }
             val coversToFetch = shards.mapNotNull { shard -> shard.covers?.takeIf { needs(it, shard.forum) } }
             val detailsToFetch = shards.mapNotNull { shard -> shard.details?.takeIf { needs(it, shard.forum) } }
@@ -269,7 +276,12 @@ public class RemoteIndexSync
             var described = 0
             meta.values.forEach { lines ->
                 // The dump poster is unverified (often a dead host); covers come from the checked covers shard.
-                val rows = lines.mapNotNull(::parseMetaLine).filter { it.description != null }.map { RemoteTopicMeta(it.topicId, null, it.description) }
+                val rows =
+                    lines
+                        .mapNotNull(
+                            ::parseMetaLine,
+                        ).filter { it.description != null }
+                        .map { RemoteTopicMeta(it.topicId, null, it.description) }
                 rows.chunked(CHUNK).forEach { offlineSearchDao.updateTopicMeta(it) }
                 described += rows.size
             }
@@ -295,7 +307,8 @@ public class RemoteIndexSync
                     putLong(KEY_GENERATED, manifest.generated)
                 }.apply()
             logger.i {
-                "Snapshot v2 applied: ${statsToFetch.size}/${shards.size} stats, ${metaToFetch.size} meta, ${coversToFetch.size} covers shards; " +
+                "Snapshot v2 applied: ${statsToFetch.size}/${shards.size} stats, ${metaToFetch.size} meta, " +
+                    "${coversToFetch.size} covers shards; " +
                     "$changed topics changed, $described described, $covered covers, $detailed detailed"
             }
             return changed
@@ -305,7 +318,11 @@ public class RemoteIndexSync
         private suspend fun fetchShards(files: List<RemoteShardFile>): Map<String, List<String>>? =
             coroutineScope {
                 val gate = Semaphore(PARALLEL_DOWNLOADS)
-                val loaded = files.map { file -> async { gate.withPermit { file.file to readVerified(file.file, file.sha256) } } }.awaitAll()
+                val loaded =
+                    files
+                        .map { file ->
+                            async { gate.withPermit { file.file to readVerified(file.file, file.sha256) } }
+                        }.awaitAll()
                 if (loaded.any { it.second == null }) {
                     logger.w { "Snapshot shard rejected: sha256 mismatch in ${loaded.filter { it.second == null }.map { it.first }}" }
                     null
@@ -334,7 +351,21 @@ public class RemoteIndexSync
         ): Applied {
             plan.toDelete.chunked(CHUNK).forEach { offlineSearchDao.deleteTopicsByIds(it) }
             plan.toUpdate.chunked(CHUNK).forEach { chunk ->
-                offlineSearchDao.updateTopicStats(chunk.map { RemoteTopicStats(it.topicId, it.seeders, it.leechers, it.magnetUrl, it.regTimeSec.takeIf { sec -> sec > 0 }?.times(1000)) })
+                offlineSearchDao.updateTopicStats(
+                    chunk.map {
+                        RemoteTopicStats(
+                            it.topicId,
+                            it.seeders,
+                            it.leechers,
+                            it.magnetUrl,
+                            it.regTimeSec
+                                .takeIf { sec ->
+                                    sec >
+                                        0
+                                }?.times(1000),
+                        )
+                    },
+                )
             }
             val inserts = plan.newTopics.mapNotNull { it.toEntity(forumName) }
             inserts.chunked(CHUNK).forEach { offlineSearchDao.upsertTopics(it) }
@@ -364,7 +395,21 @@ public class RemoteIndexSync
             val plan = planRemoteSync(offlineSearchDao.getTopicIdsInCategories(manifest.forums.values.toList()), snapshot)
             plan.toDelete.chunked(CHUNK).forEach { offlineSearchDao.deleteTopicsByIds(it) }
             plan.toUpdate.chunked(CHUNK).forEach { chunk ->
-                offlineSearchDao.updateTopicStats(chunk.map { RemoteTopicStats(it.topicId, it.seeders, it.leechers, it.magnetUrl, it.regTimeSec.takeIf { sec -> sec > 0 }?.times(1000)) })
+                offlineSearchDao.updateTopicStats(
+                    chunk.map {
+                        RemoteTopicStats(
+                            it.topicId,
+                            it.seeders,
+                            it.leechers,
+                            it.magnetUrl,
+                            it.regTimeSec
+                                .takeIf { sec ->
+                                    sec >
+                                        0
+                                }?.times(1000),
+                        )
+                    },
+                )
             }
             val inserts = plan.newTopics.mapNotNull { it.toEntity(manifest.forums[it.forumId]) }
             inserts.chunked(CHUNK).forEach { offlineSearchDao.upsertTopics(it) }
