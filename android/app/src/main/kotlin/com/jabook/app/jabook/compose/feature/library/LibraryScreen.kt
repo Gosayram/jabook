@@ -1012,6 +1012,7 @@ public fun LibraryScreen(
                     },
                     onDeleteBook = viewModel::deleteBook,
                     onShowBookInfo = { viewModel.showBookProperties(it) },
+                    onSetFinished = viewModel::setBookFinished,
                 )
             BookActionsBottomSheet(
                 book = book,

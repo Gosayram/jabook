@@ -2742,6 +2742,11 @@
     <string name="share">Share</string>
     <string name="addToPlaylist">Add to Playlist</string>
     <string name="bookInfo">Book Info</string>
+    <string name="markAsFinished">Mark as finished</string>
+    <string name="resetProgress">Reset progress</string>
+    <string name="resetProgressConfirmTitle">Reset progress?</string>
+    <string name="resetProgressConfirmText">Listening will start from the beginning of the book.</string>
+    <string name="resetProgressConfirm">Reset</string>
     <string name="scan_library">Scan Library</string>
     <string name="tap_to_scan_now">Tap to scan for new books</string>
     <string name="scan_status_discovery">Discovering files (%d)...</string>
@@ -2895,6 +2900,7 @@
     
     <string name="peers_seeds">Peers: %1$d (%2$d seeds)</string>
     <string name="no_downloads">No downloads yet</string>
+    <string name="noDownloadsHint">Find an audiobook on RuTracker: its download will appear here.</string>
     <string name="more_options">More options</string>
     <string name="select_files">Select Files</string>
     <string name="selected_size_format">Selected: %s</string>
@@ -3212,7 +3218,7 @@
     <string name="streaming_from_torrent">Streaming from torrent: %1$s</string>
     <string name="notificationPermissionDeniedToast">Notification permission denied. Indexing progress will not be visible.</string>
     <string name="mirrorExamplesHint">Examples: mirror1.example, mirror2.example</string>
-    <string name="cdSwitchAccount">Switch Account</string>
+    <string name="cdSwitchAccount">Open account</string>
     <string name="webViewLoadFailed">Failed to load page</string>
     <string name="playbackErrorFallback">Playback error</string>
     <string name="statsBufferStreaming">%1$s (streaming)</string>

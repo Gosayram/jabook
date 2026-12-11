@@ -401,6 +401,13 @@ public interface BooksDao {
     )
     public suspend fun resetPlaybackProgress(bookId: String)
 
+    /** Marks every chapter of a book heard (position at its end) or unheard (position 0). */
+    @Query("UPDATE chapters SET is_completed = :completed, position = CASE WHEN :completed THEN duration ELSE 0 END WHERE book_id = :bookId")
+    public suspend fun setAllChaptersCompleted(
+        bookId: String,
+        completed: Boolean,
+    )
+
     @Query("UPDATE bookmarks SET chapter_index = :newIndex WHERE book_id = :bookId AND chapter_index = :oldIndex")
     public suspend fun updateBookmarkChapterIndex(
         bookId: String,

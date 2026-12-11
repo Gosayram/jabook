@@ -203,7 +203,7 @@ public fun RutrackerSearchScreen(
                     IconButton(onClick = safeNavigateBack) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.close),
+                            contentDescription = stringResource(R.string.back),
                         )
                     }
                 },
@@ -327,6 +327,9 @@ public fun RutrackerSearchScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     textAlign = TextAlign.Center,
                                 )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+                                androidx.compose.material3.LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
                             }
                         }
                         Spacer(modifier = Modifier.height(itemSpacing))

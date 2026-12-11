@@ -465,6 +465,11 @@ public fun JabookNavHost(
                         launchSingleTop = true
                     }
                 },
+                onFindBooks = {
+                    navController.navigate(RutrackerSearchRoute()) {
+                        launchSingleTop = true
+                    }
+                },
             )
         }
 

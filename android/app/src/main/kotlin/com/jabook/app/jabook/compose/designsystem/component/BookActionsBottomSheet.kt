@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -66,6 +68,7 @@ public fun BookActionsBottomSheet(
 ) {
     val onDeleteBook = actionsProvider.onDeleteBook
     var showDeleteConfirmation by remember(book.id) { mutableStateOf(false) }
+    var showResetConfirmation by remember(book.id) { mutableStateOf(false) }
 
     JabookModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -121,6 +124,28 @@ public fun BookActionsBottomSheet(
                 )
             }
 
+            // Progress actions: finish an unfinished book, reset a started one (confirmed: it loses the position)
+            actionsProvider.onSetFinished?.let { onSetFinished ->
+                if (!book.isCompleted) {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.markAsFinished)) },
+                        leadingContent = { Icon(Icons.Default.DoneAll, contentDescription = null) },
+                        modifier =
+                            Modifier.clickable(role = Role.Button) {
+                                onSetFinished(book.id, true)
+                                onDismiss()
+                            },
+                    )
+                }
+                if (book.isStarted || book.isCompleted) {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.resetProgress)) },
+                        leadingContent = { Icon(Icons.Default.Replay, contentDescription = null) },
+                        modifier = Modifier.clickable(role = Role.Button) { showResetConfirmation = true },
+                    )
+                }
+            }
+
             // Delete action (with different styling)
             onDeleteBook?.let {
                 HorizontalDivider()
@@ -145,6 +170,21 @@ public fun BookActionsBottomSheet(
                 )
             }
         }
+    }
+
+    val onSetFinished = actionsProvider.onSetFinished
+    if (showResetConfirmation && onSetFinished != null) {
+        ConfirmDialog(
+            title = stringResource(R.string.resetProgressConfirmTitle),
+            text = stringResource(R.string.resetProgressConfirmText),
+            confirmLabel = stringResource(R.string.resetProgressConfirm),
+            onConfirm = {
+                showResetConfirmation = false
+                onSetFinished(book.id, false)
+                onDismiss()
+            },
+            onDismiss = { showResetConfirmation = false },
+        )
     }
 
     if (showDeleteConfirmation && onDeleteBook != null) {

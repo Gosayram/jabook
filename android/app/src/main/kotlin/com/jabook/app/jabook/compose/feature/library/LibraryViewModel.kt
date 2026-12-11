@@ -387,6 +387,44 @@ public class LibraryViewModel
         }
 
         /**
+         * Marks a book finished (position at the end of its last chapter) or resets it to the start.
+         * Both the library row and the player's saved position are written, so reopening the
+         * player does not bring the old position back.
+         * shortcut: a book playing right now keeps its live position and saves it over this.
+         */
+        public fun setBookFinished(
+            bookId: String,
+            finished: Boolean,
+        ) {
+            viewModelScope.launch {
+                try {
+                    val (chapterIndex, positionMs) =
+                        if (finished) {
+                            finishedPosition(getChaptersUseCase(bookId).first()) ?: return@launch
+                        } else {
+                            0 to 0L
+                        }
+                    booksDao.updatePlaybackProgress(
+                        bookId = bookId,
+                        position = positionMs,
+                        progress = if (finished) 1f else 0f,
+                        chapterIndex = chapterIndex,
+                        timestamp = System.currentTimeMillis(),
+                    )
+                    booksDao.setAllChaptersCompleted(bookId, finished)
+                    playbackPositionDao.upsertPosition(
+                        com.jabook.app.jabook.audio.data.local.database.entity
+                            .PlaybackPositionEntity(bookId = bookId, trackIndex = chapterIndex, position = positionMs),
+                    )
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    com.jabook.app.jabook.util.LogUtils.e("LibraryViewModel", "Failed to set book finished=$finished", e)
+                }
+            }
+        }
+
+        /**
          * Observe chapters for a specific book.
          */
         public fun observeBookChapters(bookId: String): kotlinx.coroutines.flow.Flow<List<Chapter>> = getChaptersUseCase(bookId)
@@ -676,3 +714,7 @@ public fun LibraryViewModel.createBookActionsProvider(
         onDeleteBook = ::deleteBook,
     )
 }
+
+/** Where a finished book stands: the end of its last chapter, or null for a book without chapters. */
+internal fun finishedPosition(chapters: List<Chapter>): Pair<Int, Long>? =
+    chapters.maxByOrNull { it.chapterIndex }?.let { it.chapterIndex to it.duration.inWholeMilliseconds }

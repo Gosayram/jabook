@@ -40,6 +40,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -108,6 +109,7 @@ public fun TorrentDownloadsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToDetails: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onFindBooks: (() -> Unit)? = null,
     viewModel: TorrentDownloadsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -376,8 +378,13 @@ public fun TorrentDownloadsScreen(
                 }
 
                 is TorrentDownloadsUiState.Empty -> {
+                    // Not a dead end: say how downloads appear and offer the way there.
                     EmptyState(
                         message = stringResource(R.string.no_downloads),
+                        subtitle = stringResource(R.string.noDownloadsHint),
+                        icon = Icons.Filled.Download,
+                        ctaText = onFindBooks?.let { stringResource(R.string.search_rutracker) },
+                        onCta = onFindBooks,
                         modifier = Modifier.align(Alignment.Center),
                     )
                 }

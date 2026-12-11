@@ -48,6 +48,8 @@ public data class BookActionsProvider(
     val onAddToPlaylist: ((String) -> Unit)? = null,
     /** Show detailed book information */
     val onShowBookInfo: ((String) -> Unit)? = null,
+    /** Mark a book finished (true) or reset its progress (false) */
+    val onSetFinished: ((bookId: String, finished: Boolean) -> Unit)? = null,
 ) {
     /**
      * Checks if a book is in favorites.
@@ -61,5 +63,6 @@ public data class BookActionsProvider(
         onShareBook != null ||
             onDeleteBook != null ||
             onAddToPlaylist != null ||
-            onShowBookInfo != null
+            onShowBookInfo != null ||
+            onSetFinished != null
 }
