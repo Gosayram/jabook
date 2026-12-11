@@ -1203,6 +1203,7 @@ public fun PlayerScreen(
                             // Start playback immediately (skipToChapter now includes play())
                             viewModel.dispatch(PlayerIntent.SelectChapter(chapterIndex))
                         },
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
             }

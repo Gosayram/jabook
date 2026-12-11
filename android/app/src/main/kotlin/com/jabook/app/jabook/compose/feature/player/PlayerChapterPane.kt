@@ -115,7 +115,8 @@ public fun PlayerChapterPane(
             else -> 16.dp
         }
 
-    Column(modifier = modifier.fillMaxSize().imePadding()) {
+    // Sizes to its content: a short book gives a short sheet; the side pane passes fillMaxSize.
+    Column(modifier = modifier.imePadding()) {
         // Header with search
         Surface(
             modifier =
@@ -228,7 +229,7 @@ public fun PlayerChapterPane(
         // Chapter list
         LazyColumn(
             state = lazyListState,
-            modifier = Modifier.fillMaxSize().navigationBarsPadding(),
+            modifier = Modifier.weight(1f, fill = false).navigationBarsPadding(),
             contentPadding = PaddingValues(8.dp),
         ) {
             if (filteredChapters.isEmpty()) {
