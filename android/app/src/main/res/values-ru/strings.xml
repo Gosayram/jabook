@@ -44,7 +44,6 @@
     <!-- Индикатор что результаты из локальной базы данных -->
     <string name="resultsFromLocalDb">Результаты из локальной базы данных</string>
     <!-- Приглашение начать поиск -->
-    <string name="enterSearchTerm">Введите поисковый запрос чтобы начать</string>
     <!-- Метка для поля автора -->
     <string name="authorLabel">Автор</string>
     <string name="performerLabel">Исполнитель</string>

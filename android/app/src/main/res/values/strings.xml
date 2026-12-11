@@ -44,7 +44,6 @@
     <!-- Indicator that results are from local database -->
     <string name="resultsFromLocalDb">Results from local database</string>
     <!-- Prompt to start searching -->
-    <string name="enterSearchTerm">Enter a search term to begin</string>
     <!-- Label for author field -->
     <string name="authorLabel">Author</string>
     <string name="performerLabel">Performer</string>

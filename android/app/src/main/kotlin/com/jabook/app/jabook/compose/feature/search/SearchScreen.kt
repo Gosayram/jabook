@@ -571,11 +571,8 @@ private fun LocalSearchResults(
                     onClearHistory = onClearHistory,
                     modifier = modifier,
                 )
-            } else {
-                EmptyState(
-                    message = stringResource(R.string.enterSearchTerm),
-                )
             }
+            // No history: the genre chips above already invite a first search, a second prompt is noise.
         }
 
         results.isEmpty() -> {
