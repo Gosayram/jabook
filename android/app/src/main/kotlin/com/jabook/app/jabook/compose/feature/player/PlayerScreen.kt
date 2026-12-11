@@ -1504,7 +1504,10 @@ private fun PlayerContent(
     // foldables, phones in landscape and the tablet main pane beside the persistent chapters pane.
     Box(modifier = modifier.fillMaxSize()) {
         androidx.compose.foundation.layout.BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val twoColumn = maxWidth >= 600.dp
+            // Low and wide (phone landscape beside the chapters pane): a single column pushed the
+            // controls off screen under a full-height cover, so split it even below 600dp.
+            val twoColumn = maxWidth >= 600.dp || (maxHeight < 480.dp && maxWidth >= 440.dp)
+            val narrowTwoColumn = twoColumn && maxWidth < 600.dp
             val paneMaxHeight = maxHeight
             // Low windows (phone in landscape): drop the chapter card and book strip so transport stays on screen
             val isShortPane = maxHeight < 480.dp
@@ -1579,7 +1582,11 @@ private fun PlayerContent(
                         PlayerTruncatedTitle(
                             text = state.book.title,
                             style =
-                                (if (isCompact) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.headlineMedium)
+                                when {
+                                    isShortPane -> MaterialTheme.typography.titleLarge // low window: leave room for the controls
+                                    isCompact -> MaterialTheme.typography.headlineSmall
+                                    else -> MaterialTheme.typography.headlineMedium
+                                }
                                     .copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
                             color = adaptiveOnSurface,
                             textAlign = TextAlign.Start,
@@ -1891,14 +1898,15 @@ private fun PlayerContent(
             if (twoColumn) {
                 Row(
                     modifier = Modifier.fillMaxSize().padding(horizontal = contentPadding),
-                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (narrowTwoColumn) 16.dp else 32.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Box(modifier = Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    // Narrow split: the controls row needs the wider share.
+                    Box(modifier = Modifier.weight(if (narrowTwoColumn) 0.4f else 1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                         Box(modifier = Modifier.widthIn(max = paneMaxHeight * 0.8f)) { coverItem() }
                     }
                     androidx.compose.foundation.lazy.LazyColumn(
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        modifier = Modifier.weight(if (narrowTwoColumn) 0.6f else 1f).fillMaxHeight(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = navBarBottomDp + 16.dp),
                         verticalArrangement = Arrangement.spacedBy(if (isShortPane) 4.dp else itemSpacing, Alignment.CenterVertically),
                     ) { controlItems() }
