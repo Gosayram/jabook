@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
  * @param height Stroke thickness; the wavy container adds room for the wave around it
  * @param drawStopIndicator override the contrast gate; null = auto
  * @param wavy wavy (default) or flat
+ * @param moving whether the wave travels (pass false for paused playback)
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -52,6 +53,7 @@ public fun ThinProgressBar(
     height: Dp = 3.dp,
     drawStopIndicator: Boolean? = null,
     wavy: Boolean = true,
+    moving: Boolean = true,
 ) {
     val shouldDrawStop = drawStopIndicator ?: (trackColor.alpha < 0.25f)
     val value = progress.coerceIn(0f, 1f).takeIf { it.isFinite() } ?: 0f
@@ -67,6 +69,8 @@ public fun ThinProgressBar(
             trackStroke = stroke,
             stopSize = if (shouldDrawStop) height else 0.dp,
             wavelength = height * 10,
+            // A still wave for paused media: motion signals "playing".
+            waveSpeed = if (moving) height * 10 else 0.dp,
         )
     } else if (shouldDrawStop) {
         LinearProgressIndicator(

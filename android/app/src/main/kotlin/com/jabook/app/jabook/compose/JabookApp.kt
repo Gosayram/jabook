@@ -270,6 +270,10 @@ public fun JabookApp(
             LaunchedEffect(currentBook?.id) {
                 isMiniPlayerVisible = true
             }
+            // Playback started elsewhere (notification, headset, car) brings a hidden mini player back.
+            LaunchedEffect(isPlaying) {
+                if (isPlaying) isMiniPlayerVisible = true
+            }
 
             // Drawer State
             val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
@@ -451,13 +455,21 @@ public fun JabookApp(
                             }
 
                             // Mini player — inside same SharedTransitionLayout for cover morph
-                            if (miniPlayerShown) {
+                            // Slides in from / out to the bottom edge instead of popping.
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = miniPlayerShown && currentBook != null,
+                                // In a Column: expand/shrink too, so the content above resizes smoothly.
+                                enter =
+                                    androidx.compose.animation.slideInVertically { it } +
+                                        androidx.compose.animation.expandVertically() +
+                                        androidx.compose.animation.fadeIn(),
+                                exit =
+                                    androidx.compose.animation.slideOutVertically { it } +
+                                        androidx.compose.animation.shrinkVertically() +
+                                        androidx.compose.animation.fadeOut(),
+                            ) {
                                 currentBook?.let { book ->
-                                    androidx.compose.animation.AnimatedVisibility(
-                                        visible = true,
-                                        enter = androidx.compose.animation.EnterTransition.None,
-                                        exit = androidx.compose.animation.ExitTransition.None,
-                                    ) {
+                                    run {
                                         com.jabook.app.jabook.compose.feature.player.MiniPlayer(
                                             // Local books keep their cover in files, not in coverUrl.
                                             coverUrl =
@@ -486,7 +498,8 @@ public fun JabookApp(
                                                         appState.snackbarHostState.showSnackbar(
                                                             message = context.getString(R.string.mini_player_dismissed_undo),
                                                             actionLabel = context.getString(R.string.mini_player_dismissed_resume),
-                                                            duration = SnackbarDuration.Indefinite,
+                                                            withDismissAction = true,
+                                                            duration = SnackbarDuration.Long,
                                                         )
                                                     if (result == SnackbarResult.ActionPerformed) {
                                                         miniPlayerViewModel.play()
@@ -506,7 +519,7 @@ public fun JabookApp(
                                             durationMs = miniPlayerViewModel.duration,
                                             bookId = book.id,
                                             sharedTransitionScope = this@SharedTransitionLayout,
-                                            animatedVisibilityScope = this,
+                                            animatedVisibilityScope = this@AnimatedVisibility,
                                         )
                                     }
                                 }

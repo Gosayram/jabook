@@ -2812,6 +2812,7 @@
     <string name="continueSeriesLabel">Продолжить серию</string>
     <string name="playNowAction">Слушать сейчас</string>
     <string name="dismissAction">Скрыть</string>
+    <string name="openPlayer">Открыть плеер</string>
     <string name="playerCoverAccessibilityDescription">Обложка книги «%1$s», автор %2$s</string>
     <string name="playbackStatePlaying">Воспроизводится</string>
     <string name="playbackStatePaused">На паузе</string>

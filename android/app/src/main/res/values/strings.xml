@@ -2804,6 +2804,7 @@
     <string name="continueSeriesLabel">Continue series</string>
     <string name="playNowAction">Play now</string>
     <string name="dismissAction">Dismiss</string>
+    <string name="openPlayer">Open player</string>
     <string name="playerCoverAccessibilityDescription">%1$s cover art by %2$s</string>
     <string name="playbackStatePlaying">Playing</string>
     <string name="playbackStatePaused">Paused</string>

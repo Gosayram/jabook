@@ -21,10 +21,13 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,20 +41,30 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledIconToggleButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -60,6 +73,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
@@ -72,6 +86,7 @@ import coil3.transform.RoundedCornersTransformation
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.theme.LocalJabookMotionScheme
 import com.jabook.app.jabook.compose.core.theme.SurfaceElevationTokens
+import com.jabook.app.jabook.compose.core.util.HapticManager
 import com.jabook.app.jabook.compose.core.util.rememberReduceMotion
 import com.jabook.app.jabook.compose.designsystem.component.CircularIconButton
 import com.jabook.app.jabook.compose.designsystem.component.CircularIconButtonStyle
@@ -79,6 +94,8 @@ import com.jabook.app.jabook.compose.designsystem.component.ThinProgressBar
 import com.jabook.app.jabook.ui.theme.JabookTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /** Shared empty flows so default parameters keep a stable identity across recompositions. */
 private val NoPosition: StateFlow<Long> = MutableStateFlow(0L)
@@ -87,13 +104,12 @@ private val NoDuration: StateFlow<Long> = MutableStateFlow(0L)
 /**
  * Mini player component displayed above bottom navigation.
  *
- * Static bar — no swipe/drag gestures. Dismiss is exposed as an accessibility
- * custom action only.
- *
- * Features:
- * - Tap opens the full player
- * - Play/pause control
- * - Progress indicator
+ * Floating bar with music-app gestures (each also exposed as an accessibility action):
+ * - tap or swipe up: open the full player
+ * - swipe left / right: next / previous chapter (mirrored in RTL)
+ * - swipe down: hide the mini player (the caller offers undo)
+ * - play/pause morphs its shape (round when paused, squircle when playing)
+ * - the progress wave moves only while playing
  *
  * @param coverUrl Cover model for Coil: URL or local file (see CoverUtils.getCoverModel)
  * @param title Book title
@@ -104,7 +120,7 @@ private val NoDuration: StateFlow<Long> = MutableStateFlow(0L)
  * @param onDismiss Callback when mini player is dismissed via the accessibility action
  * @param modifier Modifier
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 public fun MiniPlayer(
     coverUrl: Any?,
@@ -143,11 +159,68 @@ public fun MiniPlayer(
     val nextChapterActionLabel = stringResource(R.string.nextChapter)
     val previousChapterActionLabel = stringResource(R.string.previousChapter)
 
+    val reduceMotion = rememberReduceMotion()
+    val hapticFeedback = LocalHapticFeedback.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val density = LocalDensity.current
+    val swipeThresholds =
+        with(density) { MiniPlayerSwipeThresholds(horizontal = 72.dp.toPx(), up = 40.dp.toPx(), down = 56.dp.toPx()) }
+    val offsetX = remember { Animatable(0f) }
+    val offsetY = remember { Animatable(0f) }
+    val gestureScope = rememberCoroutineScope()
+    val currentHasNext by rememberUpdatedState(hasNextChapter)
+    val currentHasPrevious by rememberUpdatedState(hasPreviousChapter)
+    val openActionLabel = stringResource(R.string.openPlayer)
+
     Surface(
         modifier =
             modifier
                 .fillMaxWidth()
-                .semantics {
+                // Floating card: inset from the screen edges like current music apps.
+                .padding(horizontal = 8.dp, vertical = 4.dp)
+                .graphicsLayer {
+                    translationX = offsetX.value
+                    translationY = offsetY.value
+                    alpha = 1f - (offsetY.value / (swipeThresholds.down * 3f)).coerceIn(0f, 0.6f)
+                }.pointerInput(isRtl) {
+                    detectDragGestures(
+                        onDragEnd = {
+                            val action = miniPlayerSwipeAction(offsetX.value, offsetY.value, swipeThresholds, isRtl)
+                            val allowed =
+                                when (action) {
+                                    MiniPlayerSwipeAction.NEXT -> currentHasNext
+                                    MiniPlayerSwipeAction.PREVIOUS -> currentHasPrevious
+                                    else -> true
+                                }
+                            if (action != MiniPlayerSwipeAction.NONE && allowed) {
+                                HapticManager.performGesture(hapticFeedback)
+                                when (action) {
+                                    MiniPlayerSwipeAction.NEXT -> currentOnNextClick()
+                                    MiniPlayerSwipeAction.PREVIOUS -> currentOnPreviousClick()
+                                    MiniPlayerSwipeAction.OPEN -> currentOnMiniPlayerClick()
+                                    MiniPlayerSwipeAction.DISMISS -> currentOnDismiss()
+                                    MiniPlayerSwipeAction.NONE -> Unit
+                                }
+                            }
+                            gestureScope.launch { offsetX.animateTo(0f) }
+                            gestureScope.launch { offsetY.animateTo(0f) }
+                        },
+                        onDragCancel = {
+                            gestureScope.launch { offsetX.animateTo(0f) }
+                            gestureScope.launch { offsetY.animateTo(0f) }
+                        },
+                    ) { change, drag ->
+                        change.consume()
+                        // Lock to the dominant axis so a sloppy swipe does one thing; resist upward travel.
+                        if (abs(offsetX.value) >= abs(offsetY.value)) {
+                            gestureScope.launch { offsetX.snapTo(offsetX.value + drag.x) }
+                        }
+                        if (abs(offsetY.value) >= abs(offsetX.value)) {
+                            val dy = if (offsetY.value + drag.y < 0f) drag.y * 0.4f else drag.y
+                            gestureScope.launch { offsetY.snapTo(offsetY.value + dy) }
+                        }
+                    }
+                }.semantics {
                     customActions =
                         listOf(
                             CustomAccessibilityAction(dismissActionLabel) {
@@ -163,9 +236,9 @@ public fun MiniPlayer(
                                 true
                             },
                         )
-                }.clip(RoundedCornerShape(12.dp))
-                .clickable(role = Role.Button, onClick = currentOnMiniPlayerClick),
-        shape = RoundedCornerShape(12.dp),
+                }.clip(RoundedCornerShape(20.dp))
+                .clickable(role = Role.Button, onClickLabel = openActionLabel, onClick = currentOnMiniPlayerClick),
+        shape = RoundedCornerShape(20.dp),
         tonalElevation = SurfaceElevationTokens.Level3,
     ) {
         Column {
@@ -226,11 +299,13 @@ public fun MiniPlayer(
                 Column(
                     modifier = Modifier.weight(1f),
                 ) {
+                    // One calm line; long titles scroll while playing instead of growing the bar.
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 1,
+                        overflow = if (isPlaying && !reduceMotion) TextOverflow.Clip else TextOverflow.Ellipsis,
+                        modifier = if (isPlaying && !reduceMotion) Modifier.basicMarquee(initialDelayMillis = 2_000) else Modifier,
                     )
                     if (author.isNotBlank()) {
                         Text(
@@ -243,19 +318,27 @@ public fun MiniPlayer(
                     }
                 }
 
-                // ponytail: max 2 actions (play/pause + next) — previous removed, still accessible via swipe right
-                CircularIconButton(
-                    icon = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription =
-                        if (isPlaying) {
-                            stringResource(R.string.pause)
-                        } else {
-                            stringResource(R.string.play)
-                        },
-                    onClick = onPlayPauseClick,
-                    style = CircularIconButtonStyle.DEFAULT,
-                    size = 28.dp,
-                )
+                // Max 2 actions (play/pause + next); previous is a swipe right or an accessibility action.
+                // Expressive toggle: the button morphs round <-> squircle with the playing state.
+                FilledIconToggleButton(
+                    checked = isPlaying,
+                    onCheckedChange = { onPlayPauseClick() },
+                    shapes = IconButtonDefaults.toggleableShapes(),
+                    // Primary in both states (the unchecked default washed out on the bar); only the shape morphs.
+                    colors =
+                        IconButtonDefaults.filledIconToggleButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedContainerColor = MaterialTheme.colorScheme.primary,
+                            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                    )
+                }
 
                 Spacer(modifier = Modifier.width(4.dp))
 
@@ -276,10 +359,41 @@ public fun MiniPlayer(
                 modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 progressColor = MaterialTheme.colorScheme.primary,
+                moving = isPlaying && !reduceMotion,
             )
         }
     }
 }
+
+/** Distances a swipe must travel, in px. */
+internal data class MiniPlayerSwipeThresholds(
+    val horizontal: Float,
+    val up: Float,
+    val down: Float,
+)
+
+internal enum class MiniPlayerSwipeAction { NONE, NEXT, PREVIOUS, OPEN, DISMISS }
+
+/** Decides what a finished mini player drag does: the dominant axis wins; LTR swipe left is "next". */
+internal fun miniPlayerSwipeAction(
+    dx: Float,
+    dy: Float,
+    thresholds: MiniPlayerSwipeThresholds,
+    isRtl: Boolean,
+): MiniPlayerSwipeAction =
+    if (abs(dx) >= abs(dy)) {
+        when {
+            abs(dx) < thresholds.horizontal -> MiniPlayerSwipeAction.NONE
+            (dx < 0f) != isRtl -> MiniPlayerSwipeAction.NEXT
+            else -> MiniPlayerSwipeAction.PREVIOUS
+        }
+    } else {
+        when {
+            dy <= -thresholds.up -> MiniPlayerSwipeAction.OPEN
+            dy >= thresholds.down -> MiniPlayerSwipeAction.DISMISS
+            else -> MiniPlayerSwipeAction.NONE
+        }
+    }
 
 @Preview(name = "MiniPlayer Large Font", fontScale = 1.5f, showBackground = true)
 @Preview(name = "MiniPlayer Huge Font", fontScale = 2.0f, showBackground = true)
