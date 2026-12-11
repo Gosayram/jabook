@@ -19,6 +19,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import com.jabook.app.jabook.compose.domain.model.AuthStatus
 import com.jabook.app.jabook.compose.domain.model.RutrackerComment
 import com.jabook.app.jabook.compose.domain.model.RutrackerTopicDetails
@@ -93,8 +94,13 @@ public class TopicScreenCommentsExpansionTest {
         }
 
         // The crash happened during layout of the expanded (nested LazyColumn) state.
+        // The hero header and fact tiles push comments below the small test viewport: scroll to them.
+        val list = composeTestRule.onNode(androidx.compose.ui.test.hasScrollToNodeAction())
+        list.performScrollToNode(androidx.compose.ui.test.hasText("Expand"))
         composeTestRule.onNodeWithText("Expand").performClick()
+        list.performScrollToNode(androidx.compose.ui.test.hasText("Alice"))
         composeTestRule.onNodeWithText("Alice").assertIsDisplayed()
+        list.performScrollToNode(androidx.compose.ui.test.hasText("Bob"))
         composeTestRule.onNodeWithText("Bob").assertIsDisplayed()
     }
 }

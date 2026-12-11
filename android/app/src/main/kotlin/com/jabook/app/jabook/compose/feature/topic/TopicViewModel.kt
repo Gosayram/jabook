@@ -202,7 +202,20 @@ public class TopicViewModel
                         _uiState.value = TopicUiState.Loading
                     }
                 }
+                fillMissingCover()
             }
+        }
+
+        /** A card without a cover looks it up (topic poster, index, public sources) and shows it once found. */
+        private suspend fun fillMissingCover() {
+            val shown = _uiState.value as? TopicUiState.Success ?: return
+            if (shown.details.hasCover()) return
+            val cover =
+                (rutrackerRepository.fetchAndSaveCover(topicId) as? com.jabook.app.jabook.compose.domain.model.Result.Success)
+                    ?.data
+                    ?.takeIf(String::isNotBlank) ?: return
+            val current = _uiState.value as? TopicUiState.Success ?: return
+            _uiState.value = current.copy(details = current.details.copy(coverUrl = cover))
         }
 
         /**

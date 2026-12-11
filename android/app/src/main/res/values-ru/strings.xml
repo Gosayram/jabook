@@ -3302,4 +3302,12 @@
     <string name="carSleepTimerOff">Таймер сна</string>
     <string name="carSleepTimerEndOfChapter">Сон: до конца главы</string>
     <string name="carSleepTimerMinutes">Сон: %1$d мин</string>
+    <string name="topicReadBy">Читает %1$s</string>
+    <string name="topicYearLabel">Год</string>
+    <string name="topicQualityLabel">Качество</string>
+    <string name="topicPeersLabel">Сиды · личи</string>
+    <string name="topicRunningTime">%1$d ч %2$d мин</string>
+    <string name="topicSectionLabel">Раздел</string>
+    <string name="topicAboutRelease">О раздаче</string>
+    <string name="topicCoverDescription">Обложка: %1$s</string>
 </resources>

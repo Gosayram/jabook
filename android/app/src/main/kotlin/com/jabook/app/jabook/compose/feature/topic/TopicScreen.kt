@@ -19,6 +19,20 @@ package com.jabook.app.jabook.compose.feature.topic
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material3.Button
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -162,7 +176,7 @@ public fun TopicScreen(
                             else -> stringResource(R.string.bookDetails)
                         },
                         style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
@@ -298,48 +312,18 @@ private fun TopicDetailsContent(
         contentPadding = PaddingValues(horizontal = contentPadding, vertical = itemSpacing),
         verticalArrangement = Arrangement.spacedBy(itemSpacing),
     ) {
-        // Cover image (if available) - adaptive size
-        details.coverUrl?.let { rawCoverUrl ->
-            item {
-                val context = LocalContext.current
-                val density = context.resources.displayMetrics.density
-                val cornerRadiusPx = 16f * density // 16dp rounded corners for topic detail view
-
-                // Normalize URL - handle protocol-relative URLs and ensure absolute URL
-                val coverUrl =
-                    when {
-                        rawCoverUrl.startsWith("http://") || rawCoverUrl.startsWith("https://") -> rawCoverUrl
-                        rawCoverUrl.startsWith("//") -> "https:$rawCoverUrl"
-                        else -> rawCoverUrl // Keep as is, Coil will handle relative URLs if baseUri is set
-                    }
-
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // Adaptive cover size: smaller on larger screens, larger on compact
-                    val coverWidthFraction = if (isCompact) 0.6f else 0.5f
-                    RemoteImage(
-                        src = coverUrl,
-                        contentDescription = details.title,
-                        modifier =
-                            Modifier
-                                .fillMaxWidth(coverWidthFraction)
-                                .aspectRatio(0.7f),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                        cornerRadius = 16f,
-                    )
-                }
-            }
+        // Hero: cover beside the full title, author and narrator — the list card's facts are never lost on opening.
+        item(key = "header") {
+            TopicHeader(details = details, isCompact = isCompact)
         }
 
-        // Primary action sits right under the cover; it used to come after two screens of metadata
-        item {
+        // Primary action right under the hero
+        item(key = "action") {
             if (details.magnetUrl != null || details.torrentUrl.isNotBlank()) {
                 Box {
-                    FilledTonalButton(
+                    Button(
                         onClick = { showDownloadMenu = true },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Download,
@@ -430,90 +414,37 @@ private fun TopicDetailsContent(
             }
         }
 
-        // Compact info row: Author, Performer, Duration, Size
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Metadata List (Label: Value)
-                if (!details.author.isNullOrBlank()) {
-                    MetadataRow(stringResource(R.string.authorLabel), details.author)
-                }
-                if (!details.performer.isNullOrBlank()) {
-                    MetadataRow(stringResource(R.string.performerLabel), details.performer)
-                }
-                if (!details.series.isNullOrBlank()) {
-                    MetadataRow(stringResource(R.string.seriesLabel), details.series)
-                }
-                // Size
-                MetadataRow(stringResource(R.string.sizeLabel), details.size)
+        // At-a-glance facts: duration, year, quality, size, peers
+        item(key = "facts") {
+            TopicFacts(details = details)
+        }
 
-                // Render all other metadata fields
-                details.allMetadata.forEach { (label, value) ->
-                    // Skip fields already handled or standard ones if we want to customize them
-                    val standardLabels =
-                        setOf(
-                            "Автор",
-                            "Author",
-                            "author",
-                            "Исполнитель",
-                            "Narrator",
-                            "performer",
-                            "Цикл",
-                            "Серия",
-                            "series",
-                            "Время звучания",
-                            "Duration",
-                            "duration",
-                            "bitrate",
-                            "codec",
-                            "genre",
-                            "publisher",
-                            "year",
-                            "addedDate",
-                        )
-                    // The parser also stores normalized camelCase keys (bitrateMode, music) next to the
-                    // site labels; they duplicate rows in English. "Описание" has its own section below.
-                    val isInternalKey = label.matches(INTERNAL_METADATA_KEY)
-                    if (label !in standardLabels && !isInternalKey && label != "Описание") {
-                        MetadataRow(label, value)
+        if (details.genres.isNotEmpty()) {
+            item(key = "genres") {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    details.genres.forEach { genre ->
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        ) {
+                            Text(
+                                text = genre,
+                                style = MaterialTheme.typography.labelLarge,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            )
+                        }
                     }
                 }
-
-                // Registered / Downloaded
-                if (!details.registeredDate.isNullOrBlank()) {
-                    val downloadText =
-                        if (!details.downloadsCount.isNullOrBlank()) {
-                            " • " +
-                                stringResource(R.string.downloadedLabel) +
-                                stringResource(R.string.downloadedTimes, details.downloadsCount).trim()
-                        } else {
-                            ""
-                        }
-                    MetadataRow(stringResource(R.string.registeredLabel), details.registeredDate + downloadText)
-                }
-
-                // Seeders/Leechers (Split Left/Right)
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    PeerStat(
-                        icon = Icons.Filled.ArrowUpward,
-                        label = stringResource(R.string.seeders),
-                        count = details.seeders,
-                        tint = statusTint(SeederGreen, SeederGreenLight),
-                    )
-                    PeerStat(
-                        icon = Icons.Filled.ArrowDownward,
-                        label = stringResource(R.string.leechers),
-                        count = details.leechers,
-                        tint = statusTint(LeecherOrange, LeecherOrangeLight),
-                    )
-                }
             }
+        }
+
+        // Everything else about the release, folded away (progressive disclosure)
+        item(key = "about") {
+            ReleaseInfoCard(details = details)
         }
 
         // Description and Comments section (side by side on larger screens)
@@ -1096,3 +1027,219 @@ private fun PeerStat(
         Text(text = count.toString(), style = MaterialTheme.typography.labelLarge)
     }
 }
+
+/** Cover beside the full title, author, narrator and series; a tonal placeholder keeps the layout when there is no cover yet. */
+@Composable
+private fun TopicHeader(
+    details: RutrackerTopicDetails,
+    isCompact: Boolean,
+) {
+    val parts =
+        remember(details.title) {
+            com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
+                .parse(details.title)
+        }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        val coverModifier =
+            Modifier
+                .width(if (isCompact) 120.dp else 168.dp)
+                .aspectRatio(0.7f)
+        val coverUrl = details.coverUrl?.let { if (it.startsWith("//")) "https:$it" else it }
+        if (coverUrl.isNullOrBlank()) {
+            Surface(
+                modifier = coverModifier,
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.MenuBook,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(40.dp),
+                    )
+                }
+            }
+        } else {
+            RemoteImage(
+                src = coverUrl,
+                contentDescription = stringResource(R.string.topicCoverDescription, parts.title),
+                modifier = coverModifier,
+                contentScale = ContentScale.Crop,
+                cornerRadius = 12f,
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                text = parts.title,
+                style = if (isCompact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.semantics { heading() },
+            )
+            val author = details.author?.takeIf(String::isNotBlank) ?: parts.author
+            author?.let {
+                Text(text = it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            details.performer?.takeIf(String::isNotBlank)?.let {
+                Text(
+                    text = stringResource(R.string.topicReadBy, it),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            details.series?.takeIf(String::isNotBlank)?.let {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** Tiles for what matters when choosing a release: running time, year, audio quality, size and peers. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TopicFacts(details: RutrackerTopicDetails) {
+    val quality = listOfNotNull(details.bitrate?.takeIf(String::isNotBlank), details.audioCodec?.takeIf(String::isNotBlank))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        details.duration?.takeIf(String::isNotBlank)?.let {
+            FactTile(Icons.Default.Schedule, formatRunningTime(it), stringResource(R.string.durationLabel))
+        }
+        details.year?.let { FactTile(Icons.Default.CalendarMonth, it, stringResource(R.string.topicYearLabel)) }
+        if (quality.isNotEmpty()) {
+            FactTile(Icons.Default.GraphicEq, quality.joinToString(" · "), stringResource(R.string.topicQualityLabel))
+        }
+        if (details.size.isNotBlank()) FactTile(Icons.Default.Storage, details.size, stringResource(R.string.sizeLabel))
+        Surface(
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PeerStat(
+                        icon = Icons.Filled.ArrowUpward,
+                        label = stringResource(R.string.seeders),
+                        count = details.seeders,
+                        tint = statusTint(SeederGreen, SeederGreenLight),
+                    )
+                    PeerStat(
+                        icon = Icons.Filled.ArrowDownward,
+                        label = stringResource(R.string.leechers),
+                        count = details.leechers,
+                        tint = statusTint(LeecherOrange, LeecherOrangeLight),
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.topicPeersLabel),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FactTile(
+    icon: ImageVector,
+    value: String,
+    label: String,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "$label: $value" },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+            Column {
+                Text(text = value, style = MaterialTheme.typography.titleSmall)
+                Text(text = label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** "14:22:11" -> "14 h 22 min"; anything else is shown as is. */
+@Composable
+private fun formatRunningTime(raw: String): String {
+    val match = RUNNING_TIME.matchEntire(raw.trim()) ?: return raw
+    val hours = match.groupValues[1].toInt()
+    val minutes = match.groupValues[2].toInt()
+    return stringResource(R.string.topicRunningTime, hours, minutes)
+}
+
+private val RUNNING_TIME = Regex("""(\d{1,3}):(\d{2})(?::\d{2})?""")
+
+/** Remaining release fields (section, registration, every parsed post field) in a card that starts folded. */
+@Composable
+private fun ReleaseInfoCard(details: RutrackerTopicDetails) {
+    val rows =
+        buildList {
+            if (details.category.isNotBlank()) add(stringResource(R.string.topicSectionLabel) to details.category)
+            details.registeredDate?.takeIf(String::isNotBlank)?.let { registered ->
+                val downloads =
+                    details.downloadsCount?.takeIf(String::isNotBlank)?.let {
+                        " • " + stringResource(R.string.downloadedLabel) + stringResource(R.string.downloadedTimes, it).trim()
+                    }.orEmpty()
+                add(stringResource(R.string.registeredLabel) to registered + downloads)
+            }
+            // The parser also stores normalized camelCase keys next to the site labels; fields shown above are skipped.
+            details.allMetadata.forEach { (label, value) ->
+                if (label !in SHOWN_ELSEWHERE && !label.matches(INTERNAL_METADATA_KEY) && value.isNotBlank()) add(label to value)
+            }
+        }
+    if (rows.isEmpty()) return
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.material3.OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) { expanded = !expanded }
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.topicAboutRelease),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
+            Icon(
+                if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = stringResource(if (expanded) R.string.collapse else R.string.expand),
+            )
+        }
+        androidx.compose.animation.AnimatedVisibility(visible = expanded) {
+            Column(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                rows.forEach { (label, value) -> MetadataRow(label, value) }
+            }
+        }
+    }
+}
+
+private val SHOWN_ELSEWHERE =
+    setOf(
+        "Автор", "Author", "author", "Исполнитель", "Narrator", "performer", "Цикл", "Серия", "series",
+        "Время звучания", "Duration", "duration", "bitrate", "codec", "genre", "Жанр", "publisher", "year",
+        "Год выпуска", "addedDate", "Описание", "Битрейт аудио", "Аудиокодек",
+    )
