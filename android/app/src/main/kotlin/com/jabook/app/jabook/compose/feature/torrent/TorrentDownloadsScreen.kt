@@ -293,10 +293,12 @@ public fun TorrentDownloadsScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.torrent_downloads)) },
+                title = { Text(stringResource(R.string.downloads)) },
                 // Top-level tab: no up arrow (Material 3); system back still works.
                 scrollBehavior = scrollBehavior,
                 actions = {
+                    // Bulk actions only make sense once there is something to act on.
+                    if (uiState !is TorrentDownloadsUiState.Success) return@TopAppBar
                     Box {
                         var menuExpanded by remember { mutableStateOf(false) }
 
@@ -313,7 +315,7 @@ public fun TorrentDownloadsScreen(
                         ) {
                             // Pause All
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.torrent_pause)) },
+                                text = { Text(stringResource(R.string.pauseAll)) },
                                 onClick = {
                                     viewModel.pauseAll()
                                     menuExpanded = false
@@ -325,7 +327,7 @@ public fun TorrentDownloadsScreen(
 
                             // Resume All
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.torrent_resume)) },
+                                text = { Text(stringResource(R.string.resumeAll)) },
                                 onClick = {
                                     viewModel.resumeAll()
                                     menuExpanded = false
@@ -337,7 +339,7 @@ public fun TorrentDownloadsScreen(
 
                             // Delete Completed
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.delete_download)) },
+                                text = { Text(stringResource(R.string.deleteAllCompleted)) },
                                 onClick = {
                                     showDeleteCompletedDialog = true
                                     menuExpanded = false
