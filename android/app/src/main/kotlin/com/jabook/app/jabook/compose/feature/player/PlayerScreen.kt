@@ -59,6 +59,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
@@ -821,11 +823,18 @@ public fun PlayerScreen(
                         )
                     },
                 ) { padding ->
+                    // The cover backdrop runs under the transparent top bar (no seam); only the player content is inset.
+                    val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
+                    val drawsUnderTopBar = uiState is PlayerState.Active
                     Box(
                         modifier =
                             Modifier
-                                .padding(padding)
-                                .onPreviewKeyEvent { keyEvent ->
+                                .padding(
+                                    start = padding.calculateStartPadding(layoutDirection),
+                                    top = if (drawsUnderTopBar) 0.dp else padding.calculateTopPadding(),
+                                    end = padding.calculateEndPadding(layoutDirection),
+                                    bottom = padding.calculateBottomPadding(),
+                                ).onPreviewKeyEvent { keyEvent ->
                                     if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                     val shouldIgnoreShortcuts =
                                         showStatsOverlay ||
@@ -1095,7 +1104,7 @@ public fun PlayerScreen(
                                                 showLyrics = !showLyrics
                                             },
                                             modifier =
-                                                Modifier.hazeEffect(
+                                                Modifier.padding(top = padding.calculateTopPadding()).hazeEffect(
                                                     state = overlayHazeState,
                                                     style =
                                                         dev.chrisbanes.haze.HazeDefaults.style(
@@ -1165,17 +1174,18 @@ public fun PlayerScreen(
                             )
                         }
 
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = showStatsOverlay,
-                            enter = fadeIn(),
-                            exit = fadeOut(),
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            StatsOverlay(
-                                stats = playerStats,
-                                onDismiss = { showStatsOverlay = false },
-                            )
-                        }
+                    }
+                    // Outside the inset Box so the scrim also covers the system bar areas.
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showStatsOverlay,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        StatsOverlay(
+                            stats = playerStats,
+                            onDismiss = { showStatsOverlay = false },
+                        )
                     }
                 }
             }
