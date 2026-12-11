@@ -3039,6 +3039,15 @@
     <string name="torrentEtaLabel">Осталось: %1$s</string>
     <string name="manageFiles">Управление файлами</string>
     <string name="deleteDownloadConfirmMessage">Вы уверены, что хотите удалить "%1$s"?</string>
+    <string name="settingsSummaryAppearance">Язык, тема, шрифт</string>
+    <string name="settingsSummaryPlayback">Скорость, перемотка, таймер сна, звук</string>
+    <string name="settingsSummaryLibrary">Папки, сканирование, статистика</string>
+    <string name="settingsSummaryDownloads">Папка, Wi-Fi, место</string>
+    <string name="settingsSummaryData">Резервная копия, кэш, индекс форума</string>
+    <string name="settingsSummaryNetwork">Зеркало RuTracker</string>
+    <string name="settingsSummaryAbout">Версия, лицензии</string>
+    <string name="sectionExpanded">Развёрнуто</string>
+    <string name="sectionCollapsed">Свёрнуто</string>
     <string name="deleteAllCompleted">Удалить завершённые</string>
     <string name="deleteAllCompletedConfirmMessage">Вы уверены, что хотите удалить все завершённые загрузки?</string>
     <string name="deleteDownloadWithFiles">Также удалить загруженные файлы</string>

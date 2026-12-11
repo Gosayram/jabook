@@ -2997,6 +2997,15 @@
     <string name="torrentEtaLabel">ETA: %1$s</string>
     <string name="manageFiles">Manage files</string>
     <string name="deleteDownloadConfirmMessage">Are you sure you want to delete "%1$s"?</string>
+    <string name="settingsSummaryAppearance">Language, theme, font</string>
+    <string name="settingsSummaryPlayback">Speed, skips, sleep timer, sound</string>
+    <string name="settingsSummaryLibrary">Folders, scanning, statistics</string>
+    <string name="settingsSummaryDownloads">Location, Wi-Fi, storage</string>
+    <string name="settingsSummaryData">Backup, cache, forum index</string>
+    <string name="settingsSummaryNetwork">RuTracker mirror</string>
+    <string name="settingsSummaryAbout">Version, licenses</string>
+    <string name="sectionExpanded">Expanded</string>
+    <string name="sectionCollapsed">Collapsed</string>
     <string name="deleteAllCompleted">Delete completed</string>
     <string name="deleteAllCompletedConfirmMessage">Are you sure you want to delete all completed downloads?</string>
     <string name="deleteDownloadWithFiles">Also delete downloaded files</string>
