@@ -16,6 +16,7 @@ Usage: build_index.py OUT_DIR [--forums 1,2,3]   (default forums: read from Rutr
 """
 
 import argparse
+import concurrent.futures
 import gzip
 import hashlib
 import json
@@ -31,6 +32,7 @@ import xml.etree.ElementTree as ET
 
 import dump_meta
 
+from covers import CoverFinder
 from render_page import render_page
 
 API = "https://api.rutracker.cc/v1"
@@ -132,20 +134,58 @@ def fetch_bytes(url):
         return resp.read()
 
 
-def previous_meta(pages):
-    """(dump_hash, {topic_id: (title, poster, description)}) from the last published snapshot, or (None, {})."""
+def previous_shards(pages, kind, width):
+    """{topic_id: columns[1:]} from the last published snapshot's `kind` shards, or {} when there are none."""
     try:
         manifest = json.loads(fetch_bytes(pages + "manifest2.json"))
-        meta = {}
+        rows = {}
         for shard in manifest["shards"]:
-            for line in gzip.decompress(fetch_bytes(pages + shard["meta"]["file"])).decode().splitlines():
+            if kind not in shard:
+                continue
+            for line in gzip.decompress(fetch_bytes(pages + shard[kind]["file"])).decode().splitlines():
                 cols = line.split("\t")
-                if len(cols) == 4:
-                    meta[cols[0]] = (cols[1], cols[2] or None, cols[3])
-        return manifest.get("dump", {}).get("hash"), meta
+                if len(cols) == width:
+                    rows[cols[0]] = cols[1:]
+        return manifest, rows
     except (urllib.error.URLError, KeyError, ValueError, OSError) as exc:
-        print(f"  no previous metadata: {exc!r}", file=sys.stderr)
-        return None, {}
+        print(f"  no previous {kind}: {exc!r}", file=sys.stderr)
+        return {}, {}
+
+
+def previous_meta(pages):
+    """(dump_hash, {topic_id: (title, poster, description)}) from the last published snapshot, or (None, {})."""
+    manifest, rows = previous_shards(pages, "meta", 4)
+    meta = {tid: (cols[0], cols[1] or None, cols[2]) for tid, cols in rows.items()}
+    return manifest.get("dump", {}).get("hash"), meta
+
+
+COVER_RETRY_SEC = 30 * 86400
+
+
+def resolve_covers(rows, meta, args):
+    """{topic_id: (url, source, checked)}: the cached links plus a budgeted batch of new lookups, most seeded first."""
+    _, cached = previous_shards(args.pages, "covers", 4)
+    covers = {tid: (cols[0], cols[1], int(cols[2] or 0)) for tid, cols in cached.items()}
+    now = int(time.time())
+    todo = [
+        row for row in sorted(rows, key=lambda r: -int(r[2] or 0))
+        if row[7] and (str(row[0]) not in covers or (not covers[str(row[0])][0] and now - covers[str(row[0])][2] > COVER_RETRY_SEC))
+    ][: args.cover_budget]
+    finder = CoverFinder()
+    deadline = time.monotonic() + args.cover_minutes * 60
+
+    def look(row):
+        if time.monotonic() > deadline:
+            return None
+        tid = str(row[0])
+        url, source = finder.find(row[7], (meta.get(tid) or (None, None, None))[1])
+        return tid, (url or "", source or "", now)
+
+    with concurrent.futures.ThreadPoolExecutor(args.cover_workers) as pool:
+        found = [result for result in pool.map(look, todo) if result]
+    covers.update(found)
+    print(f"covers: {sum(1 for _, (u, _s, _c) in found if u)}/{len(found)} found this run, {sum(1 for u, _s, _c in covers.values() if u)} total", file=sys.stderr)
+    return covers
 
 
 def load_meta(forum_ids, args):
@@ -172,6 +212,9 @@ def main():
     parser.add_argument("--pages", default=PAGES, help="published snapshot to reuse dump metadata from")
     parser.add_argument("--dump-dir", default="/tmp/rutracker-dump", help="where the XML dump torrent is fetched")
     parser.add_argument("--no-dump", action="store_true", help="never download the dump (local runs)")
+    parser.add_argument("--cover-budget", type=int, default=3000, help="max new cover lookups per run")
+    parser.add_argument("--cover-minutes", type=int, default=60, help="time cap for cover lookups")
+    parser.add_argument("--cover-workers", type=int, default=8)
     args = parser.parse_args()
 
     forum_ids = args.forums.split(",") if args.forums else default_forum_ids()
@@ -190,6 +233,7 @@ def main():
         if not row[7] and str(row[0]) in meta:
             row[7] = meta[str(row[0])][0]
     has_titles = any(row[7] for row in rows)
+    covers = resolve_covers(rows, meta, args)
 
     rows.sort(key=lambda row: row[0])
     generated = int(time.time())
@@ -197,6 +241,7 @@ def main():
     out = args.out_dir
     (out / "s").mkdir(parents=True, exist_ok=True)
     (out / "m").mkdir(parents=True, exist_ok=True)
+    (out / "c").mkdir(parents=True, exist_ok=True)
 
     # v1: one file, kept for installed app versions (now with titles from the dump).
     payload = tsv(rows)
@@ -218,8 +263,14 @@ def main():
     for forum_id in forum_ids:
         forum_rows_ = [row for row in rows if str(row[1]) == str(forum_id)]
         forum_meta = sorted((tid, *meta[tid]) for tid in (str(row[0]) for row in forum_rows_) if tid in meta)
+        forum_covers = sorted((tid, *covers[tid]) for tid in (str(row[0]) for row in forum_rows_) if tid in covers)
         entry = {"forum": str(forum_id)}
-        for kind, folder, data, count in (("stats", "s", tsv(forum_rows_), len(forum_rows_)), ("meta", "m", tsv(forum_meta), len(forum_meta))):
+        files = (
+            ("stats", "s", tsv(forum_rows_), len(forum_rows_)),
+            ("meta", "m", tsv(forum_meta), len(forum_meta)),
+            ("covers", "c", tsv(forum_covers), sum(1 for c in forum_covers if c[1])),
+        )
+        for kind, folder, data, count in files:
             path = f"{folder}/{forum_id}.tsv.gz"
             (out / path).write_bytes(data)
             entry[kind] = {"file": path, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data), "count": count}
@@ -232,11 +283,13 @@ def main():
         "dump": dump,
         "stats_fields": FIELDS,
         "meta_fields": ["topic_id", "title", "poster_url", "description"],
+        # Verified live image per topic in priority order rutracker > fantlab > itunes > openlibrary; empty url = none yet.
+        "covers_fields": ["topic_id", "cover_url", "source", "checked"],
         "shards": shards,
     }
     (out / "manifest2.json").write_text(json.dumps(manifest2, indent=1, ensure_ascii=False), encoding="utf-8")
     # The Pages repo is replaced by each snapshot, so the landing page is rebuilt with it.
-    (out / "index.html").write_text(render_page(manifest, rows, len(payload), meta), encoding="utf-8")
+    (out / "index.html").write_text(render_page(manifest, rows, len(payload), covers), encoding="utf-8")
     print(f"{len(rows)} topics, {len(payload) / 1e6:.1f} MB gz, titles={has_titles}, meta={len(meta)}", file=sys.stderr)
 
 

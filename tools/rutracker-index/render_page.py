@@ -103,7 +103,7 @@ def group(n):
     return f"{n:,}".replace(",", " ")
 
 
-def render_page(manifest, rows, payload_size, meta=None):
+def render_page(manifest, rows, payload_size, covers=None):
     """rows: [topic_id, forum_id, seeders, leechers, reg_time, size, info_hash, title]."""
     per_forum = {}
     for row in rows:
@@ -128,7 +128,7 @@ def render_page(manifest, rows, payload_size, meta=None):
         sha_short=manifest["sha256"][:12],
         version=manifest["v"],
         titles_note=(
-            f"с названиями {group(sum(1 for row in rows if row[7]))} · с постерами {group(sum(1 for m in (meta or {}).values() if m[1]))}"
+            f"с названиями {group(sum(1 for row in rows if row[7]))} · с обложками {group(sum(1 for c in (covers or {}).values() if c[0]))}"
             if manifest["titles"]
             else "названия дособирает приложение"
         ),

@@ -22,8 +22,8 @@ jobs:
   snapshot:
     if: vars.INDEX_REPO != ''
     runs-on: ubuntu-latest
-    # First run after a new dump downloads ~4 GB over BitTorrent; later runs reuse the published metadata.
-    timeout-minutes: 150
+    # A new dump means ~4 GB over BitTorrent plus up to 60 min of cover lookups; other runs reuse the published data.
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
