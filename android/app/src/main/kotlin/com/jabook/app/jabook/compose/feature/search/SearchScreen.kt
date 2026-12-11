@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.feature.search
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,7 +60,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -423,6 +424,35 @@ public fun SearchScreen(
                                     }
                                 }
                                 Spacer(Modifier.height(16.dp))
+                            } else if (indexSize == 0) {
+                                // Indexing queued or running: the start banner hid, so show progress instead of nothing
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors =
+                                        CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        ),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(16.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.indexingInProgressTitle),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = stringResource(R.string.indexingInProgressDescription),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        androidx.compose.material3.LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                    }
+                                }
+                                Spacer(Modifier.height(16.dp))
                             }
 
                             // Online search button - only show if index exists
@@ -435,33 +465,6 @@ public fun SearchScreen(
                                         Icon(Icons.Filled.Search, contentDescription = null)
                                         Spacer(Modifier.padding(4.dp))
                                         Text(stringResource(R.string.searchOnlineRutracker))
-                                    }
-                                    Spacer(Modifier.height(16.dp))
-                                } else if (isIndexing) {
-                                    // Not-created state already has the banner above; only report progress here
-                                    Card(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors =
-                                            CardDefaults.cardColors(
-                                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                            ),
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(16.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.indexingInProgressTitle),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                textAlign = TextAlign.Center,
-                                            )
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            Text(
-                                                text = stringResource(R.string.indexingInProgressDescription),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                textAlign = TextAlign.Center,
-                                            )
-                                        }
                                     }
                                     Spacer(Modifier.height(16.dp))
                                 }
@@ -865,14 +868,14 @@ private fun SearchDiscoverySection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
+        // The parent already pads 16dp: extra content padding pushed chips off the title's edge.
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(genres.size, key = { it }, contentType = { "genre_chip" }) { index ->
                 val (_, label) = genres[index]
-                FilterChip(
-                    selected = false,
+                // A one-shot query shortcut, not a toggle: suggestion chip, not filter chip.
+                androidx.compose.material3.SuggestionChip(
                     onClick = { onGenreClick(label) },
                     label = { Text(label) },
                 )
