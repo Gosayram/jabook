@@ -1,7 +1,8 @@
 name: RuTracker index snapshot
 
-# Daily snapshot of the audiobook forums (public RuTracker API) published to a separate
-# Pages repo, so the app syncs one small file instead of crawling every forum page.
+# Daily snapshot of the audiobook forums (public RuTracker API for stats, the official XML dump
+# t=5591249 for titles, posters and descriptions) published to a separate Pages repo, so the app
+# syncs a few small shards instead of crawling every forum page.
 # Setup: repo variable INDEX_REPO (owner/name of the Pages repo) and secret INDEX_DEPLOY_KEY
 # (private half of a write-enabled deploy key on that repo).
 
@@ -21,9 +22,16 @@ jobs:
   snapshot:
     if: vars.INDEX_REPO != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # First run after a new dump downloads ~4 GB over BitTorrent; later runs reuse the published metadata.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test the dump parser
+        run: python3 -m unittest discover -s tools/rutracker-index -p "test_*.py"
+
+      - name: Install aria2 (dump torrent client)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq aria2
 
       - name: Build snapshot
         run: python3 tools/rutracker-index/build_index.py out
