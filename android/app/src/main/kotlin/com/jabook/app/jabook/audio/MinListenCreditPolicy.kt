@@ -15,8 +15,9 @@
 package com.jabook.app.jabook.audio
 
 /**
- * Minimum-listen floor for stats credit (inspired by spotube's min-listen
- * scrobble floor: credit a listen only after `min(50% of duration, 4 minutes)`).
+ * Minimum-listen floor for stats credit: `min(50% of duration, 30 s)` filters accidental plays.
+ * A music-style 4-minute floor with one credit per chapter dropped most audiobook listening
+ * (long chapters heard in short sittings), so stats showed 0 minutes.
  *
  * Pure policy: decides whether a finished listening session earns stats/habit
  * credit. This gate applies ONLY to stats (session/habit records) — it must not
@@ -24,13 +25,13 @@ package com.jabook.app.jabook.audio
  * ([CompletionStatusHelper]).
  */
 internal object MinListenCreditPolicy {
-    internal const val MAX_FLOOR_MS = 240_000L
+    internal const val MAX_FLOOR_MS = 30_000L
     internal const val DURATION_FRACTION = 0.5
 
     /**
      * Minimum listened time required for credit.
      *
-     * @param durationMs Chapter duration; `<= 0` (unknown) falls back to the 4-minute cap
+     * @param durationMs Chapter duration; `<= 0` (unknown) falls back to the cap
      */
     internal fun floorMs(durationMs: Long): Long {
         if (durationMs <= 0) return MAX_FLOOR_MS
@@ -40,14 +41,9 @@ internal object MinListenCreditPolicy {
     /**
      * @param listenedMs Time actually listened in this session (end - start position)
      * @param durationMs Chapter duration; `<= 0` means unknown
-     * @param alreadyCredited Whether this chapter item already earned its one-time credit
      */
     internal fun shouldCredit(
         listenedMs: Long,
         durationMs: Long,
-        alreadyCredited: Boolean,
-    ): Boolean {
-        if (alreadyCredited) return false
-        return listenedMs >= floorMs(durationMs)
-    }
+    ): Boolean = listenedMs >= floorMs(durationMs)
 }

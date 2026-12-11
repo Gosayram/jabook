@@ -21,16 +21,13 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.util.Collections
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Tracks active listening session boundaries and persists them to local DB.
  *
  * Stats credit gate: a finished session only counts (is persisted as finished)
- * once it passes [MinListenCreditPolicy]; sessions below the floor are discarded
- * so repeated short plays don't double-count. One credit per (book, chapter) item.
+ * once it passes [MinListenCreditPolicy]; sessions below the floor are discarded.
  */
 internal class ListeningSessionTracker(
     private val repository: ListeningSessionRepository,
@@ -60,9 +57,6 @@ internal class ListeningSessionTracker(
     @Volatile
     private var activeSessionChapterIndex: Int = -1
     private val sessionGeneration: AtomicLong = AtomicLong(0L)
-
-    // ponytail: in-memory one-credit-per-chapter set, scoped to service lifetime
-    private val creditedChapterKeys: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap())
 
     public fun onPlaybackStarted() {
         val bookId = getCurrentBookId()?.takeIf { it.isNotBlank() } ?: return
@@ -130,7 +124,6 @@ internal class ListeningSessionTracker(
 
     public fun finishActiveSession(reason: String) {
         val sessionId = activeSessionId ?: return
-        val bookId = activeBookId
         val startPositionMs = activeSessionStartPositionMs
         val chapterIndex = activeSessionChapterIndex
         // Capture player getters on the caller thread BEFORE launching: the save below
@@ -150,11 +143,8 @@ internal class ListeningSessionTracker(
         // session update, so the close must outlive that cancellation.
         scope.launch(ioDispatcher + kotlinx.coroutines.NonCancellable) {
             try {
-                if (shouldCreditSession(
-                        bookId = bookId,
-                        chapterIndex = chapterIndex,
-                        startPositionMs = startPositionMs,
-                        positionEndMs = positionEndMs,
+                if (MinListenCreditPolicy.shouldCredit(
+                        listenedMs = (positionEndMs - startPositionMs).coerceAtLeast(0L),
                         durationMs = durationMs,
                     )
                 ) {
@@ -165,7 +155,7 @@ internal class ListeningSessionTracker(
                         chapterIndex = chapterIndex,
                     )
                 } else {
-                    // Below the min-listen floor (or already credited): drop the row
+                    // Below the min-listen floor: drop the row
                     // so it doesn't inflate session counts or play time.
                     repository.discardSession(sessionId = sessionId)
                 }
@@ -174,24 +164,5 @@ internal class ListeningSessionTracker(
                 LogUtils.e("ListeningSessionTracker", "Failed to finish listening session reason=$reason", error)
             }
         }
-    }
-
-    /** Applies [MinListenCreditPolicy] with one-time-per-(book, chapter) dedupe. */
-    private fun shouldCreditSession(
-        bookId: String?,
-        chapterIndex: Int,
-        startPositionMs: Long,
-        positionEndMs: Long,
-        durationMs: Long,
-    ): Boolean {
-        val creditKey = "${bookId ?: "unknown"}#$chapterIndex"
-        val credited =
-            MinListenCreditPolicy.shouldCredit(
-                listenedMs = (positionEndMs - startPositionMs).coerceAtLeast(0L),
-                durationMs = durationMs,
-                alreadyCredited = creditKey in creditedChapterKeys,
-            )
-        if (credited) creditedChapterKeys.add(creditKey)
-        return credited
     }
 }

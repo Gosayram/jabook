@@ -143,7 +143,7 @@ class ListeningSessionTrackerTest {
 
             tracker.onPlaybackStarted()
             scope.advanceUntilIdle()
-            positionMs = 100_000L
+            positionMs = 20_000L
             tracker.onPlaybackStopped("pause")
             scope.advanceUntilIdle()
 
@@ -158,7 +158,7 @@ class ListeningSessionTrackerTest {
         }
 
     @Test
-    fun `session credit is applied once per chapter item`() =
+    fun `every sitting of the same chapter counts`() =
         runTest(dispatcher) {
             whenever(
                 repository.startSession(
@@ -190,7 +190,7 @@ class ListeningSessionTrackerTest {
             tracker.onPlaybackStopped("pause")
             scope.advanceUntilIdle()
 
-            // Second full-length session of the same chapter: already credited.
+            // Second sitting of the same chapter is real listening time too.
             positionMs = 300_000L
             tracker.onPlaybackStarted()
             scope.advanceUntilIdle()
@@ -198,7 +198,7 @@ class ListeningSessionTrackerTest {
             tracker.onPlaybackStopped("pause")
             scope.advanceUntilIdle()
 
-            // Different chapter: floor met again, credits once more.
+            // Different chapter.
             chapterIndex = 5
             tracker.onPlaybackStarted()
             scope.advanceUntilIdle()
@@ -206,14 +206,14 @@ class ListeningSessionTrackerTest {
             tracker.onPlaybackStopped("pause")
             scope.advanceUntilIdle()
 
-            verify(repository, times(2)).finishSession(
+            verify(repository, times(3)).finishSession(
                 any(),
                 any(),
                 any(),
                 any(),
                 any(),
             )
-            verify(repository, times(1)).discardSession(sessionId = eq("session-2"))
+            verify(repository, never()).discardSession(any())
         }
 
     @Test
