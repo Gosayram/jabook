@@ -68,6 +68,8 @@ internal data class RemoteShard(
     val forum: String,
     val stats: RemoteShardFile,
     val meta: RemoteShardFile,
+    // Verified cover links (live image, priority rutracker > fantlab > itunes > openlibrary); absent in older snapshots.
+    val covers: RemoteShardFile? = null,
 )
 
 /** manifest2.json: per-forum shards so the app downloads only what changed, several at a time. */
@@ -78,6 +80,15 @@ internal data class RemoteIndexManifestV2(
     val forums: Map<String, String>,
     val shards: List<RemoteShard>,
 )
+
+/** One covers line (topic_id, cover_url, source, checked) → topic and verified cover; null when none or malformed. */
+internal fun parseCoverLine(line: String): Pair<String, String>? {
+    val cols = line.split('\t')
+    if (cols.size != 4) return null
+    val topicId = cols[0].takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
+    val url = cols[1].takeIf { POSTER.matches(it) } ?: return null
+    return topicId to url
+}
 
 internal data class SnapshotMeta(
     val topicId: String,
@@ -186,7 +197,10 @@ public class RemoteIndexSync
 
         private suspend fun syncV2(manifest: RemoteIndexManifestV2): Int? {
             if (manifest.generated <= prefs.getLong(KEY_GENERATED, 0L)) return null
-            val shards = manifest.shards.filter { it.stats.file.matches(SHARD_FILE) && it.meta.file.matches(SHARD_FILE) }
+            val shards =
+                manifest.shards.filter { shard ->
+                    listOfNotNull(shard.stats, shard.meta, shard.covers).all { it.file.matches(SHARD_FILE) }
+                }
             val statsToFetch = shards.filter { it.stats.sha256 != prefs.getString(KEY_SHA + it.stats.file, null) }
             val stats = fetchShards(statsToFetch.map { it.stats }) ?: return null
 
@@ -202,24 +216,34 @@ public class RemoteIndexSync
             }
 
             // New rows need their poster/description even when the metadata file itself did not change.
-            val metaToFetch = shards.filter { it.meta.sha256 != prefs.getString(KEY_SHA + it.meta.file, null) || it.forum in forumsWithInserts }
-            val meta = fetchShards(metaToFetch.map { it.meta }) ?: return null
+            fun needs(file: RemoteShardFile, forum: String) = file.sha256 != prefs.getString(KEY_SHA + file.file, null) || forum in forumsWithInserts
+            val metaToFetch = shards.filter { needs(it.meta, it.forum) }.map { it.meta }
+            val coversToFetch = shards.mapNotNull { shard -> shard.covers?.takeIf { needs(it, shard.forum) } }
+            val meta = fetchShards(metaToFetch) ?: return null
+            val covers = fetchShards(coversToFetch) ?: return null
             var described = 0
             meta.values.forEach { lines ->
-                val rows = lines.mapNotNull(::parseMetaLine).map { RemoteTopicMeta(it.topicId, it.posterUrl, it.description) }
+                // The dump poster is unverified (often a dead host); covers come from the checked covers shard.
+                val rows = lines.mapNotNull(::parseMetaLine).filter { it.description != null }.map { RemoteTopicMeta(it.topicId, null, it.description) }
                 rows.chunked(CHUNK).forEach { offlineSearchDao.updateTopicMeta(it) }
                 described += rows.size
+            }
+            var covered = 0
+            covers.values.forEach { lines ->
+                val rows = lines.mapNotNull(::parseCoverLine).map { (topicId, url) -> RemoteTopicMeta(topicId, url, null) }
+                rows.chunked(CHUNK).forEach { offlineSearchDao.updateTopicMeta(it) }
+                covered += rows.size
             }
 
             prefs
                 .edit()
                 .apply {
-                    (statsToFetch.map { it.stats } + metaToFetch.map { it.meta }).forEach { putString(KEY_SHA + it.file, it.sha256) }
+                    (statsToFetch.map { it.stats } + metaToFetch + coversToFetch).forEach { putString(KEY_SHA + it.file, it.sha256) }
                     putLong(KEY_GENERATED, manifest.generated)
                 }.apply()
             logger.i {
-                "Snapshot v2 applied: ${statsToFetch.size}/${shards.size} stats and ${metaToFetch.size} meta shards fetched, " +
-                    "$changed topics changed, $described described"
+                "Snapshot v2 applied: ${statsToFetch.size}/${shards.size} stats, ${metaToFetch.size} meta, ${coversToFetch.size} covers shards; " +
+                    "$changed topics changed, $described described, $covered covers"
             }
             return changed
         }
@@ -353,6 +377,6 @@ public class RemoteIndexSync
             const val KEY_GENERATED = "applied_generated"
             const val CHUNK = 500
             val FILE_NAME = Regex("[a-z0-9.]+")
-            val SHARD_FILE = Regex("[sm]/[0-9]+\\.tsv\\.gz")
+            val SHARD_FILE = Regex("[smc]/[0-9]+\\.tsv\\.gz")
         }
     }

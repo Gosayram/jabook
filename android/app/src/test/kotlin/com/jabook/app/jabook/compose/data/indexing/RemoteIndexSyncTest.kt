@@ -88,5 +88,14 @@ class RemoteIndexSyncTest {
         assertThat(parseMetaLine("1\tT\t\t ")).isNull()
     }
 
+    @Test
+    fun `cover line gives the verified link, empty or unsafe ones are skipped`() {
+        assertThat(parseCoverLine("4351\thttps://fantlab.ru/images/editions/big/14161\tfantlab\t1796995442"))
+            .isEqualTo("4351" to "https://fantlab.ru/images/editions/big/14161")
+        assertThat(parseCoverLine("4351\t\t\t1796995442")).isNull()
+        assertThat(parseCoverLine("4351\tfile:///etc/passwd\tx\t1")).isNull()
+        assertThat(parseCoverLine("x\thttps://h.org/c.jpg\tx\t1")).isNull()
+    }
+
     private fun topic(id: String) = parseSnapshotLine("$id\t2387\t1\t0\t0\t0\t$hash\t")!!
 }
