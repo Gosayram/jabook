@@ -1,7 +1,8 @@
 """Cover links for the index: the first candidate that is a live image, in priority order.
 
 Order: RuTracker poster (from the XML dump) -> knigavuhe.org -> akniga.org (both matched by narrator, so it is
-the cover of that very reading) -> knigavsluh.ru -> iTunes audiobooks -> Deezer (audiobooks published as albums
+the cover of that very reading) -> knigavsluh.ru -> libraudio.com (its public JSON API; robots allow all)
+-> iTunes audiobooks -> Deezer (audiobooks published as albums
 by Russian labels) -> FantLab -> Open Library: audiobook artwork first, print editions after. The audiobook sites
 are used only where their robots.txt allows search, without any bot challenge.
 Only documented public endpoints are used, one polite request at a time per host, with an honest
@@ -18,6 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+LIBRAUDIO_MEDIA = "https://s3-eu.libraudio.com/libraudio-media"
 UA = "jabook-index/1.0 (+https://github.com/Gosayram/jabook; audiobook cover lookup)"
 _SPACE = re.compile(r"\s+")
 _BRACKETS = re.compile(r"[\[(][^\])]*[\])]")
@@ -200,6 +202,23 @@ class CoverFinder:
         query = urllib.parse.urlencode({"query": f"{title} {author}".strip(), "limit": 10})
         return pick_edition(knigavsluh_items(self._text("https://knigavsluh.ru/elements/search?" + query)), author, title, narrator)
 
+    def libraudio(self, author, title, narrator=""):
+        found = self._json("https://api.libraudio.com/search?" + urllib.parse.urlencode({"q": f"{title} {author}".strip()}))
+        ids = [item.get("bookId") for item in (found or {}).get("items", [])[:3] if item.get("bookId")]
+        if not ids:
+            return None
+        books = self._json("https://api.libraudio.com/book/books/batch?" + urllib.parse.urlencode({"ids": ",".join(ids)}))
+        items = []
+        for book in books if isinstance(books, list) else (books or {}).get("items", []):
+            # Media paths are relative; the site serves <path>/full.jpg from its S3 bucket. Audio artwork first.
+            for path in (book.get("audioCoverUrl"), book.get("coverUrl")):
+                if path:
+                    items.append((f"{LIBRAUDIO_MEDIA}/{path.strip('/')}/full.jpg", book.get("title", ""), book.get("author", ""), ""))
+        for cover, *_ in [item for item in items if titles_match(title, item[1], author) and author_matches(author, item[2])]:
+            if self.is_image(cover):
+                return cover
+        return None
+
     def itunes(self, author, title):
         query = urllib.parse.urlencode({"term": f"{title} {author}".strip(), "media": "audiobook", "limit": 5, "country": "US"})
         data = self._json("https://itunes.apple.com/search?" + query)
@@ -242,6 +261,7 @@ class CoverFinder:
             ("knigavuhe", lambda a, t: self.knigavuhe(a, t, narrator)),
             ("akniga", lambda a, t: self.akniga(a, t, narrator)),
             ("knigavsluh", lambda a, t: self.knigavsluh(a, t, narrator)),
+            ("libraudio", lambda a, t: self.libraudio(a, t, narrator)),
             ("itunes", self.itunes),
             ("deezer", self.deezer),
             ("fantlab", self.fantlab),

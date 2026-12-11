@@ -84,6 +84,20 @@ class AudiobookSitesTest(unittest.TestCase):
         self.assertEqual([], knigavsluh_items(""))
 
 
+class LibraudioTest(unittest.TestCase):
+    def test_audio_cover_first_then_book_cover(self):
+        finder = CoverFinder()
+        search = {"items": [{"bookId": "b1"}]}
+        batch = [{"title": "Мастер и Маргарита", "author": "Михаил Булгаков", "audioCoverUrl": "books/audio-covers/b1", "coverUrl": "books/covers/b1"}]
+        finder._json = lambda url: search if "/search?" in url else batch
+        live = {"https://s3-eu.libraudio.com/libraudio-media/books/covers/b1/full.jpg"}
+        finder.is_image = lambda url: url in live
+        self.assertEqual("https://s3-eu.libraudio.com/libraudio-media/books/covers/b1/full.jpg", finder.libraudio("Булгаков Михаил", "Мастер и Маргарита"))
+        live.add("https://s3-eu.libraudio.com/libraudio-media/books/audio-covers/b1/full.jpg")
+        self.assertEqual("https://s3-eu.libraudio.com/libraudio-media/books/audio-covers/b1/full.jpg", finder.libraudio("Булгаков Михаил", "Мастер и Маргарита"))
+        self.assertIsNone(finder.libraudio("Лукьяненко Сергей", "Мастер и Маргарита"))
+
+
 class MatchTest(unittest.TestCase):
     def test_title_words_and_yo(self):
         self.assertTrue(titles_match("Пикник на обочине", "Пикник на обочине (роман)"))
@@ -109,6 +123,7 @@ class FindTest(unittest.TestCase):
         finder.knigavuhe = lambda author, title, narrator="": knigavuhe
         finder.akniga = lambda author, title, narrator="": None
         finder.knigavsluh = lambda author, title, narrator="": None
+        finder.libraudio = lambda author, title, narrator="": None
         finder.fantlab = lambda author, title: fantlab
         finder.itunes = lambda author, title: itunes
         finder.deezer = lambda author, title: deezer
