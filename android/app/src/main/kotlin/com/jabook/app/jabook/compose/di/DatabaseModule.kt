@@ -52,6 +52,7 @@ import com.jabook.app.jabook.compose.data.local.migration.MIGRATION_34_35
 import com.jabook.app.jabook.compose.data.local.migration.MIGRATION_35_36
 import com.jabook.app.jabook.compose.data.local.migration.MIGRATION_36_37
 import com.jabook.app.jabook.compose.data.local.migration.MIGRATION_37_38
+import com.jabook.app.jabook.compose.data.local.migration.MIGRATION_38_39
 import com.jabook.app.jabook.compose.data.local.migration.MIGRATION_6_7
 import com.jabook.app.jabook.compose.data.local.migration.createBooksFts5Index
 import com.jabook.app.jabook.compose.data.local.migration.createTopicsFts5Index
@@ -401,6 +402,7 @@ public object DatabaseModule {
             MIGRATION_35_36,
             MIGRATION_36_37,
             MIGRATION_37_38,
+            MIGRATION_38_39,
         )
 
     @Provides

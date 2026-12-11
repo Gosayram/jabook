@@ -19,10 +19,16 @@ import com.jabook.app.jabook.compose.core.di.AppDispatchers
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.core.util.UiFormatters
 import com.jabook.app.jabook.compose.data.local.dao.OfflineSearchDao
+import com.jabook.app.jabook.compose.data.local.dao.RemoteTopicMeta
 import com.jabook.app.jabook.compose.data.local.dao.RemoteTopicStats
 import com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity
 import com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -47,6 +53,50 @@ internal data class RemoteIndexManifest(
     val sha256: String,
     val file: String,
 )
+
+/** One file of a v2 snapshot shard. */
+@Serializable
+internal data class RemoteShardFile(
+    val file: String,
+    val sha256: String,
+    val count: Int = 0,
+)
+
+/** Per-forum shard: daily stats (v1 line format) and dump metadata (changes only with a new dump). */
+@Serializable
+internal data class RemoteShard(
+    val forum: String,
+    val stats: RemoteShardFile,
+    val meta: RemoteShardFile,
+)
+
+/** manifest2.json: per-forum shards so the app downloads only what changed, several at a time. */
+@Serializable
+internal data class RemoteIndexManifestV2(
+    val v: Int,
+    val generated: Long,
+    val forums: Map<String, String>,
+    val shards: List<RemoteShard>,
+)
+
+internal data class SnapshotMeta(
+    val topicId: String,
+    val posterUrl: String?,
+    val description: String?,
+)
+
+private val POSTER = Regex("https?://[^\\s]{1,2040}")
+
+/** One meta line (topic_id, title, poster_url, description) → poster and description; null when malformed. */
+internal fun parseMetaLine(line: String): SnapshotMeta? {
+    val cols = line.split('\t')
+    if (cols.size != 4) return null
+    val topicId = cols[0].takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
+    val poster = cols[2].takeIf { POSTER.matches(it) }
+    val description = cols[3].trim().ifEmpty { null }
+    if (poster == null && description == null) return null
+    return SnapshotMeta(topicId, poster, description)
+}
 
 internal data class SnapshotTopic(
     val topicId: String,
@@ -129,44 +179,139 @@ public class RemoteIndexSync
         /** Returns the number of local topics changed, or null when nothing was applied. */
         public suspend fun sync(): Int? =
             withContext(dispatchers.io) {
-                val manifest = json.decodeFromString<RemoteIndexManifest>(fetch(MANIFEST).use { it.readBytes() }.decodeToString())
-                if (manifest.v != FORMAT_VERSION || !manifest.file.matches(FILE_NAME)) {
-                    logger.w { "Unsupported snapshot v=${manifest.v} file=${manifest.file}" }
-                    return@withContext null
-                }
-                if (manifest.generated <= prefs.getLong(KEY_GENERATED, 0L)) return@withContext null
-
-                val snapshot = HashMap<String, SnapshotTopic>(manifest.count * 4 / 3 + 1)
-                val digest = MessageDigest.getInstance("SHA-256")
-                fetch(manifest.file).use { body ->
-                    val hashed = DigestInputStream(body, digest)
-                    GZIPInputStream(hashed).bufferedReader().forEachLine { line ->
-                        parseSnapshotLine(line)?.let { snapshot[it.topicId] = it }
-                    }
-                    hashed.readBytes() // digest must cover any bytes after the gzip trailer too
-                }
-                val actual = digest.digest().joinToString("") { "%02x".format(it) }
-                if (!actual.equals(manifest.sha256, ignoreCase = true) || snapshot.isEmpty()) {
-                    logger.w { "Snapshot rejected: sha256 mismatch or empty (${snapshot.size} rows)" }
-                    return@withContext null
-                }
-
-                val plan = planRemoteSync(offlineSearchDao.getTopicIdsInCategories(manifest.forums.values.toList()), snapshot)
-                plan.toDelete.chunked(CHUNK).forEach { offlineSearchDao.deleteTopicsByIds(it) }
-                plan.toUpdate.chunked(CHUNK).forEach { chunk ->
-                    offlineSearchDao.updateTopicStats(chunk.map { RemoteTopicStats(it.topicId, it.seeders, it.leechers, it.magnetUrl) })
-                }
-                val inserts = plan.newTopics.mapNotNull { it.toEntity(manifest.forums[it.forumId]) }
-                inserts.chunked(CHUNK).forEach { offlineSearchDao.upsertTopics(it) }
-
-                prefs.edit().putLong(KEY_GENERATED, manifest.generated).apply()
-                logger.i {
-                    "Snapshot applied: ${snapshot.size} remote, -${plan.toDelete.size} gone, " +
-                        "${plan.toUpdate.size} refreshed, +${inserts.size} new, " +
-                        "${plan.newTopics.size - inserts.size} new without title (left to the crawler)"
-                }
-                plan.toDelete.size + plan.toUpdate.size + inserts.size
+                // Sharded v2 when published; the single-file v1 stays as the fallback.
+                val v2 = runCatching { json.decodeFromString<RemoteIndexManifestV2>(fetchText(MANIFEST_V2)) }.getOrNull()
+                if (v2?.v == FORMAT_VERSION_V2) syncV2(v2) else syncV1()
             }
+
+        private suspend fun syncV2(manifest: RemoteIndexManifestV2): Int? {
+            if (manifest.generated <= prefs.getLong(KEY_GENERATED, 0L)) return null
+            val shards = manifest.shards.filter { it.stats.file.matches(SHARD_FILE) && it.meta.file.matches(SHARD_FILE) }
+            val statsToFetch = shards.filter { it.stats.sha256 != prefs.getString(KEY_SHA + it.stats.file, null) }
+            val stats = fetchShards(statsToFetch.map { it.stats }) ?: return null
+
+            var changed = 0
+            val forumsWithInserts = HashSet<String>()
+            for (shard in statsToFetch) {
+                val forumName = manifest.forums[shard.forum] ?: continue
+                val snapshot = stats.getValue(shard.stats.file).mapNotNull(::parseSnapshotLine).associateBy { it.topicId }
+                if (snapshot.isEmpty()) continue
+                val applied = applyPlan(planRemoteSync(offlineSearchDao.getTopicIdsInCategories(listOf(forumName)), snapshot), forumName)
+                if (applied.inserted > 0) forumsWithInserts += shard.forum
+                changed += applied.total
+            }
+
+            // New rows need their poster/description even when the metadata file itself did not change.
+            val metaToFetch = shards.filter { it.meta.sha256 != prefs.getString(KEY_SHA + it.meta.file, null) || it.forum in forumsWithInserts }
+            val meta = fetchShards(metaToFetch.map { it.meta }) ?: return null
+            var described = 0
+            meta.values.forEach { lines ->
+                val rows = lines.mapNotNull(::parseMetaLine).map { RemoteTopicMeta(it.topicId, it.posterUrl, it.description) }
+                rows.chunked(CHUNK).forEach { offlineSearchDao.updateTopicMeta(it) }
+                described += rows.size
+            }
+
+            prefs
+                .edit()
+                .apply {
+                    (statsToFetch.map { it.stats } + metaToFetch.map { it.meta }).forEach { putString(KEY_SHA + it.file, it.sha256) }
+                    putLong(KEY_GENERATED, manifest.generated)
+                }.apply()
+            logger.i {
+                "Snapshot v2 applied: ${statsToFetch.size}/${shards.size} stats and ${metaToFetch.size} meta shards fetched, " +
+                    "$changed topics changed, $described described"
+            }
+            return changed
+        }
+
+        /** Downloads [files] in parallel, each verified against its sha256; null if any is missing or corrupt. */
+        private suspend fun fetchShards(files: List<RemoteShardFile>): Map<String, List<String>>? =
+            coroutineScope {
+                val gate = Semaphore(PARALLEL_DOWNLOADS)
+                val loaded = files.map { file -> async { gate.withPermit { file.file to readVerified(file.file, file.sha256) } } }.awaitAll()
+                if (loaded.any { it.second == null }) {
+                    logger.w { "Snapshot shard rejected: sha256 mismatch in ${loaded.filter { it.second == null }.map { it.first }}" }
+                    null
+                } else {
+                    loaded.associate { (name, lines) -> name to lines.orEmpty() }
+                }
+            }
+
+        private fun readVerified(
+            name: String,
+            sha256: String,
+        ): List<String>? {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val lines =
+                fetch(name).use { body ->
+                    val hashed = DigestInputStream(body, digest)
+                    val read = GZIPInputStream(hashed).bufferedReader().readLines()
+                    hashed.readBytes() // digest must cover any bytes after the gzip trailer too
+                    read
+                }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            return lines.takeIf { actual.equals(sha256, ignoreCase = true) }
+        }
+
+        private data class Applied(
+            val total: Int,
+            val inserted: Int,
+        )
+
+        private suspend fun applyPlan(
+            plan: RemoteSyncPlan,
+            forumName: String?,
+        ): Applied {
+            plan.toDelete.chunked(CHUNK).forEach { offlineSearchDao.deleteTopicsByIds(it) }
+            plan.toUpdate.chunked(CHUNK).forEach { chunk ->
+                offlineSearchDao.updateTopicStats(chunk.map { RemoteTopicStats(it.topicId, it.seeders, it.leechers, it.magnetUrl) })
+            }
+            val inserts = plan.newTopics.mapNotNull { it.toEntity(forumName) }
+            inserts.chunked(CHUNK).forEach { offlineSearchDao.upsertTopics(it) }
+            return Applied(plan.toDelete.size + plan.toUpdate.size + inserts.size, inserts.size)
+        }
+
+        private fun fetchText(name: String): String = fetch(name).use { it.readBytes() }.decodeToString()
+
+        private suspend fun syncV1(): Int? {
+            val manifest = json.decodeFromString<RemoteIndexManifest>(fetchText(MANIFEST))
+            if (manifest.v != FORMAT_VERSION || !manifest.file.matches(FILE_NAME)) {
+                logger.w { "Unsupported snapshot v=${manifest.v} file=${manifest.file}" }
+                return null
+            }
+            if (manifest.generated <= prefs.getLong(KEY_GENERATED, 0L)) return null
+
+            val snapshot = HashMap<String, SnapshotTopic>(manifest.count * 4 / 3 + 1)
+            val digest = MessageDigest.getInstance("SHA-256")
+            fetch(manifest.file).use { body ->
+                val hashed = DigestInputStream(body, digest)
+                GZIPInputStream(hashed).bufferedReader().forEachLine { line ->
+                    parseSnapshotLine(line)?.let { snapshot[it.topicId] = it }
+                }
+                hashed.readBytes() // digest must cover any bytes after the gzip trailer too
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            if (!actual.equals(manifest.sha256, ignoreCase = true) || snapshot.isEmpty()) {
+                logger.w { "Snapshot rejected: sha256 mismatch or empty (${snapshot.size} rows)" }
+                return null
+            }
+
+            val plan = planRemoteSync(offlineSearchDao.getTopicIdsInCategories(manifest.forums.values.toList()), snapshot)
+            plan.toDelete.chunked(CHUNK).forEach { offlineSearchDao.deleteTopicsByIds(it) }
+            plan.toUpdate.chunked(CHUNK).forEach { chunk ->
+                offlineSearchDao.updateTopicStats(chunk.map { RemoteTopicStats(it.topicId, it.seeders, it.leechers, it.magnetUrl) })
+            }
+            val inserts = plan.newTopics.mapNotNull { it.toEntity(manifest.forums[it.forumId]) }
+            inserts.chunked(CHUNK).forEach { offlineSearchDao.upsertTopics(it) }
+
+            prefs.edit().putLong(KEY_GENERATED, manifest.generated).apply()
+            logger.i {
+                "Snapshot applied: ${snapshot.size} remote, -${plan.toDelete.size} gone, " +
+                    "${plan.toUpdate.size} refreshed, +${inserts.size} new, " +
+                    "${plan.newTopics.size - inserts.size} new without title (left to the crawler)"
+            }
+            return plan.toDelete.size + plan.toUpdate.size + inserts.size
+        }
 
         private fun fetch(name: String): InputStream {
             val response = httpClient.newCall(Request.Builder().url(BASE_URL + name).build()).execute()
@@ -199,10 +344,15 @@ public class RemoteIndexSync
             // shortcut: hard-coded Pages host; move to BuildConfig if the data repo ever moves.
             const val BASE_URL = "https://atlet99.github.io/quiet-moss-ledger/"
             const val MANIFEST = "manifest.json"
+            const val MANIFEST_V2 = "manifest2.json"
             const val FORMAT_VERSION = 1
+            const val FORMAT_VERSION_V2 = 2
+            const val KEY_SHA = "sha:"
+            const val PARALLEL_DOWNLOADS = 4
             const val PREFS = "remote_index_sync"
             const val KEY_GENERATED = "applied_generated"
             const val CHUNK = 500
             val FILE_NAME = Regex("[a-z0-9.]+")
+            val SHARD_FILE = Regex("[sm]/[0-9]+\\.tsv\\.gz")
         }
     }

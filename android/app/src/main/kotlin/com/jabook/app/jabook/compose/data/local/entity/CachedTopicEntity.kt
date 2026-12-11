@@ -84,6 +84,9 @@ public data class CachedTopicEntity(
     val lastUpdated: Long = System.currentTimeMillis(), // When this record was last updated
     @ColumnInfo(name = "index_version")
     val indexVersion: Int = 1, // Version of index when this was indexed
+    /** Short plain-text release description from the index snapshot (RuTracker XML dump); null when unknown. */
+    @ColumnInfo(name = "description")
+    val description: String? = null,
 )
 
 /**

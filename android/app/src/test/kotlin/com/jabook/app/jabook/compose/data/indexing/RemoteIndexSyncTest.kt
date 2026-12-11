@@ -64,5 +64,29 @@ class RemoteIndexSyncTest {
         assertThat(plan.toUpdate.map { it.topicId }).containsExactly("1")
     }
 
+    @Test
+    fun `meta line gives the poster and description`() {
+        val meta = parseMetaLine("16095\tМастер и Маргарита\thttps://i.fastpic.org/big/p.jpg\tРоман о дьяволе.")!!
+
+        assertThat(meta.topicId).isEqualTo("16095")
+        assertThat(meta.posterUrl).isEqualTo("https://i.fastpic.org/big/p.jpg")
+        assertThat(meta.description).isEqualTo("Роман о дьяволе.")
+    }
+
+    @Test
+    fun `meta line drops a non-http poster but keeps the description`() {
+        val meta = parseMetaLine("1\tT\tjavascript:alert(1)\tТекст")!!
+
+        assertThat(meta.posterUrl).isNull()
+        assertThat(meta.description).isEqualTo("Текст")
+    }
+
+    @Test
+    fun `malformed or empty meta lines are skipped`() {
+        assertThat(parseMetaLine("abc\tT\thttps://h.org/c.jpg\tx")).isNull()
+        assertThat(parseMetaLine("1\tT\thttps://h.org/c.jpg")).isNull()
+        assertThat(parseMetaLine("1\tT\t\t ")).isNull()
+    }
+
     private fun topic(id: String) = parseSnapshotLine("$id\t2387\t1\t0\t0\t0\t$hash\t")!!
 }

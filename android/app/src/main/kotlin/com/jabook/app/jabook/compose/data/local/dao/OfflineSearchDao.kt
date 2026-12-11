@@ -75,6 +75,26 @@ public interface OfflineSearchDao {
         stats.forEach { updateTopicStats(it.topicId, it.seeders, it.leechers, it.magnetUrl) }
     }
 
+    /** Fills a missing cover and refreshes the description from the index snapshot; a cover from the live page wins. */
+    @Query(
+        """
+        UPDATE cached_topics
+        SET cover_url = COALESCE(cover_url, :coverUrl), description = COALESCE(:description, description)
+        WHERE topic_id = :topicId
+    """,
+    )
+    public suspend fun updateTopicMeta(
+        topicId: String,
+        coverUrl: String?,
+        description: String?,
+    )
+
+    /** Applies snapshot metadata in one transaction. */
+    @Transaction
+    public suspend fun updateTopicMeta(meta: List<RemoteTopicMeta>) {
+        meta.forEach { updateTopicMeta(it.topicId, it.coverUrl, it.description) }
+    }
+
     /**
      * Cover URLs already stored for the given topics (nulls excluded).
      */
@@ -357,4 +377,11 @@ public data class IndexMetadata(
     val oldestUpdated: Long?,
     @ColumnInfo(name = "newest_updated")
     val newestUpdated: Long?,
+)
+
+/** Snapshot metadata of one topic: poster link and short description (either may be absent). */
+public data class RemoteTopicMeta(
+    val topicId: String,
+    val coverUrl: String?,
+    val description: String?,
 )
