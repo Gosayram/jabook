@@ -2813,9 +2813,18 @@
     <string name="yearRecapSessionsLabel">Sessions</string>
     <string name="yearRecapTopAuthorLabel">Most listened author</string>
     <string name="laterAction">Later</string>
-    <string name="minutesLabel">minutes</string>
-    <string name="booksLabel">books</string>
-    <string name="streakDaysLabel">streak</string>
+    <plurals name="minutesLabel">
+        <item quantity="one">minute</item>
+        <item quantity="other">minutes</item>
+    </plurals>
+    <plurals name="booksLabel">
+        <item quantity="one">book</item>
+        <item quantity="other">books</item>
+    </plurals>
+    <plurals name="streakDaysLabel">
+        <item quantity="one">active day</item>
+        <item quantity="other">active days</item>
+    </plurals>
     <string name="productivePeriodLabel">Most productive: %1$s</string>
     <string name="productiveMorning">Morning</string>
     <string name="productiveDay">Day</string>

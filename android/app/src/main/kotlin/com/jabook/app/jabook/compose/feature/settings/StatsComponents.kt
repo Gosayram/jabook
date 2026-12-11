@@ -27,11 +27,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -44,6 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -173,17 +174,17 @@ internal fun WeeklyRecapCard(
                 WeeklyStatItem(
                     icon = Icons.Filled.Headphones,
                     value = stats.minutesListened.toString(),
-                    label = stringResource(R.string.minutesLabel),
+                    label = pluralStringResource(R.plurals.minutesLabel, stats.minutesListened),
                 )
                 WeeklyStatItem(
                     icon = Icons.Filled.Check,
                     value = stats.booksCompleted.toString(),
-                    label = stringResource(R.string.booksLabel),
+                    label = pluralStringResource(R.plurals.booksLabel, stats.booksCompleted),
                 )
                 WeeklyStatItem(
-                    icon = Icons.Filled.Whatshot,
+                    icon = Icons.Filled.CalendarToday,
                     value = stats.streakDays.toString(),
-                    label = stringResource(R.string.streakDaysLabel),
+                    label = pluralStringResource(R.plurals.streakDaysLabel, stats.streakDays),
                 )
             }
             // No data yet: an "Unknown" period is noise.

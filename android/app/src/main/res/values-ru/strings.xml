@@ -2809,9 +2809,24 @@
     <string name="playerCoverAccessibilityDescription">Обложка книги «%1$s», автор %2$s</string>
     <string name="playbackStatePlaying">Воспроизводится</string>
     <string name="playbackStatePaused">На паузе</string>
-    <string name="minutesLabel">минут</string>
-    <string name="booksLabel">книг</string>
-    <string name="streakDaysLabel">дней подряд</string>
+    <plurals name="minutesLabel">
+        <item quantity="one">минута</item>
+        <item quantity="few">минуты</item>
+        <item quantity="many">минут</item>
+        <item quantity="other">минуты</item>
+    </plurals>
+    <plurals name="booksLabel">
+        <item quantity="one">книга</item>
+        <item quantity="few">книги</item>
+        <item quantity="many">книг</item>
+        <item quantity="other">книги</item>
+    </plurals>
+    <plurals name="streakDaysLabel">
+        <item quantity="one">активный день</item>
+        <item quantity="few">активных дня</item>
+        <item quantity="many">активных дней</item>
+        <item quantity="other">активного дня</item>
+    </plurals>
     <string name="productivePeriodLabel">Самое продуктивное время: %1$s</string>
     <string name="productiveMorning">Утро</string>
     <string name="productiveDay">День</string>

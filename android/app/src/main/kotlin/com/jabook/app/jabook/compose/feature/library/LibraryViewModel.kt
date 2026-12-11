@@ -212,7 +212,7 @@ public class LibraryViewModel
                             val weeklyCompletedBooks =
                                 books.count { it.isCompleted && (it.lastPlayedDate ?: 0L) >= fromEpochMs }
                             WeeklyRecapState(
-                                minutesListened = (summary.totalContentTimeMs / 1000L / 60L).toInt(),
+                                minutesListened = recapMinutes(summary.totalContentTimeMs),
                                 booksCompleted = weeklyCompletedBooks,
                                 productivePeriod = resolveProductivePeriodFromHour(peakHour),
                                 streakDays = summary.activeDays.coerceAtLeast(0),
@@ -631,6 +631,9 @@ public data class WeeklyRecapState(
     val productivePeriod: ProductivePeriod,
     val streakDays: Int,
 )
+
+/** Partial minutes count as one, so a short session never shows "0 minutes" next to an active day. */
+internal fun recapMinutes(contentTimeMs: Long): Int = ((contentTimeMs.coerceAtLeast(0L) + 59_999L) / 60_000L).toInt()
 
 @Immutable
 public data class YearRecapState(
