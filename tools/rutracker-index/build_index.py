@@ -4,6 +4,7 @@
 Output (in OUT_DIR):
   index.tsv.gz   one line per live topic, tab-separated:
                  topic_id, forum_id, seeders, leechers, reg_time, size_bytes, info_hash, title (empty if unknown)
+  index.html     human-readable status page for the Pages site
   manifest.json  {"v":1,"generated":<epoch>,"count":N,"titles":bool,"fields":[...],
                   "forums":{"<id>":"<name>"},"sha256":"<of index.tsv.gz>","file":"index.tsv.gz"}
 
@@ -24,6 +25,8 @@ import sys
 import time
 import urllib.error
 import urllib.request
+
+from render_page import render_page
 
 API = "https://api.rutracker.cc/v1"
 FORUM_IDS_SOURCE = (
@@ -147,6 +150,8 @@ def main():
         "file": "index.tsv.gz",
     }
     (args.out_dir / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")
+    # The Pages repo is replaced by each snapshot, so the landing page is rebuilt with it.
+    (args.out_dir / "index.html").write_text(render_page(manifest, rows, len(payload)), encoding="utf-8")
     print(f"{len(rows)} topics, {len(payload) / 1e6:.1f} MB gz, titles={has_titles}", file=sys.stderr)
 
 
