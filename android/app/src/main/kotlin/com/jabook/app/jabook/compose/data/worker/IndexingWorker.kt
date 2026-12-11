@@ -85,6 +85,10 @@ public class IndexingWorker
             public const val KEY_FORUM_IDS: String = "forumIds"
             public const val KEY_USE_SELECTED_FORUM_IDS: String = "useSelectedForumIds"
 
+            /** Input flag: only apply the shared snapshot (a few MB), never start the forum crawl. */
+            public const val KEY_SNAPSHOT_ONLY: String = "snapshotOnly"
+            public const val WORK_NAME_SNAPSHOT: String = "jabook_snapshot_sync"
+
             /**
              * Legacy input key: cover preloading was removed. Kept so older
              * pending WorkManager jobs carrying it stay readable; the value
@@ -217,6 +221,11 @@ public class IndexingWorker
                             logger.w { "Remote snapshot sync skipped: ${e.javaClass.simpleName}: ${e.message}" }
                             null
                         }
+
+                    if (inputData.getBoolean(KEY_SNAPSHOT_ONLY, false)) {
+                        logger.i { "Snapshot-only run done ($snapshotChanged changed)" }
+                        return@withContext Result.success()
+                    }
 
                     // Check auth before indexing — RuTracker requires login for forum pages
                     if (!authRepository.isLoggedIn()) {

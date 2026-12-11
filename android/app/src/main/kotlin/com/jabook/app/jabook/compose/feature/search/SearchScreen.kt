@@ -187,6 +187,8 @@ public fun SearchScreen(
     val isIndexing by indexingViewModel.isIndexing.collectAsStateWithLifecycle()
     val indexSize by indexingViewModel.indexSize.collectAsStateWithLifecycle()
     val indexingProgress by indexingViewModel.indexingProgress.collectAsStateWithLifecycle()
+    // Empty index: fetch the shared snapshot in the background, no button press needed.
+    androidx.compose.runtime.LaunchedEffect(Unit) { indexingViewModel.refreshSnapshotIfEmpty() }
 
     // Removed filter sheet - using adaptive pane instead
     val imagePickerLauncher =

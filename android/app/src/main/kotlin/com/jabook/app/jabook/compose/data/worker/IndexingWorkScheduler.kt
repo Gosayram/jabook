@@ -68,6 +68,24 @@ public class IndexingWorkScheduler
             )
         }
 
+        /** Background fetch of the shared snapshot only (no crawl): cheap enough to run whenever the index is empty. */
+        public fun enqueueSnapshotSync() {
+            val request =
+                OneTimeWorkRequestBuilder<IndexingWorker>()
+                    .setInputData(Data.Builder().putBoolean(IndexingWorker.KEY_SNAPSHOT_ONLY, true).build())
+                    .setConstraints(
+                        androidx.work.Constraints
+                            .Builder()
+                            .setRequiredNetworkType(androidx.work.NetworkType.CONNECTED)
+                            .build(),
+                    ).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                    .build()
+            workManager.enqueueUniqueWork(IndexingWorker.WORK_NAME_SNAPSHOT, ExistingWorkPolicy.KEEP, request)
+        }
+
+        public fun observeSnapshotSync(): kotlinx.coroutines.flow.Flow<List<WorkInfo>> =
+            workManager.getWorkInfosForUniqueWorkFlow(IndexingWorker.WORK_NAME_SNAPSHOT)
+
         public fun cancel() {
             workManager.cancelUniqueWork(IndexingWorker.WORK_NAME_ONE_TIME)
         }
