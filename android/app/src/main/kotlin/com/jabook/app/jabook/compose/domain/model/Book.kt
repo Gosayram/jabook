@@ -76,16 +76,17 @@ public data class Book(
     val votes: Int? = null,
 ) {
     /**
-     * Calculated remaining duration to complete the book.
+     * Remaining duration of the whole book. [currentPosition] is within the current chapter,
+     * so the book-wide [progress] is the only correct base.
      */
     val remainingDuration: Duration
-        get() = totalDuration - currentPosition
+        get() = totalDuration * (1.0 - progress.coerceIn(0f, 1f).toDouble())
 
     /**
-     * Whether the book has been started (position > 0).
+     * Whether the book has been started (any chapter past the first, or a position in it).
      */
     val isStarted: Boolean
-        get() = currentPosition.inWholeMilliseconds > 0
+        get() = currentChapterIndex > 0 || currentPosition.inWholeMilliseconds > 0
 
     /**
      * Whether the book is currently downloading.
