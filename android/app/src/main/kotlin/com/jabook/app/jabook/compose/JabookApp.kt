@@ -425,8 +425,9 @@ public fun JabookApp(
                                             },
                                             onNextClick = { miniPlayerViewModel.skipToNext() },
                                             onPreviousClick = { miniPlayerViewModel.skipToPrevious() },
-                                            hasNextChapter = hasNextChapter,
-                                            hasPreviousChapter = hasPreviousChapter,
+                                            // Chapter swipes need a loaded playlist; the resume offer has none yet.
+                                            hasNextChapter = miniPlayerSessionActive && hasNextChapter,
+                                            hasPreviousChapter = miniPlayerSessionActive && hasPreviousChapter,
                                             onMiniPlayerClick = {
                                                 appState.navController.navigate(PlayerRoute(bookId = book.id)) {
                                                     launchSingleTop = true
@@ -459,6 +460,7 @@ public fun JabookApp(
                                                 },
                                             currentPositionMs = miniPlayerViewModel.currentPosition,
                                             durationMs = miniPlayerViewModel.duration,
+                                            fallbackProgress = if (miniPlayerSessionActive) 0f else book.progress,
                                             bookId = book.id,
                                             sharedTransitionScope = this@SharedTransitionLayout,
                                             animatedVisibilityScope = this@AnimatedVisibility,

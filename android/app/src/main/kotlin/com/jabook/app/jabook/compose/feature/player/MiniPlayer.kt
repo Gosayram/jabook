@@ -125,6 +125,8 @@ public fun MiniPlayer(
     modifier: Modifier = Modifier,
     currentPositionMs: StateFlow<Long> = NoPosition,
     durationMs: StateFlow<Long> = NoDuration,
+    // Shown while nothing is loaded (resume offer): the saved progress of the whole book.
+    fallbackProgress: Float = 0f,
     // ponytail: shared transition — same key as PlayerScreen ("cover_${bookId}") for cover morph
     bookId: String? = null,
     sharedTransitionScope: SharedTransitionScope? = null,
@@ -133,7 +135,7 @@ public fun MiniPlayer(
     val motionScheme = LocalJabookMotionScheme.current
     val currentPosition by currentPositionMs.collectAsStateWithLifecycle()
     val duration by durationMs.collectAsStateWithLifecycle()
-    val progress = if (duration > 0) currentPosition.toFloat() / duration else 0f
+    val progress = if (duration > 0) currentPosition.toFloat() / duration else fallbackProgress
     val animatedProgress by animateFloatAsState(
         targetValue = progress,
         animationSpec = motionScheme.defaultEffectsSpec(),
