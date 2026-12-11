@@ -139,10 +139,10 @@ public fun RutrackerSearchScreen(
     val indexingStartTime by indexingViewModel.indexingStartTime.collectAsStateWithLifecycle()
     val navigationClickGuard = remember { NavigationClickGuard() }
     val safeNavigateBack = dropUnlessResumed { navigationClickGuard.run(onNavigateBack) }
-    var showIndexingDialog by remember { mutableStateOf(false) }
+    var showIndexingDialog by rememberSaveable { mutableStateOf(false) }
 
-    var showFilters by remember { mutableStateOf(false) }
-    var showSortMenu by remember { mutableStateOf(false) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    var showSortMenu by rememberSaveable { mutableStateOf(false) }
     var indexCheckCompleted by remember { mutableStateOf(false) }
 
     // Initial index check for UI status; do not auto-open indexing dialog here to avoid
@@ -712,7 +712,8 @@ private fun SearchResultCard(
             // Content
             val titleParts =
                 androidx.compose.runtime.remember(result.title) {
-                    com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts.parse(result.title)
+                    com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
+                        .parse(result.title)
                 }
             Column(
                 modifier = Modifier.weight(1f),

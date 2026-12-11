@@ -111,7 +111,9 @@ public fun JabookApp(
     // Beta: com.jabook.app.jabook.beta, Dev: .dev, Stage: .stage, Prod: com.jabook.app.jabook
     val context = LocalContext.current
     val packageName = context.packageName
-    val isBetaFlavor = com.jabook.app.jabook.ui.theme.isBetaFlavorPackage(packageName)
+    val isBetaFlavor =
+        com.jabook.app.jabook.ui.theme
+            .isBetaFlavorPackage(packageName)
 
     // Effective WSC applies the user layout-mode override once at the shell, so every
     // LocalWindowSizeClass consumer (and rememberBreakpointValue) respects it.
@@ -184,7 +186,9 @@ public fun JabookApp(
             // and already received the intent, so navigate in place.
             val inPlace =
                 android.content.Intent(intent).apply {
-                    flags = flags and android.content.Intent.FLAG_ACTIVITY_NEW_TASK.inv()
+                    flags = flags and
+                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                            .inv()
                 }
             appState.navController.handleDeepLink(inPlace)
         }
@@ -324,7 +328,10 @@ public fun JabookApp(
                             androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType.NavigationRail
                         } else {
                             androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
-                                .calculateFromAdaptiveInfo(androidx.compose.material3.adaptive.currentWindowAdaptiveInfo())
+                                .calculateFromAdaptiveInfo(
+                                    androidx.compose.material3.adaptive
+                                        .currentWindowAdaptiveInfo(),
+                                )
                         },
                     modifier =
                         Modifier
@@ -409,7 +416,9 @@ public fun JabookApp(
                                     run {
                                         com.jabook.app.jabook.compose.feature.player.MiniPlayer(
                                             // Local books keep their cover in files, not in coverUrl.
-                                            coverUrl = com.jabook.app.jabook.compose.core.util.rememberCoverModel(book),
+                                            coverUrl =
+                                                com.jabook.app.jabook.compose.core.util
+                                                    .rememberCoverModel(book),
                                             title = book.title,
                                             author = book.author,
                                             isPlaying = isPlaying,
@@ -500,7 +509,7 @@ internal fun TopLevelDestinationIcon(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = stringResource(destination.iconTextId),
+                contentDescription = null, // the item label already names the tab
                 modifier =
                     Modifier.semantics {
                         stateDescription = downloadsStateDescription
@@ -510,7 +519,7 @@ internal fun TopLevelDestinationIcon(
     } else {
         Icon(
             imageVector = icon,
-            contentDescription = stringResource(destination.iconTextId),
+            contentDescription = null, // the item label already names the tab
         )
     }
 }

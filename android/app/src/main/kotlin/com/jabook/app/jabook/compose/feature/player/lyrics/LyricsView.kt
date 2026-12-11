@@ -89,7 +89,7 @@ public fun LyricsView(
         ) {
             itemsIndexed(
                 items = lyrics,
-                key = { _, line -> "${line.timeMs}_${line.text}" },
+                key = { index, line -> "${index}_${line.timeMs}" },
                 contentType = { _, _ -> "lyrics_line" },
             ) { index, line ->
                 val isCurrent = index == currentIndex

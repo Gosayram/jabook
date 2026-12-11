@@ -22,7 +22,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.res.Configuration
 import android.media.AudioManager
 import android.os.Build
 import android.os.PowerManager
@@ -45,10 +44,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +59,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -72,29 +68,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.Timer
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -106,8 +93,8 @@ import androidx.compose.material3.TooltipAnchorPosition
 import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.AdaptStrategy
+import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldDefaults
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldRole
@@ -129,7 +116,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -141,7 +127,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -169,7 +154,6 @@ import com.jabook.app.jabook.compose.core.logger.LoggerFactoryImpl
 import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.theme.GlassmorphismTokens
 import com.jabook.app.jabook.compose.core.theme.LocalJabookMotionScheme
-import com.jabook.app.jabook.compose.core.theme.PlayerThemeColors
 import com.jabook.app.jabook.compose.core.theme.SurfaceElevationTokens
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.ContrastPolicy
@@ -187,7 +171,6 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -332,26 +315,28 @@ public fun PlayerScreen(
     }
 
     LaunchedEffect(viewModel) {
-        viewModel.effects.collectLatest { effect ->
+        // collect, not collectLatest: a later effect must not cancel a shown snackbar and its Undo action.
+        viewModel.effects.collect { effect ->
             when (effect) {
-                is PlayerEffect.ShowError -> snackbarHostState.showSnackbar(effect.message)
-                is PlayerEffect.ShowSnackbar -> {
-                    val result =
-                        snackbarHostState.showSnackbar(
-                            message = effect.message,
-                            actionLabel = effect.actionLabel,
-                            // With an action M3 defaults to Indefinite: a hint then covered the
-                            // speed/sleep/chapters row until tapped.
-                            withDismissAction = effect.actionLabel != null,
-                            duration = androidx.compose.material3.SnackbarDuration.Long,
-                        )
-                    if (
-                        result == androidx.compose.material3.SnackbarResult.ActionPerformed &&
-                        effect.actionIntent != null
-                    ) {
-                        viewModel.dispatch(effect.actionIntent)
+                is PlayerEffect.ShowError -> scope.launch { snackbarHostState.showSnackbar(effect.message) }
+                is PlayerEffect.ShowSnackbar ->
+                    scope.launch {
+                        val result =
+                            snackbarHostState.showSnackbar(
+                                message = effect.message,
+                                actionLabel = effect.actionLabel,
+                                // With an action M3 defaults to Indefinite: a hint then covered the
+                                // speed/sleep/chapters row until tapped.
+                                withDismissAction = effect.actionLabel != null,
+                                duration = androidx.compose.material3.SnackbarDuration.Long,
+                            )
+                        if (
+                            result == androidx.compose.material3.SnackbarResult.ActionPerformed &&
+                            effect.actionIntent != null
+                        ) {
+                            viewModel.dispatch(effect.actionIntent)
+                        }
                     }
-                }
                 PlayerEffect.NavigateBack -> backNavClickGuard.run(currentOnNavigateBack)
                 is PlayerEffect.NavigateToBook -> bookNavClickGuard.run { currentOnNavigateToBook(effect.bookId) }
             }
@@ -923,7 +908,9 @@ public fun PlayerScreen(
 
                                     PremiumPlayerBackground(
                                         themeColors = state.themeColors,
-                                        coverImageModel = com.jabook.app.jabook.compose.core.util.rememberCoverModel(state.book),
+                                        coverImageModel =
+                                            com.jabook.app.jabook.compose.core.util
+                                                .rememberCoverModel(state.book),
                                         hazeState = overlayHazeState,
                                         isPowerSaveMode = isPowerSaveMode,
                                         isPlaying = state.isPlaying,
@@ -1096,7 +1083,7 @@ public fun PlayerScreen(
                                             },
                                             onBookmarkNoteSheetVisibilityChanged = { isBookmarkNoteSheetVisible = it },
                                             snackbarHostState = snackbarHostState,
-                                            currentPositionMs = currentPosition,
+                                            currentPositionMs = { currentPosition },
                                             hasLyrics = !state.lyrics.isNullOrEmpty(),
                                             showingLyrics = showLyrics && !state.lyrics.isNullOrEmpty(),
                                             onToggleLyrics = {
@@ -1173,7 +1160,6 @@ public fun PlayerScreen(
                                         .hazeEffect(state = overlayHazeState),
                             )
                         }
-
                     }
                     // Outside the inset Box so the scrim also covers the system bar areas.
                     androidx.compose.animation.AnimatedVisibility(
@@ -1244,8 +1230,10 @@ private fun NextBookCountdownCard(
                 model =
                     ImageRequest
                         .Builder(LocalContext.current)
-                        .data(com.jabook.app.jabook.compose.core.util.rememberCoverModel(book))
-                        .size(
+                        .data(
+                            com.jabook.app.jabook.compose.core.util
+                                .rememberCoverModel(book),
+                        ).size(
                             44 *
                                 LocalContext.current.resources.displayMetrics.density
                                     .toInt(),
@@ -1284,8 +1272,12 @@ private fun NextBookCountdownCard(
                         secondsLeft.coerceIn(0, total) / total.toFloat()
                     },
                     modifier = Modifier.fillMaxSize(),
-                    stroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(3.dp),
-                    trackStroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(3.dp),
+                    stroke =
+                        com.jabook.app.jabook.compose.designsystem.component
+                            .wavyStroke(3.dp),
+                    trackStroke =
+                        com.jabook.app.jabook.compose.designsystem.component
+                            .wavyStroke(3.dp),
                 )
                 Text(text = secondsLeft.toString(), style = MaterialTheme.typography.labelSmall)
             }
@@ -1358,7 +1350,7 @@ private fun PlayerContent(
     onVisualizerModeCycle: () -> Unit,
     onBookmarkNoteSheetVisibilityChanged: (Boolean) -> Unit = {},
     snackbarHostState: androidx.compose.material3.SnackbarHostState,
-    currentPositionMs: Long = 0L,
+    currentPositionMs: () -> Long = { 0L },
     hasLyrics: Boolean = false,
     showingLyrics: Boolean = false,
     onToggleLyrics: () -> Unit = {},
@@ -1460,7 +1452,7 @@ private fun PlayerContent(
     val seekScope = rememberCoroutineScope()
     val hapticFeedback = LocalHapticFeedback.current
     var showBookmarkNoteSheet by rememberSaveable { mutableStateOf(false) }
-    var showBookmarkMomentStamp by remember { mutableStateOf(false) }
+    var showBookmarkMomentStamp by rememberSaveable { mutableStateOf(false) }
     var pendingBookmarkId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingBookmarkNote by rememberSaveable { mutableStateOf("") }
     var pendingBookmarkAudioPath by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1525,63 +1517,63 @@ private fun PlayerContent(
             val navBarBottomDp = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
             val minBottomPadding = if (isCompact) 56.dp else 96.dp
             val coverItem: @Composable () -> Unit = {
-                    val imageModifier =
-                        if (sharedTransitionScope != null && animatedVisibilityScope != null) {
-                            with(sharedTransitionScope) {
-                                Modifier.sharedElement(
-                                    sharedContentState = rememberSharedContentState(key = "cover_${state.book.id}"),
-                                    animatedVisibilityScope = animatedVisibilityScope,
-                                )
-                            }
-                        } else {
-                            Modifier
+                val imageModifier =
+                    if (sharedTransitionScope != null && animatedVisibilityScope != null) {
+                        with(sharedTransitionScope) {
+                            Modifier.sharedElement(
+                                sharedContentState = rememberSharedContentState(key = "cover_${state.book.id}"),
+                                animatedVisibilityScope = animatedVisibilityScope,
+                            )
                         }
+                    } else {
+                        Modifier
+                    }
 
-                    val coverScale by androidx.compose.animation.core.animateFloatAsState(
-                        targetValue = if (state.isPlaying || reduceMotion) 1f else 0.92f,
-                        animationSpec =
-                            androidx.compose.animation.core.spring(
-                                dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
-                                stiffness = androidx.compose.animation.core.Spring.StiffnessLow,
-                            ),
-                        label = "coverScale",
-                    )
-                    PlayerCoverSection(
-                        state = state,
-                        // Swipe the cover: left/right = chapter, down = close the player (like music apps).
-                        imageModifier =
-                            imageModifier
-                                .playerSwipeGestures(
-                                    onAction = { action ->
-                                        when (action) {
-                                            PlayerSwipeAction.NEXT -> onSkipNext()
-                                            PlayerSwipeAction.PREVIOUS -> onSkipPrevious()
-                                            PlayerSwipeAction.DOWN -> onSwipeDown()
-                                            else -> Unit
-                                        }
-                                    },
-                                    isAllowed = { action ->
-                                        when (action) {
-                                            PlayerSwipeAction.NEXT -> hasNextChapter
-                                            PlayerSwipeAction.PREVIOUS -> hasPreviousChapter
-                                            else -> true
-                                        }
-                                    },
-                                    allowUp = false,
-                                ).graphicsLayer {
-                                    scaleX = coverScale
-                                    scaleY = coverScale
+                val coverScale by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (state.isPlaying || reduceMotion) 1f else 0.92f,
+                    animationSpec =
+                        androidx.compose.animation.core.spring(
+                            dampingRatio = androidx.compose.animation.core.Spring.DampingRatioMediumBouncy,
+                            stiffness = androidx.compose.animation.core.Spring.StiffnessLow,
+                        ),
+                    label = "coverScale",
+                )
+                PlayerCoverSection(
+                    state = state,
+                    // Swipe the cover: left/right = chapter, down = close the player (like music apps).
+                    imageModifier =
+                        imageModifier
+                            .playerSwipeGestures(
+                                onAction = { action ->
+                                    when (action) {
+                                        PlayerSwipeAction.NEXT -> onSkipNext()
+                                        PlayerSwipeAction.PREVIOUS -> onSkipPrevious()
+                                        PlayerSwipeAction.DOWN -> onSwipeDown()
+                                        else -> Unit
+                                    }
                                 },
-                        coverWidth = if (twoColumn) 1f else coverWidth,
-                        showingLyrics = effectiveShowingLyrics,
-                        showLyrics = { wantsShow -> if (wantsShow != effectiveShowingLyrics) onToggleLyrics() },
-                        isVinylMode = isVinylMode,
-                        reduceMotion = reduceMotion,
-                        hasLyrics = effectiveHasLyrics,
-                        onStatsClick = onStatsClick,
-                        onSeek = onSeek,
-                        currentPositionMs = currentPositionMs,
-                    )
+                                isAllowed = { action ->
+                                    when (action) {
+                                        PlayerSwipeAction.NEXT -> hasNextChapter
+                                        PlayerSwipeAction.PREVIOUS -> hasPreviousChapter
+                                        else -> true
+                                    }
+                                },
+                                allowUp = false,
+                            ).graphicsLayer {
+                                scaleX = coverScale
+                                scaleY = coverScale
+                            },
+                    coverWidth = if (twoColumn) 1f else coverWidth,
+                    showingLyrics = effectiveShowingLyrics,
+                    showLyrics = { wantsShow -> if (wantsShow != effectiveShowingLyrics) onToggleLyrics() },
+                    isVinylMode = isVinylMode,
+                    reduceMotion = reduceMotion,
+                    hasLyrics = effectiveHasLyrics,
+                    onStatsClick = onStatsClick,
+                    onSeek = onSeek,
+                    currentPositionMs = currentPositionMs(),
+                )
             }
             val controlItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
                 // Book info — title maxLines 2 with ellipsis; full text exposed via semantics for TalkBack.
@@ -1596,8 +1588,7 @@ private fun PlayerContent(
                                     isShortPane -> MaterialTheme.typography.titleLarge // low window: leave room for the controls
                                     isCompact -> MaterialTheme.typography.headlineSmall
                                     else -> MaterialTheme.typography.headlineMedium
-                                }
-                                    .copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+                                }.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
                             color = adaptiveOnSurface,
                             textAlign = TextAlign.Start,
                         )
@@ -1643,12 +1634,14 @@ private fun PlayerContent(
                                         color = themeColors?.primaryColor ?: MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.padding(horizontal = 8.dp),
                                     )
-                                    if (!chaptersPaneVisible) Icon(
-                                        imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = null,
-                                        tint = adaptiveOnSurfaceVariant,
-                                        modifier = Modifier.size(20.dp),
-                                    )
+                                    if (!chaptersPaneVisible) {
+                                        Icon(
+                                            imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = adaptiveOnSurfaceVariant,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1664,7 +1657,7 @@ private fun PlayerContent(
                                 .padding(horizontal = if (isCompact) 4.dp else 0.dp),
                     ) {
                         val seekState =
-                            rememberPlayerSeekState(state = state, abRepeatState = abRepeatState, currentPositionMs = currentPositionMs)
+                            rememberPlayerSeekState(state = state, abRepeatState = abRepeatState, currentPositionMs = currentPositionMs())
                         val playbackPositionLabel = stringResource(R.string.playbackPositionLabel)
                         val seekBackwardActionLabel =
                             stringResource(R.string.seekBackwardDescription, state.rewindInterval)
@@ -1853,7 +1846,18 @@ private fun PlayerContent(
 
                 // Spacer before playback controls
                 item {
-                    Spacer(modifier = Modifier.height(if (isShortPane) 0.dp else if (isCompact) 12.dp else 16.dp))
+                    Spacer(
+                        modifier =
+                            Modifier.height(
+                                if (isShortPane) {
+                                    0.dp
+                                } else if (isCompact) {
+                                    12.dp
+                                } else {
+                                    16.dp
+                                },
+                            ),
+                    )
                 }
 
                 // Playback controls
@@ -1884,7 +1888,18 @@ private fun PlayerContent(
 
                 // Spacer before control buttons
                 item {
-                    Spacer(modifier = Modifier.height(if (isShortPane) 0.dp else if (isCompact) 12.dp else 16.dp))
+                    Spacer(
+                        modifier =
+                            Modifier.height(
+                                if (isShortPane) {
+                                    0.dp
+                                } else if (isCompact) {
+                                    12.dp
+                                } else {
+                                    16.dp
+                                },
+                            ),
+                    )
                 }
 
                 // Control Buttons — Level 2: Speed | Sleep Timer | Chapters | Bookmarks
@@ -1919,12 +1934,17 @@ private fun PlayerContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // Narrow split: the controls row needs the wider share.
-                    Box(modifier = Modifier.weight(if (narrowTwoColumn) 0.4f else 1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier.weight(if (narrowTwoColumn) 0.4f else 1f).fillMaxHeight(),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Box(modifier = Modifier.widthIn(max = paneMaxHeight * 0.8f)) { coverItem() }
                     }
                     androidx.compose.foundation.lazy.LazyColumn(
                         modifier = Modifier.weight(if (narrowTwoColumn) 0.6f else 1f).fillMaxHeight(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 8.dp, bottom = navBarBottomDp + 16.dp),
+                        contentPadding =
+                            androidx.compose.foundation.layout
+                                .PaddingValues(top = 8.dp, bottom = navBarBottomDp + 16.dp),
                         verticalArrangement = Arrangement.spacedBy(if (isShortPane) 4.dp else itemSpacing, Alignment.CenterVertically),
                     ) { controlItems() }
                 }

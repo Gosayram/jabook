@@ -84,9 +84,9 @@ import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.theme.LocalJabookMotionScheme
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
+import com.jabook.app.jabook.compose.designsystem.component.WavySlider
 import java.util.Locale
 import kotlin.math.ln
-import com.jabook.app.jabook.compose.designsystem.component.WavySlider
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3WindowSizeClassApi::class)
 @Composable
@@ -439,7 +439,7 @@ private fun CustomEqBandsSliders(
     // ponytail: Rhythm legacy 5→10 pad (CSV levels.split migration)
     val customBands = remember(rawBands) { if (rawBands.size == 5) List(10) { i -> if (i < 5) rawBands[i] else 0 } else rawBands }
     val bandFrequencies = remember { listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k") }
-    var showSaveDialog by remember { mutableStateOf(false) }
+    var showSaveDialog by rememberSaveable { mutableStateOf(false) }
 
     Text(
         text = stringResource(R.string.equalizer_custom_bands_title),

@@ -67,6 +67,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -140,9 +141,8 @@ public fun TorrentDownloadsScreen(
         viewModel.snackbarEvent.collect(snackbarHostState::showSnackbar)
     }
 
-
     var downloadToDelete by remember { mutableStateOf<TorrentDownload?>(null) }
-    var showDeleteCompletedDialog by remember { mutableStateOf(false) }
+    var showDeleteCompletedDialog by rememberSaveable { mutableStateOf(false) }
 
     val pendingMagnetLink by viewModel.pendingMagnetLink.collectAsStateWithLifecycle()
     val pendingDownloadPath by viewModel.pendingDownloadPath.collectAsStateWithLifecycle()

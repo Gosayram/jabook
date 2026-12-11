@@ -84,6 +84,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -163,8 +164,7 @@ public fun SearchScreen(
     val sortOrder by viewModel.sortOrder.collectAsStateWithLifecycle()
     val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
 
-
-    var showSortMenu by remember { mutableStateOf(false) }
+    var showSortMenu by rememberSaveable { mutableStateOf(false) }
 
     // Navigator for SupportingPaneScaffold — canonical supporting pane per foundations/layout.
     // scaffoldNavigator.scaffoldDirective is the library default: 24dp spacer, 360/412 pane widths.

@@ -20,23 +20,12 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material3.Button
-import androidx.compose.material3.Surface
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,6 +34,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -55,21 +45,28 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Publish
+import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +74,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -100,6 +98,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -290,7 +289,7 @@ private fun TopicDetailsContent(
     val contentPadding = AdaptiveUtils.getContentPaddingOrDefault(windowSizeClass)
     val itemSpacing = AdaptiveUtils.getItemSpacingOrDefault(windowSizeClass)
 
-    var showDownloadMenu by remember { mutableStateOf(false) }
+    var showDownloadMenu by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     // Auto-load more comments when the outer list is scrolled to the bottom.
@@ -494,8 +493,12 @@ private fun TopicDetailsContent(
                         if (isLoadingMoreComments) {
                             CircularWavyProgressIndicator(
                                 modifier = Modifier.height(24.dp).width(24.dp),
-                                stroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
-                                trackStroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
+                                stroke =
+                                    com.jabook.app.jabook.compose.designsystem.component
+                                        .wavyStroke(2.dp),
+                                trackStroke =
+                                    com.jabook.app.jabook.compose.designsystem.component
+                                        .wavyStroke(2.dp),
                             )
                         }
                     }
@@ -830,8 +833,12 @@ private fun ExpandableComments(
             if (isRefreshing) {
                 CircularWavyProgressIndicator(
                     modifier = Modifier.height(16.dp).width(16.dp),
-                    stroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
-                    trackStroke = com.jabook.app.jabook.compose.designsystem.component.wavyStroke(2.dp),
+                    stroke =
+                        com.jabook.app.jabook.compose.designsystem.component
+                            .wavyStroke(2.dp),
+                    trackStroke =
+                        com.jabook.app.jabook.compose.designsystem.component
+                            .wavyStroke(2.dp),
                 )
             }
 
@@ -1200,9 +1207,11 @@ private fun ReleaseInfoCard(details: RutrackerTopicDetails) {
             if (details.category.isNotBlank()) add(stringResource(R.string.topicSectionLabel) to details.category)
             details.registeredDate?.takeIf(String::isNotBlank)?.let { registered ->
                 val downloads =
-                    details.downloadsCount?.takeIf(String::isNotBlank)?.let {
-                        " • " + stringResource(R.string.downloadedLabel) + stringResource(R.string.downloadedTimes, it).trim()
-                    }.orEmpty()
+                    details.downloadsCount
+                        ?.takeIf(String::isNotBlank)
+                        ?.let {
+                            " • " + stringResource(R.string.downloadedLabel) + stringResource(R.string.downloadedTimes, it).trim()
+                        }.orEmpty()
                 add(stringResource(R.string.registeredLabel) to registered + downloads)
             }
             // The parser also stores normalized camelCase keys next to the site labels; fields shown above are skipped.
@@ -1245,7 +1254,27 @@ private fun ReleaseInfoCard(details: RutrackerTopicDetails) {
 
 private val SHOWN_ELSEWHERE =
     setOf(
-        "Автор", "Author", "author", "Исполнитель", "Narrator", "performer", "Цикл", "Серия", "series",
-        "Время звучания", "Duration", "duration", "bitrate", "codec", "genre", "Жанр", "publisher", "year",
-        "Год выпуска", "addedDate", "Описание", "Битрейт аудио", "Аудиокодек",
+        "Автор",
+        "Author",
+        "author",
+        "Исполнитель",
+        "Narrator",
+        "performer",
+        "Цикл",
+        "Серия",
+        "series",
+        "Время звучания",
+        "Duration",
+        "duration",
+        "bitrate",
+        "codec",
+        "genre",
+        "Жанр",
+        "publisher",
+        "year",
+        "Год выпуска",
+        "addedDate",
+        "Описание",
+        "Битрейт аудио",
+        "Аудиокодек",
     )
