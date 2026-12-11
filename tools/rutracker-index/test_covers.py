@@ -2,7 +2,7 @@
 
 import unittest
 
-from covers import CoverFinder, author_matches, knigavuhe_items, narrator_of, split_title, titles_match
+from covers import CoverFinder, akniga_items, author_matches, knigavsluh_items, knigavuhe_items, narrator_of, pick_edition, split_title, titles_match
 
 
 class SplitTitleTest(unittest.TestCase):
@@ -55,12 +55,46 @@ class KnigavuheTest(unittest.TestCase):
         self.assertEqual("", narrator_of("Без скобок"))
 
 
+AKNIGA = """<div class="content__main__articles--item content__main__articles--pageBooks " data-id="33848">
+<a href="https://akniga.org/bulgakov-mihail-master-i-margarita"><picture>
+<img src="https://akniga.org/uploads/media/topic/a/preview/1_252x350crop.jpg" class=" topic js-topic" alt="Булгаков Михаил – Мастер и Маргарита"></picture></a>
+<a href="https://akniga.org/author/Булгаков Михаил/" title="Автор">Булгаков Михаил</a> <a href="https://akniga.org/performer/Смехов Вениамин/">Смехов Вениамин</a></div>
+<div class="content__main__articles--item content__main__articles--pageBooks " data-id="2">
+<img src="https://akniga.org/uploads/media/topic/b/preview/2_252x350crop.jpg" class=" topic js-topic" alt="Булгаков Михаил – Мастер и Маргарита">
+<a href="https://akniga.org/author/x/">Булгаков Михаил</a> <a href="https://akniga.org/performer/y/">Серова Кира</a></div>"""
+
+KNIGAVSLUH = """<div data-object-type="Audiobook" data-object-id="22966" class="object_container audiobook">
+<a href="https://knigavsluh.ru/audiobooks/22966"><div class="object_pic" style="background-image: url('https://data.knigavsluh.ru/covers/audiobooks/22966/f1.png?width=400&height=400'); background-color: #927455;"></div></a>
+<div class="audiobook_title"> <a href="https://knigavsluh.ru/audiobooks/22966">Мастер и Маргарита (Аудиоспектакль)</a> </div>
+<div class="audiobook_authors"> <a href="https://knigavsluh.ru/authors/11244">Михаил Булгаков</a> </div></div>"""
+
+
+class AudiobookSitesTest(unittest.TestCase):
+    def test_akniga_items_and_reading_pick(self):
+        items = akniga_items(AKNIGA)
+        self.assertEqual(("Мастер и Маргарита", "Булгаков Михаил", "Смехов Вениамин"), items[0][1:])
+        self.assertEqual("https://akniga.org/uploads/media/topic/b/preview/2_252x350crop.jpg", pick_edition(items, "Булгаков Михаил", "Мастер и Маргарита", "Серова Кира"))
+        self.assertEqual("https://akniga.org/uploads/media/topic/a/preview/1_252x350crop.jpg", pick_edition(items, "Булгаков Михаил", "Мастер и Маргарита"))
+
+    def test_knigavsluh_items(self):
+        self.assertEqual(
+            [("https://data.knigavsluh.ru/covers/audiobooks/22966/f1.png?width=400&height=400", "Мастер и Маргарита (Аудиоспектакль)", "Михаил Булгаков", "")],
+            knigavsluh_items(KNIGAVSLUH),
+        )
+        self.assertEqual([], knigavsluh_items(""))
+
+
 class MatchTest(unittest.TestCase):
     def test_title_words_and_yo(self):
-        self.assertTrue(titles_match("Пикник на обочине", "Пикник на обочине. Роман"))
+        self.assertTrue(titles_match("Пикник на обочине", "Пикник на обочине (роман)"))
         self.assertTrue(titles_match("Ёлка", "елка"))
         self.assertFalse(titles_match("Пикник на обочине", "Трудно быть богом"))
         self.assertFalse(titles_match("", "что угодно"))
+
+    def test_another_book_of_the_series_is_not_a_match(self):
+        self.assertFalse(titles_match("Метро 2033", "Метро 2033: Последнее убежище"))
+        self.assertTrue(titles_match("Мастер и Маргарита", "Мастер и Маргарита (Аудиоспектакль)"))
+        self.assertTrue(titles_match("Мастер и Маргарита", "Михаил Булгаков. Мастер и Маргарита", "Булгаков Михаил"))
 
     def test_author_surname(self):
         self.assertTrue(author_matches("Глуховский Дмитрий", "Дмитрий Глуховский"))
@@ -73,6 +107,8 @@ class FindTest(unittest.TestCase):
         finder = CoverFinder()
         finder.is_image = lambda url: url in live
         finder.knigavuhe = lambda author, title, narrator="": knigavuhe
+        finder.akniga = lambda author, title, narrator="": None
+        finder.knigavsluh = lambda author, title, narrator="": None
         finder.fantlab = lambda author, title: fantlab
         finder.itunes = lambda author, title: itunes
         finder.deezer = lambda author, title: deezer

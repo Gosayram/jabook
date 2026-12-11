@@ -1,8 +1,9 @@
 """Cover links for the index: the first candidate that is a live image, in priority order.
 
-Order: RuTracker poster (from the XML dump) -> knigavuhe.org (search allowed by its robots.txt; matched by
-narrator, so it is the cover of that very reading) -> iTunes audiobooks -> Deezer (audiobooks published as
-albums by Russian labels) -> FantLab -> Open Library: audiobook artwork first, print editions after.
+Order: RuTracker poster (from the XML dump) -> knigavuhe.org -> akniga.org (both matched by narrator, so it is
+the cover of that very reading) -> knigavsluh.ru -> iTunes audiobooks -> Deezer (audiobooks published as albums
+by Russian labels) -> FantLab -> Open Library: audiobook artwork first, print editions after. The audiobook sites
+are used only where their robots.txt allows search, without any bot challenge.
 Only documented public endpoints are used, one polite request at a time per host, with an honest
 User-Agent. A candidate is kept only if the title (and the author, when known) match, and the URL
 answers 200 with an image content type, so the app gets a link that actually loads.
@@ -66,10 +67,64 @@ def knigavuhe_items(page):
     return items
 
 
-def titles_match(wanted, found):
-    """Most of the wanted title's words must appear in the found one (handles subtitles and series suffixes)."""
-    want, got = set(normalize(wanted).split()), set(normalize(found).split())
-    return bool(want) and len(want & got) / len(want) >= 0.75
+_AK_ITEM = re.compile(r'<div class="content__main__articles--item(.*?)(?=<div class="content__main__articles--item|$)', re.DOTALL)
+_AK_COVER = re.compile(r'<img src="([^"]+)" class=" topic js-topic" alt="([^"]*)"')
+_AK_PERSON = re.compile(r'href="https://akniga\.org/(author|performer)/[^"]*"[^>]*>([^<]+)<')
+_KS_ITEM = re.compile(r'<div data-object-type="Audiobook"(.*?)(?=<div data-object-type=|$)', re.DOTALL)
+_KS_COVER = re.compile(r"background-image: url\('([^']+)'\)")
+_KS_TITLE = re.compile(r'class="audiobook_title">\s*<a [^>]*>([^<]+)</a>')
+_KS_AUTHORS = re.compile(r'class="audiobook_authors">(.*?)</div>', re.DOTALL)
+
+
+def akniga_items(page):
+    """[(cover, title, author, reader)] from an akniga.org search page; alt is 'Автор – Название'."""
+    items = []
+    for block in _AK_ITEM.findall(page or ""):
+        cover = _AK_COVER.search(block)
+        if not cover:
+            continue
+        people = {}
+        for role, name in _AK_PERSON.findall(block):
+            people.setdefault(role, html.unescape(name).strip())
+        alt = html.unescape(cover.group(2))
+        title = alt.split(" – ", 1)[-1].strip()
+        items.append((html.unescape(cover.group(1)), title, people.get("author", alt.split(" – ", 1)[0]), people.get("performer", "")))
+    return items
+
+
+def knigavsluh_items(page):
+    """[(cover, title, author, reader)] from knigavsluh.ru quick search (no reader on the card)."""
+    items = []
+    for block in _KS_ITEM.findall(page or ""):
+        cover, title = _KS_COVER.search(block), _KS_TITLE.search(block)
+        if not cover or not title:
+            continue
+        authors = _KS_AUTHORS.search(block)
+        author = html.unescape(_TAGS.sub(" ", authors.group(1))).strip() if authors else ""
+        items.append((html.unescape(cover.group(1)), html.unescape(title.group(1)).strip(), author, ""))
+    return items
+
+
+def pick_edition(items, author, title, narrator=""):
+    """Cover of the matching book; the same narrator's reading wins over other editions."""
+    matches = [item for item in items if titles_match(title, item[1], author) and author_matches(author, item[2])]
+    same_reading = [item for item in matches if narrator and normalize(item[3]) and author_matches(narrator, item[3])]
+    best = (same_reading or matches or [None])[0]
+    return best[0] if best else None
+
+
+def titles_match(wanted, found, author=""):
+    """Same book in both directions: most wanted words are found, and the found title adds few words of its own.
+
+    Bracketed notes ("(Аудиоспектакль)") and the author's name inside the found title do not count as extra words,
+    so "Михаил Булгаков. Мастер и Маргарита" matches while "Метро 2033: Последнее убежище" (another book) does not.
+    """
+    want = set(normalize(wanted).split())
+    got = set(normalize(_BRACKETS.sub(" ", found or "")).split()) - set(normalize(author).split())
+    if not want or not got:
+        return False
+    common = len(want & got)
+    return common / len(want) >= 0.75 and common / len(got) >= 0.6
 
 
 def author_matches(author, found_authors):
@@ -122,7 +177,7 @@ class CoverFinder:
         for work in (data or {}).get("matches", [])[:5]:
             pic = work.get("pic_edition_id") or work.get("pic_edition_id_auto")
             names = f"{work.get('rusname', '')} {work.get('name', '')} {work.get('altname', '')}"
-            if pic and titles_match(title, names) and author_matches(author, work.get("all_autor_rusname", "")):
+            if pic and titles_match(title, names, author) and author_matches(author, work.get("all_autor_rusname", "")):
                 return f"https://fantlab.ru/images/editions/big/{pic}"
         return None
 
@@ -135,18 +190,22 @@ class CoverFinder:
 
     def knigavuhe(self, author, title, narrator=""):
         page = self._text("https://knigavuhe.org/search/?q=" + urllib.parse.quote(f"{title} {author}".strip()))
-        matches = [item for item in knigavuhe_items(page) if titles_match(title, item[1]) and author_matches(author, item[2])]
-        # Same narrator = the cover of this exact reading; otherwise the first edition of the book.
-        same_reading = [item for item in matches if narrator and author_matches(narrator, item[3]) and normalize(item[3])]
-        best = (same_reading or matches or [None])[0]
-        return best[0] if best else None
+        return pick_edition(knigavuhe_items(page), author, title, narrator)
+
+    def akniga(self, author, title, narrator=""):
+        page = self._text("https://akniga.org/search/books?q=" + urllib.parse.quote(f"{title} {author}".strip()))
+        return pick_edition(akniga_items(page), author, title, narrator)
+
+    def knigavsluh(self, author, title, narrator=""):
+        query = urllib.parse.urlencode({"query": f"{title} {author}".strip(), "limit": 10})
+        return pick_edition(knigavsluh_items(self._text("https://knigavsluh.ru/elements/search?" + query)), author, title, narrator)
 
     def itunes(self, author, title):
         query = urllib.parse.urlencode({"term": f"{title} {author}".strip(), "media": "audiobook", "limit": 5, "country": "US"})
         data = self._json("https://itunes.apple.com/search?" + query)
         for item in (data or {}).get("results", []):
             art = item.get("artworkUrl100")
-            if art and titles_match(title, item.get("collectionName", "")) and author_matches(author, item.get("artistName", "")):
+            if art and titles_match(title, item.get("collectionName", ""), author) and author_matches(author, item.get("artistName", "")):
                 return re.sub(r"/\d+x\d+bb\.", "/600x600bb.", art)
         return None
 
@@ -157,7 +216,7 @@ class CoverFinder:
             name = album.get("title", "")
             cover = album.get("cover_xl")
             people = f"{album.get('artist', {}).get('name', '')} {name}"
-            if cover and titles_match(title, name) and author_matches(author, people):
+            if cover and titles_match(title, name, author) and author_matches(author, people):
                 return cover
         return None
 
@@ -167,7 +226,7 @@ class CoverFinder:
             params["author"] = author
         data = self._json("https://openlibrary.org/search.json?" + urllib.parse.urlencode(params))
         for doc in (data or {}).get("docs", []):
-            if doc.get("cover_i") and titles_match(title, doc.get("title", "")) and author_matches(author, " ".join(doc.get("author_name", []))):
+            if doc.get("cover_i") and titles_match(title, doc.get("title", ""), author) and author_matches(author, " ".join(doc.get("author_name", []))):
                 return f"https://covers.openlibrary.org/b/id/{doc['cover_i']}-L.jpg"
         return None
 
@@ -181,6 +240,8 @@ class CoverFinder:
         narrator = narrator_of(raw_title)
         sources = (
             ("knigavuhe", lambda a, t: self.knigavuhe(a, t, narrator)),
+            ("akniga", lambda a, t: self.akniga(a, t, narrator)),
+            ("knigavsluh", lambda a, t: self.knigavsluh(a, t, narrator)),
             ("itunes", self.itunes),
             ("deezer", self.deezer),
             ("fantlab", self.fantlab),
