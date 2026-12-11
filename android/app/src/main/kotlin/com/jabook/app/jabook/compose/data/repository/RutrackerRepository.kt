@@ -223,6 +223,21 @@ public class RutrackerRepositoryImpl
             }
 
         override suspend fun getTopicDetails(topicId: String): Result<RutrackerTopicDetails, AppError> {
+            val live = fetchTopicDetails(topicId)
+            if (live !is Result.Error) return live
+            // Offline, logged out or a broken page: the index snapshot still has title, cover, description and magnet.
+            val cached =
+                try {
+                    offlineSearchDao.getTopicById(topicId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null
+                }
+            return cached?.let { Result.Success(it.toOfflineTopicDetails()) } ?: live
+        }
+
+        private suspend fun fetchTopicDetails(topicId: String): Result<RutrackerTopicDetails, AppError> {
             return try {
                 if (!connectivityScheduler.awaitOnline("getTopicDetails")) {
                     return Result.Error(AppError.NetworkError.NoConnection)
@@ -407,3 +422,32 @@ public class RutrackerRepositoryImpl
                 Result.Error(e.toAppError())
             }
     }
+
+/** Topic card built from the offline index (no network): the fields the snapshot carries, the rest empty. */
+internal fun com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity.toOfflineTopicDetails(): RutrackerTopicDetails =
+    RutrackerTopicDetails(
+        topicId = topicId,
+        title = title,
+        author = author.ifBlank { null },
+        // The narrator leads the bracket block ("[Литвинов Иван, 2005, MP3]"); a year or bitrate there means none.
+        performer =
+            com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
+                .parse(title)
+                .details
+                .firstOrNull()
+                ?.takeIf { detail -> detail.none(Char::isDigit) },
+        category = category,
+        size = size,
+        seeders = seeders,
+        leechers = leechers,
+        magnetUrl = magnetUrl,
+        torrentUrl = torrentUrl.orEmpty(),
+        coverUrl = coverUrl,
+        genres = emptyList(),
+        addedDate = null,
+        duration = null,
+        bitrate = null,
+        audioCodec = null,
+        description = description,
+        relatedBooks = emptyList(),
+    )
