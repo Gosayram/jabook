@@ -2472,7 +2472,6 @@
     <!-- Ошибка входа -->
     <string name="loginFailed">Ошибка входа</string>
     <!-- Вход на Рутрекер -->
-    <string name="loginToRutracker">Вход на Рутрекер</string>
     <!-- Максимальная скорость -->
     <string name="maxSpeed">Максимальная скорость</string>
     <!-- Минимальные сеялки -->

@@ -48,7 +48,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -93,9 +92,6 @@ import com.jabook.app.jabook.compose.data.model.ScanProgress
 import com.jabook.app.jabook.compose.data.network.MirrorHealth
 import com.jabook.app.jabook.compose.data.permissions.PersistedTreeUriPermissionGuard
 import com.jabook.app.jabook.compose.designsystem.component.ConfirmDialog
-import com.jabook.app.jabook.compose.designsystem.component.endItemShape
-import com.jabook.app.jabook.compose.designsystem.component.leadingItemShape
-import com.jabook.app.jabook.compose.designsystem.component.middleItemShape
 import com.jabook.app.jabook.compose.feature.indexing.ForumSelection
 import com.jabook.app.jabook.compose.feature.library.ListeningHeatmap
 import com.jabook.app.jabook.compose.feature.library.shareYearRecap
@@ -224,32 +220,21 @@ public fun SettingsScreen(
             HorizontalDivider()
 
             // ─── 2. Account ────────────────────────────────────────────────
+            // Guests already get "Sign in" on the profile card; the section only adds logout.
             val authStatus by viewModel.authStatus.collectAsStateWithLifecycle()
-            SettingsSection(
-                title = stringResource(R.string.account),
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-            )
-
-            when (val status = authStatus) {
-                is com.jabook.app.jabook.compose.domain.model.AuthStatus.Authenticated -> {
-                    SettingsItem(
-                        title = stringResource(R.string.loggedInAs, status.username),
-                        subtitle = stringResource(R.string.tapToLogout),
-                        onClick = { viewModel.logout() },
-                    )
-                }
-                else -> {
-                    SettingsItem(
-                        title = stringResource(R.string.loginToRutracker),
-                        subtitle = stringResource(R.string.requiredToDownloadTorrents),
-                        trailingIcon = Icons.Default.ChevronRight,
-                        onClick = { safeNavigateToAuth() },
-                    )
-                }
+            (authStatus as? com.jabook.app.jabook.compose.domain.model.AuthStatus.Authenticated)?.let { status ->
+                SettingsSection(
+                    title = stringResource(R.string.account),
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                )
+                SettingsItem(
+                    title = stringResource(R.string.loggedInAs, status.username),
+                    subtitle = stringResource(R.string.tapToLogout),
+                    onClick = { viewModel.logout() },
+                )
+                HorizontalDivider()
             }
-
-            HorizontalDivider()
 
             // ─── 3. Appearance ─────────────────────────────────────────────
             val protoSettings by viewModel.protoSettings.collectAsStateWithLifecycle()
@@ -300,14 +285,17 @@ public fun SettingsScreen(
                 )
             }
 
-            SettingsItemWithContent(
-                title = stringResource(R.string.accentColorTitle),
-                subtitle = stringResource(R.string.accentColorDescription),
-            ) {
-                AccentSwatchSelector(
-                    selectedIndex = protoSettings.accentSwatchIndex,
-                    onSwatchSelected = { viewModel.updateAccentSwatchIndex(it) },
-                )
+            // The accent is only a fallback: hidden while Material You colors are in use.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !protoSettings.useDynamicColors) {
+                SettingsItemWithContent(
+                    title = stringResource(R.string.accentColorTitle),
+                    subtitle = stringResource(R.string.accentColorDescription),
+                ) {
+                    AccentSwatchSelector(
+                        selectedIndex = protoSettings.accentSwatchIndex,
+                        onSwatchSelected = { viewModel.updateAccentSwatchIndex(it) },
+                    )
+                }
             }
 
             SettingsItemWithContent(
@@ -808,85 +796,73 @@ public fun SettingsScreen(
                 itemSpacing = itemSpacing,
             )
 
-            // ponytail: connected shapes demo (Grit ListItemExt: leading 16/4, middle 4, end 4/16)
             val scanProgress by viewModel.scanProgress.collectAsStateWithLifecycle()
-            Column(
-                modifier = Modifier.padding(horizontal = contentPadding),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Surface(shape = leadingItemShape(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    SettingsItemWithContent(
-                        title = stringResource(R.string.scan_library),
-                        subtitle =
-                            when (val p = scanProgress) {
-                                is ScanProgress.Idle -> stringResource(R.string.tap_to_scan_now)
-                                is ScanProgress.Discovery -> stringResource(R.string.scan_status_discovery, p.fileCount)
-                                is ScanProgress.Parsing -> stringResource(R.string.scan_status_parsing, p.currentBook, p.progress, p.total)
-                                is ScanProgress.Saving -> stringResource(R.string.scan_status_saving)
-                                is ScanProgress.Completed ->
-                                    if (p.skippedPaths > 0) {
-                                        pluralStringResource(
-                                            R.plurals.scan_status_complete_plural,
-                                            p.booksAdded,
-                                            p.booksAdded,
-                                        ) +
-                                            " " + stringResource(R.string.scan_status_skipped_paths, p.skippedPaths)
-                                    } else {
-                                        pluralStringResource(
-                                            R.plurals.scan_status_complete_plural,
-                                            p.booksAdded,
-                                            p.booksAdded,
-                                        )
-                                    }
-                                is ScanProgress.Error -> stringResource(R.string.scan_status_error, p.message)
-                            },
-                        onClick =
-                            if (scanProgress is ScanProgress.Idle ||
-                                scanProgress is ScanProgress.Completed ||
-                                scanProgress is ScanProgress.Error
-                            ) {
-                                { viewModel.scanLibrary() }
+            SettingsItemWithContent(
+                title = stringResource(R.string.scan_library),
+                subtitle =
+                    when (val p = scanProgress) {
+                        is ScanProgress.Idle -> stringResource(R.string.tap_to_scan_now)
+                        is ScanProgress.Discovery -> stringResource(R.string.scan_status_discovery, p.fileCount)
+                        is ScanProgress.Parsing -> stringResource(R.string.scan_status_parsing, p.currentBook, p.progress, p.total)
+                        is ScanProgress.Saving -> stringResource(R.string.scan_status_saving)
+                        is ScanProgress.Completed ->
+                            if (p.skippedPaths > 0) {
+                                pluralStringResource(
+                                    R.plurals.scan_status_complete_plural,
+                                    p.booksAdded,
+                                    p.booksAdded,
+                                ) +
+                                    " " + stringResource(R.string.scan_status_skipped_paths, p.skippedPaths)
                             } else {
-                                null
-                            },
+                                pluralStringResource(
+                                    R.plurals.scan_status_complete_plural,
+                                    p.booksAdded,
+                                    p.booksAdded,
+                                )
+                            }
+                        is ScanProgress.Error -> stringResource(R.string.scan_status_error, p.message)
+                    },
+                onClick =
+                    if (scanProgress is ScanProgress.Idle ||
+                        scanProgress is ScanProgress.Completed ||
+                        scanProgress is ScanProgress.Error
                     ) {
-                        if (scanProgress is ScanProgress.Discovery ||
-                            scanProgress is ScanProgress.Parsing ||
-                            scanProgress is ScanProgress.Saving
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                androidx.compose.material3.LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    androidx.compose.material3.OutlinedButton(
-                                        onClick = { viewModel.cancelScan() },
-                                        modifier = Modifier.padding(top = 8.dp),
-                                    ) {
-                                        Text(stringResource(R.string.cancel))
-                                    }
-                                }
+                        { viewModel.scanLibrary() }
+                    } else {
+                        null
+                    },
+            ) {
+                if (scanProgress is ScanProgress.Discovery ||
+                    scanProgress is ScanProgress.Parsing ||
+                    scanProgress is ScanProgress.Saving
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        androidx.compose.material3.LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = { viewModel.cancelScan() },
+                                modifier = Modifier.padding(top = 8.dp),
+                            ) {
+                                Text(stringResource(R.string.cancel))
                             }
                         }
                     }
                 }
-                Surface(shape = middleItemShape(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    SettingsItem(
-                        title = stringResource(R.string.libraryFoldersTitle),
-                        subtitle = stringResource(R.string.manageFoldersToScanForAudiobooks),
-                        onClick = { safeNavigateToScanSettings() },
-                    )
-                }
-                Surface(shape = endItemShape(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    SettingsSwitchItem(
-                        title = stringResource(R.string.normalizeChapterTitles),
-                        subtitle = stringResource(R.string.normalizeChapterTitlesDesc),
-                        checked = userPreferences?.normalizeChapterTitles ?: false,
-                        onCheckedChange = { viewModel.updateNormalizeChapterTitles(it) },
-                        contentPadding = contentPadding,
-                        itemSpacing = itemSpacing,
-                        smallSpacing = smallSpacing,
-                    )
-                }
             }
+            SettingsItem(
+                title = stringResource(R.string.libraryFoldersTitle),
+                subtitle = stringResource(R.string.manageFoldersToScanForAudiobooks),
+                onClick = { safeNavigateToScanSettings() },
+            )
+            SettingsSwitchItem(
+                title = stringResource(R.string.normalizeChapterTitles),
+                subtitle = stringResource(R.string.normalizeChapterTitlesDesc),
+                checked = userPreferences?.normalizeChapterTitles ?: false,
+                onCheckedChange = { viewModel.updateNormalizeChapterTitles(it) },
+                contentPadding = contentPadding,
+                itemSpacing = itemSpacing,
+                smallSpacing = smallSpacing,
+            )
 
             // Statistics (moved into Library)
             weeklyRecap?.let { recap ->
@@ -902,7 +878,8 @@ public fun SettingsScreen(
                     stats = recap,
                     modifier = Modifier.padding(horizontal = contentPadding, vertical = 6.dp),
                 )
-                yearRecap?.let { recapYear ->
+                // Nothing to share before the first listened minute.
+                yearRecap?.takeIf { it.totalMinutesListened > 0 }?.let { recapYear ->
                     YearRecapPromptCard(
                         yearRecap = recapYear,
                         onShareClick = { shareYearRecap(context, recapYear) },

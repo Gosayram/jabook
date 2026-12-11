@@ -36,7 +36,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -81,6 +80,7 @@ internal fun ProfileHeader(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f),
             ) {
                 Box(
                     modifier =
@@ -104,6 +104,13 @@ internal fun ProfileHeader(
                             else -> stringResource(R.string.settingsProfileGuest)
                         }
                     Text(text = name, style = MaterialTheme.typography.titleMedium)
+                    if (authStatus !is com.jabook.app.jabook.compose.domain.model.AuthStatus.Authenticated) {
+                        Text(
+                            text = stringResource(R.string.requiredToDownloadTorrents),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
             if (authStatus !is com.jabook.app.jabook.compose.domain.model.AuthStatus.Authenticated) {
@@ -179,22 +186,25 @@ internal fun WeeklyRecapCard(
                     label = stringResource(R.string.streakDaysLabel),
                 )
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text =
-                    stringResource(
-                        R.string.productivePeriodLabel,
-                        when (stats.productivePeriod) {
-                            ProductivePeriod.MORNING -> stringResource(R.string.productiveMorning)
-                            ProductivePeriod.DAY -> stringResource(R.string.productiveDay)
-                            ProductivePeriod.EVENING -> stringResource(R.string.productiveEvening)
-                            ProductivePeriod.NIGHT -> stringResource(R.string.productiveNight)
-                            ProductivePeriod.UNKNOWN -> stringResource(R.string.unknown)
-                        },
-                    ),
-                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer,
-            )
+            // No data yet: an "Unknown" period is noise.
+            if (stats.productivePeriod != ProductivePeriod.UNKNOWN) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text =
+                        stringResource(
+                            R.string.productivePeriodLabel,
+                            when (stats.productivePeriod) {
+                                ProductivePeriod.MORNING -> stringResource(R.string.productiveMorning)
+                                ProductivePeriod.DAY -> stringResource(R.string.productiveDay)
+                                ProductivePeriod.EVENING -> stringResource(R.string.productiveEvening)
+                                ProductivePeriod.NIGHT -> stringResource(R.string.productiveNight)
+                                ProductivePeriod.UNKNOWN -> ""
+                            },
+                        ),
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                    color = androidx.compose.material3.MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
         }
     }
 }
@@ -259,7 +269,7 @@ internal fun YearRecapPromptCard(
                     color = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer,
                 )
             }
-            OutlinedButton(onClick = onShareClick) {
+            androidx.compose.material3.Button(onClick = onShareClick) {
                 Icon(
                     imageVector = Icons.Filled.Share,
                     contentDescription = null,

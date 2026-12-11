@@ -2509,7 +2509,6 @@
     <!-- Login failed -->
     <string name="loginFailed">Login failed</string>
     <!-- Login to Rutracker -->
-    <string name="loginToRutracker">Login to Rutracker</string>
     <!-- Max Speed -->
     <string name="maxSpeed">Max Speed</string>
     <!-- Minimum Seeders -->
