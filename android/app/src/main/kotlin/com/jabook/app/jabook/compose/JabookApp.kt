@@ -459,7 +459,12 @@ public fun JabookApp(
                                         exit = androidx.compose.animation.ExitTransition.None,
                                     ) {
                                         com.jabook.app.jabook.compose.feature.player.MiniPlayer(
-                                            coverUrl = book.coverUrl,
+                                            // Local books keep their cover in files, not in coverUrl.
+                                            coverUrl =
+                                                remember(book.id, book.coverUrl, book.localPath) {
+                                                    com.jabook.app.jabook.compose.core.util.CoverUtils
+                                                        .getCoverModel(book, context)
+                                                },
                                             title = book.title,
                                             author = book.author,
                                             isPlaying = isPlaying,

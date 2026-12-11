@@ -95,7 +95,7 @@ private val NoDuration: StateFlow<Long> = MutableStateFlow(0L)
  * - Play/pause control
  * - Progress indicator
  *
- * @param coverUrl Book cover URL
+ * @param coverUrl Cover model for Coil: URL or local file (see CoverUtils.getCoverModel)
  * @param title Book title
  * @param author Book author
  * @param isPlaying Whether audio is playing
@@ -107,7 +107,7 @@ private val NoDuration: StateFlow<Long> = MutableStateFlow(0L)
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 public fun MiniPlayer(
-    coverUrl: String?,
+    coverUrl: Any?,
     title: String,
     author: String,
     isPlaying: Boolean,
@@ -272,7 +272,8 @@ public fun MiniPlayer(
             // Progress indicator
             ThinProgressBar(
                 progress = animatedProgress,
-                modifier = Modifier.fillMaxWidth(),
+                // Inset from the rounded card edge so the wave is not clipped.
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
                 trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 progressColor = MaterialTheme.colorScheme.primary,
             )
