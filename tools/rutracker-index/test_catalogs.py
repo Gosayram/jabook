@@ -2,7 +2,20 @@
 
 import unittest
 
-from catalogs import Catalog, audioknigapro_page, bazaknig_page, fold, merge, sitemap_urls, slug_words
+from catalogs import (
+    Catalog,
+    SearchSite,
+    Wikipedia,
+    akniga_page,
+    audioknigapro_page,
+    bazaknig_page,
+    fold,
+    knigavuhe_page,
+    lookup_all,
+    merge,
+    sitemap_urls,
+    slug_words,
+)
 
 BAZA = """<article class="abook-page"><div class="book_genre_pretitle"><a href="/genre-56-russkaya-klassika">Русская классика</a></div>
 <h1><span class="book_title_elem book_title_name">Юленька - Павел Сурожский</span>
@@ -89,6 +102,97 @@ class LookupTest(unittest.TestCase):
             "https://s/b1.xml": "<urlset><url><loc>https://s/ab/kniga</loc></url><url><loc>https://s/a/author</loc></url></urlset>",
         }
         self.assertEqual(["https://s/ab/kniga"], sitemap_urls(docs.get, "root", "/ab/"))
+
+
+KV_BOOK = """<meta property="og:description" content="Действие нового романа «Метро 2034» разворачивается во вселенной, описанной в первой части дилогии. Весь мир разрушен ядерной войной.">
+<div class="page_title"><h1><span class="book_title_elem book_title_name" itemprop="name">
+Метро 2034
+</span><span class="book_title_elem"><span class="page_title_gray">автор</span><span itemprop="author">
+<a href="/author/dmitrijj-glukhovskijj/">
+Дмитрий Глуховский</a></span></span>
+<span class="book_title_elem"><span class="page_title_gray">читает</span><a href="/reader/gerasimov-vjacheslav/">
+Вячеслав Герасимов</a></span></h1></div>
+<span class="book_info_label -not_last">Время звучания:</span> 12:33:09
+<div class="book_description" itemprop="description">НАСТОЯЩИЙ МАТЕРИАЛ ПРОИЗВЕДЕН ИНОСТРАННЫМ АГЕНТОМ. Текст.</div>"""
+
+AK_BOOK = """<script type="application/ld+json">{"@graph":[{"@type":"Book","@id":"https://akniga.org/x#audiobook","name":"Мастер и Маргарита","genre":"Классика"}]}</script>
+<a rel="author" class="link__author" href="https://akniga.org/author/x/">Булгаков Михаил</a>
+<a rel="performer" class="link__reader" href="https://akniga.org/performer/y/">Смехов Вениамин</a>
+<span class="content__article--about-content book-duration-61631"> 7 часов </span>
+<div class="description__article-main"><div class="content__main__book--item--caption">Описание</div>
+Хаос и беспорядки царят в Москве в те дни, когда в ней властвует сатана и его свита, а Мастер пишет свой роман о Понтии Пилате.
+</div>"""
+
+
+class AudiobookSitePagesTest(unittest.TestCase):
+    def test_knigavuhe_page_uses_the_clean_annotation(self):
+        record = knigavuhe_page(KV_BOOK, "https://knigavuhe.org/book/metro-2034/")
+        self.assertEqual(("Метро 2034", "Дмитрий Глуховский", "Вячеслав Герасимов", "12:33:09"),
+                         (record["title"], record["author"], record["narrator"], record["duration"]))
+        self.assertTrue(record["description"].startswith("Действие нового романа"))
+
+    def test_akniga_page(self):
+        record = akniga_page(AK_BOOK, "https://akniga.org/x")
+        self.assertEqual(("Мастер и Маргарита", "Булгаков Михаил", "Смехов Вениамин", "7:00:00", "Классика"),
+                         (record["title"], record["author"], record["narrator"], record["duration"], record["genre"]))
+        self.assertTrue(record["description"].startswith("Хаос и беспорядки"))
+
+    def test_search_site_follows_matching_links_only(self):
+        listing = "<listing>"
+        site = SearchSite("akniga", "https://akniga.org/search/books?q=",
+                          lambda page, base: [("https://akniga.org/x", "Мастер и Маргарита", "Булгаков Михаил"),
+                                              ("https://akniga.org/y", "Собачье сердце", "Булгаков Михаил")],
+                          akniga_page)
+        fetched = []
+
+        def fetch(url):
+            fetched.append(url)
+            return listing if "search" in url else AK_BOOK
+
+        record = site.lookup("Булгаков Михаил - Мастер и Маргарита [Смехов Вениамин, 2010, MP3]", fetch)
+        self.assertEqual("https://akniga.org/x", record["url"])
+        self.assertNotIn("https://akniga.org/y", fetched)
+
+
+class WikipediaTest(unittest.TestCase):
+    def source(self, pages, extract):
+        def fetch_json(url):
+            if "/search/" in url:
+                return {"pages": pages}
+            return {"type": "standard", "extract": extract}
+        return Wikipedia(fetch_json)
+
+    def test_article_about_this_work_is_used(self):
+        extract = "«Метро 2033» — постапокалиптический роман Дмитрия Глуховского, описывающий жизнь людей в московском метро после ядерной войны."
+        wiki = self.source([{"key": "Метро_2033", "title": "Метро 2033", "description": "роман Дмитрия Глуховского"}], extract)
+        record = wiki.lookup("Глуховский Дмитрий - Метро 2033 [Данков, 2020, MP3]")
+        self.assertTrue(record["description"].startswith("«Метро 2033»"))
+
+    def test_film_or_other_author_is_rejected(self):
+        extract = "Длинный текст статьи о чём-то другом, достаточно длинный, чтобы пройти проверку длины описания в индексе."
+        film = self.source([{"key": "X", "title": "Метро 2033", "description": "компьютерная игра 2010 года"}], extract)
+        other = self.source([{"key": "Y", "title": "Метро 2033", "description": "роман Сергея Лукьяненко"}], extract)
+        self.assertIsNone(film.lookup("Глуховский Дмитрий - Метро 2033 [Данков, 2020, MP3]"))
+        self.assertIsNone(other.lookup("Глуховский Дмитрий - Метро 2033 [Данков, 2020, MP3]"))
+
+
+class LookupAllTest(unittest.TestCase):
+    def test_sources_fill_each_other_until_a_description(self):
+        class Source:
+            def __init__(self, name, record):
+                self.name, self.record = name, record
+
+            def lookup(self, raw_title, fetch):
+                return self.record
+
+        base = {"title": "T", "author": "A", "description": "", "narrator": "", "duration": "", "year": "", "genre": "", "cover": ""}
+        first = Source("audiokniga-pro", {**base, "year": "1956", "cover": "https://c/1.jpg", "url": "https://p/1"})
+        second = Source("akniga", {**base, "description": "Аннотация", "genre": "Классика", "url": "https://a/1"})
+        never = Source("wikipedia", {**base, "description": "Другая", "url": "https://w/1"})
+        merged = lookup_all([first, second, never], "A - T", None)
+        self.assertEqual(("Аннотация", "1956", "Классика", "https://c/1.jpg", "https://a/1", "akniga"),
+                         (merged["description"], merged["year"], merged["genre"], merged["cover"], merged["url"], merged["source"]))
+        self.assertIsNone(lookup_all([Source("x", None)], "A - T", None))
 
 
 class MergeTest(unittest.TestCase):

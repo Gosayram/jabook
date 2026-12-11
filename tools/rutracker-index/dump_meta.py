@@ -99,10 +99,22 @@ def clean_description(text, limit=DESCRIPTION_LIMIT):
     text = " ".join((text or "")[: limit * 4].split())
     # A leading "Серия: Мир Полудня (4)" / "Цикл: ..." line is catalog data, not the annotation.
     text = _SERIES_PREFIX.sub("", text, count=1)
+    text = _drop_shouting(text)
     head = text[: limit * 2]
     if len(text) < 80 or len(_JUNK.findall(head.lower())) >= 2 or len(_INLINE_FIELD.findall(head)) >= 3:
         return ""
     return _cut(text, limit)
+
+
+def _drop_shouting(text):
+    """Drops leading sentences written in capitals (legal notices such as 'НАСТОЯЩИЙ МАТЕРИАЛ … АГЕНТОМ …')."""
+    while True:
+        end = text.find(". ")
+        head = text[: end if end > 0 else len(text)]
+        letters = [c for c in head if c.isalpha()]
+        if len(letters) < 20 or sum(c.isupper() for c in letters) < 0.7 * len(letters):
+            return text
+        text = text[end + 2 :] if end > 0 else ""
 
 
 def clean_narrator(text):

@@ -2,7 +2,7 @@
 
 import unittest
 
-from covers import CoverFinder, akniga_items, author_matches, knigavsluh_items, knigavuhe_items, narrator_of, pick_edition, split_title, titles_match
+from covers import CoverFinder, akniga_items, author_matches, knigavsluh_items, knigavuhe_items, narrator_of, pick_edition, raw_variants, split_title, titles_match
 
 
 class SplitTitleTest(unittest.TestCase):
@@ -110,6 +110,20 @@ class MatchTest(unittest.TestCase):
         self.assertFalse(titles_match("Ревизор: Возвращение в СССР 64", "Ревизор: возвращение в СССР"))
         self.assertFalse(titles_match("Ревизор: возвращение в СССР 66", "Ревизор: возвращение в СССР 6"))
         self.assertTrue(titles_match("Ревизор: возвращение в СССР 6", "Ревизор. Возвращение в СССР 6"))
+        self.assertTrue(titles_match("Стратег из ниоткуда 1", "Стратег из ниоткуда"))
+        self.assertTrue(titles_match("Небесное воинство 2", "Небесное воинство 02"))
+        self.assertFalse(titles_match("Стратег из ниоткуда 2", "Стратег из ниоткуда"))
+
+    def test_series_title_variants(self):
+        raw = "Лукьяненко Сергей - Небесное воинство 02, Девятый [Радциг Кирилл, 2026, 128 kbps, MP3]"
+        self.assertEqual(
+            [raw,
+             "Лукьяненко Сергей - Девятый [Радциг Кирилл, 2026, 128 kbps, MP3]",
+             "Лукьяненко Сергей - Небесное воинство 2 [Радциг Кирилл, 2026, 128 kbps, MP3]"],
+            raw_variants(raw),
+        )
+        self.assertEqual(["Булгаков - Мастер и Маргарита [X, MP3]"], raw_variants("Булгаков - Мастер и Маргарита [X, MP3]"))
+        self.assertIn("Первухин Андрей - Чужак 1 [Андрианов, 2026, MP3]", raw_variants("Первухин Андрей - Чужак 1, Книга 1. Чужак [Андрианов, 2026, MP3]"))
         self.assertTrue(titles_match("Мастер и Маргарита", "Мастер и Маргарита (Аудиоспектакль)"))
         self.assertTrue(titles_match("Мастер и Маргарита", "Михаил Булгаков. Мастер и Маргарита", "Булгаков Михаил"))
 

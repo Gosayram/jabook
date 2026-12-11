@@ -219,7 +219,7 @@ def enrich(rows, meta, args, finder, catalogs_future):
     catalogs = catalogs_future.result() if want_details else []
     print(
         f"enrich: {len(want_details)} catalog + {len(want_cover)} cover lookups over {len(todo)} releases, "
-        f"catalogs {[(c.name, len({u for e in c.by_word.values() for u, _ in e})) for c in catalogs]}",
+        f"sources {[(c.name, len({u for e in c.by_word.values() for u, _ in e})) if hasattr(c, 'by_word') else c.name for c in catalogs]}",
         file=sys.stderr,
     )
     deadline = time.monotonic() + args.enrich_minutes * 60
@@ -230,7 +230,7 @@ def enrich(rows, meta, args, finder, catalogs_future):
         tid = str(row[0])
         record = None
         if tid in want_details:
-            record = next((r for c in catalogs if (r := c.lookup(row[7], finder._text))), None) or {}
+            record = catalogs_mod.lookup_all(catalogs, row[7], finder._text) or {}
         cover = None
         if tid in want_cover:
             catalog_cover = (record or {}).get("cover") or (details_prev.get(tid) or ("",) * 8)[6]
@@ -308,7 +308,7 @@ def main():
     # Catalog sitemaps (~1 min of polite requests) load in the background while the API and the dump are read.
     finder = CoverFinder()
     background = concurrent.futures.ThreadPoolExecutor(1)
-    catalogs_future = background.submit(catalogs_mod.load_catalogs, finder._text)
+    catalogs_future = background.submit(catalogs_mod.load_catalogs, finder._text, finder._json)
     rows = []
     for forum_id in forum_ids:
         forum = forum_rows(forum_id)

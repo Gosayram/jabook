@@ -41,6 +41,28 @@ def split_title(raw):
     return author.strip(" ,."), title.strip(" .")
 
 
+_SERIES_HEAD = re.compile(r"^(.+?)\s+0*(\d{1,3})$")
+
+
+def raw_variants(raw):
+    """The release title as RuTracker writes it, then its parts when it is 'Цикл N, Название'.
+
+    'Лукьяненко Сергей - Небесное воинство 02, Девятый [Радциг, 2026, MP3]' also yields '... - Девятый [...]' and
+    '... - Небесное воинство 2 [...]': sites list a book under its own name or as the numbered series volume.
+    """
+    author, title = split_title(raw)
+    bracket = raw[raw.find("[") :] if "[" in (raw or "") else ""
+    variants = [raw]
+    head, sep, tail = title.partition(", ")
+    series = _SERIES_HEAD.match(head)
+    if sep and series:
+        book = re.sub(r"^(?:книга|том)\s+\d+\.?\s*", "", tail.strip(" ."), flags=re.IGNORECASE)
+        for part in (book, f"{series.group(1)} {int(series.group(2))}"):
+            if part and normalize(part) != normalize(title):
+                variants.append(f"{author} - {part} {bracket}".strip())
+    return list(dict.fromkeys(variants))
+
+
 def narrator_of(raw):
     """'... [Кузнецов Сергей, 2015, 128 kbps, MP3]' -> 'Кузнецов Сергей' (empty when the bracket starts with data)."""
     match = re.search(r"\[([^\],]+)", raw or "")
@@ -125,8 +147,14 @@ def titles_match(wanted, found, author=""):
     got = set(normalize(_BRACKETS.sub(" ", found or "")).split()) - set(normalize(author).split())
     if not want or not got:
         return False
-    # Volume numbers must agree: "Ревизор 64" is not "Ревизор" (book 1) nor "Ревизор 6".
-    if {w for w in want if w.isdigit()} != {w for w in got if w.isdigit()}:
+    # Volume numbers must agree: "Ревизор 64" is not "Ревизор" (book 1) nor "Ревизор 6"; "02" is "2", and a lone
+    # "1" may be missing on the other side (sites rarely number the first book).
+    want_n, got_n = ({int(w) for w in words if w.isdigit()} for words in (want, got))
+    first_book_unnumbered = want_n | got_n == {1} and not (want_n and got_n)
+    if want_n != got_n and not first_book_unnumbered:
+        return False
+    want, got = ({str(int(w)) if w.isdigit() else w for w in words} - {"1"} for words in (want, got))
+    if not want or not got:
         return False
     common = len(want & got)
     return common / len(want) >= 0.75 and common / len(got) >= 0.6
@@ -257,6 +285,14 @@ class CoverFinder:
         such as a catalog page's cover, tried after the narrator-matched audiobook sites."""
         if self.is_image(poster):
             return poster, "rutracker"
+        for variant in raw_variants(raw_title):
+            found = self._find(variant, extra)
+            if found[0]:
+                return found
+            extra = ()
+        return None, None
+
+    def _find(self, raw_title, extra):
         author, title = split_title(raw_title)
         if not title:
             return None, None
