@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Headphones
@@ -336,6 +337,7 @@ private fun GridBookCard(
                     ),
                 contentScale = ContentScale.Crop,
             )
+            if (coverModel == null) MissingCoverIcon(size = 48.dp)
 
             Box(
                 modifier =
@@ -575,6 +577,7 @@ private fun ListBookCard(
                     modifier = imageModifier.then(Modifier.size(coverSize)),
                     contentScale = ContentScale.Crop,
                 )
+                if (coverModel == null) MissingCoverIcon(size = 28.dp)
 
                 Box(
                     modifier =
@@ -876,3 +879,14 @@ private fun Modifier.onSecondaryClick(
             }
         }
     }
+
+/** Book glyph on an empty cover, so a release without art reads as "no cover" rather than "still loading". */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.MissingCoverIcon(size: androidx.compose.ui.unit.Dp) {
+    Icon(
+        imageVector = Icons.AutoMirrored.Filled.MenuBook,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+        modifier = Modifier.align(Alignment.Center).size(size),
+    )
+}
