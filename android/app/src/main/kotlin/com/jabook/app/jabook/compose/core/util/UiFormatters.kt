@@ -119,6 +119,18 @@ public object UiFormatters {
         return String.format(Locale.getDefault(), "%.0f MB", mb)
     }
 
+    /** Epoch seconds as a medium localized date ("12 мар. 2026 г." / "Mar 12, 2026"); null for unknown (<= 0). */
+    public fun formatDate(
+        epochSec: Long?,
+        locale: Locale,
+    ): String? =
+        epochSec?.takeIf { it > 0 }?.let {
+            java.time.Instant
+                .ofEpochSecond(it)
+                .atZone(java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale))
+        }
+
     public fun formatPercent(fraction: Float): String = "${(fraction.coerceIn(0f, 1f) * 100).toInt()}%"
 
     public fun formatChapterNumber(

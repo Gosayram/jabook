@@ -62,6 +62,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material.icons.filled.Publish
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -1116,7 +1117,12 @@ private fun TopicFacts(details: RutrackerTopicDetails) {
         details.duration?.takeIf(String::isNotBlank)?.let {
             FactTile(Icons.Default.Schedule, formatRunningTime(it), stringResource(R.string.durationLabel))
         }
+        // Two different dates, labelled so they are not confused: the book's edition year and the RuTracker upload date.
         details.year?.let { FactTile(Icons.Default.CalendarMonth, it, stringResource(R.string.topicYearLabel)) }
+        val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+        com.jabook.app.jabook.compose.core.util.UiFormatters
+            .formatDate(details.registeredAtEpochSec, locale)
+            ?.let { FactTile(Icons.Default.Publish, it, stringResource(R.string.topicAddedLabel)) }
         if (quality.isNotEmpty()) {
             FactTile(Icons.Default.GraphicEq, quality.joinToString(" · "), stringResource(R.string.topicQualityLabel))
         }

@@ -49,6 +49,30 @@ class TopicDetailsMergeTest {
     }
 
     @Test
+    fun `RuTracker registration date is kept apart from the book's year`() {
+        val card = indexed.copy(topicDate = 1_530_230_400_000L).toOfflineTopicDetails()
+
+        assertThat(card.registeredAtEpochSec).isEqualTo(1_530_230_400L)
+        assertThat(card.year).isEqualTo("2020")
+        assertThat(card.copy(registeredAtEpochSec = null).withIndexFallback(indexed.copy(topicDate = 1_000L)).registeredAtEpochSec)
+            .isEqualTo(1L)
+        assertThat(
+            com.jabook.app.jabook.compose.core.util.UiFormatters
+                .formatDate(1_530_230_400L, java.util.Locale.US),
+        ).contains("2018")
+        assertThat(
+            com.jabook.app.jabook.compose.core.util.UiFormatters
+                .formatDate(0L, java.util.Locale.US),
+        ).isNull()
+    }
+
+    @Test
+    fun `old field-list descriptions are not shown as an annotation`() {
+        assertThat(annotationOrNull("Аврора Год выпуска: 2018 Фамилия автора: Робинсон Имя автора: Ким Исполнитель: Суслов")).isNull()
+        assertThat(annotationOrNull("Они живут в московской подземке. Наверху — заражённая радиацией пустыня.")).isNotNull()
+    }
+
+    @Test
     fun `index narrator wins over the title guess`() {
         assertThat(indexed.copy(narrator = "Данков Алексей").toOfflineTopicDetails().performer).isEqualTo("Данков Алексей")
     }

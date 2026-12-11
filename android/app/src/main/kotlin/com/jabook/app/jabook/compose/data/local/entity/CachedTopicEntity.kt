@@ -155,4 +155,5 @@ public fun CachedTopicEntity.toSearchResult(): SearchResult =
         magnetUrl = magnetUrl,
         torrentUrl = torrentUrl ?: "", // SearchResult requires non-null, use empty string if null
         coverUrl = coverUrl,
+        registeredAtEpochSec = topicDate?.div(1000),
     )

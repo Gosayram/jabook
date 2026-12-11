@@ -174,6 +174,12 @@ public fun TopicDetails.toDomain(): RutrackerTopicDetails =
         series = series?.takeIf { it.isNotBlank() }?.trim(),
         comments = comments.mapNotNull { it.toDomain() },
         registeredDate = registeredDate,
+        // "21-Май-19 15:42" from the topic page's "Зарегистрирован" cell.
+        registeredAtEpochSec =
+            registeredDate?.let {
+                com.jabook.app.jabook.compose.data.remote.parser.RutrackerParser
+                    .parseRuForumTimestamp(it, System.currentTimeMillis())
+            },
         downloadsCount = downloadsCount,
         currentPage = currentPage,
         totalPages = totalPages,

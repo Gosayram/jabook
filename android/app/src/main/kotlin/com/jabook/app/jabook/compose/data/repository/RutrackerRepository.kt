@@ -443,6 +443,10 @@ private val TITLE_NOISE = Regex("""\([^()]*\)|\s/\s.*$""")
 private val BITRATE = Regex("""\d{2,3}(?:-\d{2,3})?\s*kbps""", RegexOption.IGNORE_CASE)
 private val CODEC = Regex("""\b(MP3|M4B|M4A|AAC|FLAC|OGG|OPUS)\b""", RegexOption.IGNORE_CASE)
 private val YEAR = Regex("""\b(?:19|20)\d{2}\b""")
+// "Год выпуска: 2018 Фамилия автора: …" — a field list stored by older snapshots, not an annotation.
+private val INLINE_FIELD = Regex("""(?:^|[.;\s])[А-ЯЁ][а-яё]+(?: [а-яё]+)?: """)
+
+internal fun annotationOrNull(text: String?): String? = text?.takeIf { it.isNotBlank() && INLINE_FIELD.findAll(it).count() < 3 }
 
 /** Topic card built from the offline index (no network): index fields plus what the RuTracker title itself encodes. */
 internal fun com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity.toOfflineTopicDetails(): RutrackerTopicDetails {
@@ -468,9 +472,10 @@ internal fun com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity.t
         duration = duration,
         bitrate = BITRATE.find(title)?.value,
         audioCodec = CODEC.find(title)?.value?.uppercase(),
-        description = description,
+        description = annotationOrNull(description),
         relatedBooks = emptyList(),
         year = releaseYear ?: titleDetails.firstNotNullOfOrNull { YEAR.find(it)?.value },
+        registeredAtEpochSec = topicDate?.div(1000),
     )
 }
 
@@ -491,5 +496,6 @@ internal fun RutrackerTopicDetails.withIndexFallback(
         audioCodec = audioCodec?.takeIf(String::isNotBlank) ?: index.audioCodec,
         description = description?.takeIf(String::isNotBlank) ?: index.description,
         year = year ?: pageYear ?: index.year,
+        registeredAtEpochSec = registeredAtEpochSec ?: index.registeredAtEpochSec,
     )
 }

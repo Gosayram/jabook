@@ -3252,11 +3252,13 @@
     <string name="carSleepTimerEndOfChapter">Sleep: end of chapter</string>
     <string name="carSleepTimerMinutes">Sleep: %1$d min</string>
     <string name="topicReadBy">Read by %1$s</string>
-    <string name="topicYearLabel">Year</string>
+    <string name="topicYearLabel">Release year</string>
     <string name="topicQualityLabel">Quality</string>
     <string name="topicPeersLabel">Seeders · leechers</string>
     <string name="topicRunningTime">%1$d h %2$d min</string>
     <string name="topicSectionLabel">Section</string>
     <string name="topicAboutRelease">About this release</string>
     <string name="topicCoverDescription">Cover of %1$s</string>
+    <string name="topicAddedLabel">On RuTracker since</string>
+    <string name="addedToRutracker">added %1$s</string>
 </resources>

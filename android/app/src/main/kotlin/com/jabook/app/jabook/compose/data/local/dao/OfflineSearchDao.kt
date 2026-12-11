@@ -58,7 +58,7 @@ public interface OfflineSearchDao {
     @Query(
         """
         UPDATE cached_topics SET seeders = :seeders, leechers = :leechers,
-            magnet_url = COALESCE(magnet_url, :magnetUrl)
+            magnet_url = COALESCE(magnet_url, :magnetUrl), topic_date = COALESCE(:topicDate, topic_date)
         WHERE topic_id = :topicId
     """,
     )
@@ -67,12 +67,13 @@ public interface OfflineSearchDao {
         seeders: Int,
         leechers: Int,
         magnetUrl: String,
+        topicDate: Long?,
     )
 
     /** Applies remote-snapshot seeders/leechers (and a magnet where none is stored) in one transaction. */
     @Transaction
     public suspend fun updateTopicStats(stats: List<RemoteTopicStats>) {
-        stats.forEach { updateTopicStats(it.topicId, it.seeders, it.leechers, it.magnetUrl) }
+        stats.forEach { updateTopicStats(it.topicId, it.seeders, it.leechers, it.magnetUrl, it.topicDate) }
     }
 
     /** Fills a missing cover and refreshes the description from the index snapshot; a cover from the live page wins. */
@@ -384,6 +385,8 @@ public data class RemoteTopicStats(
     val seeders: Int,
     val leechers: Int,
     val magnetUrl: String,
+    /** RuTracker registration time of the release in epoch millis (API reg_time); null keeps the stored one. */
+    val topicDate: Long? = null,
 )
 
 /**

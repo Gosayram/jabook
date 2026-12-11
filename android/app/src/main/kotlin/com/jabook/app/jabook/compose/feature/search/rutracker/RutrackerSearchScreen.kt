@@ -778,11 +778,16 @@ private fun SearchResultCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    // Size
+                    // Size and when the release appeared on RuTracker (the title's year is the book's own)
+                    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                    val added =
+                        com.jabook.app.jabook.compose.core.util.UiFormatters
+                            .formatDate(result.registeredAtEpochSec, locale)
                     Text(
-                        result.size,
+                        if (added != null) "${result.size} · ${stringResource(R.string.addedToRutracker, added)}" else result.size,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
 
                     Spacer(modifier = Modifier.width(16.dp))

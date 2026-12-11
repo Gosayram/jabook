@@ -334,7 +334,7 @@ public class RemoteIndexSync
         ): Applied {
             plan.toDelete.chunked(CHUNK).forEach { offlineSearchDao.deleteTopicsByIds(it) }
             plan.toUpdate.chunked(CHUNK).forEach { chunk ->
-                offlineSearchDao.updateTopicStats(chunk.map { RemoteTopicStats(it.topicId, it.seeders, it.leechers, it.magnetUrl) })
+                offlineSearchDao.updateTopicStats(chunk.map { RemoteTopicStats(it.topicId, it.seeders, it.leechers, it.magnetUrl, it.regTimeSec.takeIf { sec -> sec > 0 }?.times(1000)) })
             }
             val inserts = plan.newTopics.mapNotNull { it.toEntity(forumName) }
             inserts.chunked(CHUNK).forEach { offlineSearchDao.upsertTopics(it) }
@@ -364,7 +364,7 @@ public class RemoteIndexSync
             val plan = planRemoteSync(offlineSearchDao.getTopicIdsInCategories(manifest.forums.values.toList()), snapshot)
             plan.toDelete.chunked(CHUNK).forEach { offlineSearchDao.deleteTopicsByIds(it) }
             plan.toUpdate.chunked(CHUNK).forEach { chunk ->
-                offlineSearchDao.updateTopicStats(chunk.map { RemoteTopicStats(it.topicId, it.seeders, it.leechers, it.magnetUrl) })
+                offlineSearchDao.updateTopicStats(chunk.map { RemoteTopicStats(it.topicId, it.seeders, it.leechers, it.magnetUrl, it.regTimeSec.takeIf { sec -> sec > 0 }?.times(1000)) })
             }
             val inserts = plan.newTopics.mapNotNull { it.toEntity(manifest.forums[it.forumId]) }
             inserts.chunked(CHUNK).forEach { offlineSearchDao.upsertTopics(it) }
