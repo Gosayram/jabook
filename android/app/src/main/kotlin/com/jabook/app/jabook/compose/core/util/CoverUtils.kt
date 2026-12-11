@@ -106,6 +106,9 @@ public object CoverUtils {
 
     private val resolvedCovers = java.util.concurrent.ConcurrentHashMap<CoverCacheKey, Any>()
 
+    /** A memoized cover, without touching the disk (null when not resolved yet or there is none). */
+    internal fun cachedCoverModel(book: Book): Any? = resolvedCovers[CoverCacheKey(book.id, book.localPath, book.coverUrl)]
+
     /** Forgets memoized covers of a book (its cover file was replaced or deleted). */
     public fun invalidateCover(bookId: String) {
         resolvedCovers.keys.removeAll { it.bookId == bookId }
@@ -156,8 +159,10 @@ public object CoverUtils {
         fallbackColor: Color? = null,
         @Suppress("UNUSED_PARAMETER") cornerRadius: Float? = 8f,
         allowHardware: Boolean = true,
+        // Composables pass rememberCoverModel(book) so the file lookup stays off the main thread.
+        coverModel: Any? = getCoverModel(book, context),
     ): ImageRequest.Builder {
-        val data = getCoverModel(book, context)
+        val data = coverModel
         val resolvedPlaceholderColor = placeholderColor ?: getDeterministicPlaceholderColor(book, context)
         val resolvedFallbackColor = fallbackColor ?: resolvedPlaceholderColor
 
@@ -192,4 +197,18 @@ public object CoverUtils {
         val index = CoverWaterfallPolicy.placeholderColorIndex(placeholderKey)
         return placeholderPalette[index % placeholderPalette.size]
     }
+}
+
+/**
+ * The cover model for [book], resolved on [Dispatchers.IO]: the waterfall stats files, which
+ * must not run on the main thread. A memoized cover is returned at once, so lists don't flash.
+ */
+@androidx.compose.runtime.Composable
+public fun rememberCoverModel(book: Book): Any? {
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    // shortcut: Dispatchers.IO directly, a composable has no injected AppDispatchers.
+    return androidx.compose.runtime
+        .produceState(CoverUtils.cachedCoverModel(book), book.id, book.localPath, book.coverUrl) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CoverUtils.getCoverModel(book, context) }
+        }.value
 }

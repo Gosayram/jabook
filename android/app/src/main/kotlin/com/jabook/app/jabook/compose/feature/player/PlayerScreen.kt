@@ -171,7 +171,6 @@ import com.jabook.app.jabook.compose.core.theme.PlayerThemeColors
 import com.jabook.app.jabook.compose.core.theme.SurfaceElevationTokens
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.ContrastPolicy
-import com.jabook.app.jabook.compose.core.util.CoverUtils
 import com.jabook.app.jabook.compose.core.util.HapticManager
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.core.util.UiFormatters
@@ -915,7 +914,7 @@ public fun PlayerScreen(
 
                                     PremiumPlayerBackground(
                                         themeColors = state.themeColors,
-                                        coverImageModel = CoverUtils.getCoverModel(state.book, context),
+                                        coverImageModel = com.jabook.app.jabook.compose.core.util.rememberCoverModel(state.book),
                                         hazeState = overlayHazeState,
                                         isPowerSaveMode = isPowerSaveMode,
                                         isPlaying = state.isPlaying,
@@ -1234,7 +1233,7 @@ private fun NextBookCountdownCard(
                 model =
                     ImageRequest
                         .Builder(LocalContext.current)
-                        .data(CoverUtils.getCoverModel(book, LocalContext.current))
+                        .data(com.jabook.app.jabook.compose.core.util.rememberCoverModel(book))
                         .size(
                             44 *
                                 LocalContext.current.resources.displayMetrics.density
