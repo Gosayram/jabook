@@ -174,7 +174,7 @@ class RemoteCoverProviderTest {
                 jsonBody(
                     """{"docs":[""" +
                         """{"cover_i":1,"title":"Совершенно другое произведение","author_name":["Ктото"]},""" +
-                        """{"cover_i":2,"title":"Война и мир (том 1)","author_name":["Толстой"]}]}""",
+                        """{"cover_i":2,"title":"Война и мир (роман)","author_name":["Толстой"]}]}""",
                 ),
             )
             server.enqueue(jsonBody("""{"items":[]}"""))
@@ -197,7 +197,7 @@ class RemoteCoverProviderTest {
             server.enqueue(
                 jsonBody(
                     """{"docs":[""" +
-                        """{"cover_i":1,"title":"Война и мир (том 1)","author_name":["Толстой"]},""" +
+                        """{"cover_i":1,"title":"Война и мир (роман)","author_name":["Толстой"]},""" +
                         """{"cover_i":2,"title":"Война и мир","author_name":["Лев Толстой"]}]}""",
                 ),
             )
@@ -224,7 +224,7 @@ class RemoteCoverProviderTest {
                 jsonBody(
                     """{"docs":[""" +
                         """{"cover_i":1,"title":"Война и мир","author_name":["Лев Толстой"]},""" +
-                        """{"cover_i":2,"title":"Война и мир (том 1)","author_name":["Толстой"]}]}""",
+                        """{"cover_i":2,"title":"Война и мир (роман)","author_name":["Толстой"]}]}""",
                 ),
             )
             server.enqueue(jsonBody("""{"items":[]}"""))
@@ -286,7 +286,7 @@ class RemoteCoverProviderTest {
             // Google's partial match (tom-marker title) scores below the exact AT hit.
             server.enqueue(
                 jsonBody(
-                    """{"items":[{"volumeInfo":{"title":"Война и мир (том 1)","authors":["Толстой"],""" +
+                    """{"items":[{"volumeInfo":{"title":"Война и мир (роман)","authors":["Толстой"],""" +
                         """"imageLinks":{"thumbnail":"${server.url("/g/thumb.jpg")}"}}}]}""",
                 ),
             )

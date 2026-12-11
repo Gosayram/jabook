@@ -162,7 +162,7 @@ class CoverMatchPolicyTest {
     fun `score partial title containment with partial surname is mid range`() {
         val score =
             CoverMatchPolicy.score(
-                candidateTitle = "Война и мир (том 1)",
+                candidateTitle = "Война и мир (роман)",
                 candidateAuthors = listOf("Толстой Лев Николаевич"),
                 queryTitle = "Война и мир",
                 queryAuthor = "Лев Толстой",
@@ -200,12 +200,20 @@ class CoverMatchPolicyTest {
         // 11/17 = 0.647 title-only -> 0.323 < 0.35: rejected
         val weak =
             CoverMatchPolicy.score(
-                candidateTitle = "Война и мир том 1",
+                candidateTitle = "Война и мир роман",
                 candidateAuthors = emptyList(),
                 queryTitle = "Война и мир",
                 queryAuthor = "Лев Толстой",
             )
         assertTrue(weak < 0.35f)
-        assertFalse(CoverMatchPolicy.isAcceptable("Война и мир том 1", emptyList(), "Война и мир", "Лев Толстой"))
+        assertFalse(CoverMatchPolicy.isAcceptable("Война и мир роман", emptyList(), "Война и мир", "Лев Толстой"))
+    }
+
+    @Test
+    fun `another volume of the series is rejected`() {
+        val author = listOf("Серж Винтеркей")
+        assertEquals(0f, CoverMatchPolicy.score("Ревизор: возвращение в СССР", author, "Ревизор: возвращение в СССР 64", "Винтеркей Серж"))
+        assertEquals(0f, CoverMatchPolicy.score("Ревизор: возвращение в СССР 6", author, "Ревизор: возвращение в СССР 66", "Винтеркей Серж"))
+        assertTrue(CoverMatchPolicy.isAcceptable("Метро 2033", listOf("Дмитрий Глуховский"), "Метро 2033", "Глуховский Дмитрий"))
     }
 }
