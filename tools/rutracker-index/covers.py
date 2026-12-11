@@ -1,12 +1,14 @@
 """Cover links for the index: the first candidate that is a live image, in priority order.
 
-Order: RuTracker poster (from the XML dump) -> iTunes audiobooks -> Deezer (audiobooks published as
+Order: RuTracker poster (from the XML dump) -> knigavuhe.org (search allowed by its robots.txt; matched by
+narrator, so it is the cover of that very reading) -> iTunes audiobooks -> Deezer (audiobooks published as
 albums by Russian labels) -> FantLab -> Open Library: audiobook artwork first, print editions after.
 Only documented public endpoints are used, one polite request at a time per host, with an honest
 User-Agent. A candidate is kept only if the title (and the author, when known) match, and the URL
 answers 200 with an image content type, so the app gets a link that actually loads.
 """
 
+import html
 import json
 import re
 import threading
@@ -34,6 +36,34 @@ def split_title(raw):
     # "Серия. Книга" or "Книга / Book": the first part is the work title.
     title = re.split(r"\s+/\s+", title)[0]
     return author.strip(" ,."), title.strip(" .")
+
+
+def narrator_of(raw):
+    """'... [Кузнецов Сергей, 2015, 128 kbps, MP3]' -> 'Кузнецов Сергей' (empty when the bracket starts with data)."""
+    match = re.search(r"\[([^\],]+)", raw or "")
+    first = match.group(1).strip() if match else ""
+    return "" if re.search(r"\d", first) else first
+
+
+_KV_ITEM = re.compile(r'<div class="bookitem">(.*?)(?=<div class="bookitem">|<div class="pagination|$)', re.DOTALL)
+_KV_COVER = re.compile(r'<img class="bookitem_cover_img" src="([^"]+)" alt="([^"]*)"')
+_KV_AUTHOR = re.compile(r'class="bookitem_author".*?<a href="/author/[^"]*">(.*?)</a>', re.DOTALL)
+_KV_READER = re.compile(r'href="/reader/[^"]*">(.*?)</a>', re.DOTALL)
+_TAGS = re.compile(r"<[^>]+>")
+
+
+def knigavuhe_items(page):
+    """[(cover, title, author, reader)] from a knigavuhe.org search page."""
+    items = []
+    for block in _KV_ITEM.findall(page or ""):
+        cover = _KV_COVER.search(block)
+        if not cover:
+            continue
+        author = _KV_AUTHOR.search(block)
+        reader = _KV_READER.search(block)
+        text = lambda m: html.unescape(_TAGS.sub("", m.group(1))).strip() if m else ""  # noqa: E731
+        items.append((html.unescape(cover.group(1)), html.unescape(cover.group(2)), text(author), text(reader)))
+    return items
 
 
 def titles_match(wanted, found):
@@ -96,6 +126,21 @@ class CoverFinder:
                 return f"https://fantlab.ru/images/editions/big/{pic}"
         return None
 
+    def _text(self, url):
+        try:
+            with self._request(url) as resp:
+                return resp.read().decode("utf-8", "replace")
+        except (urllib.error.URLError, TimeoutError, ValueError, OSError):
+            return ""
+
+    def knigavuhe(self, author, title, narrator=""):
+        page = self._text("https://knigavuhe.org/search/?q=" + urllib.parse.quote(f"{title} {author}".strip()))
+        matches = [item for item in knigavuhe_items(page) if titles_match(title, item[1]) and author_matches(author, item[2])]
+        # Same narrator = the cover of this exact reading; otherwise the first edition of the book.
+        same_reading = [item for item in matches if narrator and author_matches(narrator, item[3]) and normalize(item[3])]
+        best = (same_reading or matches or [None])[0]
+        return best[0] if best else None
+
     def itunes(self, author, title):
         query = urllib.parse.urlencode({"term": f"{title} {author}".strip(), "media": "audiobook", "limit": 5, "country": "US"})
         data = self._json("https://itunes.apple.com/search?" + query)
@@ -133,7 +178,14 @@ class CoverFinder:
         author, title = split_title(raw_title)
         if not title:
             return None, None
-        sources = (("itunes", self.itunes), ("deezer", self.deezer), ("fantlab", self.fantlab), ("openlibrary", self.openlibrary))
+        narrator = narrator_of(raw_title)
+        sources = (
+            ("knigavuhe", lambda a, t: self.knigavuhe(a, t, narrator)),
+            ("itunes", self.itunes),
+            ("deezer", self.deezer),
+            ("fantlab", self.fantlab),
+            ("openlibrary", self.openlibrary),
+        )
         for source, lookup in sources:
             url = lookup(author, title)
             if url and self.is_image(url):

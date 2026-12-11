@@ -2,7 +2,7 @@
 
 import unittest
 
-from covers import CoverFinder, author_matches, split_title, titles_match
+from covers import CoverFinder, author_matches, knigavuhe_items, narrator_of, split_title, titles_match
 
 
 class SplitTitleTest(unittest.TestCase):
@@ -16,6 +16,43 @@ class SplitTitleTest(unittest.TestCase):
 
     def test_no_author_part(self):
         self.assertEqual(("", "Сборник рассказов"), split_title("Сборник рассказов [Разные, 2010, MP3]"))
+
+
+KNIGAVUHE = """<div id="books_list"> <div class="bookitem"> <a class="bookitem_cover" href="/book/metro-2033/">
+<img class="bookitem_cover_img" src="https://s5.knigavuhe.org/1/covers/1/1-1.jpg?v=2" alt="Метро 2033" /> </a>
+<div class="bookitem_right"> <div class="bookitem_name"> <a href="/book/metro-2033/" class="bookitem_name">
+<span class="highlight_keyword">Метро</span> 2033</a> <span class="bookitem_author"> <span class="bookitem_author_label">автор</span>
+<a href="/author/dmitrijj-glukhovskijj/">Дмитрий <span class="highlight_keyword">Глуховский</span></a> </span> </div>
+<div class="bookitem_meta"> <span class="bookitem_meta_label">Читает</span> <a href="/reader/gerasimov/">Вячеслав Герасимов</a> </div> </div> </div>
+<div class="bookitem"> <a class="bookitem_cover" href="/book/metro-2033-2/">
+<img class="bookitem_cover_img" src="https://s5.knigavuhe.org/1/covers/2/1-1.jpg?v=2" alt="Метро 2033" /> </a>
+<div class="bookitem_right"> <span class="bookitem_author"> <a href="/author/dmitrijj-glukhovskijj/">Дмитрий Глуховский</a> </span>
+<div class="bookitem_meta"> <a href="/reader/kuznecov-sergejj/">Сергей Кузнецов</a> </div> </div> </div>
+<div class="pagination"></div>"""
+
+
+class KnigavuheTest(unittest.TestCase):
+    def test_items_parsed_from_search_markup(self):
+        self.assertEqual(
+            [
+                ("https://s5.knigavuhe.org/1/covers/1/1-1.jpg?v=2", "Метро 2033", "Дмитрий Глуховский", "Вячеслав Герасимов"),
+                ("https://s5.knigavuhe.org/1/covers/2/1-1.jpg?v=2", "Метро 2033", "Дмитрий Глуховский", "Сергей Кузнецов"),
+            ],
+            knigavuhe_items(KNIGAVUHE),
+        )
+        self.assertEqual([], knigavuhe_items("<html>ничего не найдено</html>"))
+
+    def test_same_narrator_picks_that_reading(self):
+        finder = CoverFinder()
+        finder._text = lambda url: KNIGAVUHE
+        self.assertEqual("https://s5.knigavuhe.org/1/covers/2/1-1.jpg?v=2", finder.knigavuhe("Глуховский Дмитрий", "Метро 2033", "Кузнецов Сергей"))
+        self.assertEqual("https://s5.knigavuhe.org/1/covers/1/1-1.jpg?v=2", finder.knigavuhe("Глуховский Дмитрий", "Метро 2033", ""))
+        self.assertIsNone(finder.knigavuhe("Лукьяненко Сергей", "Метро 2033", ""))
+
+    def test_narrator_from_rutracker_title(self):
+        self.assertEqual("Кузнецов Сергей", narrator_of("Глуховский - Метро 2033 [Кузнецов Сергей, 2015, MP3]"))
+        self.assertEqual("", narrator_of("Глуховский - Метро 2033 [2015, MP3]"))
+        self.assertEqual("", narrator_of("Без скобок"))
 
 
 class MatchTest(unittest.TestCase):
@@ -32,9 +69,10 @@ class MatchTest(unittest.TestCase):
 
 
 class FindTest(unittest.TestCase):
-    def finder(self, live, fantlab=None, itunes=None, openlibrary=None, deezer=None):
+    def finder(self, live, fantlab=None, itunes=None, openlibrary=None, deezer=None, knigavuhe=None):
         finder = CoverFinder()
         finder.is_image = lambda url: url in live
+        finder.knigavuhe = lambda author, title, narrator="": knigavuhe
         finder.fantlab = lambda author, title: fantlab
         finder.itunes = lambda author, title: itunes
         finder.deezer = lambda author, title: deezer
@@ -52,6 +90,10 @@ class FindTest(unittest.TestCase):
     def test_audiobook_sources_come_before_print_editions(self):
         finder = self.finder({"https://d/1.jpg", "https://f/1.jpg"}, deezer="https://d/1.jpg", fantlab="https://f/1.jpg")
         self.assertEqual(("https://d/1.jpg", "deezer"), finder.find("А - Б", None))
+
+    def test_knigavuhe_reading_comes_right_after_the_poster(self):
+        finder = self.finder({"https://k/1.jpg", "https://i/1.jpg"}, knigavuhe="https://k/1.jpg", itunes="https://i/1.jpg")
+        self.assertEqual(("https://k/1.jpg", "knigavuhe"), finder.find("А - Б [Чтец, 2020]", "https://p/dead.jpg"))
 
     def test_nothing_found(self):
         self.assertEqual((None, None), self.finder(set()).find("А - Б", None))
