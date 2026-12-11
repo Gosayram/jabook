@@ -129,6 +129,24 @@ public class MiniPlayerViewModel
             )
 
         /**
+         * The last played book exists but is not loaded (e.g. right after a cold start): the mini
+         * player offers it to resume, like music apps do; its Play opens the player with autoplay,
+         * since the controller has nothing to play in place.
+         */
+        public val isResumable: StateFlow<Boolean> =
+            combine(
+                currentBook,
+                audioPlayerController.currentBookId,
+                hasTerminalError,
+            ) { book, loadedBookId, errored ->
+                !errored && book != null && loadedBookId != book.id
+            }.stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = false,
+            )
+
+        /**
          * Play current track.
          */
         public fun play() {

@@ -43,7 +43,6 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayCircle
@@ -86,9 +85,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -129,7 +125,6 @@ import com.jabook.app.jabook.compose.feature.discovery.DiscoveryGenre
 import com.jabook.app.jabook.compose.feature.discovery.DiscoveryScreen
 import com.jabook.app.jabook.compose.feature.discovery.DiscoveryUiState
 import com.jabook.app.jabook.compose.feature.discovery.ListeningMood
-import com.jabook.app.jabook.compose.feature.onboarding.SpotlightOverlay
 import com.jabook.app.jabook.ui.theme.GenreAccentColors
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.collect
@@ -168,7 +163,6 @@ public fun LibraryScreen(
     onNavigateToAuth: () -> Unit = {},
     onNavigateToPlayer: () -> Unit = {},
     onFirstMeaningfulContentDrawn: () -> Unit = {},
-    onMenuClick: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: LibraryViewModel = hiltViewModel(),
     sharedTransitionScope: SharedTransitionScope? = null,
@@ -206,8 +200,6 @@ public fun LibraryScreen(
     var showSortBottomSheet by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var searchBarExpanded by rememberSaveable { mutableStateOf(false) }
-    val spotlightCompleted by viewModel.spotlightCompleted.collectAsStateWithLifecycle()
-    var spotlightStep by rememberSaveable { mutableStateOf(0) }
     var selectedBookForActions by remember { mutableStateOf<Book?>(null) }
     var showDiscovery by rememberSaveable { mutableStateOf(false) }
     var showOverflowMenu by rememberSaveable { mutableStateOf(false) }
@@ -217,14 +209,6 @@ public fun LibraryScreen(
     val storagePermissionText = stringResource(R.string.storagePermissionRequired)
     val coverUpdatedMessage = stringResource(R.string.coverUpdated)
     val coverUpdateFailedMessage = stringResource(R.string.coverUpdateFailed)
-    val spotlightSkipText = stringResource(R.string.spotlightSkip)
-    val spotlightNextText = stringResource(R.string.spotlightNext)
-    val spotlightSearchTitle = stringResource(R.string.spotlightSearchTitle)
-    var searchAnchor by remember { mutableStateOf<Offset?>(null) }
-    var overflowAnchor by remember { mutableStateOf<Offset?>(null) }
-    val spotlightSearchDescription = stringResource(R.string.spotlightSearchDescription)
-    val spotlightDownloadsTitle = stringResource(R.string.spotlightDownloadsTitle)
-    val spotlightDownloadsDescription = stringResource(R.string.spotlightDownloadsDescription)
     var hasReportedMeaningfulContent by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState) {
@@ -386,14 +370,6 @@ public fun LibraryScreen(
                                 }
                             }
                         },
-                        navigationIcon = {
-                            IconButton(onClick = onMenuClick) {
-                                Icon(
-                                    imageVector = Icons.Default.Menu,
-                                    contentDescription = stringResource(R.string.menu),
-                                )
-                            }
-                        },
                         windowInsets = WindowInsets.statusBars,
                         scrollBehavior = compactScrollBehavior,
                         colors =
@@ -402,14 +378,8 @@ public fun LibraryScreen(
                                 scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                             ),
                         actions = {
-                            IconButton(onClick = safeNavigateToSearch, modifier = Modifier.onGloballyPositioned { searchAnchor = it.boundsInWindow().center }) {
-                                Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = stringResource(R.string.search),
-                                )
-                            }
                             Box {
-                                IconButton(onClick = { showOverflowMenu = true }, modifier = Modifier.onGloballyPositioned { overflowAnchor = it.boundsInWindow().center }) {
+                                IconButton(onClick = { showOverflowMenu = true }) {
                                     Icon(
                                         imageVector = Icons.Default.MoreVert,
                                         contentDescription = stringResource(R.string.overflowMenu),
@@ -420,16 +390,10 @@ public fun LibraryScreen(
                                     onDismiss = { showOverflowMenu = false },
                                     sortOrder = sortOrder,
                                     viewMode = viewMode,
-                                    showAllItems = true,
                                     showDiscovery = showDiscovery,
                                     onToggleDiscovery = { showDiscovery = !showDiscovery },
                                     onShowSortSheet = { showSortBottomSheet = true },
                                     onViewModeChanged = viewModel::onViewModeChanged,
-                                    onNavigateToAuth = safeNavigateToAuth,
-                                    onNavigateToDownloads = safeNavigateToDownloads,
-                                    onNavigateToFavorites = safeNavigateToFavorites,
-                                    onNavigateToSettings = safeNavigateToSettings,
-                                    onNavigateToPlayer = onNavigateToPlayer,
                                 )
                             }
                         },
@@ -671,14 +635,6 @@ public fun LibraryScreen(
                                             }
                                         }
                                     },
-                                    navigationIcon = {
-                                        IconButton(onClick = onMenuClick) {
-                                            Icon(
-                                                imageVector = Icons.Default.Menu,
-                                                contentDescription = stringResource(R.string.menu),
-                                            )
-                                        }
-                                    },
                                     scrollBehavior = listPaneScrollBehavior,
                                     colors =
                                         TopAppBarDefaults.topAppBarColors(
@@ -686,14 +642,8 @@ public fun LibraryScreen(
                                             scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                                         ),
                                     actions = {
-                                        IconButton(onClick = safeNavigateToSearch, modifier = Modifier.onGloballyPositioned { searchAnchor = it.boundsInWindow().center }) {
-                                            Icon(
-                                                imageVector = Icons.Default.Search,
-                                                contentDescription = stringResource(R.string.search),
-                                            )
-                                        }
                                         Box {
-                                            IconButton(onClick = { showOverflowMenu = true }, modifier = Modifier.onGloballyPositioned { overflowAnchor = it.boundsInWindow().center }) {
+                                            IconButton(onClick = { showOverflowMenu = true }) {
                                                 Icon(
                                                     imageVector = Icons.Default.MoreVert,
                                                     contentDescription = stringResource(R.string.overflowMenu),
@@ -704,16 +654,10 @@ public fun LibraryScreen(
                                                 onDismiss = { showOverflowMenu = false },
                                                 sortOrder = sortOrder,
                                                 viewMode = viewMode,
-                                                showAllItems = false,
                                                 showDiscovery = false,
                                                 onToggleDiscovery = {},
                                                 onShowSortSheet = { showSortBottomSheet = true },
                                                 onViewModeChanged = viewModel::onViewModeChanged,
-                                                onNavigateToAuth = safeNavigateToAuth,
-                                                onNavigateToDownloads = safeNavigateToDownloads,
-                                                onNavigateToFavorites = safeNavigateToFavorites,
-                                                onNavigateToSettings = safeNavigateToSettings,
-                                                onNavigateToPlayer = onNavigateToPlayer,
                                             )
                                         }
                                     },
@@ -1020,33 +964,6 @@ public fun LibraryScreen(
                 onDismiss = { selectedBookForActions = null },
             )
         }
-
-        if (uiState is LibraryUiState.Success && !spotlightCompleted && spotlightStep in 1..2) {
-            // Window coordinates of the actual buttons (hard-coded dp offsets missed them on
-            // other screen sizes): step 1 = search, step 2 = overflow menu (holds Downloads).
-            val overlayCenterPx = (if (spotlightStep == 1) searchAnchor else overflowAnchor) ?: Offset.Zero
-            SpotlightOverlay(
-                title = if (spotlightStep == 1) spotlightSearchTitle else spotlightDownloadsTitle,
-                description = if (spotlightStep == 1) spotlightSearchDescription else spotlightDownloadsDescription,
-                skipText = spotlightSkipText,
-                nextText = if (spotlightStep == 2) stringResource(R.string.gotIt) else spotlightNextText,
-                targetCenter = overlayCenterPx,
-                targetRadius = 30.dp,
-                onSkip = {
-                    spotlightStep = 0
-                    viewModel.completeSpotlight()
-                },
-                onNext = {
-                    if (spotlightStep == 1) {
-                        spotlightStep = 2
-                    } else {
-                        spotlightStep = 0
-                        viewModel.completeSpotlight()
-                    }
-                },
-                modifier = Modifier.align(Alignment.Center),
-            )
-        }
     }
 
     if (showSortBottomSheet) {
@@ -1058,12 +975,6 @@ public fun LibraryScreen(
             },
             onDismiss = { showSortBottomSheet = false },
         )
-    }
-
-    LaunchedEffect(uiState) {
-        if (uiState is LibraryUiState.Success && spotlightStep == 0 && !spotlightCompleted) {
-            spotlightStep = 1
-        }
     }
 }
 
@@ -1170,121 +1081,43 @@ private fun LibraryOverflowMenu(
     onDismiss: () -> Unit,
     sortOrder: BookSortOrder,
     viewMode: LibraryViewMode,
-    showAllItems: Boolean,
     showDiscovery: Boolean,
     onToggleDiscovery: () -> Unit,
     onShowSortSheet: () -> Unit,
     onViewModeChanged: (LibraryViewMode) -> Unit,
-    onNavigateToAuth: () -> Unit,
-    onNavigateToDownloads: () -> Unit,
-    onNavigateToFavorites: () -> Unit,
-    onNavigateToSettings: () -> Unit,
-    onNavigateToPlayer: () -> Unit,
 ) {
+    // Library-only options: destinations live in the navigation bar, favorites is a filter chip,
+    // the player is the mini player and the account is in Settings.
     val menuItems =
-        buildList {
-            add(
-                AdaptiveMenuItem(
-                    title = stringResource(R.string.playerTitle),
-                    leadingIcon = Icons.Filled.PlayCircle,
-                    onClick = {
-                        onDismiss()
-                        onNavigateToPlayer()
-                    },
-                ),
-            )
-            add(
-                AdaptiveMenuItem(
-                    title = stringResource(R.string.sort_by),
-                    subtitle = if (showAllItems) stringResource(sortOrder.displayStringRes()) else null,
-                    leadingIcon = Icons.AutoMirrored.Filled.Sort,
-                    onClick = {
-                        onDismiss()
-                        onShowSortSheet()
-                    },
-                ),
-            )
-            add(
-                AdaptiveMenuItem(
-                    title = stringResource(R.string.viewModeList),
-                    leadingIcon = Icons.AutoMirrored.Filled.List,
-                    isSelected = !viewMode.isGrid(),
-                    onClick = {
-                        onDismiss()
-                        onViewModeChanged(LibraryViewMode.LIST_COMPACT)
-                    },
-                ),
-            )
-            add(
-                AdaptiveMenuItem(
-                    title = stringResource(R.string.viewModeGrid),
-                    leadingIcon = Icons.Filled.GridView,
-                    isSelected = viewMode.isGrid(),
-                    onClick = {
-                        onDismiss()
-                        onViewModeChanged(LibraryViewMode.GRID_COMPACT)
-                    },
-                ),
-            )
-            if (showAllItems) {
-                add(
-                    AdaptiveMenuItem(
-                        title = stringResource(R.string.discovery),
-                        leadingIcon = Icons.Default.Whatshot,
-                        leadingIconTint =
-                            if (showDiscovery) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                        onClick = {
-                            onDismiss()
-                            onToggleDiscovery()
-                        },
-                    ),
-                )
-            }
-            add(
-                AdaptiveMenuItem(
-                    title = stringResource(R.string.account),
-                    leadingIcon = Icons.Filled.Person,
-                    onClick = {
-                        onDismiss()
-                        onNavigateToAuth()
-                    },
-                ),
-            )
-            add(
-                AdaptiveMenuItem(
-                    title = stringResource(R.string.downloads),
-                    leadingIcon = Icons.Filled.Download,
-                    onClick = {
-                        onDismiss()
-                        onNavigateToDownloads()
-                    },
-                ),
-            )
-            add(
-                AdaptiveMenuItem(
-                    title = stringResource(R.string.favoritesTitle),
-                    leadingIcon = Icons.Filled.FavoriteBorder,
-                    onClick = {
-                        onDismiss()
-                        onNavigateToFavorites()
-                    },
-                ),
-            )
-            add(
-                AdaptiveMenuItem(
-                    title = stringResource(R.string.settings),
-                    leadingIcon = Icons.Default.Settings,
-                    onClick = {
-                        onDismiss()
-                        onNavigateToSettings()
-                    },
-                ),
-            )
-        }
+        listOf(
+            AdaptiveMenuItem(
+                title = stringResource(R.string.sort_by),
+                subtitle = stringResource(sortOrder.displayStringRes()),
+                leadingIcon = Icons.AutoMirrored.Filled.Sort,
+                onClick = {
+                    onDismiss()
+                    onShowSortSheet()
+                },
+            ),
+            // One toggle that names the view it switches to.
+            AdaptiveMenuItem(
+                title = stringResource(if (viewMode.isGrid()) R.string.viewModeList else R.string.viewModeGrid),
+                leadingIcon = if (viewMode.isGrid()) Icons.AutoMirrored.Filled.List else Icons.Filled.GridView,
+                onClick = {
+                    onDismiss()
+                    onViewModeChanged(if (viewMode.isGrid()) LibraryViewMode.LIST_COMPACT else LibraryViewMode.GRID_COMPACT)
+                },
+            ),
+            AdaptiveMenuItem(
+                title = stringResource(R.string.discovery),
+                leadingIcon = Icons.Default.Whatshot,
+                isSelected = showDiscovery,
+                onClick = {
+                    onDismiss()
+                    onToggleDiscovery()
+                },
+            ),
+        )
 
     AdaptiveMenu(
         expanded = expanded,

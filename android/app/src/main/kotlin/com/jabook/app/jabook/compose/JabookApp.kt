@@ -24,15 +24,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
@@ -108,7 +105,6 @@ public fun JabookApp(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val activeDownloadsCount by settingsViewModel.activeDownloadsCount.collectAsStateWithLifecycle()
-    val authStatus by settingsViewModel.authStatus.collectAsStateWithLifecycle()
     val layoutMode by settingsViewModel.layoutMode.collectAsStateWithLifecycle()
 
     // Detect if this is a beta/dev/stage flavor by checking package name
@@ -249,6 +245,7 @@ public fun JabookApp(
             // actually live (book loaded into the player, no terminal error) — not merely
             // because a "last played" book exists.
             val miniPlayerSessionActive by miniPlayerViewModel.isVisible.collectAsStateWithLifecycle()
+            val miniPlayerResumable by miniPlayerViewModel.isResumable.collectAsStateWithLifecycle()
             val currentDestination = appState.currentDestination // Hoist to Composable scope
             val currentOnPlayerScreenVisibilityChanged by rememberUpdatedState(onPlayerScreenVisibilityChanged)
 
@@ -264,7 +261,7 @@ public fun JabookApp(
             // State for mini player visibility — user-dismiss override on top of the
             // session gate (dismiss stays hidden until the book changes).
             var isMiniPlayerVisible by remember { mutableStateOf(true) }
-            val miniPlayerShown = miniPlayerSessionActive && isMiniPlayerVisible && !isOnPlayerScreen
+            val miniPlayerShown = (miniPlayerSessionActive || miniPlayerResumable) && isMiniPlayerVisible && !isOnPlayerScreen
 
             // Reset visibility when book changes
             LaunchedEffect(currentBook?.id) {
@@ -276,74 +273,11 @@ public fun JabookApp(
             }
 
             // Drawer State
-            val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
             val scope = rememberCoroutineScope()
-            val onMenuClick: () -> Unit = { scope.launch { drawerState.open() } }
 
-            // Back closes the drawer instead of popping the nav stack (Reply pattern).
-            androidx.activity.compose.BackHandler(enabled = drawerState.isOpen) {
-                scope.launch { drawerState.close() }
-            }
-
-            ModalNavigationDrawer(
-                drawerState = drawerState,
-                // Edge swipe opens the drawer only on top-level screens: elsewhere it stole horizontal
-                // gestures (player cover swipes, sliders); the drawer stays reachable from the menu button.
-                gesturesEnabled =
-                    drawerState.isOpen ||
-                        TopLevelDestination.entries.any { currentDestination.isTopLevelDestinationInHierarchy(it) },
-                drawerContent = {
-                    com.jabook.app.jabook.compose.navigation.JabookDrawerContent(
-                        destinations = appState.topLevelDestinations,
-                        currentDestination = currentDestination,
-                        onNavigateToDestination = { destination ->
-                            appState.navigateToTopLevelDestination(destination)
-                            scope.launch { drawerState.close() }
-                        },
-                        onNavigateToRecentArrivals = {
-                            appState.navController.navigate(
-                                com.jabook.app.jabook.compose.navigation
-                                    .RutrackerSearchRoute(),
-                            ) {
-                                launchSingleTop = true
-                            }
-                            scope.launch { drawerState.close() }
-                        },
-                        onNavigateToDownloads = {
-                            appState.navController.navigate(
-                                com.jabook.app.jabook.compose.navigation
-                                    .DownloadsRoute(),
-                            ) {
-                                launchSingleTop = true
-                            }
-                            scope.launch { drawerState.close() }
-                        },
-                        onNavigateToPlayer = {
-                            appState.navigateToPlayer(currentBook?.id)
-                            scope.launch { drawerState.close() }
-                        },
-                        onNavigateToSettings = {
-                            appState.navigateToTopLevelDestination(TopLevelDestination.SETTINGS)
-                            scope.launch { drawerState.close() }
-                        },
-                        onNavigateToAuth = {
-                            appState.navController.navigate(com.jabook.app.jabook.compose.feature.auth.AuthRoute)
-                            scope.launch { drawerState.close() }
-                        },
-                        accountProfile =
-                            when (val status = authStatus) {
-                                is com.jabook.app.jabook.compose.domain.model.AuthStatus.Authenticated ->
-                                    com.jabook.app.jabook.compose.navigation
-                                        .AccountProfile(status.username, "RuTracker")
-                                else ->
-                                    com.jabook.app.jabook.compose.navigation.AccountProfile(
-                                        stringResource(R.string.settingsProfileGuest),
-                                        stringResource(R.string.rutrackerLoginTooltip),
-                                    )
-                            },
-                    )
-                },
-            ) {
+            // No navigation drawer: four destinations fit the bar/rail (M3: drawer only for 5+,
+            // deprecated in M3 Expressive); the player is reached through the mini player.
+            run {
                 // NavigationSuiteScaffold automatically adapts navigation to screen size
                 // - Compact: Bottom navigation bar
                 // - Medium/Expanded: Navigation rail
@@ -443,7 +377,6 @@ public fun JabookApp(
                                     modifier = Modifier.fillMaxSize(),
                                     sharedTransitionScope = this@SharedTransitionLayout,
                                     onFirstMeaningfulContentDrawn = onFirstMeaningfulContentDrawn,
-                                    onMenuClick = onMenuClick,
                                     onPlayerShortcut = { appState.navigateToPlayer(currentBook?.id) },
                                 )
 
@@ -480,7 +413,16 @@ public fun JabookApp(
                                             title = book.title,
                                             author = book.author,
                                             isPlaying = isPlaying,
-                                            onPlayPauseClick = { miniPlayerViewModel.togglePlayPause() },
+                                            onPlayPauseClick = {
+                                                if (miniPlayerSessionActive) {
+                                                    miniPlayerViewModel.togglePlayPause()
+                                                } else {
+                                                    // Nothing loaded yet: open the player and start where the book stopped.
+                                                    appState.navController.navigate(PlayerRoute(bookId = book.id, autoPlay = true)) {
+                                                        launchSingleTop = true
+                                                    }
+                                                }
+                                            },
                                             onNextClick = { miniPlayerViewModel.skipToNext() },
                                             onPreviousClick = { miniPlayerViewModel.skipToPrevious() },
                                             hasNextChapter = hasNextChapter,
@@ -539,7 +481,7 @@ internal fun TopLevelDestinationIcon(
     activeDownloadsCount: Int,
 ) {
     val context = LocalContext.current
-    if (destination == TopLevelDestination.SETTINGS && activeDownloadsCount > 0) {
+    if (destination == TopLevelDestination.DOWNLOADS && activeDownloadsCount > 0) {
         val downloadsStateDescription =
             context.resources.getQuantityString(
                 com.jabook.app.jabook.R.plurals.downloads_active_plural,
@@ -584,6 +526,10 @@ private fun androidx.navigation.NavDestination?.isTopLevelDestinationInHierarchy
     this?.hierarchy?.any { navDestination ->
         when (destination) {
             TopLevelDestination.LIBRARY -> navDestination.hasRoute<LibraryRoute>()
+            TopLevelDestination.SEARCH ->
+                navDestination.hasRoute<com.jabook.app.jabook.compose.navigation.SearchRoute>() ||
+                    navDestination.hasRoute<com.jabook.app.jabook.compose.navigation.RutrackerSearchRoute>()
+            TopLevelDestination.DOWNLOADS -> navDestination.hasRoute<com.jabook.app.jabook.compose.navigation.DownloadsRoute>()
             TopLevelDestination.SETTINGS -> navDestination.hasRoute<SettingsRoute>()
         }
     } == true

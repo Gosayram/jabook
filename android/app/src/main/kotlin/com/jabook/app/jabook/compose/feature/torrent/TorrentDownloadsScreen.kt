@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -82,9 +81,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.dropUnlessResumed
 import com.jabook.app.jabook.R
-import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.core.util.UiFormatters
@@ -143,8 +140,6 @@ public fun TorrentDownloadsScreen(
         viewModel.snackbarEvent.collect(snackbarHostState::showSnackbar)
     }
 
-    val navigationClickGuard = remember { NavigationClickGuard() }
-    val safeNavigateBack = dropUnlessResumed { navigationClickGuard.run(onNavigateBack) }
 
     var downloadToDelete by remember { mutableStateOf<TorrentDownload?>(null) }
     var showDeleteCompletedDialog by remember { mutableStateOf(false) }
@@ -299,14 +294,7 @@ public fun TorrentDownloadsScreen(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.torrent_downloads)) },
-                navigationIcon = {
-                    IconButton(onClick = safeNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                        )
-                    }
-                },
+                // Top-level tab: no up arrow (Material 3); system back still works.
                 scrollBehavior = scrollBehavior,
                 actions = {
                     Box {
