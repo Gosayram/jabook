@@ -2176,16 +2176,19 @@
     <string name="noRepeat">No repeat</string>
     <!-- Repeat current track mode -->
     <string name="repeatTrack">Repeat track</string>
+    <string name="chapterRepeatTitle">Repeat chapter</string>
+    <string name="chapterRepeatOnce">Once more</string>
+    <string name="chapterRepeatAlways">Always</string>
     <!-- Repeat entire playlist mode -->
     <string name="repeatPlaylist">Repeat playlist</string>
     <!-- A-B repeat menu item title -->
     <string name="abRepeatTitle">A-B Repeat</string>
     <!-- A-B repeat is inactive -->
-    <string name="abRepeatInactive">Inactive</string>
+    <string name="abRepeatInactive">Tap to set point A</string>
     <!-- A-B repeat: point A is set -->
-    <string name="abRepeatActive">A set</string>
+    <string name="abRepeatActive">A set · tap to set B</string>
     <!-- A-B repeat: full A→B range is active -->
-    <string name="abRepeatRangeActive">A→B active</string>
+    <string name="abRepeatRangeActive">Looping A→B · tap to stop</string>
     <!-- Sleep timer label -->
     <string name="timerLabel">Timer</string>
     <!-- Playback speed label -->

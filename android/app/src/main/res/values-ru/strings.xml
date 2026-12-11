@@ -2184,16 +2184,19 @@
     <string name="noRepeat">Без повтора</string>
     <!-- Режим повтора текущего трека -->
     <string name="repeatTrack">Повторять трек</string>
+    <string name="chapterRepeatTitle">Повтор главы</string>
+    <string name="chapterRepeatOnce">Ещё раз</string>
+    <string name="chapterRepeatAlways">Всегда</string>
     <!-- Режим повтора всего плейлиста -->
     <string name="repeatPlaylist">Повторять плейлист</string>
     <!-- Пункт меню повтора A-B -->
     <string name="abRepeatTitle">Повтор A-B</string>
     <!-- Повтор A-B не активен -->
-    <string name="abRepeatInactive">Не активен</string>
+    <string name="abRepeatInactive">Нажмите, чтобы задать точку A</string>
     <!-- Повтор A-B: задана точка A -->
-    <string name="abRepeatActive">Задан</string>
+    <string name="abRepeatActive">Точка A задана · нажмите для B</string>
     <!-- Повтор A-B: активен весь диапазон A→B -->
-    <string name="abRepeatRangeActive">Повтор A→B активен</string>
+    <string name="abRepeatRangeActive">Повтор A→B · нажмите, чтобы выключить</string>
     <!-- Метка таймера сна -->
     <string name="timerLabel">Таймер</string>
     <!-- Метка скорости воспроизведения -->

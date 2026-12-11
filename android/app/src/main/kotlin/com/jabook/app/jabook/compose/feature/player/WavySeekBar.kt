@@ -152,6 +152,15 @@ internal fun WavySeekBar(
                         size = Size(right - left, size.height - 8.dp.toPx()),
                         cornerRadius = CornerRadius(8.dp.toPx()),
                     )
+                } else {
+                    // Only A set: a marker where the loop will start.
+                    val markerWidth = 3.dp.toPx()
+                    drawRoundRect(
+                        color = activeColor.copy(alpha = 0.5f),
+                        topLeft = Offset(left - markerWidth / 2f, 6.dp.toPx()),
+                        size = Size(markerWidth, size.height - 12.dp.toPx()),
+                        cornerRadius = CornerRadius(markerWidth / 2f),
+                    )
                 }
             }
             bookmarkMarkersFractions.forEach { fraction ->

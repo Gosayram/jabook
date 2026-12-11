@@ -695,7 +695,19 @@ public fun PlayerScreen(
                     showLyrics = !showLyrics
                 },
                 onAudioSettingsClick = { showAudioSettingsSheet = true },
-                onVisualizerModeCycle = { viewModel.dispatch(PlayerIntent.CycleVisualizerMode) },
+                // The visualizer is drawn only on wider layouts and needs the record-audio permission.
+                onVisualizerModeCycle =
+                    if (wsc != null && wsc.widthSizeClass != androidx.compose.material3.windowsizeclass.WindowWidthSizeClass.Compact) {
+                        {
+                            if (hasRecordAudioPermission) {
+                                viewModel.dispatch(PlayerIntent.CycleVisualizerMode)
+                            } else {
+                                requestRecordAudioPermission()
+                            }
+                        }
+                    } else {
+                        null
+                    },
                 onChapterRepeatClick = { viewModel.dispatch(PlayerIntent.ToggleChapterRepeat) },
                 onABRepeatClick = { viewModel.dispatch(PlayerIntent.ToggleABRepeat) },
                 chapterRepeatMode = state.chapterRepeatMode,
