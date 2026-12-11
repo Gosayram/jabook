@@ -115,6 +115,7 @@ public class RutrackerRepositoryImpl
         private val offlineSearchDao: OfflineSearchDao,
         private val connectivityScheduler: ConnectivityAwareRequestScheduler,
         loggerFactory: LoggerFactory,
+        private val remoteCoverProvider: com.jabook.app.jabook.compose.data.remote.cover.RemoteCoverProvider,
     ) : RutrackerRepository {
         private val logger = loggerFactory.get("RutrackerRepositoryImpl")
 
@@ -201,20 +202,30 @@ public class RutrackerRepositoryImpl
 
         override suspend fun fetchAndSaveCover(topicId: String): Result<String?, AppError> =
             try {
-                val result = getTopicDetails(topicId)
-
-                when (result) {
-                    is Result.Success -> {
-                        val coverUrl = result.data.coverUrl
-                        if (!coverUrl.isNullOrBlank()) {
-                            offlineSearchDao.updateCoverUrl(topicId, coverUrl)
-                            Result.Success(coverUrl)
-                        } else {
-                            Result.Success(null)
+                // 1) the topic poster (blocked for guests by RuTracker's Cloudflare challenge), 2) the index's cover,
+                // 3) public book APIs by title and author, so an index-only result still gets a cover right away.
+                val live = fetchTopicDetails(topicId)
+                val cached = offlineSearchDao.getTopicById(topicId)
+                val title = (live as? Result.Success)?.data?.title ?: cached?.title
+                val coverUrl =
+                    (live as? Result.Success)?.data?.coverUrl?.takeIf(String::isNotBlank)
+                        ?: cached?.coverUrl?.takeIf(String::isNotBlank)
+                        ?: title?.let { raw ->
+                            val parts =
+                                com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
+                                    .parse(raw)
+                            // "(аудиокнига с музыкой)", "/ It": release notes and translations only blur the search.
+                            val bookTitle = parts.title.replace(TITLE_NOISE, " ").trim().ifEmpty { parts.title }
+                            remoteCoverProvider.lookup(bookTitle, parts.author ?: cached?.author.orEmpty())
                         }
+                logger.d { "Cover $topicId: page=${live::class.simpleName}, indexed=${cached != null}, found=${coverUrl != null}" }
+                when {
+                    coverUrl != null -> {
+                        offlineSearchDao.updateCoverUrl(topicId, coverUrl)
+                        Result.Success(coverUrl)
                     }
-                    is Result.Error -> Result.Error(result.error)
-                    is Result.Loading -> Result.Loading()
+                    live is Result.Error && cached == null -> Result.Error(live.error)
+                    else -> Result.Success(null)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -424,6 +435,9 @@ public class RutrackerRepositoryImpl
     }
 
 /** Topic card built from the offline index (no network): the fields the snapshot carries, the rest empty. */
+/** Parenthesized notes and a " / translated title" tail in RuTracker titles. */
+private val TITLE_NOISE = Regex("""\([^()]*\)|\s/\s.*$""")
+
 internal fun com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity.toOfflineTopicDetails(): RutrackerTopicDetails =
     RutrackerTopicDetails(
         topicId = topicId,

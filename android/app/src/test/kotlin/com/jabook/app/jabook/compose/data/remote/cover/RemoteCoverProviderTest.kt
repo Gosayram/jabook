@@ -75,6 +75,7 @@ class RemoteCoverProviderTest {
                 authorTodayBaseUrl = server.url("/search").toString(),
                 // Most tests script the first three sources; iTunes has its own tests below.
                 itunesBaseUrl = null,
+                knigavuheBaseUrl = null,
             )
     }
 
@@ -87,6 +88,7 @@ class RemoteCoverProviderTest {
             olCoverBaseUrl = server.url("/").toString(),
             authorTodayBaseUrl = server.url("/search").toString(),
             itunesBaseUrl = server.url("/").toString(),
+            knigavuheBaseUrl = null,
         )
 
     @After
@@ -501,6 +503,29 @@ class RemoteCoverProviderTest {
         assertEquals(
             "https://is1-ssl.mzstatic.com/image/thumb/a/b/source/600x600bb.jpg",
             itunesArtworkAt600("https://is1-ssl.mzstatic.com/image/thumb/a/b/source/100x100bb.jpg"),
+        )
+    }
+
+    @Test
+    fun `knigavuhe search items give cover, title and author`() {
+        val html =
+            """<div class="bookitem"><a class="bookitem_cover" href="/book/metro-2033/">
+            <img class="bookitem_cover_img" src="/1/covers/1/1-1.jpg?v=2" alt="Метро 2033" /></a>
+            <span class="bookitem_author"><a href="/author/g/">Дмитрий Глуховский</a></span></div>
+            <div class="bookitem"><a class="bookitem_cover" href="/book/x/"></a></div>"""
+        assertEquals(
+            listOf(Triple("https://knigavuhe.org/1/covers/1/1.jpg?v=2", "Метро 2033", "Дмитрий Глуховский")),
+            parseKnigavuhe(html, "https://knigavuhe.org/search/?q=x"),
+        )
+        val mobile =
+            """<span class="bookitem" id="book1"><a class="bookitem_cover" href="/book/m/">
+            <img class="bookitem_cover_img" src="https://s5.knigavuhe.org/1/covers/1/2-1.jpg" alt="img" /></a>
+            <span class="bookitem_right"><div class="bookitem_name"><a href="/book/m/" class="bookitem_name"> <span>Метро</span> 2034</a></div>
+            <div class="bookitem_meta_block"><a href="/author/g/">Дмитрий Глуховский</a></div>
+            <div class="bookitem_meta_block"><a href="/reader/v/">Вячеслав Герасимов</a></div></span></span>"""
+        assertEquals(
+            listOf(Triple("https://s5.knigavuhe.org/1/covers/1/2.jpg", "Метро 2034", "Дмитрий Глуховский")),
+            parseKnigavuhe(mobile, "https://m.knigavuhe.org/search/?q=x"),
         )
     }
 }

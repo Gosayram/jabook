@@ -25,8 +25,10 @@ import com.jabook.app.jabook.compose.domain.model.RutrackerSearchResult
 import com.jabook.app.jabook.compose.domain.model.SearchFilters
 import com.jabook.app.jabook.compose.domain.usecase.library.SearchBooksUseCase
 import com.jabook.app.jabook.compose.domain.usecase.search.SearchRutrackerUseCase
+import com.jabook.app.jabook.compose.feature.search.rutracker.CoverLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -52,6 +54,8 @@ class SearchViewModelTest {
     private val searchHistoryRepository: SearchHistoryRepository = mock()
     private val favoritesRepository: FavoritesRepository = mock()
     private val loggerFactory: LoggerFactory = mock()
+    private val coverLoader: CoverLoader = mock()
+    private val coverEvents = MutableSharedFlow<CoverLoader.CoverLoadedEvent>()
 
     private val testDispatcher = StandardTestDispatcher()
 
@@ -89,12 +93,14 @@ class SearchViewModelTest {
         whenever(loggerFactory.get(any<String>())).thenReturn(NoOpLogger)
         whenever(searchHistoryRepository.getRecentSearches(any())).thenReturn(flowOf(emptyList()))
         whenever(favoritesRepository.favoriteIds).thenReturn(MutableStateFlow(emptyList()))
+        whenever(coverLoader.coverLoadedEvents).thenReturn(coverEvents)
         viewModel =
             SearchViewModel(
                 searchBooksUseCase,
                 searchRutrackerUseCase,
                 searchHistoryRepository,
                 favoritesRepository,
+                coverLoader,
                 loggerFactory,
             )
     }
@@ -137,6 +143,24 @@ class SearchViewModelTest {
             assertTrue(state is SearchUiState.Success)
             assertEquals(2, (state as SearchUiState.Success).onlineResults.size)
             verify(searchHistoryRepository).saveSearch("tolkien", 2)
+        }
+
+    @Test
+    fun `results without a cover are queued and patched when the poster arrives`() =
+        runTest(testDispatcher.scheduler) {
+            stubOnlineResults(listOf(resultLowSeeders, resultHighSeeders.copy(coverUrl = "https://example.com/has.jpg")))
+
+            viewModel.onSearchQueryChanged("tolkien")
+            viewModel.searchOnline()
+            advanceUntilIdle()
+            verify(coverLoader).loadCover("1")
+            verify(coverLoader, never()).loadCover("2")
+
+            coverEvents.emit(CoverLoader.CoverLoadedEvent("1", "https://example.com/poster.jpg"))
+            advanceUntilIdle()
+
+            val results = (viewModel.uiState.value as SearchUiState.Success).onlineResults
+            assertEquals("https://example.com/poster.jpg", results.first { it.topicId == "1" }.coverUrl)
         }
 
     @Test

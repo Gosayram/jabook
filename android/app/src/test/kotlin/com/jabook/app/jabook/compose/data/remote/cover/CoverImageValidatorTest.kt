@@ -54,10 +54,11 @@ class CoverImageValidatorTest {
     }
 
     @Test
-    fun `square image is rejected`() {
+    fun `square audiobook art is accepted, wider is not`() {
         val bytes = encode(Bitmap.CompressFormat.JPEG, 300, 300)
         assertTrue(bytes.size >= 3000)
-        assertFalse(CoverImageValidator.isPlausibleCover(bytes))
+        assertTrue(CoverImageValidator.isPlausibleCover(bytes))
+        assertFalse(CoverImageValidator.isPlausibleCover(encode(Bitmap.CompressFormat.JPEG, 400, 300)))
     }
 
     @Test
