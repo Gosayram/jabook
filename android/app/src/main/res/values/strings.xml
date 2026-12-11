@@ -2954,7 +2954,7 @@
     <string name="limitedModeActiveDescription">You are using limited mode. USB/OTG storage, external folder browsing, and custom download locations are not available.</string>
     <string name="indexNotCreatedTitle">Index is not created</string>
     <string name="indexNotCreatedDescriptionShort">Search works on a forum index. Build it once, it runs in the background</string>
-    <string name="indexNotCreatedDescriptionLong">To search audiobooks, you need to create a forum index. Indexing runs in background, and you can keep using the app.</string>
+    <string name="indexNotCreatedDescriptionLong">Search uses the shared index, updated daily. Signing in to RuTracker lets the app add the newest releases on top of it.</string>
     <string name="startIndexing">Start indexing</string>
     <string name="indexStatusWithTopics">Index: %1$s</string>
     <string name="searchWorksOffline">Search works offline</string>
@@ -3003,8 +3003,7 @@
     <string name="settingsSummaryData">Backup, cache, forum index</string>
     <string name="settingsSummaryNetwork">RuTracker mirror</string>
     <string name="settingsSummaryAbout">Version, licenses</string>
-    <string name="indexNeedsSignIn">Sign in to RuTracker in Settings to build the index: the shared daily index is not available yet.</string>
-    <string name="indexingFailedRetry">Indexing failed. Check the connection and try again.</string>
+    <string name="indexingFailedRetry">Could not load the index. Check the connection and try again.</string>
     <string name="sectionExpanded">Expanded</string>
     <string name="sectionCollapsed">Collapsed</string>
     <string name="deleteAllCompleted">Delete completed</string>

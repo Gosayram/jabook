@@ -2996,7 +2996,7 @@
     <string name="limitedModeActiveDescription">Вы используете ограниченный режим. USB/OTG-накопители, просмотр внешних папок и пользовательские расположения загрузок недоступны.</string>
     <string name="indexNotCreatedTitle">Индекс не создан</string>
     <string name="indexNotCreatedDescriptionShort">Поиск работает по индексу форумов. Создайте его один раз, он строится в фоне</string>
-    <string name="indexNotCreatedDescriptionLong">Для поиска аудиокниг необходимо создать индекс форумов. Индексация работает в фоне, вы можете продолжать использовать приложение.</string>
+    <string name="indexNotCreatedDescriptionLong">Поиск работает по общему индексу, он обновляется раз в день. После входа в RuTracker приложение докачает самые свежие раздачи.</string>
     <string name="startIndexing">Начать индексацию</string>
     <string name="indexStatusWithTopics">Индекс: %1$s</string>
     <string name="searchWorksOffline">Поиск работает офлайн</string>
@@ -3045,8 +3045,7 @@
     <string name="settingsSummaryData">Резервная копия, кэш, индекс форума</string>
     <string name="settingsSummaryNetwork">Зеркало RuTracker</string>
     <string name="settingsSummaryAbout">Версия, лицензии</string>
-    <string name="indexNeedsSignIn">Войдите в RuTracker в Настройках, чтобы построить индекс: общий ежедневный индекс пока недоступен.</string>
-    <string name="indexingFailedRetry">Не удалось построить индекс. Проверьте подключение и попробуйте ещё раз.</string>
+    <string name="indexingFailedRetry">Не удалось загрузить индекс. Проверьте подключение и попробуйте ещё раз.</string>
     <string name="sectionExpanded">Развёрнуто</string>
     <string name="sectionCollapsed">Свёрнуто</string>
     <string name="deleteAllCompleted">Удалить завершённые</string>

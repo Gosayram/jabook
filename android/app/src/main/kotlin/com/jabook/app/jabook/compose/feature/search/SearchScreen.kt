@@ -410,19 +410,10 @@ public fun SearchScreen(
                                             textAlign = TextAlign.Center,
                                         )
                                         // The last attempt failed: say why instead of silently showing the same card again.
-                                        (indexingProgress as? com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Error)?.let { error ->
+                                        if (indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Error) {
                                             Spacer(modifier = Modifier.height(8.dp))
                                             Text(
-                                                text =
-                                                    stringResource(
-                                                        if (error.errorReason ==
-                                                            com.jabook.app.jabook.compose.data.indexing.IndexingProgress.ERROR_REASON_AUTH_REQUIRED
-                                                        ) {
-                                                            R.string.indexNeedsSignIn
-                                                        } else {
-                                                            R.string.indexingFailedRetry
-                                                        },
-                                                    ),
+                                                text = stringResource(R.string.indexingFailedRetry),
                                                 style = MaterialTheme.typography.bodyMedium,
                                                 color = MaterialTheme.colorScheme.error,
                                                 textAlign = TextAlign.Center,

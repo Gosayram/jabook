@@ -227,20 +227,14 @@ public class IndexingWorker
                         return@withContext Result.success()
                     }
 
-                    // Check auth before indexing — RuTracker requires login for forum pages
+                    // Guests search the shared daily snapshot; a RuTracker login only adds the crawl on top of it.
                     if (!authRepository.isLoggedIn()) {
-                        // Guests still get a working offline search from the snapshot; only the crawl needs a login.
-                        if (offlineSearchDao.getTopicCount() > 0) {
-                            logger.i { "Not authenticated: index served from the snapshot ($snapshotChanged changed), crawl skipped" }
+                        if (snapshotChanged != null || offlineSearchDao.getTopicCount() > 0) {
+                            logger.i { "Not signed in: index served from the snapshot ($snapshotChanged changed), crawl skipped" }
                             return@withContext Result.success()
                         }
-                        logger.w { "Not authenticated and the index is empty, skipping indexing" }
-                        return@withContext Result.failure(
-                            workDataOf(
-                                "error_message" to "Authentication required for indexing",
-                                KEY_ERROR_REASON to IndexingProgress.ERROR_REASON_AUTH_REQUIRED,
-                            ),
-                        )
+                        logger.w { "Not signed in and the shared snapshot is unreachable" }
+                        return@withContext Result.failure(workDataOf("error_message" to "Shared index snapshot unavailable"))
                     }
 
                     forumIndexer.indexForums(
