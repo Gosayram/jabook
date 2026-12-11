@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -104,12 +105,8 @@ public fun SleepTimerSheet(
                     lastUsedDurationMinutes?.let { minutes ->
                         ListItem(
                             headlineContent = {
-                                Text(
-                                    stringResource(
-                                        R.string.sleepTimerRepeatYesterday,
-                                        minutes,
-                                    ),
-                                )
+                                // The duration is the supporting line; the last use may have been today.
+                                Text(stringResource(R.string.sleepTimerRepeatYesterday))
                             },
                             supportingContent = {
                                 Text(
@@ -122,7 +119,7 @@ public fun SleepTimerSheet(
                             },
                             leadingContent = {
                                 Icon(
-                                    Icons.Filled.Timer,
+                                    Icons.Filled.History,
                                     contentDescription = null,
                                 )
                             },
