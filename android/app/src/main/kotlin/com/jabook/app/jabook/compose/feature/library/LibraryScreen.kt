@@ -546,6 +546,8 @@ public fun LibraryScreen(
                                             },
                                             expanded = searchBarExpanded,
                                             onExpandedChange = { searchBarExpanded = it },
+                                            // The top bar already handles the status bar; only the full-screen expanded state needs it.
+                                            windowInsets = if (searchBarExpanded) SearchBarDefaults.windowInsets else WindowInsets(0, 0, 0, 0),
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
@@ -582,7 +584,6 @@ public fun LibraryScreen(
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
-                                                    .padding(horizontal = 16.dp)
                                                     .padding(top = 4.dp, bottom = 8.dp),
                                         )
                                         if (filteredBooks.isEmpty()) {
@@ -872,7 +873,6 @@ public fun LibraryScreen(
                                                     modifier =
                                                         Modifier
                                                             .fillMaxWidth()
-                                                            .padding(horizontal = 16.dp)
                                                             .padding(top = 4.dp, bottom = 8.dp),
                                                 )
                                                 if (filteredBooks.isEmpty()) {
@@ -1364,12 +1364,15 @@ private fun LibraryQuickFilterChips(
                 label = stringResource(R.string.favoritesTooltip),
             )
         }
-        Text(
-            text = pluralStringResource(R.plurals.booksCount, currentCount, currentCount),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
+        // "All" repeats the total already shown under the title.
+        if (activeFilter != LibraryQuickFilter.ALL) {
+            Text(
+                text = pluralStringResource(R.plurals.booksCount, currentCount, currentCount),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        }
     }
 }
 
