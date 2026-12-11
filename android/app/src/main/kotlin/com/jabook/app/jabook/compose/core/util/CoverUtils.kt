@@ -74,6 +74,12 @@ public object CoverUtils {
         book: Book,
         context: android.content.Context,
     ): Any? {
+        // Composables call this on every recomposition: the waterfall stats files, so the main
+        // thread hit the disk (StrictMode) each frame of a list scroll or a player transition.
+        // shortcut: only found covers are memoized (a cover extracted later must still be picked up);
+        // books without one still stat on each call — move to an async lookup if that shows up.
+        val cacheKey = CoverCacheKey(book.id, book.localPath, book.coverUrl)
+        resolvedCovers[cacheKey]?.let { return it }
         val coversDir = File(context.filesDir, "covers")
         val result =
             CoverWaterfallPolicy.resolveCover(
@@ -88,8 +94,21 @@ public object CoverUtils {
         // The placeholder key is available via result.data if the caller wants custom handling.
         return when (result.source) {
             CoverWaterfallPolicy.CoverSource.PLACEHOLDER -> null
-            else -> result.data
+            else -> result.data?.also { resolvedCovers[cacheKey] = it }
         }
+    }
+
+    private data class CoverCacheKey(
+        val bookId: String,
+        val localPath: String?,
+        val coverUrl: String?,
+    )
+
+    private val resolvedCovers = java.util.concurrent.ConcurrentHashMap<CoverCacheKey, Any>()
+
+    /** Forgets memoized covers of a book (its cover file was replaced or deleted). */
+    public fun invalidateCover(bookId: String) {
+        resolvedCovers.keys.removeAll { it.bookId == bookId }
     }
 
     /**

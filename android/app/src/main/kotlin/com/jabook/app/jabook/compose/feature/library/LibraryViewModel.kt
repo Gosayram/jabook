@@ -383,6 +383,8 @@ public class LibraryViewModel
                 File(application.filesDir, "covers")
                     .listFiles { file -> file.nameWithoutExtension == bookId }
                     ?.forEach { it.delete() }
+                com.jabook.app.jabook.compose.core.util.CoverUtils
+                    .invalidateCover(bookId)
             }
         }
 
@@ -473,6 +475,8 @@ public class LibraryViewModel
 
                     // Keep both fields aligned atomically to avoid inconsistent cover state.
                     booksDao.updateCoverPathAndUrl(bookId, targetFile.absolutePath)
+                    com.jabook.app.jabook.compose.core.util.CoverUtils
+                        .invalidateCover(bookId)
                 }
             }
 
