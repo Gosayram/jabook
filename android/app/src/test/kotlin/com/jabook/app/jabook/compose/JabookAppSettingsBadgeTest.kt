@@ -37,8 +37,8 @@ class JabookAppSettingsBadgeTest {
     fun settingsIcon_whenNoActiveDownloads_doesNotShowBadge() {
         composeTestRule.setContent {
             TopLevelDestinationIcon(
-                destination = TopLevelDestination.SETTINGS,
-                icon = TopLevelDestination.SETTINGS.unselectedIcon,
+                destination = TopLevelDestination.DOWNLOADS,
+                icon = TopLevelDestination.DOWNLOADS.unselectedIcon,
                 activeDownloadsCount = 0,
             )
         }
@@ -52,8 +52,8 @@ class JabookAppSettingsBadgeTest {
 
         composeTestRule.setContent {
             TopLevelDestinationIcon(
-                destination = TopLevelDestination.SETTINGS,
-                icon = TopLevelDestination.SETTINGS.unselectedIcon,
+                destination = TopLevelDestination.DOWNLOADS,
+                icon = TopLevelDestination.DOWNLOADS.unselectedIcon,
                 activeDownloadsCount = activeDownloadsCount,
             )
         }

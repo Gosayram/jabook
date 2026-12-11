@@ -209,4 +209,43 @@ class MiniPlayerViewModelTest {
             isPlayingFlow.value = true
             assertTrue(viewModel.isVisible.value)
         }
+
+    private fun TestScope.collectIsResumable() {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            viewModel.isResumable.collect {}
+        }
+    }
+
+    @Test
+    fun `last book not loaded yet is offered to resume`() =
+        runTest {
+            whenever(booksRepository.getBook(any())).thenReturn(MutableStateFlow(testBook()))
+            lastPlayedBookIdFlow.value = "book-1"
+            collectIsResumable()
+
+            assertTrue(viewModel.isResumable.value)
+        }
+
+    @Test
+    fun `a loaded book is a live session, not a resume offer`() =
+        runTest {
+            whenever(booksRepository.getBook(any())).thenReturn(MutableStateFlow(testBook()))
+            lastPlayedBookIdFlow.value = "book-1"
+            currentBookIdFlow.value = "book-1"
+            collectIsResumable()
+
+            assertFalse(viewModel.isResumable.value)
+        }
+
+    @Test
+    fun `nothing to resume without a last book or after a terminal error`() =
+        runTest {
+            collectIsResumable()
+            assertFalse(viewModel.isResumable.value)
+
+            whenever(booksRepository.getBook(any())).thenReturn(MutableStateFlow(testBook()))
+            lastPlayedBookIdFlow.value = "book-1"
+            terminalErrorsFlow.tryEmit("decode failed")
+            assertFalse(viewModel.isResumable.value)
+        }
 }
