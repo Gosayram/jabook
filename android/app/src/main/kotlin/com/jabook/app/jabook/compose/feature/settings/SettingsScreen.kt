@@ -231,6 +231,45 @@ public fun SettingsScreen(
 
             HorizontalDivider()
 
+            // Active downloads: live status sits on top, right under the profile.
+            val activeDownloads by viewModel.activeDownloads.collectAsStateWithLifecycle()
+
+            if (activeDownloads.isNotEmpty()) {
+                val totalSpeed = activeDownloads.sumOf { it.downloadSpeed }
+                val downloadCount =
+                    activeDownloads.count {
+                        it.state == com.jabook.app.jabook.compose.data.torrent.TorrentState.DOWNLOADING
+                    }
+
+                SettingsItemWithContent(
+                    title = stringResource(R.string.active_downloads),
+                    subtitle =
+                        if (downloadCount > 0) {
+                            stringResource(
+                                R.string.downloading_count_speed,
+                                downloadCount,
+                                UiFormatters.formatSpeedBytes(totalSpeed.toLong()),
+                            )
+                        } else {
+                            pluralStringResource(
+                                R.plurals.downloads_active_plural,
+                                activeDownloads.size,
+                                activeDownloads.size,
+                            )
+                        },
+                    onClick = { safeNavigateToDownloads() },
+                ) {
+                    androidx.compose.material3.LinearWavyProgressIndicator(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                    )
+                }
+
+                HorizontalDivider()
+            }
+
             // ─── 2. Account ────────────────────────────────────────────────
             // Guests already get "Sign in" on the profile card; the section only adds logout.
             val authStatus by viewModel.authStatus.collectAsStateWithLifecycle()
@@ -923,45 +962,6 @@ public fun SettingsScreen(
             }
 
             // ─── 7. Downloads ──────────────────────────────────────────────
-            // Active Downloads Card
-            val activeDownloads by viewModel.activeDownloads.collectAsStateWithLifecycle()
-
-            if (activeDownloads.isNotEmpty()) {
-                val totalSpeed = activeDownloads.sumOf { it.downloadSpeed }
-                val downloadCount =
-                    activeDownloads.count {
-                        it.state == com.jabook.app.jabook.compose.data.torrent.TorrentState.DOWNLOADING
-                    }
-
-                SettingsItemWithContent(
-                    title = stringResource(R.string.active_downloads),
-                    subtitle =
-                        if (downloadCount > 0) {
-                            stringResource(
-                                R.string.downloading_count_speed,
-                                downloadCount,
-                                UiFormatters.formatSpeedBytes(totalSpeed.toLong()),
-                            )
-                        } else {
-                            pluralStringResource(
-                                R.plurals.downloads_active_plural,
-                                activeDownloads.size,
-                                activeDownloads.size,
-                            )
-                        },
-                    onClick = { safeNavigateToDownloads() },
-                ) {
-                    androidx.compose.material3.LinearWavyProgressIndicator(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp),
-                    )
-                }
-
-                HorizontalDivider()
-            }
-
             CollapsibleSettingsSection(
                 title = stringResource(R.string.downloads),
                 icon = Icons.Filled.Download,
