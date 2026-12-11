@@ -1814,7 +1814,14 @@ private fun PlayerContent(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Text(
-                                    text = stringResource(R.string.timeRemaining, UiFormatters.formatDurationCompact(realRemainingMs)),
+                                    text =
+                                        stringResource(
+                                            R.string.timeRemaining,
+                                            UiFormatters.formatDurationCompact(
+                                                realRemainingMs,
+                                                androidx.compose.ui.platform.LocalContext.current.resources,
+                                            ),
+                                        ),
                                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                     color = adaptiveOnSurfaceVariant,
                                 )

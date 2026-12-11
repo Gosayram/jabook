@@ -2434,7 +2434,7 @@
     <string name="accentColorDescription">Choose a fallback accent color when dynamic colors are disabled</string>
     <!-- Accent swatch color names (accessibility), order matches CURATED_ACCENT_SWATCHES -->
     <string-array name="accentSwatchNames">
-        <item>Violet</item>
+        <item>Default</item>
         <item>Indigo</item>
         <item>Blue</item>
         <item>Turquoise</item>

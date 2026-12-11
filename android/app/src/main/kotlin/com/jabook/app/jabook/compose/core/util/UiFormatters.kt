@@ -46,6 +46,19 @@ public object UiFormatters {
             }
         }
 
+    /** Localized [formatDurationCompact] for UI ("1ч 30м", "25м", "<1м"); the plain one stays for logs. */
+    public fun formatDurationCompact(
+        ms: Long,
+        resources: Resources,
+    ): String =
+        ms.coerceAtLeast(0).milliseconds.toComponents { hours, minutes, _, _ ->
+            when {
+                hours > 0 -> resources.getString(R.string.duration_hm, hours, minutes)
+                minutes > 0 -> resources.getString(R.string.duration_m, minutes)
+                else -> resources.getString(R.string.duration_less_minute)
+            }
+        }
+
     public fun formatTimeRemaining(ms: Long): String {
         if (ms <= 0) return ""
         return ms.coerceAtLeast(0).milliseconds.toComponents { hours, minutes, seconds, _ ->

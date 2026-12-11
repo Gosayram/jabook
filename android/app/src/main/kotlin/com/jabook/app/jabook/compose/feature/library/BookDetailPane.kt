@@ -514,6 +514,7 @@ private fun BookDetailPaneContent(
                                     text =
                                         UiFormatters.formatDurationCompact(
                                             book.totalDuration.inWholeMilliseconds,
+                                            androidx.compose.ui.platform.LocalContext.current.resources,
                                         ),
                                     contentDescription = stringResource(R.string.totalDuration),
                                 )
@@ -542,6 +543,7 @@ private fun BookDetailPaneContent(
                                                 R.string.timeRemaining,
                                                 UiFormatters.formatDurationCompact(
                                                     book.remainingDuration.inWholeMilliseconds,
+                                                    androidx.compose.ui.platform.LocalContext.current.resources,
                                                 ),
                                             ),
                                     )
