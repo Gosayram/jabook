@@ -3312,4 +3312,5 @@
     <string name="topicCoverDescription">Обложка: %1$s</string>
     <string name="topicAddedLabel">На RuTracker с</string>
     <string name="addedToRutracker">добавлено %1$s</string>
+    <string name="searchPopularTitle">Популярное на RuTracker</string>
 </resources>

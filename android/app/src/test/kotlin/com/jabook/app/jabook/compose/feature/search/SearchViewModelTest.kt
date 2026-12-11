@@ -42,8 +42,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -55,6 +57,7 @@ class SearchViewModelTest {
     private val favoritesRepository: FavoritesRepository = mock()
     private val loggerFactory: LoggerFactory = mock()
     private val coverLoader: CoverLoader = mock()
+    private val rutrackerRepository: com.jabook.app.jabook.compose.data.repository.RutrackerRepository = mock()
     private val coverEvents = MutableSharedFlow<CoverLoader.CoverLoadedEvent>()
 
     private val testDispatcher = StandardTestDispatcher()
@@ -101,6 +104,7 @@ class SearchViewModelTest {
                 searchHistoryRepository,
                 favoritesRepository,
                 coverLoader,
+                rutrackerRepository,
                 loggerFactory,
             )
     }
@@ -231,5 +235,36 @@ class SearchViewModelTest {
                 assertEquals("tolkien", awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
+        }
+
+    @Test
+    fun `popular shelf loads most seeded index topics and fetches their missing covers`() =
+        runTest(testDispatcher.scheduler) {
+            rutrackerRepository.stub {
+                onBlocking { getPopularTopics(any()) } doReturn Result.Success(listOf(resultHighSeeders, resultLowSeeders))
+            }
+            val shelf =
+                SearchViewModel(
+                    searchBooksUseCase,
+                    searchRutrackerUseCase,
+                    searchHistoryRepository,
+                    favoritesRepository,
+                    coverLoader,
+                    rutrackerRepository,
+                    loggerFactory,
+                )
+            advanceUntilIdle()
+
+            assertEquals(listOf("2", "1"), shelf.popularTopics.value.map { it.topicId })
+            verify(coverLoader).loadCover("1")
+
+            coverEvents.emit(CoverLoader.CoverLoadedEvent("1", "https://example.com/poster.jpg"))
+            advanceUntilIdle()
+            assertEquals(
+                "https://example.com/poster.jpg",
+                shelf.popularTopics.value
+                    .last()
+                    .coverUrl,
+            )
         }
 }

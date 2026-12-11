@@ -3261,4 +3261,5 @@
     <string name="topicCoverDescription">Cover of %1$s</string>
     <string name="topicAddedLabel">On RuTracker since</string>
     <string name="addedToRutracker">added %1$s</string>
+    <string name="searchPopularTitle">Popular on RuTracker</string>
 </resources>

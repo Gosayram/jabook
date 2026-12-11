@@ -101,6 +101,9 @@ public interface RutrackerRepository {
         limit: Int = 20,
         offset: Int = 0,
     ): Result<List<RutrackerSearchResult>, AppError>
+
+    /** Most seeded releases in the local index, for browsing without a query. */
+    public suspend fun getPopularTopics(limit: Int = 30): Result<List<RutrackerSearchResult>, AppError>
 }
 
 /**
@@ -432,6 +435,16 @@ public class RutrackerRepositoryImpl
         ): Result<List<RutrackerSearchResult>, AppError> =
             try {
                 val entities = offlineSearchDao.getRecentTopics(limit, offset)
+                Result.Success(entities.map { it.toSearchResult() }.toDomainFromIndex())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.Error(e.toAppError())
+            }
+
+        override suspend fun getPopularTopics(limit: Int): Result<List<RutrackerSearchResult>, AppError> =
+            try {
+                val entities = offlineSearchDao.getAllIndexedTopics(limit, 0)
                 Result.Success(entities.map { it.toSearchResult() }.toDomainFromIndex())
             } catch (e: CancellationException) {
                 throw e

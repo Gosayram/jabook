@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -186,6 +187,11 @@ public fun SearchScreen(
     val context = LocalContext.current
     val isIndexing by indexingViewModel.isIndexing.collectAsStateWithLifecycle()
     val indexSize by indexingViewModel.indexSize.collectAsStateWithLifecycle()
+    val popularTopics by viewModel.popularTopics.collectAsStateWithLifecycle()
+    // A guest's first sync fills the index after this screen opened: fill the shelf then.
+    LaunchedEffect(indexSize > 0) {
+        if (indexSize > 0 && popularTopics.isEmpty()) viewModel.loadPopularTopics()
+    }
     val indexingProgress by indexingViewModel.indexingProgress.collectAsStateWithLifecycle()
     // Empty index: fetch the shared snapshot in the background, no button press needed.
     androidx.compose.runtime.LaunchedEffect(Unit) { indexingViewModel.refreshSnapshotIfEmpty() }
@@ -488,21 +494,47 @@ public fun SearchScreen(
 
                             // Content based on UI state
                             when (val state = uiState) {
-                                is SearchUiState.Idle -> {
-                                    // Show local results only
-                                    LocalSearchResults(
-                                        query = searchQuery,
-                                        results = localResults,
-                                        searchHistory = searchHistory,
-                                        onBookClick = onBookClick,
-                                        onHistoryItemClick = { query ->
-                                            viewModel.onSearchQueryChanged(query)
-                                            // Optionally trigger online search automatically or just set query
-                                        },
-                                        onHistoryItemDelete = { id -> viewModel.deleteSearchHistoryItem(id) },
-                                        onClearHistory = viewModel::clearSearchHistory,
-                                    )
-                                }
+                                is SearchUiState.Idle ->
+                                    if (searchQuery.isEmpty() && popularTopics.isNotEmpty()) {
+                                        Column(modifier = Modifier.fillMaxSize()) {
+                                            if (searchHistory.isNotEmpty()) {
+                                                SearchHistoryList(
+                                                    history = searchHistory,
+                                                    onItemClick = viewModel::onSearchQueryChanged,
+                                                    onItemDelete = { id -> viewModel.deleteSearchHistoryItem(id) },
+                                                    onClearHistory = viewModel::clearSearchHistory,
+                                                    modifier = Modifier.heightIn(max = 220.dp),
+                                                )
+                                            }
+                                            Text(
+                                                text = stringResource(R.string.searchPopularTitle),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(vertical = 8.dp).semantics { heading() },
+                                            )
+                                            OnlineSearchResults(
+                                                results = popularTopics,
+                                                favoriteIds = favoriteIds,
+                                                onBookClick = onOnlineBookClick,
+                                                onToggleFavorite = { result -> viewModel.toggleFavorite(result) },
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                    } else {
+                                        // Show local results only
+                                        LocalSearchResults(
+                                            query = searchQuery,
+                                            results = localResults,
+                                            searchHistory = searchHistory,
+                                            onBookClick = onBookClick,
+                                            onHistoryItemClick = { query ->
+                                                viewModel.onSearchQueryChanged(query)
+                                                // Optionally trigger online search automatically or just set query
+                                            },
+                                            onHistoryItemDelete = { id -> viewModel.deleteSearchHistoryItem(id) },
+                                            onClearHistory = viewModel::clearSearchHistory,
+                                        )
+                                    }
 
                                 is SearchUiState.Loading -> {
                                     LoadingScreen()
@@ -678,7 +710,7 @@ private fun SearchHistoryList(
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier =
                 Modifier
@@ -699,7 +731,7 @@ private fun SearchHistoryList(
         }
 
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f, fill = false),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
             items(
