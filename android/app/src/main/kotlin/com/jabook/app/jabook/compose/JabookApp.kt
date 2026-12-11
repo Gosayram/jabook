@@ -287,7 +287,11 @@ public fun JabookApp(
 
             ModalNavigationDrawer(
                 drawerState = drawerState,
-                gesturesEnabled = true,
+                // Edge swipe opens the drawer only on top-level screens: elsewhere it stole horizontal
+                // gestures (player cover swipes, sliders); the drawer stays reachable from the menu button.
+                gesturesEnabled =
+                    drawerState.isOpen ||
+                        TopLevelDestination.entries.any { currentDestination.isTopLevelDestinationInHierarchy(it) },
                 drawerContent = {
                     com.jabook.app.jabook.compose.navigation.JabookDrawerContent(
                         destinations = appState.topLevelDestinations,

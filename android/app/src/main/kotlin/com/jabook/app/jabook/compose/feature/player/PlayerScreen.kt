@@ -534,7 +534,9 @@ public fun PlayerScreen(
     // androidx.activity.compose.BackHandler already participates in Android 14+
     // predictive back; a finger-following pane animation would need
     // PredictiveBackHandler + a progress-driven partial expand (skipped — ceiling).
-    androidx.activity.compose.BackHandler {
+    // Intercept only when something is open: otherwise the NavHost pops with the system
+    // predictive-back animation (an always-on handler disabled it on the player).
+    androidx.activity.compose.BackHandler(enabled = showStatsOverlay || scaffoldNavigator.canNavigateBack()) {
         when {
             showStatsOverlay -> showStatsOverlay = false
             scaffoldNavigator.canNavigateBack() -> {
@@ -973,6 +975,7 @@ public fun PlayerScreen(
                                                     viewModel.dispatch(PlayerIntent.SkipPrevious)
                                                 }
                                             },
+                                            onSwipeDown = { backNavClickGuard.run { currentOnNavigateBack() } },
                                             hasNextChapter = hasNextChapter,
                                             hasPreviousChapter = hasPreviousChapter,
                                             onSeek = { positionMs ->
@@ -1317,6 +1320,7 @@ private fun PlayerContent(
     onPlayPause: () -> Unit,
     onSkipNext: () -> Unit,
     onSkipPrevious: () -> Unit,
+    onSwipeDown: () -> Unit = {},
     hasNextChapter: Boolean,
     hasPreviousChapter: Boolean,
     onSeek: (Long) -> Unit,
@@ -1531,11 +1535,30 @@ private fun PlayerContent(
                     )
                     PlayerCoverSection(
                         state = state,
+                        // Swipe the cover: left/right = chapter, down = close the player (like music apps).
                         imageModifier =
-                            imageModifier.graphicsLayer {
-                                scaleX = coverScale
-                                scaleY = coverScale
-                            },
+                            imageModifier
+                                .playerSwipeGestures(
+                                    onAction = { action ->
+                                        when (action) {
+                                            PlayerSwipeAction.NEXT -> onSkipNext()
+                                            PlayerSwipeAction.PREVIOUS -> onSkipPrevious()
+                                            PlayerSwipeAction.DOWN -> onSwipeDown()
+                                            else -> Unit
+                                        }
+                                    },
+                                    isAllowed = { action ->
+                                        when (action) {
+                                            PlayerSwipeAction.NEXT -> hasNextChapter
+                                            PlayerSwipeAction.PREVIOUS -> hasPreviousChapter
+                                            else -> true
+                                        }
+                                    },
+                                    allowUp = false,
+                                ).graphicsLayer {
+                                    scaleX = coverScale
+                                    scaleY = coverScale
+                                },
                         coverWidth = if (twoColumn) 1f else coverWidth,
                         showingLyrics = effectiveShowingLyrics,
                         showLyrics = { wantsShow -> if (wantsShow != effectiveShowingLyrics) onToggleLyrics() },

@@ -126,7 +126,8 @@ internal fun PlayerCoverSection(
             imageRequest = imageRequest,
             isPlaying = state.isPlaying,
             modifier =
-                modifier
+                imageModifier
+                    .then(modifier)
                     .fillMaxWidth(coverWidth)
                     .semantics {
                         if (canToggleLyrics) {
@@ -153,9 +154,11 @@ internal fun PlayerCoverSection(
                     .mapNotNull { it.firstOrNull()?.uppercaseChar() }
                     .joinToString("")
             }
+        // imageModifier carries the shared-element morph, swipe gestures and pause scale from the caller.
         Box(
             modifier =
-                modifier
+                imageModifier
+                    .then(modifier)
                     .fillMaxWidth(coverWidth)
                     .aspectRatio(1f)
                     .graphicsLayer {
