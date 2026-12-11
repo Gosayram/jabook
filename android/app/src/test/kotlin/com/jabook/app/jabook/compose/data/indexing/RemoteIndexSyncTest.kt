@@ -97,5 +97,24 @@ class RemoteIndexSyncTest {
         assertThat(parseCoverLine("x\thttps://h.org/c.jpg\tx\t1")).isNull()
     }
 
+    @Test
+    fun `gzip lines are read and the whole payload is hashed without closing the stream early`() {
+        val payload =
+            java.io.ByteArrayOutputStream().also { out ->
+                java.util.zip.GZIPOutputStream(out).use { it.write("1\ta\n2\tb\n".toByteArray()) }
+            }.toByteArray()
+        val expected =
+            java.security.MessageDigest
+                .getInstance("SHA-256")
+                .digest(payload)
+                .joinToString("") { "%02x".format(it) }
+        val lines = mutableListOf<String>()
+
+        val sha = readGzipLinesHashed(java.io.ByteArrayInputStream(payload)) { lines += it }
+
+        assertThat(lines).containsExactly("1\ta", "2\tb").inOrder()
+        assertThat(sha).isEqualTo(expected)
+    }
+
     private fun topic(id: String) = parseSnapshotLine("$id\t2387\t1\t0\t0\t0\t$hash\t")!!
 }

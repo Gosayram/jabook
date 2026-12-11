@@ -90,6 +90,22 @@ internal fun parseCoverLine(line: String): Pair<String, String>? {
     return topicId to url
 }
 
+/**
+ * Streams the gzip lines of [body] into [onLine] and returns the sha256 (hex) of the raw bytes.
+ * Lines are read without closing the stream (forEachLine/readLines would), so the trailing bytes
+ * can still be hashed; [body] is left for the caller to close.
+ */
+internal fun readGzipLinesHashed(
+    body: InputStream,
+    onLine: (String) -> Unit,
+): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val hashed = DigestInputStream(body, digest)
+    GZIPInputStream(hashed).bufferedReader().lineSequence().forEach(onLine)
+    hashed.readBytes() // digest must cover any bytes after the gzip trailer too
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
 internal data class SnapshotMeta(
     val topicId: String,
     val posterUrl: String?,
@@ -265,15 +281,8 @@ public class RemoteIndexSync
             name: String,
             sha256: String,
         ): List<String>? {
-            val digest = MessageDigest.getInstance("SHA-256")
-            val lines =
-                fetch(name).use { body ->
-                    val hashed = DigestInputStream(body, digest)
-                    val read = GZIPInputStream(hashed).bufferedReader().readLines()
-                    hashed.readBytes() // digest must cover any bytes after the gzip trailer too
-                    read
-                }
-            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            val lines = ArrayList<String>()
+            val actual = fetch(name).use { body -> readGzipLinesHashed(body) { lines += it } }
             return lines.takeIf { actual.equals(sha256, ignoreCase = true) }
         }
 
@@ -306,15 +315,10 @@ public class RemoteIndexSync
             if (manifest.generated <= prefs.getLong(KEY_GENERATED, 0L)) return null
 
             val snapshot = HashMap<String, SnapshotTopic>(manifest.count * 4 / 3 + 1)
-            val digest = MessageDigest.getInstance("SHA-256")
-            fetch(manifest.file).use { body ->
-                val hashed = DigestInputStream(body, digest)
-                GZIPInputStream(hashed).bufferedReader().forEachLine { line ->
-                    parseSnapshotLine(line)?.let { snapshot[it.topicId] = it }
+            val actual =
+                fetch(manifest.file).use { body ->
+                    readGzipLinesHashed(body) { line -> parseSnapshotLine(line)?.let { snapshot[it.topicId] = it } }
                 }
-                hashed.readBytes() // digest must cover any bytes after the gzip trailer too
-            }
-            val actual = digest.digest().joinToString("") { "%02x".format(it) }
             if (!actual.equals(manifest.sha256, ignoreCase = true) || snapshot.isEmpty()) {
                 logger.w { "Snapshot rejected: sha256 mismatch or empty (${snapshot.size} rows)" }
                 return null
