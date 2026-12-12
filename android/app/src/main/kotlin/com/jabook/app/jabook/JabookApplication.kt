@@ -242,6 +242,7 @@ public class JabookApplication :
                     )
                     // Decodes artwork embedded in local audio files (audio-artwork://<abs-path>).
                     add(EmbeddedArtworkFetcher.Factory)
+                    add(EmbeddedArtworkFetcher.UriFactory)
                 }.memoryCache {
                     MemoryCache
                         .Builder()

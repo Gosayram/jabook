@@ -89,6 +89,19 @@ public class EmbeddedArtworkFetcher(
         return true
     }
 
+    /**
+     * Coil 3 maps a String model to a [coil3.Uri] before it looks for a fetcher, so a String factory alone never saw
+     * "audio-artwork://..." ("Unable to create a fetcher that supports: audio-artwork://..."): embedded covers of
+     * scanned books never loaded. The Uri keeps the original text, the path included.
+     */
+    public object UriFactory : Fetcher.Factory<coil3.Uri> {
+        override fun create(
+            data: coil3.Uri,
+            options: Options,
+            imageLoader: ImageLoader,
+        ): Fetcher? = Factory.create(data.toString(), options, imageLoader)
+    }
+
     public object Factory : Fetcher.Factory<String> {
         override fun create(
             data: String,
