@@ -147,6 +147,22 @@ class RemoteCoverProviderTest {
         }
 
     @Test
+    fun `a 429 pauses that host for the Retry-After window instead of asking again`() =
+        runBlocking {
+            server.enqueue(atEmpty())
+            server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "60"))
+            server.enqueue(atEmpty())
+
+            assertNull(provider.lookup("Война и мир", "Лев Толстой"))
+            assertNull(provider.lookup("Мастер и Маргарита", "Булгаков"))
+
+            // First lookup: author.today + the rate-limited OpenLibrary call; Google Books (same host) is skipped.
+            // Second lookup: only author.today, which does not go through the paused JSON/HTML sources.
+            assertEquals(listOf("/search", "/search.json", "/search"), recordedPaths(3))
+            assertEquals(3, server.requestCount)
+        }
+
+    @Test
     fun `network errors never throw and return null`() =
         runBlocking {
             server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))

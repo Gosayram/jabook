@@ -122,6 +122,11 @@ public class RutrackerRepositoryImpl
     ) : RutrackerRepository {
         private val logger = loggerFactory.get("RutrackerRepositoryImpl")
 
+        // A 403 on a topic page means RuTracker's challenge blocks this session (guests): the cover queue then
+        // skips topic pages for a while instead of repeating a refused request for every visible card.
+        @Volatile
+        private var topicPagesRefusedUntilMs = 0L
+
         override fun search(query: String): Flow<Result<List<RutrackerSearchResult>, AppError>> =
             flow {
                 // Use ONLY indexed search (no network)
@@ -207,7 +212,17 @@ public class RutrackerRepositoryImpl
             try {
                 // 1) the topic poster (blocked for guests by RuTracker's Cloudflare challenge), 2) the index's cover,
                 // 3) public book APIs by title and author, so an index-only result still gets a cover right away.
-                val live = fetchTopicDetails(topicId)
+                val live =
+                    if (System.currentTimeMillis() < topicPagesRefusedUntilMs) {
+                        null
+                    } else {
+                        fetchTopicDetails(topicId).also { result ->
+                            val error = (result as? Result.Error)?.error
+                            if (error is AppError.NetworkError.HttpError && error.code == HTTP_FORBIDDEN) {
+                                topicPagesRefusedUntilMs = System.currentTimeMillis() + TOPIC_REFUSED_COOLDOWN_MS
+                            }
+                        }
+                    }
                 val cached = offlineSearchDao.getTopicById(topicId)
                 val title = (live as? Result.Success)?.data?.title ?: cached?.title
                 val coverUrl =
@@ -225,13 +240,18 @@ public class RutrackerRepositoryImpl
                                     .ifEmpty { parts.title }
                             remoteCoverProvider.lookup(bookTitle, parts.author ?: cached?.author.orEmpty())
                         }
-                logger.d { "Cover $topicId: page=${live::class.simpleName}, indexed=${cached != null}, found=${coverUrl != null}" }
+                logger.d {
+                    "Cover $topicId: page=${live?.let {
+                        it::class.simpleName
+                    } ?: "skipped (refused)"}, indexed=${cached != null}, found=${coverUrl != null}"
+                }
                 when {
                     coverUrl != null -> {
                         offlineSearchDao.updateCoverUrl(topicId, coverUrl)
                         Result.Success(coverUrl)
                     }
                     live is Result.Error && cached == null -> Result.Error(live.error)
+                    live == null && cached == null -> Result.Error(AppError.NetworkError.HttpError(code = HTTP_FORBIDDEN))
                     else -> Result.Success(null)
                 }
             } catch (e: CancellationException) {
@@ -275,9 +295,8 @@ public class RutrackerRepositoryImpl
 
                 // Get raw bytes and decode as Windows-1251
                 val rawBytes =
-                    response.body()?.bytes() ?: return Result.Error(
-                        AppError.NetworkError.Generic("Empty response body"),
-                    )
+                    response.body()?.let(com.jabook.app.jabook.compose.data.remote.parser.RutrackerParser::readCappedBody)
+                        ?: return Result.Error(AppError.NetworkError.Generic("Empty response body"))
                 val html = String(rawBytes, charset("windows-1251"))
 
                 val dtoDetails =
@@ -335,9 +354,8 @@ public class RutrackerRepositoryImpl
                 }
 
                 val rawBytes =
-                    response.body()?.bytes() ?: return Result.Error(
-                        AppError.NetworkError.Generic("Empty response body"),
-                    )
+                    response.body()?.let(com.jabook.app.jabook.compose.data.remote.parser.RutrackerParser::readCappedBody)
+                        ?: return Result.Error(AppError.NetworkError.Generic("Empty response body"))
                 val html = String(rawBytes, charset("windows-1251"))
 
                 val dtoDetails =
@@ -523,3 +541,7 @@ internal fun RutrackerTopicDetails.withIndexFallback(
         registeredAtEpochSec = registeredAtEpochSec ?: index.registeredAtEpochSec,
     )
 }
+
+// A refused topic page (RuTracker challenge for guests) pauses topic-page cover lookups for this long.
+private const val HTTP_FORBIDDEN = 403
+private const val TOPIC_REFUSED_COOLDOWN_MS = 30 * 60_000L

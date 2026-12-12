@@ -23,6 +23,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.ResponseBody
@@ -55,6 +56,9 @@ public class RemoteCoverProvider(
     private val knigavuheSearchUrl = knigavuheBaseUrl?.trimEnd('/')?.plus("/search/?q=")
     private val logger = loggerFactory.get(TAG)
     private val json = Json { ignoreUnknownKeys = true }
+
+    /** Host -> epoch millis until which it asked us (HTTP 429) to stop sending lookups. */
+    private val rateLimitedUntil = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val openLibraryUrl = olBaseUrl.trimEnd('/') + "/search.json"
     private val googleBooksUrl = googleBaseUrl.trimEnd('/') + "/books/v1/volumes"
     private val openLibraryCoverUrl = olCoverBaseUrl.trimEnd('/')
@@ -111,16 +115,29 @@ public class RemoteCoverProvider(
         }
     }
 
-    private fun fetchText(url: String): String? =
-        try {
+    private fun fetchText(url: String): String? {
+        val host = url.toHttpUrlOrNull()?.host ?: return null
+        if (System.currentTimeMillis() < (rateLimitedUntil[host] ?: 0L)) return null
+        return try {
             client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                if (response.isSuccessful) RutrackerParser.readCappedBody(response.body).decodeToString() else null
+                if (response.code == HTTP_TOO_MANY_REQUESTS) {
+                    // Honour the rate limit: no more lookups to this host until it says so (or a default pause).
+                    val waitSec = response.header("Retry-After")?.trim()?.toLongOrNull() ?: DEFAULT_RATE_LIMIT_PAUSE_SEC
+                    rateLimitedUntil[host] = System.currentTimeMillis() + waitSec.coerceIn(1, MAX_RATE_LIMIT_PAUSE_SEC) * 1000
+                    logger.w { "Cover source $host rate-limited us; pausing it for ${waitSec}s" }
+                    null
+                } else if (response.isSuccessful) {
+                    RutrackerParser.readCappedBody(response.body).decodeToString()
+                } else {
+                    null
+                }
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             logger.w({ "Cover lookup request failed: $url" }, e)
             null
         }
+    }
 
     /** @return (image url, match score) pairs, highest evidence last — callers sort. */
     private fun collectAuthorToday(
@@ -226,19 +243,7 @@ public class RemoteCoverProvider(
     }
 
     private fun fetchJson(url: String): kotlinx.serialization.json.JsonElement? =
-        try {
-            client
-                .newCall(Request.Builder().url(url).build())
-                .execute()
-                .use { response ->
-                    if (!response.isSuccessful) return null
-                    RutrackerParser.readCappedBody(response.body).decodeToString().let { json.parseToJsonElement(it) }
-                }
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            logger.w({ "Cover lookup request failed: $url" }, e)
-            null
-        }
+        fetchText(url)?.let { body -> runCatching { json.parseToJsonElement(body) }.getOrNull() }
 
     private fun fetchImageBytes(url: String): ByteArray? =
         try {
@@ -286,6 +291,9 @@ public class RemoteCoverProvider(
         const val OPENLIBRARY_BASE = "https://openlibrary.org"
         const val OPENLIBRARY_COVER_BASE = "https://covers.openlibrary.org"
         const val GOOGLE_BOOKS_BASE = "https://www.googleapis.com"
+        const val HTTP_TOO_MANY_REQUESTS = 429
+        const val DEFAULT_RATE_LIMIT_PAUSE_SEC = 15 * 60L
+        const val MAX_RATE_LIMIT_PAUSE_SEC = 24 * 60 * 60L
         const val ITUNES_BASE = "https://itunes.apple.com"
         const val KNIGAVUHE_BASE = "https://knigavuhe.org"
         const val AUDIOBOOK_SOURCE_BONUS = 0.05f
