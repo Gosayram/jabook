@@ -173,7 +173,7 @@ private fun PillButton(
             shape = RoundedCornerShape(corner),
             color = containerColor,
             contentColor = if (enabled) contentColor else contentColor.copy(alpha = 0.38f),
-            modifier = Modifier.fillMaxWidth(widthFraction).height(height).snowy("player_play", height / 2),
+            modifier = Modifier.fillMaxWidth(widthFraction).height(height),
         ) {
             Box(contentAlignment = Alignment.Center) { content() }
         }
@@ -220,7 +220,8 @@ private fun PlayPauseButton(
                     val s = externalScale * pressScale
                     scaleX = s
                     scaleY = s
-                }.semantics { stateDescription = stateLabel },
+                }.snowy("player_play", height / 2)
+                .semantics { stateDescription = stateLabel },
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(

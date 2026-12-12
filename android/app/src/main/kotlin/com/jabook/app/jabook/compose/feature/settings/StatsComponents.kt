@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.theme.SurfaceElevationTokens
+import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.compose.feature.library.ProductivePeriod
 import com.jabook.app.jabook.compose.feature.library.WeeklyRecapState
 import com.jabook.app.jabook.compose.feature.library.YearRecapState
@@ -70,7 +71,7 @@ internal fun ProfileHeader(
     contentPadding: androidx.compose.ui.unit.Dp,
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = contentPadding, vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = contentPadding, vertical = 8.dp).snowy("profile", 12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
     ) {
         Row(

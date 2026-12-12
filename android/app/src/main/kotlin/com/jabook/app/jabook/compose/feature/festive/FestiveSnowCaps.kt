@@ -97,7 +97,6 @@ public class SnowCap(
             rest[i] =
                 maxHeight * flat[i] *
                 (0.45f + 0.22f * sin(x * 0.05f + phases[0]) + 0.13f * sin(x * 0.13f + phases[1]) + 0.07f * sin(x * 0.31f + phases[2]))
-            height[i] = rest[i]
         }
     }
 
@@ -131,21 +130,21 @@ public class SnowCap(
     /** Knocks most of the snow off; returns where crumbs fly from (px, element-local). */
     public fun shakeOff(): List<Offset> {
         val crumbs =
-            (0 until points step 3).filter { height[it] > 0.6f }.map {
+            (0 until points step (points / 30).coerceAtLeast(3)).filter { height[it] > 0.6f }.map {
                 Offset(
                     it * widthPx / (points - 1f),
                     edge[it] - height[it],
                 )
             }
-        for (k in 0 until points) height[k] *= 0.12f
+        for (k in 0 until points) height[k] *= 0.04f
         version++
         return crumbs
     }
 
-    /** Grows back toward the resting shape over about 30 s. */
+    /** Grows toward the resting shape: most of it in about a minute. */
     public fun regrow(dt: Float) {
         var changed = false
-        val rate = (dt * 0.05f).coerceAtMost(1f)
+        val rate = (dt * 0.025f).coerceAtMost(1f)
         for (k in 0 until points) {
             if (rest[k] - height[k] > 0.02f) {
                 height[k] += (rest[k] - height[k]) * rate
@@ -163,6 +162,12 @@ public class SnowCap(
 /** Where the snow lies on screen (root coordinates) and the crumbs in flight; driven by [SnowOverlay]'s frame loop. */
 public class SnowWorld {
     internal val caps = LinkedHashMap<Any, Pair<SnowCap, Rect>>()
+
+    /** Snow kept for elements that left the screen, so it is still there when they come back. */
+    internal val kept =
+        object : LinkedHashMap<Any, SnowCap>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Any, SnowCap>?): Boolean = size > MAX_KEPT
+        }
     internal val crumbs = FloatArray(MAX_CRUMBS * 5) // x, y, vx, vy, life (s); life <= 0 = free
     internal var overlayOrigin: Offset = Offset.Zero
 
@@ -197,6 +202,7 @@ public class SnowWorld {
 
     internal companion object {
         const val MAX_CRUMBS = 80
+        const val MAX_KEPT = 150
     }
 }
 
@@ -225,12 +231,17 @@ public fun Modifier.snowy(
             val width = coords.size.width
             val cap =
                 holder[0]?.takeIf { it.widthPx == width }
+                    ?: world.kept[key]?.takeIf { it.widthPx == width }?.also {
+                        holder[0] = it
+                        capVersion++
+                    }
                     ?: SnowCap(
                         widthPx = width,
                         radiusPx = with(density) { cornerRadius.toPx() },
-                        maxHeight = (width * 0.08f).coerceIn(4f * density.density, 11f * density.density),
+                        maxHeight = (width * 0.05f).coerceIn(3f * density.density, 7f * density.density),
                     ).also {
                         holder[0] = it
+                        world.kept[key] = it
                         capVersion++
                     }
             val inset = with(density) { topInset.toPx() }

@@ -117,6 +117,7 @@ import com.jabook.app.jabook.compose.domain.model.RutrackerSearchResult
 import com.jabook.app.jabook.compose.domain.model.SearchFilters
 import com.jabook.app.jabook.compose.domain.model.SearchHistoryItem
 import com.jabook.app.jabook.compose.domain.model.SearchSortOrder
+import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel
 import com.jabook.app.jabook.compose.feature.library.UnifiedBooksView
 import kotlinx.coroutines.launch
@@ -234,6 +235,7 @@ public fun SearchScreen(
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
+                                                    .snowy("search_field", 28.dp)
                                                     .onPreviewKeyEvent { event ->
                                                         // Escape clears the query while the field holds focus (TV/keyboard)
                                                         if (
@@ -882,6 +884,7 @@ private fun SearchDiscoverySection(
                 androidx.compose.material3.SuggestionChip(
                     onClick = { onGenreClick(label) },
                     label = { Text(label) },
+                    modifier = Modifier.snowy("genre_$label", 8.dp, topInset = 8.dp),
                 )
             }
         }

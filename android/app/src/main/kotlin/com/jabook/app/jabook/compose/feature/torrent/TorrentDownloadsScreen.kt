@@ -93,6 +93,7 @@ import com.jabook.app.jabook.compose.designsystem.component.EmptyState
 import com.jabook.app.jabook.compose.designsystem.component.ErrorScreen
 import com.jabook.app.jabook.compose.designsystem.component.LoadingScreen
 import com.jabook.app.jabook.compose.domain.model.DownloadHistoryItem
+import com.jabook.app.jabook.compose.feature.festive.snowy
 
 /**
  * Screen for managing torrent downloads
@@ -567,7 +568,7 @@ private fun ActiveDownloadsSummaryCard(
     modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = modifier,
+        modifier = modifier.snowy("downloads_active", 12.dp),
         colors =
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -617,7 +618,7 @@ private fun StorageSummaryCard(
     val usageFraction = if (totalStorage > 0) audiobookStorageUsed.toFloat() / totalStorage.toFloat() else 0f
 
     Card(
-        modifier = modifier,
+        modifier = modifier.snowy("downloads_storage", 12.dp),
         colors =
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,

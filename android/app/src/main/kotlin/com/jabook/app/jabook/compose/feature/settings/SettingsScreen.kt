@@ -104,6 +104,7 @@ import com.jabook.app.jabook.compose.data.permissions.PersistedTreeUriPermission
 import com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode
 import com.jabook.app.jabook.compose.designsystem.component.ConfirmDialog
 import com.jabook.app.jabook.compose.designsystem.component.WavySlider
+import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.compose.feature.indexing.ForumSelection
 import com.jabook.app.jabook.compose.feature.library.ListeningHeatmap
 import com.jabook.app.jabook.compose.feature.library.shareYearRecap
@@ -2220,7 +2221,7 @@ private fun CollapsibleSettingsSection(
             androidx.compose.material3.Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = MaterialTheme.shapes.large,
-                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp).snowy("settings_$title", 16.dp),
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), content = content)
             }

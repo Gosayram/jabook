@@ -282,6 +282,7 @@ private fun GridBookCard(
         modifier =
             modifier
                 .fillMaxWidth()
+                .snowy("grid_${book.id}", 12.dp)
                 .clip(cardShape)
                 .onSecondaryClick(book.id, actionsProvider) {
                     actionsProvider.onBookLongPress(book.id)

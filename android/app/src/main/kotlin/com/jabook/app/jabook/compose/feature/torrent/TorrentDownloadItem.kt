@@ -54,6 +54,7 @@ import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.data.torrent.TorrentDownload
 import com.jabook.app.jabook.compose.data.torrent.TorrentState
 import com.jabook.app.jabook.compose.designsystem.component.ThinProgressBar
+import com.jabook.app.jabook.compose.feature.festive.snowy
 
 /**
  * Download item component with progress and actions
@@ -72,7 +73,8 @@ public fun TorrentDownloadItem(
         onClick = onItemClick,
         modifier =
             modifier
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .snowy("download_${download.hash}", 12.dp),
         colors =
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
