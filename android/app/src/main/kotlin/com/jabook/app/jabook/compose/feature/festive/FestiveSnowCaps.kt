@@ -36,6 +36,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
@@ -276,6 +277,20 @@ public fun Modifier.snowy(
                         endY = cap.edge.max() + 2f,
                     ),
                 )
+                // White on a light surface vanishes: outline the top of the snow in the light theme.
+                if (!dark) {
+                    val top =
+                        Path().apply {
+                            // One line from the first to the last snowy point: bare corners would outline the
+                            // element itself, and per-mound pieces read as a dashed glitch while snow is thin.
+                            val minH = density.density
+                            val first = (0 until cap.points).firstOrNull { cap.height[it] >= minH } ?: return@apply
+                            val last = (cap.points - 1 downTo first).first { cap.height[it] >= minH }
+                            moveTo(first * step, cap.edge[first] - cap.height[first])
+                            for (i in first + 1..last) lineTo(i * step, cap.edge[i] - cap.height[i])
+                        }
+                    drawPath(top, Color(0x661A3550), style = Stroke(width = 1.2f * density.density))
+                }
             }
         }
 }
