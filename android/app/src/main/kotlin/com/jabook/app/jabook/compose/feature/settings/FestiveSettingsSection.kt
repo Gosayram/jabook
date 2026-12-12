@@ -82,7 +82,7 @@ internal fun FestiveSettingsSection(
 
     if (state.mode == FestiveMode.AUTO) {
         var menuOpen by rememberSaveable { mutableStateOf(false) }
-        val detected = stringResource(state.profile.titleRes())
+        val detected = stringResource(state.detectedProfile.titleRes())
         Box {
             SettingsItem(
                 title = stringResource(R.string.festiveSeason),

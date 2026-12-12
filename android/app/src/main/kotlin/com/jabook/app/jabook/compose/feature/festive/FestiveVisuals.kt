@@ -191,13 +191,26 @@ public fun GarlandProgress(
                 val bulbs = generateSequence(step / 2) { it + step }.takeWhile { it < w }.map { Offset(it, y(it) + 3.dp.toPx()) }.toList()
                 onDrawBehind {
                     drawPath(wire, wireColor, style = Stroke(1.4.dp.toPx()))
-                    val p = progress.coerceIn(0f, 1f)
+                    val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
                     bulbs.forEachIndexed { i, c ->
-                        bulb(c, BULB_COLORS[i % BULB_COLORS.size], lit = c.x / w <= p, brightness = twinkle(clock, i), scale = 1f)
+                        val lit = isGarlandBulbLit(c.x, w, progress, rtl)
+                        bulb(c, BULB_COLORS[i % BULB_COLORS.size], lit = lit, brightness = twinkle(clock, i), scale = 1f)
                     }
                 }
             },
     )
+}
+
+/** Progress lights the garland from the start edge: the left in LTR, the right in RTL (where the seek handle is). */
+internal fun isGarlandBulbLit(
+    x: Float,
+    width: Float,
+    progress: Float,
+    rtl: Boolean,
+): Boolean {
+    if (width <= 0f) return false
+    val fromStart = if (rtl) width - x else x
+    return fromStart / width <= progress.coerceIn(0f, 1f)
 }
 
 /** A string of lights hanging in four swags, one line tall — the header decoration above the library title. */

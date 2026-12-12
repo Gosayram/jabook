@@ -16,6 +16,7 @@ package com.jabook.app.jabook.compose.feature.webview
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.network.MirrorManager
 import com.jabook.app.jabook.compose.domain.model.AuthStatus
 import com.jabook.app.jabook.compose.domain.repository.AuthRepository
@@ -104,7 +105,9 @@ public class WebViewViewModel
         public suspend fun syncCookiesToWebView(url: String) {
             try {
                 authRepository.syncCookiesToWebView(url)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                // A cancelled screen must stay cancelled: swallowing it let the caller loadUrl a disposed WebView.
+                e.rethrowCancellation()
                 // Best-effort; WebView works without pre-seeded cookies
             }
         }

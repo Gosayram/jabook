@@ -42,6 +42,8 @@ public data class FestiveState(
     /** Explicit season, or null = detected ([profile] then holds the detected one). */
     val chosenProfile: FestiveSeasonProfile? = null,
     val profile: FestiveSeasonProfile = FestiveSeasonProfile.WORLD,
+    /** The season from SIM/network/locale, shown on the "detect" option even while another one is chosen. */
+    val detectedProfile: FestiveSeasonProfile = FestiveSeasonProfile.WORLD,
     val active: Boolean = false,
     val snowEnabled: Boolean = true,
     val lightsEnabled: Boolean = true,
@@ -88,6 +90,7 @@ public class FestiveRepository
                     mode = mode,
                     chosenProfile = chosen,
                     profile = profile,
+                    detectedProfile = detectedProfile,
                     active = active,
                     snowEnabled = !prefs.festiveSnowOff,
                     lightsEnabled = !prefs.festiveLightsOff,

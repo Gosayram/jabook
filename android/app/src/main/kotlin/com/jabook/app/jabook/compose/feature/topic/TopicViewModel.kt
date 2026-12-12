@@ -171,13 +171,14 @@ public class TopicViewModel
                                         )
                                 }
                                 is com.jabook.app.jabook.compose.domain.model.Result.Error -> {
-                                    // Fallback to page 1 if last page fails
+                                    // Fallback to page 1 if last page fails. A silent refresh may have filled the list
+                                    // meanwhile: skip ids already there (duplicate LazyColumn keys crash), as loadMore does.
                                     avatarPreloader.preloadAvatars(context, details.comments)
-                                    val reversedComments = details.comments.reversed()
-                                    loadedComments.addAll(reversedComments)
+                                    val seenIds = loadedComments.mapTo(mutableSetOf()) { it.id }
+                                    loadedComments.addAll(details.comments.reversed().filterNot { it.id in seenIds })
                                     _uiState.value =
                                         TopicUiState.Success(
-                                            details.copy(comments = reversedComments),
+                                            details.copy(comments = loadedComments.toList()),
                                         )
                                 }
                                 is com.jabook.app.jabook.compose.domain.model.Result.Loading -> {

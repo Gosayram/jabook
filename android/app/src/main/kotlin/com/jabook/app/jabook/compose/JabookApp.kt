@@ -47,6 +47,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -64,6 +65,7 @@ import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
+import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.compose.feature.player.mapBareArrowKeyUpToSeekDeltaMs
 import com.jabook.app.jabook.compose.navigation.JabookAppState
 import com.jabook.app.jabook.compose.navigation.JabookNavHost
@@ -315,11 +317,16 @@ public fun JabookApp(
                                             } else {
                                                 destination.unselectedIcon
                                             }
-                                        TopLevelDestinationIcon(
-                                            destination = destination,
-                                            icon = icon,
-                                            activeDownloadsCount = activeDownloadsCount,
-                                        )
+                                        // Snow settles on the selected tab's pill (the 64x32 dp M3 indicator) and builds up anew
+                                        // on each newly selected tab; unselected icons have no surface to hold it.
+                                        Box(contentAlignment = Alignment.Center) {
+                                            if (selected) NavIndicatorSnow("nav_${destination.name}")
+                                            TopLevelDestinationIcon(
+                                                destination = destination,
+                                                icon = icon,
+                                                activeDownloadsCount = activeDownloadsCount,
+                                            )
+                                        }
                                     },
                                     label = { Text(stringResource(destination.titleTextId)) },
                                     selected = selected,
@@ -506,6 +513,25 @@ public fun JabookApp(
             }
         }
     }
+}
+
+/**
+ * A snow cap the size of the navigation indicator pill, centered on the icon. It takes no layout space: a 64x32
+ * icon slot made the indicator itself grow to fill the whole tab.
+ */
+@Composable
+private fun NavIndicatorSnow(key: String) {
+    androidx.compose.foundation.layout.Spacer(
+        Modifier
+            .layout { measurable, _ ->
+                val pill =
+                    measurable.measure(
+                        androidx.compose.ui.unit.Constraints
+                            .fixed(64.dp.roundToPx(), 32.dp.roundToPx()),
+                    )
+                layout(0, 0) { pill.place(-pill.width / 2, -pill.height / 2) }
+            }.snowy(key, 16.dp),
+    )
 }
 
 @Composable
