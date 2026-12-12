@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -61,7 +63,6 @@ public val LocalFestive: androidx.compose.runtime.ProvidableCompositionLocal<Fes
 internal val LocalFestiveClock = compositionLocalOf<(() -> Float)?> { null }
 
 private val BULB_COLORS = listOf(Color(0xFFFF5A5A), Color(0xFFFFD54F), Color(0xFF69F0AE), Color(0xFF64B5F6), Color(0xFFFF8AD8))
-private val WIRE = Color.White.copy(alpha = 0.3f)
 private val CAP = Color(0xFF8A96A6)
 private const val TWINKLE_PERIOD_S = 1.7f
 
@@ -73,8 +74,9 @@ public fun ColorScheme.festive(dark: Boolean): ColorScheme =
             onPrimary = Color(0xFF05243D),
             primaryContainer = Color(0xFF1E3A5F),
             onPrimaryContainer = Color(0xFFD3EAFF),
-            secondaryContainer = Color(0xFF1E3A5F),
-            onSecondaryContainer = Color(0xFFD3EAFF),
+            // Selected nav item, selected chips, tonal buttons: the warm gold details of the winter look.
+            secondaryContainer = Color(0xFF4A3A0E),
+            onSecondaryContainer = Color(0xFFFFD54F),
             tertiary = Color(0xFFFFD54F),
             onTertiary = Color(0xFF3A2600),
             // AMOLED keeps its black; other dark themes get the winter-night blue.
@@ -92,8 +94,10 @@ public fun ColorScheme.festive(dark: Boolean): ColorScheme =
             onPrimary = Color.White,
             primaryContainer = Color(0xFFCFE5FF),
             onPrimaryContainer = Color(0xFF001D33),
-            tertiary = Color(0xFF8A6500),
-            onTertiary = Color.White,
+            secondaryContainer = Color(0xFFFFE9A8),
+            onSecondaryContainer = Color(0xFF3A2A00),
+            tertiary = Color(0xFFF2B600),
+            onTertiary = Color(0xFF2E2000),
         )
     }
 
@@ -146,7 +150,7 @@ private fun DrawScope.bulb(
     if (lit) drawCircle(color.copy(alpha = 0.3f * brightness), radius = r * 2.3f, center = center)
     drawRect(CAP, topLeft = Offset(center.x - r * 0.55f, center.y - r * 1.9f), size = Size(r * 1.1f, r * 0.8f))
     drawOval(
-        color = if (lit) color.copy(alpha = brightness) else color.copy(alpha = 0.2f),
+        color = if (lit) color.copy(alpha = brightness) else color.copy(alpha = OFF_BULB_ALPHA),
         topLeft = Offset(center.x - r * 0.75f, center.y - r * 1.1f),
         size = Size(r * 1.5f, r * 2.2f),
     )
@@ -163,6 +167,7 @@ public fun GarlandProgress(
     height: Dp = 18.dp,
 ) {
     val clock = LocalFestiveClock.current
+    val wireColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
     Spacer(
         modifier
             .fillMaxWidth()
@@ -186,7 +191,7 @@ public fun GarlandProgress(
                 val step = if (w > 220.dp.toPx()) 22.dp.toPx() else 18.dp.toPx()
                 val bulbs = generateSequence(step / 2) { it + step }.takeWhile { it < w }.map { Offset(it, y(it) + 3.dp.toPx()) }.toList()
                 onDrawBehind {
-                    drawPath(wire, WIRE, style = Stroke(1.4.dp.toPx()))
+                    drawPath(wire, wireColor, style = Stroke(1.4.dp.toPx()))
                     val p = progress.coerceIn(0f, 1f)
                     bulbs.forEachIndexed { i, c ->
                         bulb(c, BULB_COLORS[i % BULB_COLORS.size], lit = c.x / w <= p, brightness = twinkle(clock, i), scale = 1f)
@@ -200,6 +205,7 @@ public fun GarlandProgress(
 @Composable
 public fun HangingGarland(modifier: Modifier = Modifier) {
     val clock = LocalFestiveClock.current
+    val wireColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
     Spacer(
         modifier
             .fillMaxWidth()
@@ -226,7 +232,7 @@ public fun HangingGarland(modifier: Modifier = Modifier) {
                     }
                 }
                 onDrawBehind {
-                    drawPath(wire, WIRE, style = Stroke(1.4.dp.toPx()))
+                    drawPath(wire, wireColor, style = Stroke(1.4.dp.toPx()))
                     bulbs.forEachIndexed { i, c ->
                         bulb(c, BULB_COLORS[i % BULB_COLORS.size], lit = true, brightness = twinkle(clock, i), scale = 1.25f)
                     }
@@ -240,6 +246,18 @@ public fun HangingGarland(modifier: Modifier = Modifier) {
 public fun FestiveHeaderGarland() {
     if (LocalFestive.current.showLights) {
         HangingGarland(Modifier.windowInsetsPadding(WindowInsets.statusBars))
+    }
+}
+
+/**
+ * A screen's top bar with the hanging garland above it in the season. [topBar] gets no ColumnScope receiver,
+ * so scoped calls inside it (AnimatedVisibility) keep resolving as before. Pair with [festiveTopBarInsets].
+ */
+@Composable
+public fun FestiveTopBar(topBar: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.Column {
+        FestiveHeaderGarland()
+        topBar()
     }
 }
 
@@ -271,6 +289,7 @@ public fun SnowOverlay(modifier: Modifier = Modifier) {
             }
         }
     }
+    val snow = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) SNOW_ON_DARK else SNOW_ON_LIGHT
     Canvas(modifier.fillMaxSize().clearAndSetSemantics {}) {
         val t = time.floatValue
         for (i in 0 until FLAKES) {
@@ -278,11 +297,15 @@ public fun SnowOverlay(modifier: Modifier = Modifier) {
             val speed = 0.03f + flakes[o + 3] * 0.05f
             val y = ((flakes[o + 1] + speed * t) % 1f) * size.height
             val x = ((flakes[o] + 0.02f * sin(t * 0.5f + flakes[o + 4] * 6.28f)) % 1f) * size.width
-            drawCircle(SNOW, radius = (0.9f + flakes[o + 2] * 1.6f).dp.toPx(), center = Offset(x, y))
+            drawCircle(snow, radius = (0.9f + flakes[o + 2] * 1.6f).dp.toPx(), center = Offset(x, y))
         }
     }
 }
 
 private const val FLAKES = 45
 private const val FRAME_MS = 50L
-private val SNOW = Color.White.copy(alpha = 0.28f)
+private val SNOW_ON_DARK = Color.White.copy(alpha = 0.28f)
+
+// White flakes vanish on a light surface: icy blue there.
+private val SNOW_ON_LIGHT = Color(0xFF7FA8D0).copy(alpha = 0.45f)
+private const val OFF_BULB_ALPHA = 0.3f

@@ -85,6 +85,7 @@ internal fun PlayerPlaybackButtons(
     val pillWidth = if (isCompact) 60.dp else 68.dp
     val pillHeight = if (isCompact) 52.dp else 56.dp
     val pillColor = contentColor.copy(alpha = 0.10f)
+    val festiveColors = com.jabook.app.jabook.compose.feature.festive.LocalFestive.current.showColors
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -116,8 +117,9 @@ internal fun PlayerPlaybackButtons(
             onClick = onPlayPause,
             width = if (isCompact) 88.dp else 96.dp,
             height = if (isCompact) 70.dp else 76.dp,
-            containerColor = primaryColor,
-            contentColor = onPrimaryColor,
+            // Winter look: the gold bauble of the mini player, not the cover-tinted accent.
+            containerColor = if (festiveColors) MaterialTheme.colorScheme.tertiary else primaryColor,
+            contentColor = if (festiveColors) MaterialTheme.colorScheme.onTertiary else onPrimaryColor,
             externalScale = playPauseButtonScale,
             modifier = Modifier.weight(1.4f),
             iconScale = playPauseIconScale,

@@ -292,66 +292,72 @@ public fun TorrentDownloadsScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.downloads)) },
-                // Top-level tab: no up arrow (Material 3); system back still works.
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    // Bulk actions only make sense once there is something to act on.
-                    if (uiState !is TorrentDownloadsUiState.Success) return@TopAppBar
-                    Box {
-                        var menuExpanded by remember { mutableStateOf(false) }
+            com.jabook.app.jabook.compose.feature.festive.FestiveTopBar {
+                TopAppBar(
+                    windowInsets =
+                        com.jabook.app.jabook.compose.feature.festive.festiveTopBarInsets(
+                            androidx.compose.material3.TopAppBarDefaults.windowInsets,
+                        ),
+                    title = { Text(stringResource(R.string.downloads)) },
+                    // Top-level tab: no up arrow (Material 3); system back still works.
+                    scrollBehavior = scrollBehavior,
+                    actions = {
+                        // Bulk actions only make sense once there is something to act on.
+                        if (uiState !is TorrentDownloadsUiState.Success) return@TopAppBar
+                        Box {
+                            var menuExpanded by remember { mutableStateOf(false) }
 
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.more_options),
-                            )
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.more_options),
+                                )
+                            }
+
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                            ) {
+                                // Pause All
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.pauseAll)) },
+                                    onClick = {
+                                        viewModel.pauseAll()
+                                        menuExpanded = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Pause, null)
+                                    },
+                                )
+
+                                // Resume All
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.resumeAll)) },
+                                    onClick = {
+                                        viewModel.resumeAll()
+                                        menuExpanded = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.PlayArrow, null)
+                                    },
+                                )
+
+                                // Delete Completed
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.deleteAllCompleted)) },
+                                    onClick = {
+                                        showDeleteCompletedDialog = true
+                                        menuExpanded = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Delete, null)
+                                    },
+                                )
+                            }
                         }
-
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                        ) {
-                            // Pause All
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.pauseAll)) },
-                                onClick = {
-                                    viewModel.pauseAll()
-                                    menuExpanded = false
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Pause, null)
-                                },
-                            )
-
-                            // Resume All
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.resumeAll)) },
-                                onClick = {
-                                    viewModel.resumeAll()
-                                    menuExpanded = false
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.PlayArrow, null)
-                                },
-                            )
-
-                            // Delete Completed
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.deleteAllCompleted)) },
-                                onClick = {
-                                    showDeleteCompletedDialog = true
-                                    menuExpanded = false
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Delete, null)
-                                },
-                            )
-                        }
-                    }
-                },
-            )
+                    },
+                )
+            }
         },
         modifier = modifier.fillMaxSize(),
     ) { padding ->

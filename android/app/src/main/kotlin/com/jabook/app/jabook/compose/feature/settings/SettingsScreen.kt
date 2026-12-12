@@ -209,10 +209,16 @@ public fun SettingsScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.navSettingsText)) },
-                scrollBehavior = scrollBehavior,
-            )
+            com.jabook.app.jabook.compose.feature.festive.FestiveTopBar {
+                TopAppBar(
+                    windowInsets =
+                        com.jabook.app.jabook.compose.feature.festive.festiveTopBarInsets(
+                            androidx.compose.material3.TopAppBarDefaults.windowInsets,
+                        ),
+                    title = { Text(stringResource(R.string.navSettingsText)) },
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
         modifier = modifier,
     ) { padding ->

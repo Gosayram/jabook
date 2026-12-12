@@ -353,9 +353,7 @@ public fun LibraryScreen(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
-                    Column {
-                        com.jabook.app.jabook.compose.feature.festive
-                            .FestiveHeaderGarland()
+                    com.jabook.app.jabook.compose.feature.festive.FestiveTopBar {
                         TopAppBar(
                             title = {
                                 LibraryTitle(libraryTotalCount)
@@ -582,9 +580,7 @@ public fun LibraryScreen(
                             modifier = Modifier.nestedScroll(listPaneScrollBehavior.nestedScrollConnection),
                             containerColor = Color.Transparent,
                             topBar = {
-                                Column {
-                                    com.jabook.app.jabook.compose.feature.festive
-                                        .FestiveHeaderGarland()
+                                com.jabook.app.jabook.compose.feature.festive.FestiveTopBar {
                                     TopAppBar(
                                         title = {
                                             LibraryTitle(libraryTotalCount)

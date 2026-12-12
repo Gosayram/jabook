@@ -243,137 +243,143 @@ public fun SearchScreen(
                         contentWindowInsets = WindowInsets(0, 0, 0, 0),
                         containerColor = Color.Transparent, // Transparent to show gradient
                         topBar = {
-                            TopAppBar(
-                                title = {
-                                    TextField(
-                                        value = searchQuery,
-                                        onValueChange = { viewModel.onSearchQueryChanged(it) },
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .onPreviewKeyEvent { event ->
-                                                    // Escape clears the query while the field holds focus (TV/keyboard)
-                                                    if (
-                                                        event.type == KeyEventType.KeyUp &&
-                                                        event.key == Key.Escape &&
-                                                        searchQuery.isNotEmpty()
-                                                    ) {
-                                                        viewModel.clearSearch()
-                                                        true
-                                                    } else {
-                                                        false
-                                                    }
-                                                },
-                                        placeholder = { Text(stringResource(R.string.searchPlaceholder)) },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                        keyboardActions = KeyboardActions(onSearch = { defaultKeyboardAction(ImeAction.Done) }),
-                                        // Pill like the library search bar, so the tab reads as search at a glance.
-                                        shape = CircleShape,
-                                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                                        colors =
-                                            TextFieldDefaults.colors(
-                                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                focusedIndicatorColor = Color.Transparent,
-                                                unfocusedIndicatorColor = Color.Transparent,
-                                            ),
-                                        trailingIcon = {
-                                            // Fixed-size slot so the field doesn't shift when the icon appears
-                                            Box(
-                                                modifier = Modifier.size(28.dp),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                AnimatedVisibility(
-                                                    visible = searchQuery.isNotBlank(),
-                                                    enter = fadeIn() + scaleIn(),
-                                                    exit = fadeOut() + scaleOut(),
+                            com.jabook.app.jabook.compose.feature.festive.FestiveTopBar {
+                                TopAppBar(
+                                    windowInsets =
+                                        com.jabook.app.jabook.compose.feature.festive.festiveTopBarInsets(
+                                            androidx.compose.material3.TopAppBarDefaults.windowInsets,
+                                        ),
+                                    title = {
+                                        TextField(
+                                            value = searchQuery,
+                                            onValueChange = { viewModel.onSearchQueryChanged(it) },
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .onPreviewKeyEvent { event ->
+                                                        // Escape clears the query while the field holds focus (TV/keyboard)
+                                                        if (
+                                                            event.type == KeyEventType.KeyUp &&
+                                                            event.key == Key.Escape &&
+                                                            searchQuery.isNotEmpty()
+                                                        ) {
+                                                            viewModel.clearSearch()
+                                                            true
+                                                        } else {
+                                                            false
+                                                        }
+                                                    },
+                                            placeholder = { Text(stringResource(R.string.searchPlaceholder)) },
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                            keyboardActions = KeyboardActions(onSearch = { defaultKeyboardAction(ImeAction.Done) }),
+                                            // Pill like the library search bar, so the tab reads as search at a glance.
+                                            shape = CircleShape,
+                                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                                            colors =
+                                                TextFieldDefaults.colors(
+                                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                    focusedIndicatorColor = Color.Transparent,
+                                                    unfocusedIndicatorColor = Color.Transparent,
+                                                ),
+                                            trailingIcon = {
+                                                // Fixed-size slot so the field doesn't shift when the icon appears
+                                                Box(
+                                                    modifier = Modifier.size(28.dp),
+                                                    contentAlignment = Alignment.Center,
                                                 ) {
-                                                    IconButton(onClick = viewModel::clearSearch) {
-                                                        Icon(
-                                                            imageVector = Icons.Filled.Clear,
-                                                            contentDescription = stringResource(R.string.clearSearch),
-                                                        )
+                                                    AnimatedVisibility(
+                                                        visible = searchQuery.isNotBlank(),
+                                                        enter = fadeIn() + scaleIn(),
+                                                        exit = fadeOut() + scaleOut(),
+                                                    ) {
+                                                        IconButton(onClick = viewModel::clearSearch) {
+                                                            Icon(
+                                                                imageVector = Icons.Filled.Clear,
+                                                                contentDescription = stringResource(R.string.clearSearch),
+                                                            )
+                                                        }
                                                     }
                                                 }
-                                            }
-                                        },
-                                    )
-                                },
-                                // Top-level tab: no up arrow (Material 3); system back still works.
-                                actions = {
-                                    IconButton(
-                                        onClick = {
-                                            imagePickerLauncher.launch(
-                                                PickVisualMediaRequest(
-                                                    mediaType =
-                                                        ActivityResultContracts
-                                                            .PickVisualMedia.ImageOnly,
-                                                ),
-                                            )
-                                        },
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.PhotoCamera,
-                                            contentDescription = stringResource(R.string.cameraCapability),
+                                            },
                                         )
-                                    }
-
-                                    // Sort Button
-                                    Box {
-                                        IconButton(onClick = { showSortMenu = true }) {
+                                    },
+                                    // Top-level tab: no up arrow (Material 3); system back still works.
+                                    actions = {
+                                        IconButton(
+                                            onClick = {
+                                                imagePickerLauncher.launch(
+                                                    PickVisualMediaRequest(
+                                                        mediaType =
+                                                            ActivityResultContracts
+                                                                .PickVisualMedia.ImageOnly,
+                                                    ),
+                                                )
+                                            },
+                                        ) {
                                             Icon(
-                                                Icons.AutoMirrored.Filled.Sort,
-                                                contentDescription = stringResource(R.string.sort),
+                                                imageVector = Icons.Filled.PhotoCamera,
+                                                contentDescription = stringResource(R.string.cameraCapability),
                                             )
                                         }
-                                        DropdownMenu(
-                                            expanded = showSortMenu,
-                                            onDismissRequest = { showSortMenu = false },
-                                        ) {
-                                            SearchSortOrder.entries.forEach { order ->
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(order.labelRes())) },
-                                                    onClick = {
-                                                        viewModel.updateSortOrder(order)
-                                                        showSortMenu = false
-                                                    },
-                                                    // Trailing check keeps every label on the same start edge.
-                                                    trailingIcon =
-                                                        if (order == sortOrder) {
-                                                            { Icon(Icons.Filled.Check, contentDescription = null) }
-                                                        } else {
-                                                            null
-                                                        },
+
+                                        // Sort Button
+                                        Box {
+                                            IconButton(onClick = { showSortMenu = true }) {
+                                                Icon(
+                                                    Icons.AutoMirrored.Filled.Sort,
+                                                    contentDescription = stringResource(R.string.sort),
                                                 )
                                             }
-                                        }
-                                    }
-
-                                    // Filter Button - toggles supporting pane
-                                    IconButton(
-                                        onClick = {
-                                            scope.launch {
-                                                if (scaffoldNavigator.canNavigateBack()) {
-                                                    scaffoldNavigator.navigateBack()
-                                                } else {
-                                                    scaffoldNavigator.navigateTo(SupportingPaneScaffoldRole.Supporting)
+                                            DropdownMenu(
+                                                expanded = showSortMenu,
+                                                onDismissRequest = { showSortMenu = false },
+                                            ) {
+                                                SearchSortOrder.entries.forEach { order ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(stringResource(order.labelRes())) },
+                                                        onClick = {
+                                                            viewModel.updateSortOrder(order)
+                                                            showSortMenu = false
+                                                        },
+                                                        // Trailing check keeps every label on the same start edge.
+                                                        trailingIcon =
+                                                            if (order == sortOrder) {
+                                                                { Icon(Icons.Filled.Check, contentDescription = null) }
+                                                            } else {
+                                                                null
+                                                            },
+                                                    )
                                                 }
                                             }
-                                        },
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.FilterList,
-                                            contentDescription = stringResource(R.string.filters),
-                                        )
-                                    }
-                                },
-                                colors =
-                                    TopAppBarDefaults.topAppBarColors(
-                                        containerColor = Color.Transparent,
-                                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    ),
-                            )
+                                        }
+
+                                        // Filter Button - toggles supporting pane
+                                        IconButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    if (scaffoldNavigator.canNavigateBack()) {
+                                                        scaffoldNavigator.navigateBack()
+                                                    } else {
+                                                        scaffoldNavigator.navigateTo(SupportingPaneScaffoldRole.Supporting)
+                                                    }
+                                                }
+                                            },
+                                        ) {
+                                            Icon(
+                                                Icons.Filled.FilterList,
+                                                contentDescription = stringResource(R.string.filters),
+                                            )
+                                        }
+                                    },
+                                    colors =
+                                        TopAppBarDefaults.topAppBarColors(
+                                            containerColor = Color.Transparent,
+                                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                        ),
+                                )
+                            }
                         },
                         modifier = Modifier.fillMaxSize(),
                     ) { padding ->

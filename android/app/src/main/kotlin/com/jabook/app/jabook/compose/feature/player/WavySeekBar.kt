@@ -128,18 +128,26 @@ internal fun WavySeekBar(
                     )
                 },
     ) {
-        LinearWavyProgressIndicator(
-            progress = { progress },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-            color = activeColor,
-            trackColor = trackColor,
-            stroke = Stroke(width = strokePx, cap = StrokeCap.Round),
-            trackStroke = Stroke(width = strokePx, cap = StrokeCap.Round),
-            // M3 default flattens the wave near 0% and 100% (too short to draw it); state scales it on top.
-            amplitude = { p -> WavyProgressIndicatorDefaults.indicatorAmplitude(p) * waveAmplitude },
-            wavelength = 34.dp,
-            waveSpeed = waveSpeed,
-        )
+        if (com.jabook.app.jabook.compose.feature.festive.LocalFestive.current.showLights) {
+            com.jabook.app.jabook.compose.feature.festive.GarlandProgress(
+                progress = progress,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                height = 22.dp,
+            )
+        } else {
+            LinearWavyProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+                color = activeColor,
+                trackColor = trackColor,
+                stroke = Stroke(width = strokePx, cap = StrokeCap.Round),
+                trackStroke = Stroke(width = strokePx, cap = StrokeCap.Round),
+                // M3 default flattens the wave near 0% and 100% (too short to draw it); state scales it on top.
+                amplitude = { p -> WavyProgressIndicatorDefaults.indicatorAmplitude(p) * waveAmplitude },
+                wavelength = 34.dp,
+                waveSpeed = waveSpeed,
+            )
+        }
         Canvas(modifier = Modifier.fillMaxWidth().height(44.dp)) {
             val width = size.width
             val centerY = size.height / 2f
