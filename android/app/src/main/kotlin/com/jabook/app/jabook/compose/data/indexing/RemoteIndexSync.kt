@@ -35,9 +35,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
 import java.io.InputStream
 import java.security.DigestInputStream
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.GZIPInputStream
 import javax.inject.Inject
 import javax.inject.Named
@@ -151,7 +153,7 @@ internal fun parseMetaLine(line: String): SnapshotMeta? {
     if (cols.size != 4) return null
     val topicId = cols[0].takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
     val poster = cols[2].takeIf { POSTER.matches(it) }
-    val description = cols[3].trim().ifEmpty { null }
+    val description = cols[3].trim().takeIf { it.isNotEmpty() && it.length <= MAX_DESCRIPTION }
     if (poster == null && description == null) return null
     return SnapshotMeta(topicId, poster, description)
 }
@@ -249,18 +251,25 @@ public class RemoteIndexSync
                     listOfNotNull(shard.stats, shard.meta, shard.covers, shard.details).all { it.file.matches(SHARD_FILE) }
                 }
             val statsToFetch = shards.filter { it.stats.sha256 != prefs.getString(KEY_SHA + it.stats.file, null) }
-            val stats = fetchShards(statsToFetch.map { it.stats }) ?: return null
-
             var changed = 0
             val forumsWithInserts = HashSet<String>()
-            for (shard in statsToFetch) {
-                val forumName = manifest.forums[shard.forum] ?: continue
-                val snapshot = stats.getValue(shard.stats.file).mapNotNull(::parseSnapshotLine).associateBy { it.topicId }
-                if (snapshot.isEmpty()) continue
-                val applied = applyPlan(planRemoteSync(offlineSearchDao.getTopicIdsInCategories(listOf(forumName)), snapshot), forumName)
-                if (applied.inserted > 0) forumsWithInserts += shard.forum
-                changed += applied.total
-            }
+            val statsApplied =
+                withVerifiedShards(statsToFetch.map { it.stats }) { files ->
+                    for (shard in statsToFetch) {
+                        val forumName = manifest.forums[shard.forum] ?: continue
+                        // One forum at a time: its rows are short and must be compared as a whole.
+                        val snapshot =
+                            readShardLines(files.getValue(shard.stats.file)) { lines ->
+                                lines.mapNotNull(::parseSnapshotLine).associateBy { it.topicId }
+                            }
+                        if (snapshot.isEmpty()) continue
+                        val plan = planRemoteSync(offlineSearchDao.getTopicIdsInCategories(listOf(forumName)), snapshot)
+                        val applied = applyPlan(plan, forumName)
+                        if (applied.inserted > 0) forumsWithInserts += shard.forum
+                        changed += applied.total
+                    }
+                }
+            if (statsApplied == null) return null
 
             // New rows need their poster/description even when the metadata file itself did not change.
             fun needs(
@@ -270,33 +279,49 @@ public class RemoteIndexSync
             val metaToFetch = shards.filter { needs(it.meta, it.forum) }.map { it.meta }
             val coversToFetch = shards.mapNotNull { shard -> shard.covers?.takeIf { needs(it, shard.forum) } }
             val detailsToFetch = shards.mapNotNull { shard -> shard.details?.takeIf { needs(it, shard.forum) } }
-            val meta = fetchShards(metaToFetch) ?: return null
-            val covers = fetchShards(coversToFetch) ?: return null
-            val details = fetchShards(detailsToFetch) ?: return null
             var described = 0
-            meta.values.forEach { lines ->
-                // The dump poster is unverified (often a dead host); covers come from the checked covers shard.
-                val rows =
-                    lines
-                        .mapNotNull(
-                            ::parseMetaLine,
-                        ).filter { it.description != null }
-                        .map { RemoteTopicMeta(it.topicId, null, it.description) }
-                rows.chunked(CHUNK).forEach { offlineSearchDao.updateTopicMeta(it) }
-                described += rows.size
-            }
             var covered = 0
-            covers.values.forEach { lines ->
-                val rows = lines.mapNotNull(::parseCoverLine).map { (topicId, url) -> RemoteTopicMeta(topicId, url, null) }
-                rows.chunked(CHUNK).forEach { offlineSearchDao.updateTopicMeta(it) }
-                covered += rows.size
-            }
             var detailed = 0
-            details.values.forEach { lines ->
-                val rows = lines.mapNotNull(::parseDetailsLine)
-                rows.chunked(CHUNK).forEach { offlineSearchDao.updateTopicDetails(it) }
-                detailed += rows.size
-            }
+            // Descriptions run to ~100k rows of up to 2k chars: streamed in chunks, never held whole (OOM on first sync).
+            withVerifiedShards(metaToFetch) { files ->
+                files.values.forEach { file ->
+                    readShardLines(file) { lines ->
+                        lines
+                            .mapNotNull(::parseMetaLine)
+                            .filter { it.description != null }
+                            .map { RemoteTopicMeta(it.topicId, null, it.description) }
+                            .chunked(CHUNK)
+                            .forEach {
+                                offlineSearchDao.updateTopicMeta(it)
+                                described += it.size
+                            }
+                    }
+                }
+            } ?: return null
+            withVerifiedShards(coversToFetch) { files ->
+                files.values.forEach { file ->
+                    readShardLines(file) { lines ->
+                        lines
+                            .mapNotNull(::parseCoverLine)
+                            .map { (topicId, url) -> RemoteTopicMeta(topicId, url, null) }
+                            .chunked(CHUNK)
+                            .forEach {
+                                offlineSearchDao.updateTopicMeta(it)
+                                covered += it.size
+                            }
+                    }
+                }
+            } ?: return null
+            withVerifiedShards(detailsToFetch) { files ->
+                files.values.forEach { file ->
+                    readShardLines(file) { lines ->
+                        lines.mapNotNull(::parseDetailsLine).chunked(CHUNK).forEach {
+                            offlineSearchDao.updateTopicDetails(it)
+                            detailed += it.size
+                        }
+                    }
+                }
+            } ?: return null
 
             prefs
                 .edit()
@@ -314,31 +339,58 @@ public class RemoteIndexSync
             return changed
         }
 
-        /** Downloads [files] in parallel, each verified against its sha256; null if any is missing or corrupt. */
-        private suspend fun fetchShards(files: List<RemoteShardFile>): Map<String, List<String>>? =
-            coroutineScope {
-                val gate = Semaphore(PARALLEL_DOWNLOADS)
-                val loaded =
-                    files
-                        .map { file ->
-                            async { gate.withPermit { file.file to readVerified(file.file, file.sha256) } }
-                        }.awaitAll()
-                if (loaded.any { it.second == null }) {
-                    logger.w { "Snapshot shard rejected: sha256 mismatch in ${loaded.filter { it.second == null }.map { it.first }}" }
-                    null
-                } else {
-                    loaded.associate { (name, lines) -> name to lines.orEmpty() }
+        /**
+         * Downloads [files] in parallel to temp files, each verified against its sha256, runs [block] on them and
+         * deletes them. Returns null (without running [block]) if any is missing or corrupt, so nothing is applied.
+         * Shards go to disk, not the heap: together they hold far more text than the app's heap limit.
+         */
+        private suspend fun <T> withVerifiedShards(
+            files: List<RemoteShardFile>,
+            block: suspend (Map<String, File>) -> T,
+        ): T? {
+            val downloaded = ConcurrentHashMap<String, File>()
+            try {
+                val verified =
+                    coroutineScope {
+                        val gate = Semaphore(PARALLEL_DOWNLOADS)
+                        files
+                            .map { file ->
+                                async {
+                                    gate.withPermit {
+                                        val tmp = File.createTempFile("index-shard", ".gz", context.cacheDir)
+                                        downloaded[file.file] = tmp
+                                        file.file to downloadVerified(file.file, file.sha256, tmp)
+                                    }
+                                }
+                            }.awaitAll()
+                    }
+                val rejected = verified.filterNot { it.second }.map { it.first }
+                if (rejected.isNotEmpty()) {
+                    logger.w { "Snapshot shard rejected: sha256 mismatch in $rejected" }
+                    return null
                 }
+                return block(downloaded)
+            } finally {
+                downloaded.values.forEach { it.delete() }
             }
+        }
 
-        private fun readVerified(
+        /** Streams [name] into [target] while hashing; true when the sha256 matches. */
+        private fun downloadVerified(
             name: String,
             sha256: String,
-        ): List<String>? {
-            val lines = ArrayList<String>()
-            val actual = fetch(name).use { body -> readGzipLinesHashed(body) { lines += it } }
-            return lines.takeIf { actual.equals(sha256, ignoreCase = true) }
+            target: File,
+        ): Boolean {
+            val digest = MessageDigest.getInstance("SHA-256")
+            fetch(name).use { body -> target.outputStream().use { DigestInputStream(body, digest).copyTo(it) } }
+            return digest.digest().joinToString("") { "%02x".format(it) }.equals(sha256, ignoreCase = true)
         }
+
+        /** Reads the gzip lines of a verified shard lazily; [block] must consume them before returning. */
+        private inline fun <T> readShardLines(
+            file: File,
+            block: (Sequence<String>) -> T,
+        ): T = GZIPInputStream(file.inputStream()).bufferedReader().useLines(block)
 
         private data class Applied(
             val total: Int,
