@@ -93,6 +93,7 @@ internal fun PlayerPlaybackButtons(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PillButton(
+            snowKey = "player_prev",
             onClick = onSkipPrevious,
             enabled = hasPreviousChapter,
             width = pillWidth,
@@ -104,6 +105,7 @@ internal fun PlayerPlaybackButtons(
             Icon(Icons.Filled.SkipPrevious, stringResource(R.string.previousChapter), Modifier.size(28.dp))
         }
         PillButton(
+            snowKey = "player_rewind",
             onClick = onSeekBackward,
             modifier = Modifier.weight(1f),
             width = pillWidth,
@@ -126,6 +128,7 @@ internal fun PlayerPlaybackButtons(
             iconScale = playPauseIconScale,
         )
         PillButton(
+            snowKey = "player_forward",
             onClick = onSeekForward,
             modifier = Modifier.weight(1f),
             width = pillWidth,
@@ -136,6 +139,7 @@ internal fun PlayerPlaybackButtons(
             SeekIntervalIcon(forwardInterval, forward = true, stringResource(R.string.seekForwardDescription, forwardInterval))
         }
         PillButton(
+            snowKey = "player_next",
             onClick = onSkipNext,
             enabled = hasNextChapter,
             width = pillWidth,
@@ -151,6 +155,7 @@ internal fun PlayerPlaybackButtons(
 
 @Composable
 private fun PillButton(
+    snowKey: String,
     onClick: () -> Unit,
     width: Dp,
     height: Dp,
@@ -165,7 +170,7 @@ private fun PillButton(
     val bouncy = spring<Dp>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
     val widthFraction by animateFloatAsState(if (pressed) 0.85f else 1f, label = "pillWidth")
     val corner by animateDpAsState(if (pressed) height / 3 else height / 2, bouncy, label = "pillCorner")
-    Box(modifier.widthIn(max = width).height(height), contentAlignment = Alignment.Center) {
+    Box(modifier.widthIn(max = width).height(height).snowy(snowKey, height / 2), contentAlignment = Alignment.Center) {
         Surface(
             onClick = onClick,
             enabled = enabled,

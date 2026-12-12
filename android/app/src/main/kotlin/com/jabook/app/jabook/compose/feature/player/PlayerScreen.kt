@@ -166,6 +166,7 @@ import com.jabook.app.jabook.compose.designsystem.component.ErrorScreen
 import com.jabook.app.jabook.compose.designsystem.component.JabookModalBottomSheet
 import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
 import com.jabook.app.jabook.compose.domain.model.BookmarkItem
+import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.compose.util.rememberClickDebouncer
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeEffect
@@ -1616,7 +1617,13 @@ private fun PlayerContent(
                                 shape = RoundedCornerShape(16.dp),
                                 color = adaptiveOnSurface.copy(alpha = 0.08f),
                                 contentColor = adaptiveOnSurface,
-                                modifier = Modifier.fillMaxWidth().padding(top = 12.dp).heightIn(min = 44.dp),
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            top = 12.dp,
+                                        ).heightIn(min = 44.dp)
+                                        .snowy("player_chapter", 16.dp),
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
