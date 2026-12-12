@@ -14,10 +14,8 @@
 
 package com.jabook.app.jabook.compose.feature.festive
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBars
@@ -31,7 +29,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -51,7 +48,6 @@ import com.jabook.app.jabook.compose.core.util.rememberReduceMotion
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.sin
-import kotlin.random.Random
 
 /** Festive state for the whole UI; the default is "off", so previews and tests draw the plain look. */
 public val LocalFestive: androidx.compose.runtime.ProvidableCompositionLocal<FestiveState> = staticCompositionLocalOf { FestiveState() }
@@ -121,7 +117,13 @@ public fun ProvideFestive(
         }
     }
     val clock = remember(animate) { if (animate) ({ time.floatValue }) else null }
-    CompositionLocalProvider(LocalFestive provides state, LocalFestiveClock provides clock, content = content)
+    val snowWorld = remember { SnowWorld() }
+    CompositionLocalProvider(
+        LocalFestive provides state,
+        LocalFestiveClock provides clock,
+        LocalSnowWorld provides snowWorld,
+        content = content,
+    )
 }
 
 private const val TWINKLE_TICK_MS = 125L
@@ -274,46 +276,4 @@ public fun FestiveTopBar(topBar: @Composable () -> Unit) {
 public fun festiveTopBarInsets(default: WindowInsets): WindowInsets =
     if (LocalFestive.current.showLights) WindowInsets(0, 0, 0, 0) else default
 
-/**
- * Light snow over the app: [FLAKES] dots at low opacity, one Canvas, about 20 fps, paused in the background.
- * Draws nothing when "remove animations" is on. It never takes touches.
- */
-@Composable
-public fun SnowOverlay(modifier: Modifier = Modifier) {
-    if (rememberReduceMotion()) return
-    val flakes = remember { FloatArray(FLAKES * 5) { Random.nextFloat() } } // x, y, radius, speed, phase
-    val time = remember { mutableFloatStateOf(0f) }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            var last = withFrameNanos { it }
-            while (true) {
-                // 20 fps is enough for slow, small flakes. Sleeping between frames (instead of skipping vsyncs)
-                // keeps the process asleep too, not just the GPU.
-                delay(FRAME_MS)
-                val now = withFrameNanos { it }
-                time.floatValue += ((now - last) / 1e9f).coerceAtMost(0.1f)
-                last = now
-            }
-        }
-    }
-    val snow = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) SNOW_ON_DARK else SNOW_ON_LIGHT
-    Canvas(modifier.fillMaxSize().clearAndSetSemantics {}) {
-        val t = time.floatValue
-        for (i in 0 until FLAKES) {
-            val o = i * 5
-            val speed = 0.03f + flakes[o + 3] * 0.05f
-            val y = ((flakes[o + 1] + speed * t) % 1f) * size.height
-            val x = ((flakes[o] + 0.02f * sin(t * 0.5f + flakes[o + 4] * 6.28f)) % 1f) * size.width
-            drawCircle(snow, radius = (0.9f + flakes[o + 2] * 1.6f).dp.toPx(), center = Offset(x, y))
-        }
-    }
-}
-
-private const val FLAKES = 45
-private const val FRAME_MS = 50L
-private val SNOW_ON_DARK = Color.White.copy(alpha = 0.28f)
-
-// White flakes vanish on a light surface: icy blue there.
-private val SNOW_ON_LIGHT = Color(0xFF7FA8D0).copy(alpha = 0.45f)
 private const val OFF_BULB_ALPHA = 0.3f

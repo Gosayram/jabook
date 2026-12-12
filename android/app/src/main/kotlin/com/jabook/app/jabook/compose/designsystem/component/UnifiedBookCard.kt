@@ -98,6 +98,7 @@ import com.jabook.app.jabook.compose.data.model.DownloadStatus
 import com.jabook.app.jabook.compose.domain.model.Book
 import com.jabook.app.jabook.compose.domain.model.BookActionsProvider
 import com.jabook.app.jabook.compose.domain.model.BookDisplayMode
+import com.jabook.app.jabook.compose.feature.festive.snowy
 
 /**
  * Logger for UnifiedBookCard Composable functions.
@@ -522,7 +523,7 @@ private fun ListBookCard(
         shape = CardDefaults.shape, // M3 medium = 12dp per cards/page.md
         colors = glassColors,
         border = glassBorder,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().snowy("book_${book.id}", 12.dp),
     ) {
         Row(
             modifier =

@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jabook.app.jabook.R
+import com.jabook.app.jabook.compose.feature.festive.snowy
 
 /**
  * Primary transport: previous chapter, seek back, play/pause, seek forward, next chapter.
@@ -172,7 +173,7 @@ private fun PillButton(
             shape = RoundedCornerShape(corner),
             color = containerColor,
             contentColor = if (enabled) contentColor else contentColor.copy(alpha = 0.38f),
-            modifier = Modifier.fillMaxWidth(widthFraction).height(height),
+            modifier = Modifier.fillMaxWidth(widthFraction).height(height).snowy("player_play", height / 2),
         ) {
             Box(contentAlignment = Alignment.Center) { content() }
         }

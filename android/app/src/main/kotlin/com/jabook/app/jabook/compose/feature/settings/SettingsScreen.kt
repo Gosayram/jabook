@@ -1873,6 +1873,9 @@ public fun SettingsScreen(
                 }
             }
             Spacer(modifier = Modifier.height(itemSpacing))
+            // Winter look: the list ends on snowy hills.
+            com.jabook.app.jabook.compose.feature.festive
+                .FestiveHills()
         }
     }
 }

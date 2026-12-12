@@ -75,6 +75,7 @@ import com.jabook.app.jabook.compose.core.util.rememberReduceMotion
 import com.jabook.app.jabook.compose.designsystem.component.CircularIconButton
 import com.jabook.app.jabook.compose.designsystem.component.CircularIconButtonStyle
 import com.jabook.app.jabook.compose.designsystem.component.ThinProgressBar
+import com.jabook.app.jabook.compose.feature.festive.snowy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -153,6 +154,7 @@ public fun MiniPlayer(
                 .fillMaxWidth()
                 // Floating card: inset from the screen edges like current music apps.
                 .padding(horizontal = 8.dp, vertical = 4.dp)
+                .snowy("mini_player", 28.dp)
                 .playerSwipeGestures(
                     onAction = { action ->
                         when (action) {
@@ -293,7 +295,7 @@ public fun MiniPlayer(
                                 checkedContentColor = MaterialTheme.colorScheme.onPrimary,
                             )
                         },
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(48.dp).snowy("mini_play", 24.dp),
                 ) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,

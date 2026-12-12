@@ -129,6 +129,7 @@ import com.jabook.app.jabook.compose.feature.discovery.DiscoveryGenre
 import com.jabook.app.jabook.compose.feature.discovery.DiscoveryScreen
 import com.jabook.app.jabook.compose.feature.discovery.DiscoveryUiState
 import com.jabook.app.jabook.compose.feature.discovery.ListeningMood
+import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.ui.theme.GenreAccentColors
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.collect
@@ -342,6 +343,9 @@ public fun LibraryScreen(
                     }
                 },
     ) {
+        // Winter look: snowy hills behind the (transparent) library content, along the bottom edge.
+        com.jabook.app.jabook.compose.feature.festive
+            .FestiveHills(Modifier.align(Alignment.BottomCenter))
         if (isCompact) {
             // Direct Scaffold on compact screens — skip ListDetailPaneScaffold to avoid double insets.
             // NavigationSuiteScaffold does not consume status-bar insets on this branch; the TopAppBar
@@ -1217,7 +1221,7 @@ private fun LibrarySearchBar(
         )
     }
 
-    SearchBar(state = searchBarState, inputField = inputField, modifier = modifier)
+    SearchBar(state = searchBarState, inputField = inputField, modifier = modifier.snowy("library_search", 28.dp))
     if (docked) {
         ExpandedDockedSearchBar(state = searchBarState, inputField = inputField, content = results)
     } else {
