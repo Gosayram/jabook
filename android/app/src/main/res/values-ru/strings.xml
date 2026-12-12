@@ -2217,7 +2217,9 @@
     <string name="back">Назад</string>
     <string name="sort">Сортировка</string>
     <string name="filters">Фильтры</string>
-    <string name="searchOnlineRutracker">Поиск онлайн на Rutracker</string>
+    <string name="searchNothingFound">Ничего не найдено по «%1$s»</string>
+    <string name="searchNothingFoundHint">Проверьте написание или сократите запрос. Названия в индексе в основном на русском.</string>
+    <string name="searchOnlineRutracker">Найти на RuTracker</string>
     <string name="noLocalBooksFound">Локальные книги для "%1$s" не найдены</string>
     <string name="clearAll">Очистить всё</string>
     <string name="delete">Удалить</string>

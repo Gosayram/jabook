@@ -95,6 +95,7 @@ import com.jabook.app.jabook.compose.designsystem.component.JabookModalBottomShe
 import com.jabook.app.jabook.compose.designsystem.component.LoadingScreen
 import com.jabook.app.jabook.compose.designsystem.component.RemoteImage
 import com.jabook.app.jabook.compose.domain.model.RutrackerSearchResult
+import com.jabook.app.jabook.compose.feature.festive.snowy
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -473,6 +474,18 @@ public fun RutrackerSearchScreen(
                     LoadingScreen()
                 }
 
+                // Not the recent list: unrelated topics under a query read as wrong results.
+                is SearchState.NoResults -> {
+                    com.jabook.app.jabook.compose.designsystem.component.EmptyState(
+                        message = stringResource(R.string.searchNothingFound, state.query),
+                        subtitle =
+                            stringResource(
+                                if (state.filteredOut) R.string.noResultsForFilters else R.string.searchNothingFoundHint,
+                            ),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
                 is SearchState.Success -> {
                     val resultsListState = rememberLazyListState()
                     LaunchedEffect(state.results) {
@@ -659,6 +672,7 @@ private fun SearchResultCard(
         modifier =
             modifier
                 .fillMaxWidth()
+                .snowy("rt_${result.topicId}", 12.dp)
                 .clip(CardDefaults.shape) // keep the ripple inside the rounded card
                 .clickable(onClickLabel = stringResource(R.string.open_book), role = Role.Button, onClick = onClick),
         elevation = CardDefaults.cardElevation(defaultElevation = SurfaceElevationTokens.Level2),

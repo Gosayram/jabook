@@ -2260,7 +2260,9 @@
     <string name="back">Back</string>
     <string name="sort">Sort</string>
     <string name="filters">Filters</string>
-    <string name="searchOnlineRutracker">Search Online on Rutracker</string>
+    <string name="searchNothingFound">Nothing found for “%1$s”</string>
+    <string name="searchNothingFoundHint">Check the spelling or try fewer words. Titles in the index are mostly in Russian.</string>
+    <string name="searchOnlineRutracker">Search on RuTracker</string>
     <string name="noLocalBooksFound">No local books found for "%1$s"</string>
     <string name="clearAll">Clear All</string>
     <string name="delete">Delete</string>

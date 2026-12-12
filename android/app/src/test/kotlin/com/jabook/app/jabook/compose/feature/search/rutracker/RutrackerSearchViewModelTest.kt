@@ -124,7 +124,7 @@ class RutrackerSearchViewModelTest {
         }
 
     @Test
-    fun `empty first result shows Empty instead of an endless spinner`() =
+    fun `empty first result shows NoResults instead of an endless spinner`() =
         runTest(testDispatcher.scheduler) {
             whenever(repository.searchAudiobooksFlow(any(), any())).thenReturn(
                 MutableSharedFlow<Result<List<RutrackerSearchResult>, AppError>>(replay = 1).apply {
@@ -135,7 +135,7 @@ class RutrackerSearchViewModelTest {
             viewModel.search("query")
             runCurrent()
 
-            assertTrue(viewModel.searchState.value is SearchState.Empty)
+            assertEquals(SearchState.NoResults("query", filteredOut = false), viewModel.searchState.value)
         }
 
     @Test

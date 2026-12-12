@@ -252,7 +252,17 @@ public fun SearchScreen(
                                             placeholder = { Text(stringResource(R.string.searchPlaceholder)) },
                                             singleLine = true,
                                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                            keyboardActions = KeyboardActions(onSearch = { defaultKeyboardAction(ImeAction.Done) }),
+                                            // Local results filter as you type; the keyboard's Search key goes on to RuTracker.
+                                            keyboardActions =
+                                                KeyboardActions(onSearch = {
+                                                    if (searchQuery.isNotBlank()) {
+                                                        onSearchOnline(
+                                                            searchQuery,
+                                                        )
+                                                    } else {
+                                                        defaultKeyboardAction(ImeAction.Done)
+                                                    }
+                                                }),
                                             // Pill like the library search bar, so the tab reads as search at a glance.
                                             shape = CircleShape,
                                             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },

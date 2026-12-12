@@ -61,6 +61,7 @@ public class RutrackerSearchViewModel
         private val logger = loggerFactory.get("RutrackerSearchViewModel")
 
         private val _searchState = MutableStateFlow<SearchState>(SearchState.Empty)
+        private var lastQuery: String = ""
         public val searchState: StateFlow<SearchState> = _searchState.asStateFlow()
 
         private val _filters = MutableStateFlow(RutrackerSearchFilters())
@@ -119,6 +120,7 @@ public class RutrackerSearchViewModel
             }
 
             logger.d { "Starting search: query='$query', forumIds=$forumIds" }
+            lastQuery = query
             searchJob?.cancel()
             originalResults = emptyList()
             searchJob =
@@ -175,7 +177,7 @@ public class RutrackerSearchViewModel
                                         // The index-backed flow's first emission is the real answer; waiting for a
                                         // "fresh" one on empty left the spinner running forever (the flow never completes).
                                         if (filtered.isEmpty()) {
-                                            SearchState.Empty
+                                            SearchState.NoResults(query, filteredOut = results.isNotEmpty())
                                         } else {
                                             logger.d { "Setting Success state with ${uiResults.size} results" }
                                             SearchState.Success(uiResults, isCached = isCachedEmission)
@@ -311,7 +313,7 @@ public class RutrackerSearchViewModel
 
             _searchState.value =
                 if (filtered.isEmpty()) {
-                    SearchState.Empty
+                    SearchState.NoResults(lastQuery, filteredOut = true)
                 } else {
                     SearchState.Success(uiResults, isCached = currentIsCached)
                 }
@@ -409,6 +411,12 @@ public sealed class SearchState {
 
     /** Search in progress */
     public data object Loading : SearchState()
+
+    /** A search ran and found nothing ([filteredOut]: it found topics, the filters hid them all). */
+    public data class NoResults(
+        val query: String,
+        val filteredOut: Boolean,
+    ) : SearchState()
 
     /** Search completed successfully */
     public data class Success(
