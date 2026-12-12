@@ -102,6 +102,7 @@ import com.jabook.app.jabook.compose.data.model.ScanProgress
 import com.jabook.app.jabook.compose.data.network.MirrorHealth
 import com.jabook.app.jabook.compose.data.permissions.PersistedTreeUriPermissionGuard
 import com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode
+import com.jabook.app.jabook.compose.data.preferences.autoSleepMinutes
 import com.jabook.app.jabook.compose.designsystem.component.ConfirmDialog
 import com.jabook.app.jabook.compose.designsystem.component.WavySlider
 import com.jabook.app.jabook.compose.feature.festive.snowy
@@ -542,10 +543,13 @@ public fun SettingsScreen(
                         title = stringResource(R.string.auto_sleep_timer_duration),
                         subtitle = stringResource(R.string.auto_sleep_timer_desc),
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             listOf(15, 30, 45, 60, 90).forEach { minutes ->
                                 FilterChip(
-                                    selected = protoSettings.autoSleepTimerMinutes == minutes,
+                                    selected = protoSettings.autoSleepMinutes == minutes,
                                     onClick = { viewModel.updateAudioSettings(autoSleepTimerMinutes = minutes) },
                                     label = {
                                         Text(
@@ -560,7 +564,7 @@ public fun SettingsScreen(
                                         Modifier.semantics {
                                             role = Role.Checkbox
                                             selected =
-                                                protoSettings.autoSleepTimerMinutes == minutes
+                                                protoSettings.autoSleepMinutes == minutes
                                         },
                                 )
                             }

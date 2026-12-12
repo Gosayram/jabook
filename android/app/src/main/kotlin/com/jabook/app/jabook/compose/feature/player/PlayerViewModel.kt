@@ -24,6 +24,7 @@ import com.jabook.app.jabook.audio.data.repository.ListeningSessionRepository
 import com.jabook.app.jabook.audio.data.repository.PlaybackPositionRepository
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.core.util.safeEnum
+import com.jabook.app.jabook.compose.data.preferences.autoSleepMinutes
 import com.jabook.app.jabook.compose.domain.model.Book
 import com.jabook.app.jabook.compose.domain.model.BookmarkItem
 import com.jabook.app.jabook.compose.domain.model.Chapter
@@ -381,7 +382,7 @@ public class PlayerViewModel
 
         public val autoSleepTimerMinutes: StateFlow<Int> =
             settingsRepository.userPreferences
-                .map { it.autoSleepTimerMinutes.coerceIn(5, 240) }
+                .map { it.autoSleepMinutes }
                 .stateIn(scope = viewModelScope, started = SharingStarted.WhileSubscribed(5000), initialValue = 30)
 
         /** Player cover mode: 0 = card, 1 = vinyl. */

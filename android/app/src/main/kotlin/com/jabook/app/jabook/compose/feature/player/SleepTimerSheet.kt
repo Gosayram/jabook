@@ -42,6 +42,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -58,6 +59,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.util.HapticManager
@@ -280,7 +282,8 @@ public fun SleepTimerSheet(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             listOf(15, 30, 45, 60, 90).forEach { minutes ->
-                                AssistChip(
+                                FilterChip(
+                                    selected = minutes == autoSleepMinutes,
                                     onClick = {
                                         HapticManager.performTap(hapticFeedback)
                                         onAutoSleepMinutesChange(minutes)
@@ -294,12 +297,6 @@ public fun SleepTimerSheet(
                                             ),
                                         )
                                     },
-                                    modifier =
-                                        if (minutes == autoSleepMinutes) {
-                                            Modifier
-                                        } else {
-                                            Modifier
-                                        },
                                 )
                             }
                         }
@@ -387,6 +384,7 @@ private fun SleepTimerPresetChips(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = 3,
     ) {
         durations.forEach { minutes ->
             AssistChip(
@@ -398,8 +396,11 @@ private fun SleepTimerPresetChips(
                             minutes,
                             minutes,
                         ),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 },
+                modifier = Modifier.weight(1f),
             )
         }
     }
