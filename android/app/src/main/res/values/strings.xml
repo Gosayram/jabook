@@ -1677,7 +1677,6 @@
     <!-- Name for image access capability -->
     <string name="imageAccessCapability">Image Access</string>
     <!-- Name for camera capability -->
-    <string name="cameraCapability">Camera</string>
     <!-- Message when photo is taken -->
     <string name="photoTaken">Photo taken: %1$s</string>
     <!-- Message when photo is not taken -->

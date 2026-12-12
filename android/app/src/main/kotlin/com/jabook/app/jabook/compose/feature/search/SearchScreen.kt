@@ -16,9 +16,6 @@
 
 package com.jabook.app.jabook.compose.feature.search
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -53,7 +50,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -198,25 +194,6 @@ public fun SearchScreen(
     androidx.compose.runtime.LaunchedEffect(Unit) { indexingViewModel.refreshSnapshotIfEmpty() }
 
     // Removed filter sheet - using adaptive pane instead
-    val imagePickerLauncher =
-        rememberLauncherForActivityResult(
-            contract =
-                ActivityResultContracts
-                    .PickVisualMedia(),
-        ) { uri ->
-            val candidate =
-                uri
-                    ?.lastPathSegment
-                    ?.substringAfterLast('/')
-                    ?.substringBeforeLast('.')
-                    ?.replace(Regex("[_\\-]+"), " ")
-                    ?.trim()
-                    .orEmpty()
-            if (candidate.isNotBlank()) {
-                viewModel.onSearchQueryChanged(candidate)
-            }
-        }
-
     // Premium Background Gradient
     val backgroundGradient =
         Brush.verticalGradient(
@@ -308,23 +285,6 @@ public fun SearchScreen(
                                     },
                                     // Top-level tab: no up arrow (Material 3); system back still works.
                                     actions = {
-                                        IconButton(
-                                            onClick = {
-                                                imagePickerLauncher.launch(
-                                                    PickVisualMediaRequest(
-                                                        mediaType =
-                                                            ActivityResultContracts
-                                                                .PickVisualMedia.ImageOnly,
-                                                    ),
-                                                )
-                                            },
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Filled.PhotoCamera,
-                                                contentDescription = stringResource(R.string.cameraCapability),
-                                            )
-                                        }
-
                                         // Sort Button
                                         Box {
                                             IconButton(onClick = { showSortMenu = true }) {
