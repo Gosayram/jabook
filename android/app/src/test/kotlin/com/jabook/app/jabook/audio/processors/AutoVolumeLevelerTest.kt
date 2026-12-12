@@ -54,7 +54,7 @@ class AutoVolumeLevelerTest {
 
     @Test
     fun `slew limits gain rise to zero point five dB per second`() {
-        // Quiet DC signal (RMS 0.05) demands the capped target gain of 3.0 (+9.54 dB).
+        // Quiet DC signal (RMS 0.02) demands the capped target gain of 3.0 (+9.54 dB).
         val amplitude = (QUIET_RMS * Short.MAX_VALUE).toInt()
 
         var gain = 1.0f
@@ -67,6 +67,19 @@ class AutoVolumeLevelerTest {
             "gain moved $gainDb dB after 1s, expected ~0.5 dB at 0.5 dB/s slew",
             gainDb in 0.3f..0.7f,
         )
+    }
+
+    @Test
+    fun `normalized speech level is left alone`() {
+        // LoudnessNormalizer runs first and delivers ~0.1 RMS; the old 0.35 target boosted it toward 3x and clipped.
+        val amplitude = (0.1f * Short.MAX_VALUE).toInt()
+
+        var gain = 1.0f
+        repeat(BUFFERS_PER_SECOND * 5) {
+            gain = processAndMeasureGain(amplitude)
+        }
+
+        assertEquals(1.0f, gain, 0.02f)
     }
 
     @Test
@@ -125,6 +138,6 @@ class AutoVolumeLevelerTest {
         private const val SAMPLES_PER_BUFFER = 882 // 20ms mono
         private const val BUFFERS_PER_SECOND = 50
         private const val LOUD_RMS = 0.6f
-        private const val QUIET_RMS = 0.05f
+        private const val QUIET_RMS = 0.02f // below the 0.05 quiet threshold
     }
 }

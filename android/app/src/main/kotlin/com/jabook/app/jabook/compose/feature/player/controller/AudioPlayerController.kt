@@ -35,10 +35,8 @@ import com.jabook.app.jabook.audio.AudioPlayerService
 import com.jabook.app.jabook.audio.MediaControllerConstants
 import com.jabook.app.jabook.audio.MediaControllerExtensions
 import com.jabook.app.jabook.audio.PlaylistItem
-import com.jabook.app.jabook.audio.processors.ChapterLoudnessTransitionPolicy
 import com.jabook.app.jabook.audio.processors.PitchCorrectionPolicy
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
-import com.jabook.app.jabook.compose.data.repository.BooksRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -82,23 +80,12 @@ public class AudioPlayerController
         @param:ApplicationContext private val context: Context,
         private val exoPlayer: ExoPlayer, // Keep for backward compatibility during migration
         private val userPreferencesRepository: com.jabook.app.jabook.compose.data.repository.UserPreferencesRepository,
-        private val booksRepository: BooksRepository,
         private val loggerFactory: LoggerFactory,
         private val activePlayerRef: com.jabook.app.jabook.audio.ActivePlayerRef,
-        private val volumeWriteCoordinator: com.jabook.app.jabook.audio.VolumeWriteCoordinator,
     ) {
         private val logger = loggerFactory.get("AudioPlayerController")
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         private var mediaController: MediaController? = null
-        private val chapterLoudnessPolicy =
-            ChapterLoudnessTransitionPolicy(
-                getActivePlayer = { activePlayerRef.get() ?: exoPlayer },
-                getChapterLufs = { bookId, chapterIndex ->
-                    runCatching { booksRepository.getChapterLufsValue(bookId, chapterIndex) }.getOrNull()
-                },
-                scope = scope,
-                volumeWriteCoordinator = volumeWriteCoordinator,
-            )
         private var mediaControllerFuture: ListenableFuture<MediaController>? = null
         private var mediaControllerConnectionGeneration: Long = 0L
         private var mediaControllerRetryJob: Job? = null
@@ -342,7 +329,6 @@ public class AudioPlayerController
                     updateChapterNavigation(controller)
                     _duration.value = controller.duration.coerceAtLeast(0)
                     updateStats(controller)
-                    chapterLoudnessPolicy.onChapterTransition(controller.currentMediaItemIndex, reason)
                 }
 
                 override fun onTimelineChanged(
@@ -461,7 +447,6 @@ public class AudioPlayerController
                     updateChapterNavigation(exoPlayer)
                     _duration.value = exoPlayer.duration.coerceAtLeast(0)
                     updateStats(exoPlayer)
-                    chapterLoudnessPolicy.onChapterTransition(exoPlayer.currentMediaItemIndex, reason)
                 }
 
                 override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
@@ -1156,7 +1141,6 @@ public class AudioPlayerController
 
         private fun publishLoadedBook(bookId: String?) {
             _currentBookId.value = bookId
-            chapterLoudnessPolicy.onBookChanged(bookId)
         }
 
         public fun play() {
@@ -1413,7 +1397,6 @@ public class AudioPlayerController
             }
             mediaControllerFuture = null
             _connectionState.value = ConnectionState.DISCONNECTED
-            chapterLoudnessPolicy.release()
             scope.cancel()
         }
 

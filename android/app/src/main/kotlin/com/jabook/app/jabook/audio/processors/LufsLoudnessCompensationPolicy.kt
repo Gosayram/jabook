@@ -20,8 +20,7 @@ import kotlin.math.pow
  * Calculates the linear gain multiplier needed to compensate loudness
  * between books based on their measured LUFS values relative to a target.
  *
- * Usage: when switching books, compute the compensation gain from the
- * previous book's LUFS to the new book's LUFS, so the listener
+ * Usage: one absolute gain per book ([BookLoudnessCompensator]), so the listener
  * perceives consistent volume without manual adjustment.
  *
  * The target LUFS defaults to [AutoVolumeLeveler.AUDIOBOOK_TARGET_LUFS] (-16 dB)
@@ -47,22 +46,6 @@ public class LufsLoudnessCompensationPolicy(
         val deltaDb = targetLufs - bookLufs
         val gain = 10.0.pow(deltaDb / 20.0).toFloat()
         return gain.coerceIn(GAIN_MIN, GAIN_MAX)
-    }
-
-    /**
-     * Computes the relative gain change when switching from one book to another.
-     *
-     * @param previousBookLufs LUFS of the book that was playing
-     * @param newBookLufs       LUFS of the book that will play next
-     * @return linear gain multiplier to apply on switch
-     */
-    public fun transitionGain(
-        previousBookLufs: Double,
-        newBookLufs: Double,
-    ): Float {
-        val previousGain = compensationGain(previousBookLufs)
-        val newGain = compensationGain(newBookLufs)
-        return (newGain / previousGain).coerceIn(GAIN_MIN, GAIN_MAX)
     }
 
     public companion object {

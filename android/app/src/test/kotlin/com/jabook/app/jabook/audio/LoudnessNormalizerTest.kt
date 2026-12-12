@@ -17,6 +17,7 @@ package com.jabook.app.jabook.audio
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import com.jabook.app.jabook.audio.processors.AudioProcessingSettings
+import com.jabook.app.jabook.audio.processors.BookLoudnessGain
 import com.jabook.app.jabook.audio.processors.LoudnessNormalizer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -96,12 +97,12 @@ class LoudnessNormalizerTest {
     @Test
     fun `setReplayGain clamps high gain and soft-limits instead of hard clipping`() {
         normalizer.setReplayGain(40f)
-        normalizer.queueInput(pcm16Buffer(5_000))
+        normalizer.queueInput(pcm16Buffer(10_000))
 
         val output = normalizer.getOutput()
         val sample = output.order(ByteOrder.nativeOrder()).short.toInt()
 
-        // 5000 * 10 is far over full scale: the soft knee keeps it loud but below the rail.
+        // +40 dB clamps to 4x (+12 dB); 10000 * 4 is over full scale: the soft knee keeps it loud but below the rail.
         assertTrue("sample=$sample", sample in (0.8 * Short.MAX_VALUE).toInt() until Short.MAX_VALUE.toInt())
     }
 
@@ -137,6 +138,27 @@ class LoudnessNormalizerTest {
         }
 
         assertTrue("peak entered limiter: $maxOut", maxOut < (0.8 * Short.MAX_VALUE).toInt())
+    }
+
+    @Test
+    fun `book gain is one constant gain, not a leveller`() {
+        // The old normalizer rode the signal toward -20 dBFS: quiet passages swelled and loud ones ducked.
+        BookLoudnessGain.linear = 2.0f
+        try {
+            normalizer.queueInput(pcm16Buffer(*IntArray(441) { 1_000 }))
+            normalizer.getOutput().let { it.position(it.limit()) } // ramp from unity to the book gain
+            normalizer.queueInput(pcm16Buffer(*IntArray(441) { 1_000 }))
+            normalizer.queueInput(pcm16Buffer(*IntArray(441) { 100 }))
+            val out = normalizer.getOutput().order(ByteOrder.nativeOrder())
+            val loud = out.short.toInt()
+            out.position(441 * 2)
+            val quiet = out.short.toInt()
+
+            assertTrue("loud=$loud", loud in 1_990..2_010)
+            assertTrue("quiet=$quiet", quiet in 195..205)
+        } finally {
+            BookLoudnessGain.linear = null
+        }
     }
 
     @Test

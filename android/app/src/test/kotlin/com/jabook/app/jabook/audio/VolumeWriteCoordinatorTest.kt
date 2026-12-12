@@ -74,7 +74,7 @@ class VolumeWriteCoordinatorTest {
         coordinator.release(playerA, VolumeOwner.DEBUG_FOCUS)
 
         // Claim must still be held: a new acquire still revokes the original.
-        coordinator.tryAcquire(playerA, VolumeOwner.BOOK_COMPENSATION) {}
+        coordinator.tryAcquire(playerA, VolumeOwner.CROSSFADE) {}
         assertTrue("original claim should have survived wrong-owner release", revoke)
     }
 
@@ -86,7 +86,7 @@ class VolumeWriteCoordinatorTest {
         coordinator.release(playerA, VolumeOwner.SLEEP_FADE)
 
         // Claim was cleared: a new acquire must NOT revoke the released owner.
-        coordinator.tryAcquire(playerA, VolumeOwner.BOOK_COMPENSATION) {}
+        coordinator.tryAcquire(playerA, VolumeOwner.CROSSFADE) {}
         assertTrue("released claim must not be revoked by a later acquire", !revoke)
     }
 }

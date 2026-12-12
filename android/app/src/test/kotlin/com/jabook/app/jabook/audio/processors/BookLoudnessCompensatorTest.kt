@@ -14,7 +14,6 @@
 
 package com.jabook.app.jabook.audio.processors
 
-import com.jabook.app.jabook.audio.VolumeWriteCoordinator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -26,7 +25,7 @@ class BookLoudnessCompensatorTest {
 
     @Before
     fun setUp() {
-        compensator = BookLoudnessCompensator(volumeWriteCoordinator = VolumeWriteCoordinator())
+        compensator = BookLoudnessCompensator()
     }
 
     // --- computeBookGain ---
@@ -65,8 +64,8 @@ class BookLoudnessCompensatorTest {
 
     @Test
     fun computeBookGain_bookAtTarget_returnsNoGain() {
-        // Default target is -16 LUFS
-        val gain = compensator.computeBookGain(-16.0)
+        // Playback target is -18 LUFS
+        val gain = compensator.computeBookGain(BookLoudnessCompensator.PLAYBACK_TARGET_LUFS)
         assertEquals(1.0f, gain, 0.01f)
     }
 
@@ -80,91 +79,12 @@ class BookLoudnessCompensatorTest {
 
     @Test
     fun computeBookGain_validNegative_matchesPolicyCompensationGain() {
-        val policy = LufsLoudnessCompensationPolicy()
+        val policy = LufsLoudnessCompensationPolicy(BookLoudnessCompensator.PLAYBACK_TARGET_LUFS)
         val lufs = -19.0
 
         val expected = policy.compensationGain(lufs)
         val actual = compensator.computeBookGain(lufs)
 
         assertEquals(expected, actual, 0.0001f)
-    }
-
-    // --- computeTransitionGain ---
-
-    @Test
-    fun computeTransitionGain_previousNull_returnsNoGain() {
-        assertEquals(BookLoudnessCompensator.NO_GAIN, compensator.computeTransitionGain(null, -20.0))
-    }
-
-    @Test
-    fun computeTransitionGain_newNull_returnsNoGain() {
-        assertEquals(BookLoudnessCompensator.NO_GAIN, compensator.computeTransitionGain(-20.0, null))
-    }
-
-    @Test
-    fun computeTransitionGain_bothNull_returnsNoGain() {
-        assertEquals(BookLoudnessCompensator.NO_GAIN, compensator.computeTransitionGain(null, null))
-    }
-
-    @Test
-    fun computeTransitionGain_previousNan_returnsNoGain() {
-        assertEquals(BookLoudnessCompensator.NO_GAIN, compensator.computeTransitionGain(Double.NaN, -20.0))
-    }
-
-    @Test
-    fun computeTransitionGain_newNan_returnsNoGain() {
-        assertEquals(BookLoudnessCompensator.NO_GAIN, compensator.computeTransitionGain(-20.0, Double.NaN))
-    }
-
-    @Test
-    fun computeTransitionGain_previousPositive_returnsNoGain() {
-        assertEquals(BookLoudnessCompensator.NO_GAIN, compensator.computeTransitionGain(5.0, -20.0))
-    }
-
-    @Test
-    fun computeTransitionGain_newPositive_returnsNoGain() {
-        assertEquals(BookLoudnessCompensator.NO_GAIN, compensator.computeTransitionGain(-20.0, 5.0))
-    }
-
-    @Test
-    fun computeTransitionGain_sameLufs_returnsNoGain() {
-        assertEquals(1.0f, compensator.computeTransitionGain(-18.0, -18.0), 0.01f)
-    }
-
-    @Test
-    fun computeTransitionGain_toQuieterBook_getsBoost() {
-        val gain = compensator.computeTransitionGain(-16.0, -20.0)
-        assertTrue("Switching to quieter book should boost, got $gain", gain > 1.0f)
-    }
-
-    @Test
-    fun computeTransitionGain_toLouderBook_getsAttenuation() {
-        val gain = compensator.computeTransitionGain(-20.0, -16.0)
-        assertTrue("Switching to louder book should attenuate, got $gain", gain < 1.0f)
-    }
-
-    @Test
-    fun computeTransitionGain_extremeTransition_withinGainRange() {
-        val gain = compensator.computeTransitionGain(-10.0, -30.0)
-        assertTrue(gain in BookLoudnessCompensator.GAIN_RANGE)
-    }
-
-    @Test
-    fun computeTransitionGain_validNegativeValues_matchesPolicyTransitionGain() {
-        val policy = LufsLoudnessCompensationPolicy()
-        val prev = -22.0
-        val next = -17.0
-
-        val expected = policy.transitionGain(prev, next)
-        val actual = compensator.computeTransitionGain(prev, next)
-
-        assertEquals(expected, actual, 0.0001f)
-    }
-
-    @Test
-    fun computeTransitionGain_roundtrip_cancelsOut() {
-        val forward = compensator.computeTransitionGain(-20.0, -14.0)
-        val backward = compensator.computeTransitionGain(-14.0, -20.0)
-        assertEquals(1.0f, forward * backward, 0.1f)
     }
 }

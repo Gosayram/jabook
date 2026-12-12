@@ -131,10 +131,7 @@ public class AudioPlayerService : MediaLibraryService() {
     @Inject
     public lateinit var okHttpClient: OkHttpClient
 
-    // Lazy: reads the injected coordinator, which Hilt assigns after construction.
-    internal val bookLoudnessCompensator: BookLoudnessCompensator by lazy {
-        BookLoudnessCompensator(volumeWriteCoordinator = volumeWriteCoordinator)
-    }
+    internal val bookLoudnessCompensator: BookLoudnessCompensator = BookLoudnessCompensator()
 
     @Volatile
     internal var mediaLibrarySession: MediaLibrarySession? = null
@@ -693,9 +690,8 @@ public class AudioPlayerService : MediaLibraryService() {
             // Book switch: stop chapter subtitle loop and clear its override.
             stopChapterNotificationUpdates()
             val bookId = groupPath.substringAfterLast("/").takeIf { it.isNotBlank() } ?: groupPath
-            // ponytail: first play of an unanalyzed book gets no gain (lufsValue null);
-            // compensation kicks in on the next play after the background worker runs.
-            bookLoudnessCompensator.applyCompensation(bookId, booksDao, playerServiceScope) { getActivePlayer() }
+            // Unity until the background analysis stores the book's loudness, then its gain at once.
+            bookLoudnessCompensator.applyCompensation(bookId, booksDao, playerServiceScope)
             maybeScheduleLufsAnalysis(bookId)
         }
 

@@ -121,7 +121,7 @@ public interface ChaptersDao {
      * Updates the LUFS loudness estimate for a chapter.
      *
      * This value is computed by [LufsAnalysisWorker] during background loudness analysis
-     * and consumed by [ChapterLoudnessTransitionPolicy] during chapter transitions.
+     * and consumed by per-chapter loudness (currently unused: playback normalizes per book) during chapter transitions.
      *
      * @param chapterId target chapter ID
      * @param lufs estimated LUFS value (negative, e.g. -20.0), or null to clear

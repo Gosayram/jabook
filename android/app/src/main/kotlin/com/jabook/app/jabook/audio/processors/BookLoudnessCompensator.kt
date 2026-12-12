@@ -14,52 +14,32 @@
 
 package com.jabook.app.jabook.audio.processors
 
-import com.jabook.app.jabook.audio.VolumeOwner
-import com.jabook.app.jabook.audio.VolumeWriteCoordinator
 import com.jabook.app.jabook.compose.data.local.dao.BooksDao
 import com.jabook.app.jabook.crash.CrashDiagnostics
 import com.jabook.app.jabook.util.LogUtils
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
- * Manages per-book loudness compensation in the playback pipeline.
+ * One constant loudness gain per book (album gain), from the book's measured loudness toward
+ * [PLAYBACK_TARGET_LUFS], published to [BookLoudnessGain] for the [LoudnessNormalizer].
  *
- * When the user switches from one book to another, the perceived loudness
- * can differ significantly. This compensator reads each book's measured LUFS
- * value (computed by [LufsAnalysisWorker]) and applies a gain correction
- * via [LufsLoudnessCompensationPolicy] so that the listener perceives
- * consistent volume across books without manual adjustment.
- *
- * Usage:
- * ```
- * val compensator = BookLoudnessCompensator(policy)
- * compensator.applyCompensation(bookId, booksDao, scope) { getActivePlayer() }
- * ```
- *
- * Thread-safety: [previousBookLufs] is accessed from the main thread only.
- * The computation methods are stateless and safe to call from any thread.
+ * It used to multiply `player.volume`: that is capped at 1 (a quiet book could never get louder), the factor was
+ * relative to the previous book and compounded, and every crossfade or sleep fade reset it to 1.
  */
 public class BookLoudnessCompensator(
-    private val policy: LufsLoudnessCompensationPolicy = LufsLoudnessCompensationPolicy(),
-    private val volumeWriteCoordinator: VolumeWriteCoordinator,
+    private val policy: LufsLoudnessCompensationPolicy = LufsLoudnessCompensationPolicy(PLAYBACK_TARGET_LUFS),
 ) {
-    /** Tracks the LUFS value of the previously playing book for transition gain. */
-    @Volatile
-    public var previousBookLufs: Double? = null
-        private set
+    private var observeJob: Job? = null
 
     /**
-     * Computes the absolute linear gain to apply for a book based on its
-     * measured LUFS value relative to the configured target LUFS.
-     *
-     * Returns [NO_GAIN] (1.0) if [bookLufs] is null (not yet analyzed),
-     * NaN, or non-negative (invalid measurement).
-     *
-     * @param bookLufs measured LUFS of the book, or null if not yet analyzed
-     * @return linear gain multiplier in [GAIN_RANGE], or 1.0 for no compensation
+     * Linear gain for a book measured at [bookLufs], within [GAIN_RANGE]; [NO_GAIN] when it is not measured yet
+     * or the value is invalid.
      */
     public fun computeBookGain(bookLufs: Double?): Float {
         // Explicit null check first: the contract smart-cast from isValidLufs does not
@@ -67,100 +47,46 @@ public class BookLoudnessCompensator(
         if (bookLufs == null || !LufsAnalysisWorker.isValidLufs(bookLufs) || bookLufs.isNaN() || bookLufs >= 0.0) {
             return NO_GAIN
         }
-        return policy.compensationGain(bookLufs)
+        return policy.compensationGain(bookLufs).coerceIn(GAIN_RANGE.start, GAIN_RANGE.endInclusive)
     }
 
     /**
-     * Computes the relative gain change when transitioning between two books.
-     *
-     * Useful when the player already has a loudness-compensated volume and
-     * only needs the delta between books.
-     *
-     * @param previousBookLufs LUFS of the book that was playing, or null
-     * @param newBookLufs       LUFS of the book that will play next, or null
-     * @return linear gain multiplier for the transition, or 1.0 if either value is unavailable
-     */
-    public fun computeTransitionGain(
-        previousBookLufs: Double?,
-        newBookLufs: Double?,
-    ): Float {
-        // Explicit null checks first: the contract smart-cast from isValidLufs does not
-        // survive the negated disjunction below.
-        if (previousBookLufs == null || newBookLufs == null) return NO_GAIN
-        if (!LufsAnalysisWorker.isValidLufs(previousBookLufs) || !LufsAnalysisWorker.isValidLufs(newBookLufs)) {
-            return NO_GAIN
-        }
-        if (previousBookLufs.isNaN() || newBookLufs.isNaN()) return NO_GAIN
-        if (previousBookLufs >= 0.0 || newBookLufs >= 0.0) return NO_GAIN
-        return policy.transitionGain(previousBookLufs, newBookLufs)
-    }
-
-    /**
-     * Applies loudness compensation when switching books.
-     *
-     * Reads the new book's measured LUFS value from the database and computes
-     * the gain needed to maintain consistent perceived volume. The gain is
-     * applied to the player volume after the book switch.
-     *
-     * This is a fire-and-forget operation — if the LUFS value is not yet
-     * available, the volume remains unchanged (gain = 1.0).
-     *
-     * @param newBookId the bookId of the book being switched to
-     * @param booksDao DAO for reading LUFS values
-     * @param scope Coroutine scope for async work
-     * @param getActivePlayer Returns the current ExoPlayer instance
+     * Follows [newBookId]'s measured loudness and keeps [BookLoudnessGain] at its gain: unity until the
+     * background analysis stores a value, then that book's gain at once (not on the next play).
      */
     public fun applyCompensation(
         newBookId: String,
         booksDao: BooksDao,
         scope: CoroutineScope,
-        getActivePlayer: () -> androidx.media3.exoplayer.ExoPlayer,
     ) {
-        scope.launch(Dispatchers.IO) {
-            try {
-                val bookEntity = booksDao.getBookById(newBookId)
-                val newLufs = bookEntity?.lufsValue
-                val prevLufs = previousBookLufs
-
-                val gain =
-                    if (prevLufs != null && newLufs != null) {
-                        computeTransitionGain(prevLufs, newLufs)
-                    } else {
-                        computeBookGain(newLufs)
+        observeJob?.cancel()
+        // Never carry the previous book's gain into this one, even for the moment before its value is read.
+        BookLoudnessGain.linear = null
+        observeJob =
+            scope.launch(Dispatchers.IO) {
+                booksDao
+                    .getBookFlow(newBookId)
+                    .map { it?.lufsValue }
+                    .distinctUntilChanged()
+                    .catch { e ->
+                        LogUtils.w("BookLoudnessCompensator", "Failed to read loudness for book=$newBookId: ${e.message}")
+                        CrashDiagnostics.reportNonFatal("book_loudness_compensation", e)
+                    }.collect { lufs ->
+                        val gain = computeBookGain(lufs).takeIf { lufs != null && it != NO_GAIN }
+                        BookLoudnessGain.linear = gain
+                        LogUtils.i("BookLoudnessCompensator", "Book gain: ${gain ?: NO_GAIN}x, lufs=$lufs, book=$newBookId")
                     }
-
-                previousBookLufs = newLufs
-
-                if (gain != NO_GAIN) {
-                    withContext(Dispatchers.Main) {
-                        val player = getActivePlayer()
-                        // Single instant write: claim around it so concurrent fades
-                        // are revoked first, then release immediately.
-                        volumeWriteCoordinator.tryAcquire(player, VolumeOwner.BOOK_COMPENSATION) {}
-                        player.volume = (player.volume * gain).coerceIn(0f, 1f)
-                        volumeWriteCoordinator.release(player, VolumeOwner.BOOK_COMPENSATION)
-                        LogUtils.i(
-                            "BookLoudnessCompensator",
-                            "Compensation applied: gain=$gain, lufs=$newLufs, book=$newBookId",
-                        )
-                    }
-                }
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                LogUtils.w(
-                    "BookLoudnessCompensator",
-                    "Failed to apply compensation for book=$newBookId: ${e.message}",
-                )
-                CrashDiagnostics.reportNonFatal("book_loudness_compensation", e)
             }
-        }
     }
 
     public companion object {
         /** No gain adjustment — pass-through. */
         public const val NO_GAIN: Float = 1.0f
 
-        /** Acceptable range for the computed gain multiplier. */
-        public val GAIN_RANGE: ClosedRange<Float> = 0.06f..16.0f
+        /** Typical narration sits at -18..-23 dB RMS (ACX); -18 gives quiet books a lift without a hot target. */
+        public const val PLAYBACK_TARGET_LUFS: Double = -18.0
+
+        /** ±12 dB: more lifts hiss and breaths of a very quiet recording. */
+        public val GAIN_RANGE: ClosedFloatingPointRange<Float> = 0.25f..4.0f
     }
 }
