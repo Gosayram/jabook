@@ -47,7 +47,7 @@ import com.jabook.app.jabook.compose.data.torrent.TorrentResumeEntity
  * Current Jabook database schema version. Single source of truth for [Database]'s `version`
  * and crash-diagnostics reporting. Bump together with a new [MIGRATION] and a changelog line.
  */
-public const val JABOOK_DB_VERSION: Int = 40
+public const val JABOOK_DB_VERSION: Int = 41
 
 /**
  * The Room database for this app.
@@ -90,6 +90,7 @@ public const val JABOOK_DB_VERSION: Int = 40
  * Database version 36: Rebuilt search_history to heal the broken v35 shape (DEFAULT + wrong index name).
  * Database version 37: Added forums table for RuTracker forum display-name cache.
  * Database version 38: Added topic_date column to cached_topics for release-date ordering of recent topics.
+ * Database version 41: Added cover_catalog (public audiobook/book cover catalog for cover lookups).
  */
 @Database(
     entities = [
@@ -107,6 +108,7 @@ public const val JABOOK_DB_VERSION: Int = 40
         CachedTopicEntity::class,
         SearchQueryEntity::class,
         UserEqPresetEntity::class,
+        com.jabook.app.jabook.compose.data.local.entity.CoverCatalogEntity::class,
     ],
     version = JABOOK_DB_VERSION,
     exportSchema = true, // Enable schema export for migration validation and debugging
@@ -137,4 +139,6 @@ public abstract class JabookDatabase : RoomDatabase() {
     public abstract fun offlineSearchDao(): OfflineSearchDao
 
     public abstract fun userEqPresetDao(): UserEqPresetDao
+
+    public abstract fun coverCatalogDao(): com.jabook.app.jabook.compose.data.local.dao.CoverCatalogDao
 }

@@ -405,6 +405,7 @@ public object DatabaseModule {
             MIGRATION_37_38,
             MIGRATION_38_39,
             MIGRATION_39_40,
+            com.jabook.app.jabook.compose.data.local.migration.MIGRATION_40_41,
         )
 
     @Provides
@@ -483,6 +484,10 @@ public object DatabaseModule {
     @Provides
     @Singleton
     public fun provideBooksDao(database: JabookDatabase): BooksDao = database.booksDao()
+
+    @Provides
+    public fun provideCoverCatalogDao(database: JabookDatabase): com.jabook.app.jabook.compose.data.local.dao.CoverCatalogDao =
+        database.coverCatalogDao()
 
     @Provides
     @Singleton

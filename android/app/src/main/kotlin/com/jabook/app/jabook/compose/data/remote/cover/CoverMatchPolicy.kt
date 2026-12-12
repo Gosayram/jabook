@@ -90,7 +90,8 @@ public object CoverMatchPolicy {
         return if (partial) PARTIAL_SURNAME_MATCH else 0f
     }
 
-    private fun normalize(raw: String?): String {
+    /** Lowercase, punctuation to spaces, collapsed spaces, a trailing "аудиокнига"/"book" dropped. */
+    internal fun normalize(raw: String?): String {
         var value = (raw ?: "").lowercase().trim()
         value = SPACES.replace(NON_WORD.replace(value, " "), " ").trim()
         for (suffix in COMMON_TITLE_SUFFIXES) {

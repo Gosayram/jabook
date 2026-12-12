@@ -214,6 +214,8 @@ public class JabookApplication :
 
         // Schedule periodic indexing via WorkManager (daily incremental, Wi-Fi only)
         schedulePeriodicIndexing()
+        com.jabook.app.jabook.compose.data.worker.CoverCatalogWorker
+            .schedule(this)
 
         // One-shot silent cover enrichment for books still missing covers
         runCatching { coverEnrichmentScheduler.enqueue() }

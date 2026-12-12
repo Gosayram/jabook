@@ -31,7 +31,7 @@ import java.io.ByteArrayOutputStream
 import java.net.URLEncoder
 
 /**
- * Silent remote cover lookup against public sources (Author.Today, OpenLibrary,
+ * Silent cover lookup: the local public catalog first, then public sources (Author.Today, OpenLibrary,
  * Google Books, iTunes audiobooks). Only documented public APIs: scraping a search
  * engine (e.g. DuckDuckGo images) hits its anti-bot challenge and its terms.
  *
@@ -52,6 +52,8 @@ public class RemoteCoverProvider(
     itunesBaseUrl: String? = ITUNES_BASE,
     /** knigavuhe.org (Russian audiobooks); null disables the source. */
     knigavuheBaseUrl: String? = KNIGAVUHE_BASE,
+    /** The local public cover catalog ([CoverCatalog]): tried first, no request to any site. */
+    private val catalogLookup: (suspend (title: String, author: String) -> String?)? = null,
 ) {
     private val knigavuheSearchUrl = knigavuheBaseUrl?.trimEnd('/')?.plus("/search/?q=")
     private val logger = loggerFactory.get(TAG)
@@ -76,6 +78,12 @@ public class RemoteCoverProvider(
         author: String,
     ): String? =
         withContext(Dispatchers.IO) {
+            catalogLookup?.let { catalog ->
+                runCatching { catalog(title, author) }
+                    .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                    .getOrNull()
+                    ?.let { return@withContext it }
+            }
             // An audiobook edition from knigavuhe is the best match and one GET: skip the other four sources when it has one.
             firstPlausible(collectKnigavuhe(title, author))?.let { return@withContext it }
             val candidates =
