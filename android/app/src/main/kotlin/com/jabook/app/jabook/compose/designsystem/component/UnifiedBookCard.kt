@@ -156,6 +156,7 @@ public fun UnifiedBookCard(
             GridBookCard(
                 book = book,
                 actionsProvider = actionsProvider,
+                captionBelow = displayMode == BookDisplayMode.GRID_COMPACT,
                 imageModifier = imageModifier,
                 isSelectionMode = isSelectionMode,
                 isSelected = isSelected,
@@ -240,6 +241,11 @@ private fun GridBookCard(
     book: Book,
     actionsProvider: BookActionsProvider,
     modifier: Modifier = Modifier,
+    /**
+     * Dense grid: title and author under the cover (Play Books / Audible style). On a ~120 dp cover a caption over the
+     * art hid most of it and stayed hard to read on busy covers; the comfortable grid keeps the overlay.
+     */
+    captionBelow: Boolean = false,
     imageModifier: Modifier = Modifier,
     isSelectionMode: Boolean = false,
     isSelected: Boolean = false,
@@ -294,185 +300,242 @@ private fun GridBookCard(
                     },
                 ).semantics(mergeDescendants = true) {},
     ) {
-        Box {
-            // Selection checkbox overlay in top-left
-            if (isSelectionMode && onToggleSelection != null) {
-                Checkbox(
-                    checked = isSelected,
-                    onCheckedChange = { onToggleSelection() },
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-                            .padding(4.dp),
-                )
-            }
-
-            val context = LocalContext.current
-            val placeholderColor = MaterialTheme.colorScheme.surfaceVariant
-            val errorColor = MaterialTheme.colorScheme.surfaceVariant // missing cover is normal, not an alarm
-            val coverModel =
-                com.jabook.app.jabook.compose.core.util
-                    .rememberCoverModel(book)
-            val imageRequest =
-                remember(coverModel, book.id, context, placeholderColor, errorColor) {
-                    CoverUtils
-                        .createCoverImageRequest(
-                            book = book,
-                            coverModel = coverModel,
-                            context = context,
-                            placeholderColor = placeholderColor,
-                            errorColor = errorColor,
-                            fallbackColor = placeholderColor,
-                            cornerRadius = 12f, // 12dp per M3 cards spec (was 8dp)
-                        ).build()
-                }
-
-            AsyncImage(
-                model = imageRequest,
-                contentDescription = book.title,
-                modifier =
-                    imageModifier.then(
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(0.72f),
-                    ),
-                contentScale = ContentScale.Crop,
-            )
-            if (coverModel == null) MissingCoverIcon(size = 48.dp)
-
-            Box(
-                modifier =
-                    Modifier
-                        .matchParentSize()
-                        .border(
-                            width = 0.5.dp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                            shape =
-                                RoundedCornerShape(12.dp),
-                        ),
-            )
-
-            // Favorite button in top-right corner with adaptive icon size
-            if (actionsProvider.showFavoriteButton) {
-                IconButton(
-                    onClick = { actionsProvider.onToggleFavorite(book.id, !isFavorite) },
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-                ) {
-                    AnimatedFavoriteIcon(
-                        isFavorite = isFavorite,
-                        unselectedTint = Color.White,
-                        // Light accent: the dark primary vanishes on the scrim disc.
-                        selectedTint = MaterialTheme.colorScheme.inversePrimary,
-                        // A small scrim disc keeps the heart readable on light and dark covers alike.
+        Column {
+            Box {
+                // Selection checkbox overlay in top-left
+                if (isSelectionMode && onToggleSelection != null) {
+                    Checkbox(
+                        checked = isSelected,
+                        onCheckedChange = { onToggleSelection() },
                         modifier =
                             Modifier
-                                .background(Color.Black.copy(alpha = 0.35f), CircleShape)
-                                .padding(6.dp)
-                                .size(AdaptiveUtils.getIconSize(effectiveWSC)),
+                                .align(Alignment.TopStart)
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                .padding(4.dp),
                     )
                 }
-            }
 
-            // Shift badges below the selection checkbox to avoid overlap in selection mode
-            val badgeTopPadding = if (isSelectionMode && onToggleSelection != null) 52.dp else 8.dp
+                val context = LocalContext.current
+                val placeholderColor = MaterialTheme.colorScheme.surfaceVariant
+                val errorColor = MaterialTheme.colorScheme.surfaceVariant // missing cover is normal, not an alarm
+                val coverModel =
+                    com.jabook.app.jabook.compose.core.util
+                        .rememberCoverModel(book)
+                val imageRequest =
+                    remember(coverModel, book.id, context, placeholderColor, errorColor) {
+                        CoverUtils
+                            .createCoverImageRequest(
+                                book = book,
+                                coverModel = coverModel,
+                                context = context,
+                                placeholderColor = placeholderColor,
+                                errorColor = errorColor,
+                                fallbackColor = placeholderColor,
+                                cornerRadius = 12f, // 12dp per M3 cards spec (was 8dp)
+                            ).build()
+                    }
 
-            if (actionsProvider.showDownloadStatus && book.isDownloading) {
-                DownloadProgressBadge(
-                    progress = book.downloadProgress,
+                AsyncImage(
+                    model = imageRequest,
+                    contentDescription = book.title,
                     modifier =
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .padding(start = 8.dp, top = badgeTopPadding),
+                        imageModifier.then(
+                            Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(0.72f),
+                        ),
+                    contentScale = ContentScale.Crop,
                 )
-            } else if (actionsProvider.showDownloadStatus && book.showsDownloadBadge()) {
-                DownloadStatusBadge(
-                    status = book.downloadStatus,
-                    modifier =
-                        Modifier
-                            .align(Alignment.TopStart)
-                            .padding(start = 8.dp, top = badgeTopPadding),
-                )
-            } else if (book.isCompleted) {
+                if (coverModel == null) MissingCoverIcon(size = 48.dp)
+
                 Box(
                     modifier =
                         Modifier
-                            .align(Alignment.TopStart)
-                            .padding(start = 8.dp, top = badgeTopPadding)
-                            .background(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
-                                RoundedCornerShape(4.dp),
-                            ).padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = stringResource(R.string.completed),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            }
-
-            Box(
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                colors =
-                                    listOf(
-                                        Color.Transparent,
-                                        Color.Black
-                                            .copy(alpha = 0.78f),
-                                    ),
+                            .matchParentSize()
+                            .border(
+                                width = 0.5.dp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+                                shape =
+                                    RoundedCornerShape(12.dp),
                             ),
-                        ).padding(AdaptiveUtils.getCardPadding(effectiveWSC)),
-            ) {
-                // ponytail: TooltipBox shows full text on long-press when truncated (writing/page.md:60-70)
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    TruncatedTooltipText(
-                        text = book.title,
-                        style = AdaptiveUtils.getAdaptiveTextStyle(MaterialTheme.typography.titleSmall, effectiveWSC),
-                        color = Color.White,
-                        maxLines = 2,
-                    )
-                    if (book.author.isNotBlank()) {
-                        TruncatedTooltipText(
-                            text = book.author,
-                            style = AdaptiveUtils.getAdaptiveTextStyle(MaterialTheme.typography.bodySmall, effectiveWSC),
-                            color = Color.White.copy(alpha = 0.85f),
-                            maxLines = 1,
-                        )
-                    }
-                    if (!book.narrator.isNullOrBlank()) {
-                        Text(
-                            text = book.narrator,
-                            style = MaterialTheme.typography.labelSmall,
-                            color =
-                                Color.White
-                                    .copy(alpha = 0.7f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                    // Inside the caption, under the text: white reads on the dark gradient.
-                    if (actionsProvider.showProgress && book.progress > 0f) {
-                        ThinProgressBar(
-                            progress = book.progress,
-                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                            trackColor = Color.White.copy(alpha = 0.3f),
-                            progressColor = Color.White,
-                            height = 3.dp,
-                            // A card is not playing: a still wave (a moving one redrew the library every frame).
-                            moving = false,
+                )
+
+                // Favorite button in top-right corner with adaptive icon size
+                if (actionsProvider.showFavoriteButton) {
+                    IconButton(
+                        onClick = { actionsProvider.onToggleFavorite(book.id, !isFavorite) },
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+                    ) {
+                        AnimatedFavoriteIcon(
+                            isFavorite = isFavorite,
+                            unselectedTint = Color.White,
+                            // Light accent: the dark primary vanishes on the scrim disc.
+                            selectedTint = MaterialTheme.colorScheme.inversePrimary,
+                            // A small scrim disc keeps the heart readable on light and dark covers alike.
+                            modifier =
+                                Modifier
+                                    .background(Color.Black.copy(alpha = 0.35f), CircleShape)
+                                    .padding(6.dp)
+                                    .size(AdaptiveUtils.getIconSize(effectiveWSC)),
                         )
                     }
                 }
+
+                // Shift badges below the selection checkbox to avoid overlap in selection mode
+                val badgeTopPadding = if (isSelectionMode && onToggleSelection != null) 52.dp else 8.dp
+
+                if (actionsProvider.showDownloadStatus && book.isDownloading) {
+                    DownloadProgressBadge(
+                        progress = book.downloadProgress,
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .padding(start = 8.dp, top = badgeTopPadding),
+                    )
+                } else if (actionsProvider.showDownloadStatus && book.showsDownloadBadge()) {
+                    DownloadStatusBadge(
+                        status = book.downloadStatus,
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .padding(start = 8.dp, top = badgeTopPadding),
+                    )
+                } else if (book.isCompleted) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.TopStart)
+                                .padding(start = 8.dp, top = badgeTopPadding)
+                                .background(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+                                    RoundedCornerShape(4.dp),
+                                ).padding(horizontal = 6.dp, vertical = 2.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = stringResource(R.string.completed),
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+
+                if (!captionBelow) {
+                    Box(
+                        modifier =
+                            Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors =
+                                            listOf(
+                                                Color.Transparent,
+                                                Color.Black
+                                                    .copy(alpha = 0.78f),
+                                            ),
+                                    ),
+                                ).padding(AdaptiveUtils.getCardPadding(effectiveWSC)),
+                    ) {
+                        // ponytail: TooltipBox shows full text on long-press when truncated (writing/page.md:60-70)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            TruncatedTooltipText(
+                                text = book.title,
+                                style = AdaptiveUtils.getAdaptiveTextStyle(MaterialTheme.typography.titleSmall, effectiveWSC),
+                                color = Color.White,
+                                maxLines = 2,
+                            )
+                            if (book.author.isNotBlank()) {
+                                TruncatedTooltipText(
+                                    text = book.author,
+                                    style = AdaptiveUtils.getAdaptiveTextStyle(MaterialTheme.typography.bodySmall, effectiveWSC),
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    maxLines = 1,
+                                )
+                            }
+                            if (!book.narrator.isNullOrBlank()) {
+                                Text(
+                                    text = book.narrator,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color =
+                                        Color.White
+                                            .copy(alpha = 0.7f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            // Inside the caption, under the text: white reads on the dark gradient.
+                            if (actionsProvider.showProgress && book.progress > 0f) {
+                                ThinProgressBar(
+                                    progress = book.progress,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                                    trackColor = Color.White.copy(alpha = 0.3f),
+                                    progressColor = Color.White,
+                                    height = 3.dp,
+                                    // A card is not playing: a still wave (a moving one redrew the library every frame).
+                                    moving = false,
+                                )
+                            }
+                        }
+                    }
+                }
             }
+            if (captionBelow) GridCardCaption(book = book, actionsProvider = actionsProvider)
+        }
+    }
+}
+
+/** Title (2 lines), author and narrator (1 line each) under a dense-grid cover, in the theme's on-surface colors. */
+@Composable
+private fun GridCardCaption(
+    book: Book,
+    actionsProvider: BookActionsProvider,
+) {
+    Column(
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+    ) {
+        TruncatedTooltipText(
+            text = book.title,
+            // A ~110 dp caption fits 10-12 Cyrillic letters: long words broke anywhere ("Возвращени|е").
+            // Hyphenation (Android has Russian patterns) breaks them at a syllable with a hyphen instead.
+            style =
+                MaterialTheme.typography.labelLarge.copy(
+                    hyphens = androidx.compose.ui.text.style.Hyphens.Auto,
+                    lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph,
+                ),
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 2,
+        )
+        if (book.author.isNotBlank()) {
+            TruncatedTooltipText(
+                text = book.author,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
+        if (!book.narrator.isNullOrBlank()) {
+            Text(
+                text = book.narrator,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (actionsProvider.showProgress && book.progress > 0f) {
+            ThinProgressBar(
+                progress = book.progress,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                progressColor = MaterialTheme.colorScheme.primary,
+                height = 3.dp,
+                moving = false,
+            )
         }
     }
 }

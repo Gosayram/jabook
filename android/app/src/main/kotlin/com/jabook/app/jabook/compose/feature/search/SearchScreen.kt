@@ -809,10 +809,15 @@ private fun OnlineSearchResults(
         val booksFromResults =
             remember(results) {
                 results.mapIndexed { index, result ->
+                    // "Author - Title [Narrator, 2024, MP3]": the card shows the title and narrator, not the whole line.
+                    val parts =
+                        com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
+                            .parse(result.title)
                     val book =
                         Book(
                             id = result.topicId,
-                            title = result.title,
+                            title = parts.title.ifBlank { result.title },
+                            narrator = parts.details.firstOrNull()?.takeIf { detail -> detail.none(Char::isDigit) },
                             author = result.uploader ?: result.author,
                             coverUrl = result.coverUrl,
                             description = null,
