@@ -363,8 +363,9 @@ public class LufsAnalysisWorker
                 logger.w({ "Codec error processing file: ${audioFile.absolutePath}" }, e)
                 null
             } finally {
-                codec?.stop()
-                codec?.release()
+                // stop() throws on a codec in the error state; it must not skip the native releases.
+                runCatching { codec?.stop() }
+                runCatching { codec?.release() }
                 extractor.release()
             }
         }
@@ -376,9 +377,10 @@ public class LufsAnalysisWorker
          * @return configured and started MediaCodec, or null on failure
          */
         private fun createAndConfigureDecoder(format: MediaFormat): MediaCodec? {
+            var codec: MediaCodec? = null
             return try {
                 val mime = format.getString(MediaFormat.KEY_MIME) ?: return null
-                val codec = MediaCodec.createDecoderByType(mime)
+                codec = MediaCodec.createDecoderByType(mime)
                 codec.configure(format, null, null, 0)
                 codec.start()
                 codec
@@ -387,9 +389,12 @@ public class LufsAnalysisWorker
                 null
             } catch (e: IllegalArgumentException) {
                 logger.w({ "Invalid decoder configuration" }, e)
+                // A created but unconfigurable decoder is a native codec instance: release it, one leaked per file.
+                runCatching { codec?.release() }
                 null
             } catch (e: MediaCodec.CodecException) {
                 logger.w({ "Codec exception during decoder creation" }, e)
+                runCatching { codec?.release() }
                 null
             }
         }

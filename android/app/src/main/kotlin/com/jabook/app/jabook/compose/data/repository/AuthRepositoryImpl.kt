@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -410,7 +411,8 @@ public class AuthRepositoryImpl
         }
 
         override suspend fun syncCookiesToWebView() {
-            val cookies = cookieJar.loadForRequest(rutrackerUrl)
+            // loadForRequest may read and decrypt the DataStore under runBlocking (cold cache): never on Main.
+            val cookies = withContext(dispatchers.io) { cookieJar.loadForRequest(rutrackerUrl) }
             if (cookies.isEmpty()) return
 
             val cookieManager = android.webkit.CookieManager.getInstance()
@@ -438,7 +440,7 @@ public class AuthRepositoryImpl
 
         override suspend fun syncCookiesToWebView(url: String) {
             val httpUrl = url.toHttpUrlOrNull() ?: return
-            val cookies = cookieJar.loadForRequest(httpUrl)
+            val cookies = withContext(dispatchers.io) { cookieJar.loadForRequest(httpUrl) }
             if (cookies.isEmpty()) return
 
             val cookieManager = android.webkit.CookieManager.getInstance()

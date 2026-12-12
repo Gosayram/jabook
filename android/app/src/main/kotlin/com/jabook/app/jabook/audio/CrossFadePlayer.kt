@@ -162,7 +162,7 @@ public class CrossFadePlayer(
         crossfadeJob?.cancel()
         crossfadeJob = null
         isCrossFading = false
-        crossFadeOutPlayer = null
+        dropCrossfadeClaim()
         transitionOnComplete = null
         pendingPreloadRequest = null
         currentPlayer.pause()
@@ -182,7 +182,7 @@ public class CrossFadePlayer(
         crossfadeJob?.cancel()
         crossfadeJob = null
         isCrossFading = false
-        crossFadeOutPlayer = null
+        dropCrossfadeClaim()
         transitionOnComplete = null
         pendingPreloadRequest = null
         playerA.release()
@@ -207,7 +207,7 @@ public class CrossFadePlayer(
         crossfadeJob?.cancel()
         crossfadeJob = null
         isCrossFading = false
-        crossFadeOutPlayer = null
+        dropCrossfadeClaim()
         transitionOnComplete = null
         pendingPreloadRequest = null
 
@@ -315,7 +315,7 @@ public class CrossFadePlayer(
         crossfadeJob?.cancel()
         crossfadeJob = null
         val outPlayer = crossFadeOutPlayer
-        crossFadeOutPlayer = null
+        dropCrossfadeClaim()
         isCrossFading = false
         if (outPlayer == null) {
             transitionOnComplete = null
@@ -324,6 +324,16 @@ public class CrossFadePlayer(
         completeTransition(outPlayer)
         invokeTransitionOnComplete()
         LogUtils.d("CrossFadePlayer", "Transition finalized immediately. Current is now $currentPlayer")
+    }
+
+    /**
+     * Clears the outgoing player and its volume claim. Callers bump [transitionGeneration] before cancelling the
+     * fade job, so the job's own finally no longer releases it: the claim stayed in the singleton coordinator,
+     * holding the player (and through its revoke lambda this player) after every pause/seek/stop mid-fade.
+     */
+    private fun dropCrossfadeClaim() {
+        crossFadeOutPlayer?.let { volumeWriteCoordinator.release(it, VolumeOwner.CROSSFADE) }
+        crossFadeOutPlayer = null
     }
 
     private fun completeTransition(fadingOutPlayer: ExoPlayer) {

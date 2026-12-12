@@ -1186,6 +1186,8 @@ public class AudioPlayerService : MediaLibraryService() {
 
     override fun onDestroy() {
         instance = null
+        // The @Singleton ref would otherwise hold this dead service (and its released players) until the next start.
+        if (::activePlayerRef.isInitialized) activePlayerRef.set(null)
         // Guard: onDestroy can run before Hilt injects (teardown tests, early death).
         if (::audioEqualizerManager.isInitialized) {
             audioEqualizerManager.release()

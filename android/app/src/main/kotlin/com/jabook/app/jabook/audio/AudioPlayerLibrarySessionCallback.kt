@@ -82,6 +82,18 @@ public class AudioPlayerLibrarySessionCallback(
     // job lives in AudioPlayerServiceInitializer (untouchable here), so this runs its own loop.
     private var completionExtrasRefreshJob: kotlinx.coroutines.Job? = null
 
+    // Shake-to-extend is off only while the car is connected; without this it stayed off after one Auto session.
+    @OptIn(UnstableApi::class)
+    override fun onDisconnected(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+    ) {
+        if (session.isAutomotiveController(controller)) {
+            service.sleepTimerManager?.isAutomotiveActive = false
+        }
+        super.onDisconnected(session, controller)
+    }
+
     @OptIn(UnstableApi::class)
     override fun onConnectAsync(
         session: MediaSession,
