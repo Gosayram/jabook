@@ -143,8 +143,8 @@ jobs:
           RENAMED_APKS=""
 
           # Check for universal APK
-          if [ -f "build/app/outputs/apk/beta/release/app-beta-release.apk" ]; then
-            UNIVERSAL_APK="build/app/outputs/apk/beta/release/app-beta-release.apk"
+          if [ -f "build/app/outputs/apk/beta/release/app-beta-universal-release.apk" ]; then
+            UNIVERSAL_APK="build/app/outputs/apk/beta/release/app-beta-universal-release.apk"
             cp "${UNIVERSAL_APK}" "release-apks/Jabook_${VERSION}_beta_universal.apk"
             RENAMED_APKS="${RENAMED_APKS}release-apks/Jabook_${VERSION}_beta_universal.apk"$'\n'
           fi
