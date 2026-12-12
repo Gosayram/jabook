@@ -35,11 +35,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Public
@@ -808,7 +808,7 @@ public fun SettingsScreen(
             // ─── 6. Library ────────────────────────────────────────────────
             CollapsibleSettingsSection(
                 title = stringResource(R.string.library),
-                icon = Icons.Filled.LibraryBooks,
+                icon = Icons.AutoMirrored.Filled.LibraryBooks,
                 summary = stringResource(R.string.settingsSummaryLibrary),
                 expanded = "library" in expandedSections,
                 onToggle = { expandedSections = expandedSections.toggled("library") },
@@ -1921,12 +1921,6 @@ internal fun SettingsItem(
 ) {
     ListItem(
         colors = transparentListItemColors(),
-        headlineContent = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        },
         supportingContent = {
             if (subtitle != null) {
                 Text(
@@ -1956,7 +1950,12 @@ internal fun SettingsItem(
                         Modifier
                     },
                 ),
-    )
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    }
 }
 
 @Composable
@@ -1970,12 +1969,6 @@ internal fun SettingsItemWithContent(
 ) {
     ListItem(
         colors = transparentListItemColors(),
-        headlineContent = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        },
         supportingContent = {
             Column {
                 if (subtitle != null) {
@@ -1999,7 +1992,12 @@ internal fun SettingsItemWithContent(
                         Modifier
                     },
                 ),
-    )
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    }
 }
 
 @Composable
@@ -2015,12 +2013,6 @@ internal fun SettingsSwitchItem(
 ) {
     ListItem(
         colors = transparentListItemColors(),
-        headlineContent = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        },
         supportingContent = {
             if (subtitle != null) {
                 Text(
@@ -2046,7 +2038,12 @@ internal fun SettingsSwitchItem(
                     // ListItem already insets its content by 16dp; adding the full contentPadding pushed
                     // switch rows 16dp right of every other row
                 ).padding(horizontal = (contentPadding - 16.dp).coerceAtLeast(0.dp), vertical = itemSpacing / 2),
-    )
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    }
 }
 
 @Composable
