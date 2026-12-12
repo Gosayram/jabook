@@ -75,7 +75,12 @@ public class JabookApplication :
     public lateinit var listeningSessionRepository: ListeningSessionRepository
 
     /** ANR watchdog — active only in debug/beta builds via LogUtils gating. */
-    private val anrWatchdog: AnrWatchdog = AnrWatchdog()
+    private val anrWatchdog: AnrWatchdog by lazy {
+        val reporter =
+            com.jabook.app.jabook.crash
+                .MainThreadStallReporter(this)
+        AnrWatchdog(onStall = reporter::onStall)
+    }
 
     private val criticalMemoryTrimHandler =
         CriticalMemoryTrimHandler {
@@ -148,9 +153,17 @@ public class JabookApplication :
                     savedInstanceState: android.os.Bundle?,
                 ) = Unit
 
-                override fun onActivityResumed(activity: android.app.Activity) = Unit
+                override fun onActivityResumed(activity: android.app.Activity) {
+                    resumedActivity = java.lang.ref.WeakReference(activity)
+                    pendingReportScreen?.let {
+                        pendingReportScreen = null
+                        activity.startActivity(it)
+                    }
+                }
 
-                override fun onActivityPaused(activity: android.app.Activity) = Unit
+                override fun onActivityPaused(activity: android.app.Activity) {
+                    if (resumedActivity?.get() === activity) resumedActivity = null
+                }
 
                 override fun onActivitySaveInstanceState(
                     activity: android.app.Activity,
@@ -170,6 +183,7 @@ public class JabookApplication :
 
         // Check for crash report from previous session and show CrashActivity if found
         checkAndShowCrashReport()
+        checkPreviousExitReason()
 
         // Check if previous session crashed (no clean shutdown)
         if (!com.jabook.app.jabook.crash.GlobalExceptionHandler
@@ -288,6 +302,46 @@ public class JabookApplication :
         }
     }
 
+    /**
+     * Why the previous process ended (ANR, memory kill, native crash): goes to the event trail and Crashlytics;
+     * an ANR additionally gets its own report screen, unless a crash report is already being shown.
+     */
+    private fun checkPreviousExitReason() {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                val anrReport =
+                    com.jabook.app.jabook.crash.ExitReasonReporter
+                        .checkPreviousExit(this@JabookApplication) ?: return@launch
+                val crashPending =
+                    getSharedPreferences("jabook_crash_handler", MODE_PRIVATE).getBoolean("has_crash_report", false)
+                if (crashPending) return@launch
+                LogUtils.w("JabookApplication", "Previous session ended with an ANR, showing its report")
+                val intent =
+                    android.content.Intent(this@JabookApplication, com.jabook.app.jabook.crash.CrashActivity::class.java).apply {
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                        putExtra(com.jabook.app.jabook.crash.CrashActivity.EXTRA_STACK_TRACE, anrReport)
+                        putExtra(com.jabook.app.jabook.crash.CrashActivity.EXTRA_IS_ANR, true)
+                    }
+                showReportScreen(intent)
+            } catch (e: Exception) {
+                LogUtils.e("JabookApplication", "Failed to check the previous exit reason", e)
+            }
+        }
+    }
+
+    // Android 14+ blocks activity starts from the Application while no window of ours is visible
+    // ("Background activity launch blocked"): the crash/ANR screen never appeared. It is started from the
+    // resumed activity instead, right away or as soon as one resumes.
+    private var resumedActivity: java.lang.ref.WeakReference<android.app.Activity>? = null
+    private var pendingReportScreen: android.content.Intent? = null
+
+    private fun showReportScreen(intent: android.content.Intent) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            val activity = resumedActivity?.get()
+            if (activity != null) activity.startActivity(intent) else pendingReportScreen = intent
+        }
+    }
+
     private fun checkAndShowCrashReport() {
         // Disk read (crash report file) must stay off the main thread
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
@@ -314,7 +368,7 @@ public class JabookApplication :
                         addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
                         putExtra(com.jabook.app.jabook.crash.CrashActivity.EXTRA_STACK_TRACE, report)
                     }
-                startActivity(intent)
+                showReportScreen(intent)
             } catch (e: Exception) {
                 LogUtils.e("JabookApplication", "Failed to check crash report", e)
             }

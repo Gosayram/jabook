@@ -3288,4 +3288,6 @@
     <string name="festiveLightsDesc">Progress bars become strings of lights</string>
     <string name="festiveColors">Festive colors</string>
     <string name="festiveColorsDesc">Ice-blue accent with gold details</string>
+    <string name="anrTitle">Jabook stopped responding</string>
+    <string name="anrSubtitle">Last time the app froze and Android closed it. The report below shows where it was stuck.</string>
 </resources>

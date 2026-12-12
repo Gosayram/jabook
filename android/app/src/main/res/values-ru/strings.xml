@@ -3341,4 +3341,6 @@
     <string name="festiveLightsDesc">Полосы прогресса превращаются в гирлянду</string>
     <string name="festiveColors">Праздничные цвета</string>
     <string name="festiveColorsDesc">Ледяной акцент и золотые детали</string>
+    <string name="anrTitle">Jabook перестал отвечать</string>
+    <string name="anrSubtitle">В прошлый раз приложение зависло, и Android его закрыл. Ниже — где именно оно застряло.</string>
 </resources>

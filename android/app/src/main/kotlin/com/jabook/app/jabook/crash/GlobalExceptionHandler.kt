@@ -99,6 +99,8 @@ public class GlobalExceptionHandler(
     ) {
         try {
             LogUtils.e("GlobalExceptionHandler", "Uncaught exception", throwable)
+            // Memory/process facts and the trails go to Crashlytics too, not only to the local report.
+            runCatching { CrashDiagnostics.attachContext(CrashReportSections.firebaseKeys(application)) }
             CrashDiagnostics.reportUncaughtException(
                 threadName = thread.name,
                 throwable = throwable,

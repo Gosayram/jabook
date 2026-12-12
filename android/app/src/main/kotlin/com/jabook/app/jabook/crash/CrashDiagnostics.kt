@@ -137,6 +137,20 @@ public object CrashDiagnostics {
         }
     }
 
+    /**
+     * Context for the next recorded event: [keys] as custom keys and the event and network trails as
+     * Crashlytics logs (they ride along with the next crash or non-fatal).
+     */
+    public fun attachContext(keys: Map<String, String>) {
+        if (!isEnabled()) return
+        safeRun {
+            val sink = sinkFactory()
+            keys.forEach { (key, value) -> sink.setCustomKey(key, sanitize(value)) }
+            CrashBreadcrumbs.snapshot().forEach { sink.log("EVT $it") }
+            CrashBreadcrumbs.networkSnapshot().forEach { sink.log(it) }
+        }
+    }
+
     public fun reportUncaughtException(
         threadName: String,
         throwable: Throwable,

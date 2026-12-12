@@ -60,6 +60,29 @@ internal object CrashReportSections {
         body.forEach { out.append("  ").appendLine(it) }
     }
 
+    /** The key facts of [memory] and [process] as short custom keys for Crashlytics (64-key budget: keep it small). */
+    fun firebaseKeys(context: Context): Map<String, String> {
+        val runtime = Runtime.getRuntime()
+        val used = runtime.totalMemory() - runtime.freeMemory()
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val info = ActivityManager.MemoryInfo().also(am::getMemoryInfo)
+        val uptimeSec = (SystemClock.elapsedRealtime() - CrashBreadcrumbs.processStartElapsedMs) / 1000
+        return linkedMapOf(
+            "mem_heap_used_mb" to (used / MB).toString(),
+            "mem_heap_max_mb" to (runtime.maxMemory() / MB).toString(),
+            "mem_heap_used_pct" to percent(used, runtime.maxMemory()),
+            "mem_native_mb" to (Debug.getNativeHeapAllocatedSize() / MB).toString(),
+            "mem_device_avail_mb" to (info.availMem / MB).toString(),
+            "mem_device_low" to info.lowMemory.toString(),
+            "mem_trim_level" to (CrashBreadcrumbs.lastTrimMemoryLevel?.toString() ?: "none"),
+            "proc_uptime_s" to uptimeSec.toString(),
+            "proc_foreground" to (CrashBreadcrumbs.startedActivities > 0).toString(),
+            "proc_screen" to (CrashBreadcrumbs.currentScreen?.substringAfterLast('.') ?: "unknown"),
+        )
+    }
+
+    private const val MB = 1024L * 1024L
+
     internal fun memory(context: Context): List<String> {
         val runtime = Runtime.getRuntime()
         val used = runtime.totalMemory() - runtime.freeMemory()
