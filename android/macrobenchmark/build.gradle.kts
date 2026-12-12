@@ -47,6 +47,7 @@ android {
 
 dependencies {
     implementation(libs.benchmark.macro.junit4)
+    implementation(libs.androidx.test.uiautomator)
     implementation(libs.androidx.test.ext.junit)
     implementation(libs.androidx.test.runner)
     implementation(libs.junit)

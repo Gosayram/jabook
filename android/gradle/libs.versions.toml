@@ -1,6 +1,6 @@
 [versions]
 # Android
-androidGradlePlugin = "9.3.2"
+androidGradlePlugin = "9.5.3"
 compileSdk = "37"
 minSdk = "30"
 targetSdk = "36"
@@ -86,6 +86,7 @@ firebaseBom = "34.18.0"
 
 # Benchmark
 androidxBenchmark = "1.4.1"
+androidxUiautomator = "2.4.1"
 androidxTestRunner = "1.7.0"
 androidxTestRules = "1.7.0"
 androidxTestUiautomator = "2.4.0"
@@ -228,6 +229,7 @@ leakcanary-android = { group = "com.squareup.leakcanary", name = "leakcanary-and
 
 # Benchmark
 benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "androidxBenchmark" }
+androidx-test-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "androidxUiautomator" }
 
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }
