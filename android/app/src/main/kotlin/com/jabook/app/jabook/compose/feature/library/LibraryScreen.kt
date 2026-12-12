@@ -98,6 +98,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -288,6 +289,8 @@ public fun LibraryScreen(
     // Compute WindowSizeClass once at screen level — the shell (JabookApp) already
     // applied the user's layout-mode override before providing it.
     val windowSizeClass = LocalWindowSizeClass.current
+    val compactHeight =
+        windowSizeClass?.heightSizeClass == androidx.compose.material3.windowsizeclass.WindowHeightSizeClass.Compact
     val isCompact =
         windowSizeClass?.widthSizeClass == WindowWidthSizeClass.Compact
 
@@ -474,28 +477,6 @@ public fun LibraryScreen(
                                             modifier = Modifier.weight(1f).fillMaxWidth(),
                                         )
                                     } else {
-                                        LibrarySearchBar(
-                                            query = searchQuery,
-                                            onQueryChange = { searchQuery = it },
-                                            expanded = searchBarExpanded,
-                                            onExpandedChange = { searchBarExpanded = it },
-                                            docked = false,
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 16.dp)
-                                                    .padding(top = 8.dp, bottom = 8.dp),
-                                        ) {
-                                            if (filteredBooks.isEmpty()) {
-                                                EmptyState(message = stringResource(R.string.noBooksMatchFilter))
-                                            } else {
-                                                UnifiedBooksView(
-                                                    books = filteredBooks,
-                                                    displayMode = viewMode.toBookDisplayMode(),
-                                                    actionsProvider = actionsProvider,
-                                                )
-                                            }
-                                        }
                                         val bookCounts =
                                             remember(books) {
                                                 mapOf(
@@ -509,28 +490,61 @@ public fun LibraryScreen(
                                                         books.filterBy(LibraryQuickFilter.FAVORITES).size,
                                                 )
                                             }
-                                        LibraryQuickFilterChips(
-                                            activeFilter = activeQuickFilter,
-                                            onFilterChanged = { activeQuickFilter = it },
-                                            bookCounts = bookCounts,
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(top = 4.dp, bottom = 8.dp),
+                                        // Landscape phone: search and filters slide away while the books scroll (no room for both).
+                                        CollapsingHeaderLayout(
+                                            collapsible = compactHeight,
+                                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                                            header = {
+                                                Column {
+                                                    LibrarySearchBar(
+                                                        query = searchQuery,
+                                                        onQueryChange = { searchQuery = it },
+                                                        expanded = searchBarExpanded,
+                                                        onExpandedChange = { searchBarExpanded = it },
+                                                        docked = false,
+                                                        modifier =
+                                                            Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(horizontal = 16.dp)
+                                                                .padding(top = 8.dp, bottom = 8.dp),
+                                                    ) {
+                                                        if (filteredBooks.isEmpty()) {
+                                                            EmptyState(message = stringResource(R.string.noBooksMatchFilter))
+                                                        } else {
+                                                            UnifiedBooksView(
+                                                                books = filteredBooks,
+                                                                displayMode = viewMode.toBookDisplayMode(),
+                                                                actionsProvider = actionsProvider,
+                                                            )
+                                                        }
+                                                    }
+                                                    LibraryQuickFilterChips(
+                                                        activeFilter = activeQuickFilter,
+                                                        onFilterChanged = { activeQuickFilter = it },
+                                                        bookCounts = bookCounts,
+                                                        modifier =
+                                                            Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(top = 4.dp, bottom = 8.dp),
+                                                    )
+                                                }
+                                            },
+                                            content = {
+                                                if (filteredBooks.isEmpty()) {
+                                                    EmptyState(
+                                                        message = stringResource(R.string.noBooksMatchFilter),
+                                                        modifier = Modifier.fillMaxSize(),
+                                                    )
+                                                } else {
+                                                    UnifiedBooksView(
+                                                        books = filteredBooks,
+                                                        displayMode = viewMode.toBookDisplayMode(),
+                                                        actionsProvider = actionsProvider,
+                                                        modifier = Modifier.fillMaxSize(),
+                                                    )
+                                                }
+                                            },
                                         )
-                                        if (filteredBooks.isEmpty()) {
-                                            EmptyState(
-                                                message = stringResource(R.string.noBooksMatchFilter),
-                                                modifier = Modifier.weight(1f).fillMaxWidth(),
-                                            )
-                                        } else {
-                                            UnifiedBooksView(
-                                                books = filteredBooks,
-                                                displayMode = viewMode.toBookDisplayMode(),
-                                                actionsProvider = actionsProvider,
-                                                modifier = Modifier.weight(1f).fillMaxWidth(),
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -708,29 +722,6 @@ public fun LibraryScreen(
                                                 )
                                             } else {
                                                 // M3 spec: compact=full-screen SearchBar, expanded=docked 360-720 with scrim over content
-                                                LibrarySearchBar(
-                                                    query = searchQuery,
-                                                    onQueryChange = { searchQuery = it },
-                                                    expanded = searchBarExpanded,
-                                                    onExpandedChange = { searchBarExpanded = it },
-                                                    docked = true,
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxWidth()
-                                                            .widthIn(min = 360.dp, max = 720.dp)
-                                                            .padding(horizontal = 16.dp)
-                                                            .padding(top = 8.dp, bottom = 8.dp),
-                                                ) {
-                                                    if (filteredBooks.isEmpty()) {
-                                                        EmptyState(message = stringResource(R.string.noBooksMatchFilter))
-                                                    } else {
-                                                        UnifiedBooksView(
-                                                            books = filteredBooks,
-                                                            displayMode = viewMode.toBookDisplayMode(),
-                                                            actionsProvider = actionsProvider,
-                                                        )
-                                                    }
-                                                }
                                                 val bookCounts =
                                                     remember(books) {
                                                         mapOf(
@@ -744,28 +735,62 @@ public fun LibraryScreen(
                                                                 books.filterBy(LibraryQuickFilter.FAVORITES).size,
                                                         )
                                                     }
-                                                LibraryQuickFilterChips(
-                                                    activeFilter = activeQuickFilter,
-                                                    onFilterChanged = { activeQuickFilter = it },
-                                                    bookCounts = bookCounts,
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxWidth()
-                                                            .padding(top = 4.dp, bottom = 8.dp),
+                                                // Landscape phone: search and filters slide away while the books scroll (no room for both).
+                                                CollapsingHeaderLayout(
+                                                    collapsible = compactHeight,
+                                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                                    header = {
+                                                        Column {
+                                                            LibrarySearchBar(
+                                                                query = searchQuery,
+                                                                onQueryChange = { searchQuery = it },
+                                                                expanded = searchBarExpanded,
+                                                                onExpandedChange = { searchBarExpanded = it },
+                                                                docked = true,
+                                                                modifier =
+                                                                    Modifier
+                                                                        .fillMaxWidth()
+                                                                        .widthIn(min = 360.dp, max = 720.dp)
+                                                                        .padding(horizontal = 16.dp)
+                                                                        .padding(top = 8.dp, bottom = 8.dp),
+                                                            ) {
+                                                                if (filteredBooks.isEmpty()) {
+                                                                    EmptyState(message = stringResource(R.string.noBooksMatchFilter))
+                                                                } else {
+                                                                    UnifiedBooksView(
+                                                                        books = filteredBooks,
+                                                                        displayMode = viewMode.toBookDisplayMode(),
+                                                                        actionsProvider = actionsProvider,
+                                                                    )
+                                                                }
+                                                            }
+                                                            LibraryQuickFilterChips(
+                                                                activeFilter = activeQuickFilter,
+                                                                onFilterChanged = { activeQuickFilter = it },
+                                                                bookCounts = bookCounts,
+                                                                modifier =
+                                                                    Modifier
+                                                                        .fillMaxWidth()
+                                                                        .padding(top = 4.dp, bottom = 8.dp),
+                                                            )
+                                                        }
+                                                    },
+                                                    content = {
+                                                        if (filteredBooks.isEmpty()) {
+                                                            EmptyState(
+                                                                message = stringResource(R.string.noBooksMatchFilter),
+                                                                modifier = Modifier.fillMaxSize(),
+                                                            )
+                                                        } else {
+                                                            UnifiedBooksView(
+                                                                books = filteredBooks,
+                                                                displayMode = viewMode.toBookDisplayMode(),
+                                                                actionsProvider = actionsProvider,
+                                                                modifier = Modifier.fillMaxSize(),
+                                                            )
+                                                        }
+                                                    },
                                                 )
-                                                if (filteredBooks.isEmpty()) {
-                                                    EmptyState(
-                                                        message = stringResource(R.string.noBooksMatchFilter),
-                                                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                                                    )
-                                                } else {
-                                                    UnifiedBooksView(
-                                                        books = filteredBooks,
-                                                        displayMode = viewMode.toBookDisplayMode(),
-                                                        actionsProvider = actionsProvider,
-                                                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                                                    )
-                                                }
                                             }
                                         }
                                     }
@@ -1192,7 +1217,7 @@ private fun LibrarySearchBar(
             textFieldState = textFieldState,
             searchBarState = searchBarState,
             onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
-            placeholder = { Text(text = stringResource(R.string.searchBooks)) },
+            placeholder = { Text(text = stringResource(R.string.searchBooks), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(imageVector = Icons.Filled.Search, contentDescription = null) },
             trailingIcon = {
                 if (textFieldState.text.isNotEmpty()) {
