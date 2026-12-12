@@ -48,7 +48,9 @@ class CoverCatalogTest {
                 "source\tkind\ttitle\tauthor\tpage_url\tcover_url\tdescription\treleased\tnarrator",
                 "litres.com\taudiobook\tСтратег из ниоткуда\tМихаил Атаманов\thttps://p/1\thttps://c/1.jpg\t\t2024\tИван Чабан",
             )
-        assertThat(CoverCatalog.parseTsv(wider, CoverCatalog.KIND_AUDIOBOOK).map { it.coverUrl }).containsExactly("https://c/1.jpg")
+        val parsed = CoverCatalog.parseTsv(wider, CoverCatalog.KIND_AUDIOBOOK)
+        assertThat(parsed.map { it.coverUrl }).containsExactly("https://c/1.jpg")
+        assertThat(parsed.single().narratorKey).isEqualTo("иван чабан")
         assertThat(CoverCatalog.parseTsv(sequenceOf("a\tb\tc", "1\t2\t3"), CoverCatalog.KIND_BOOK)).isEmpty()
     }
 
@@ -90,4 +92,51 @@ class CoverCatalogTest {
         assertThat(CoverCatalogWorker.sha256Hex("abc".toByteArray()))
             .isEqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
     }
+
+    @Test
+    fun `the edition read by the narrator wins, otherwise audiobook art beats print`() =
+        kotlinx.coroutines.test.runTest {
+            fun row(
+                id: Long,
+                kind: String,
+                narrator: String,
+                cover: String,
+            ) = com.jabook.app.jabook.compose.data.local.entity.CoverCatalogEntity(
+                id = id,
+                kind = kind,
+                title = "Мастер и Маргарита",
+                author = "Михаил Булгаков",
+                titleKey = "мастер и маргарита",
+                authorKey = "михаил булгаков",
+                coverUrl = cover,
+                narratorKey = narrator,
+            )
+            val rows =
+                listOf(
+                    row(1, CoverCatalog.KIND_BOOK, "", "https://c/print.jpg"),
+                    row(2, CoverCatalog.KIND_AUDIOBOOK, "михаил горевой", "https://c/gorevoy.jpg"),
+                    row(3, CoverCatalog.KIND_AUDIOBOOK, "иван литвинов", "https://c/litvinov.jpg"),
+                )
+            val dao =
+                object : com.jabook.app.jabook.compose.data.local.dao.CoverCatalogDao {
+                    override suspend fun insertAll(rows: List<com.jabook.app.jabook.compose.data.local.entity.CoverCatalogEntity>) = Unit
+
+                    override suspend fun deleteKind(kind: String) = Unit
+
+                    override suspend fun findByAuthorToken(token: String) = rows.filter { token in it.authorKey }
+
+                    override suspend fun findByTitleKey(titleKey: String) = rows.filter { it.titleKey == titleKey }
+
+                    override suspend fun count() = rows.size
+
+                    override suspend fun hasKind(kind: String) = rows.any { it.kind == kind }
+                }
+            val catalog = CoverCatalog(dao)
+
+            assertThat(
+                catalog.lookup("Мастер и Маргарита", "Булгаков Михаил", narrator = "Литвинов Иван"),
+            ).isEqualTo("https://c/litvinov.jpg")
+            // No narrator known: an audiobook edition over the print cover.
+            assertThat(catalog.lookup("Мастер и Маргарита", "Булгаков Михаил")).isNotEqualTo("https://c/print.jpg")
+        }
 }

@@ -406,6 +406,7 @@ public object DatabaseModule {
             MIGRATION_38_39,
             MIGRATION_39_40,
             com.jabook.app.jabook.compose.data.local.migration.MIGRATION_40_41,
+            com.jabook.app.jabook.compose.data.local.migration.MIGRATION_41_42,
         )
 
     @Provides
@@ -462,12 +463,12 @@ public object DatabaseModule {
             },
         )
 
-        // Detect and log slow queries (>16ms) in debug builds only
-        // Query callbacks have a small performance cost, so only enable in debug
+        // Debug builds log every query (Room's callback has no timing, so this is a query trace, not a slow-query
+        // detector). The cover catalog's bulk insert is left out: ~50k lines per refresh buried everything else.
         if (BuildConfig.DEBUG) {
             builder.setQueryCallback(
                 RoomDatabase.QueryCallback { sqlQuery: String, bindArgs: List<Any?> ->
-                    logger.d { "RoomSlowQuery: $sqlQuery" }
+                    if (!sqlQuery.startsWith("INSERT OR ABORT INTO `cover_catalog`")) logger.d { "RoomQuery: $sqlQuery" }
                 },
                 Executors.newSingleThreadExecutor(),
             )

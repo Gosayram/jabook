@@ -30,11 +30,17 @@ public class CoverCatalog
     constructor(
         private val dao: CoverCatalogDao,
     ) {
-        /** Best cover for [title] by [author] (accepted by [CoverMatchPolicy]), or null. Audiobook art wins a tie. */
+        /**
+         * Best cover for [title] by [author] (accepted by [CoverMatchPolicy]), or null. Among accepted rows the edition
+         * read by [narrator] wins (one book, several narrations, different covers), then the closer match, then
+         * audiobook art over print.
+         */
         public suspend fun lookup(
             title: String,
             author: String,
+            narrator: String? = null,
         ): String? {
+            val narratorWords = authorTokens(narrator.orEmpty())
             val tokens = authorTokens(author)
             val candidates =
                 if (tokens.isEmpty()) {
@@ -46,8 +52,13 @@ public class CoverCatalog
                 .mapNotNull { row ->
                     val score = CoverMatchPolicy.score(row.title, splitAuthors(row.author), title, author)
                     if (CoverMatchPolicy.isAcceptable(row.title, splitAuthors(row.author), title, author)) row to score else null
-                }.maxWithOrNull(compareBy<Pair<CoverCatalogEntity, Float>>({ it.second }, { it.first.kind == KIND_AUDIOBOOK }))
-                ?.first
+                }.maxWithOrNull(
+                    compareBy<Pair<CoverCatalogEntity, Float>>(
+                        { (row, _) -> narratorWords.any { it in row.narratorKey } },
+                        { it.second },
+                        { it.first.kind == KIND_AUDIOBOOK },
+                    ),
+                )?.first
                 ?.coverUrl
         }
 
@@ -99,6 +110,7 @@ public class CoverCatalog
                 val titleAt = header.indexOf("title")
                 val authorAt = header.indexOf("author")
                 val coverAt = header.indexOf("cover_url")
+                val narratorAt = header.indexOf("narrator") // optional, added later
                 if (titleAt < 0 || authorAt < 0 || coverAt < 0) return emptyList()
                 val needed = maxOf(titleAt, authorAt, coverAt)
                 val rows = mutableListOf<CoverCatalogEntity>()
@@ -117,6 +129,7 @@ public class CoverCatalog
                             titleKey = CoverMatchPolicy.normalize(title),
                             authorKey = CoverMatchPolicy.normalize(author),
                             coverUrl = normalizeCoverUrl(cover),
+                            narratorKey = cols.getOrNull(narratorAt)?.let(CoverMatchPolicy::normalize).orEmpty(),
                         )
                 }
                 return rows

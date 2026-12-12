@@ -53,7 +53,7 @@ public class RemoteCoverProvider(
     /** knigavuhe.org (Russian audiobooks); null disables the source. */
     knigavuheBaseUrl: String? = KNIGAVUHE_BASE,
     /** The local public cover catalog ([CoverCatalog]): tried first, no request to any site. */
-    private val catalogLookup: (suspend (title: String, author: String) -> String?)? = null,
+    private val catalogLookup: (suspend (title: String, author: String, narrator: String?) -> String?)? = null,
 ) {
     private val knigavuheSearchUrl = knigavuheBaseUrl?.trimEnd('/')?.plus("/search/?q=")
     private val logger = loggerFactory.get(TAG)
@@ -76,10 +76,12 @@ public class RemoteCoverProvider(
     public suspend fun lookup(
         title: String,
         author: String,
+        /** Known narrator (RuTracker performer): picks the matching edition in the catalog. */
+        narrator: String? = null,
     ): String? =
         withContext(Dispatchers.IO) {
             catalogLookup?.let { catalog ->
-                runCatching { catalog(title, author) }
+                runCatching { catalog(title, author, narrator) }
                     .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
                     .getOrNull()
                     ?.let { return@withContext it }

@@ -30,6 +30,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
@@ -141,7 +143,9 @@ class RutrackerRepositoryTest {
                     timestamp = 0L,
                 ),
             )
-            whenever(remoteCoverProvider.lookup("Стратег из ниоткуда", "Атаманов Михаил")).thenReturn("https://c/1.jpg")
+            whenever(
+                remoteCoverProvider.lookup(eq("Стратег из ниоткуда"), eq("Атаманов Михаил"), anyOrNull()),
+            ).thenReturn("https://c/1.jpg")
 
             val result = repository.fetchAndSaveCover("7")
 

@@ -241,7 +241,12 @@ public class RutrackerRepositoryImpl
                                     .replace(TITLE_NOISE, " ")
                                     .trim()
                                     .ifEmpty { parts.title }
-                            remoteCoverProvider.lookup(bookTitle, parts.author ?: cached?.author.orEmpty())
+                            remoteCoverProvider.lookup(
+                                bookTitle,
+                                parts.author ?: cached?.author.orEmpty(),
+                                // The narrator leads the bracket block ("[Иван Чабан, 2026, MP3]").
+                                narrator = cached?.narrator ?: parts.details.firstOrNull()?.takeIf { detail -> detail.none(Char::isDigit) },
+                            )
                         }
                 logger.d {
                     "Cover $topicId: page=${live?.let {

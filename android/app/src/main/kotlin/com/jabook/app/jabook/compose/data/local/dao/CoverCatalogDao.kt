@@ -47,4 +47,8 @@ public interface CoverCatalogDao {
 
     @Query("SELECT COUNT(*) FROM cover_catalog")
     public suspend fun count(): Int
+
+    /** Stops at the first row (a COUNT scanned all ~50k). */
+    @Query("SELECT EXISTS(SELECT 1 FROM cover_catalog WHERE kind = :kind)")
+    public suspend fun hasKind(kind: String): Boolean
 }

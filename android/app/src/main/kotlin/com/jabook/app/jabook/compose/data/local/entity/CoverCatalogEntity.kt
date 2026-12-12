@@ -47,4 +47,7 @@ public data class CoverCatalogEntity(
     val authorKey: String,
     @ColumnInfo(name = "cover_url")
     val coverUrl: String,
+    /** Normalized narrator when the dump names one: tells apart editions of one book read by different people. */
+    @ColumnInfo(name = "narrator_key", defaultValue = "")
+    val narratorKey: String = "",
 )

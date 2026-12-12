@@ -15,6 +15,7 @@
 package com.jabook.app.jabook.compose.data.worker
 
 import android.content.Context
+import android.net.ConnectivityManager
 import androidx.hilt.work.HiltWorker
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -54,6 +55,8 @@ public class CoverCatalogWorker
         @Assisted appContext: Context,
         @Assisted params: WorkerParameters,
         private val dao: CoverCatalogDao,
+        private val booksDao: com.jabook.app.jabook.compose.data.local.dao.BooksDao,
+        private val coverCatalog: CoverCatalog,
         @param:Named("coverDownload") private val client: OkHttpClient,
         loggerFactory: LoggerFactory,
     ) : CoroutineWorker(appContext, params) {
@@ -63,29 +66,38 @@ public class CoverCatalogWorker
         override suspend fun doWork(): Result =
             withContext(Dispatchers.IO) {
                 try {
-                    val sums = parseSha256Sums(fetch(BASE_URL + SUMS_FILE, MAX_SUMS_BYTES).decodeToString())
-                    for ((file, kind) in DUMPS) {
-                        val expected = sums[file] ?: continue
-                        // The checksum already applied, and rows still there (cleared app data resets both).
-                        if (prefs.getString(file, null) == expected && dao.count() > 0) continue
-                        val bytes = fetch(BASE_URL + file, MAX_DUMP_BYTES)
-                        if (sha256Hex(bytes) != expected) {
-                            logger.w { "Cover catalog $file does not match its SHA-256, skipped" }
-                            continue
-                        }
-                        val rows =
-                            GZIPInputStream(ByteArrayInputStream(bytes)).bufferedReader(Charsets.UTF_8).useLines {
-                                CoverCatalog.parseTsv(it, kind)
-                            }
-                        if (rows.isEmpty()) {
-                            // A format this version cannot read: keep the old rows, try again on the next run.
-                            logger.w { "Cover catalog $file has no readable rows, kept the previous catalog" }
-                            continue
-                        }
-                        dao.replaceKind(kind, rows)
-                        prefs.edit().putString(file, expected).apply()
-                        logger.i { "Cover catalog $file: ${rows.size} rows" }
+                    val now = System.currentTimeMillis()
+                    // The app-start run is a safety net, not a second schedule: once filled, at most every few hours.
+                    if (inputData.getBoolean(KEY_ON_START, false) &&
+                        now - prefs.getLong(KEY_LAST_CHECK, 0L) < ON_START_MIN_INTERVAL_MS &&
+                        dao.count() > 0
+                    ) {
+                        return@withContext Result.success()
                     }
+                    val sums = fetchSums()
+                    prefs.edit().putLong(KEY_LAST_CHECK, now).apply()
+                    if (sums == null) {
+                        logger.d { "Cover catalog unchanged (304, no body)" }
+                        return@withContext Result.success()
+                    }
+                    val (text, etag) = sums
+                    val metered = applicationContext.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
+                    var upToDate = true
+                    var changed = false
+                    for ((file, kind) in DUMPS) {
+                        val expected = parseSha256Sums(text)[file] ?: continue
+                        val hasRows = dao.hasKind(kind)
+                        if (prefs.getString(file, null) == expected && hasRows) continue
+                        // Mobile data: only the very first audiobook fill (~1 MB); updates and the book dump wait for Wi-Fi.
+                        if (metered && (hasRows || kind != CoverCatalog.KIND_AUDIOBOOK)) {
+                            upToDate = false
+                            continue
+                        }
+                        if (applyDump(file, kind, expected)) changed = true else upToDate = false
+                    }
+                    // Remember the checksum file only when every dump matches it: a 304 must not hide a dump left for Wi-Fi.
+                    if (upToDate && etag != null) prefs.edit().putString(KEY_SUMS_ETAG, etag).apply()
+                    if (changed) fillLibraryCovers()
                     Result.success()
                 } catch (e: CancellationException) {
                     throw e
@@ -94,6 +106,64 @@ public class CoverCatalogWorker
                     if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
                 }
             }
+
+        /** True when [file] was downloaded, verified against [expected] and stored. */
+        private suspend fun applyDump(
+            file: String,
+            kind: String,
+            expected: String,
+        ): Boolean {
+            val bytes = fetch(BASE_URL + file, MAX_DUMP_BYTES)
+            if (sha256Hex(bytes) != expected) {
+                logger.w { "Cover catalog $file does not match its SHA-256, skipped" }
+                return false
+            }
+            val rows =
+                GZIPInputStream(ByteArrayInputStream(bytes)).bufferedReader(Charsets.UTF_8).useLines {
+                    CoverCatalog.parseTsv(it, kind)
+                }
+            if (rows.isEmpty()) {
+                // A format this version cannot read: keep the old rows, try again on the next run.
+                logger.w { "Cover catalog $file has no readable rows, kept the previous catalog" }
+                return false
+            }
+            dao.replaceKind(kind, rows)
+            prefs.edit().putString(file, expected).apply()
+            logger.i { "Cover catalog $file: ${rows.size} rows" }
+            return true
+        }
+
+        /**
+         * Library books still without a cover, looked up in the fresh catalog: local only, so books whose remote
+         * lookup already failed (and is never repeated) get a cover the day the catalog learns it.
+         */
+        private suspend fun fillLibraryCovers() {
+            var found = 0
+            booksDao.getBooksWithoutCovers().forEach { book ->
+                coverCatalog.lookup(book.title, book.author)?.let { url ->
+                    booksDao.updateCoverUrl(book.id, url)
+                    found++
+                }
+            }
+            if (found > 0) logger.i { "Cover catalog filled $found library covers" }
+        }
+
+        /** The checksum file and its ETag, or null when the server says it did not change (304, empty body). */
+        private fun fetchSums(): Pair<String, String?>? {
+            val request =
+                Request
+                    .Builder()
+                    .url(BASE_URL + SUMS_FILE)
+                    .apply { prefs.getString(KEY_SUMS_ETAG, null)?.let { header("If-None-Match", it) } }
+                    .build()
+            client.newCall(request).execute().use { response ->
+                if (response.code == HTTP_NOT_MODIFIED) return null
+                if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $SUMS_FILE")
+                val source = response.body.source()
+                if (source.request(MAX_SUMS_BYTES + 1)) throw IOException("$SUMS_FILE is larger than $MAX_SUMS_BYTES bytes")
+                return source.buffer.readUtf8() to response.header("ETag")
+            }
+        }
 
         private fun fetch(
             url: String,
@@ -119,6 +189,11 @@ public class CoverCatalogWorker
             private const val MAX_SUMS_BYTES = 16L * 1024
             private const val MAX_DUMP_BYTES = 32L * 1024 * 1024
             private const val MAX_ATTEMPTS = 3
+            private const val HTTP_NOT_MODIFIED = 304
+            private const val KEY_ON_START = "on_start"
+            private const val KEY_LAST_CHECK = "last_check_ms"
+            private const val KEY_SUMS_ETAG = "sums_etag"
+            private const val ON_START_MIN_INTERVAL_MS = 6 * 60 * 60 * 1000L
             private val DUMPS =
                 listOf(
                     "audiobooks.tsv.gz" to CoverCatalog.KIND_AUDIOBOOK,
@@ -148,9 +223,9 @@ public class CoverCatalogWorker
                 MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
             /**
-             * Daily, on any network (the dumps are ~3 MB together and fetched only when they change), plus one run per
-             * app start: a failed first download or cleared data must not wait a day. An unchanged dump costs one
-             * request for the small checksum file.
+             * Daily, plus an app-start safety net (at most every 6 h once filled). An unchanged catalog costs one
+             * conditional request answered by 304 with no body; changed dumps download on Wi-Fi only (mobile data gets
+             * just the first ~1 MB audiobook fill), are verified by SHA-256 and swapped in one transaction.
              */
             public fun schedule(context: Context) {
                 val constraints =
@@ -168,7 +243,10 @@ public class CoverCatalogWorker
                 workManager.enqueueUniqueWork(
                     WORK_NAME_ON_START,
                     ExistingWorkPolicy.KEEP,
-                    OneTimeWorkRequestBuilder<CoverCatalogWorker>().setConstraints(constraints).build(),
+                    OneTimeWorkRequestBuilder<CoverCatalogWorker>()
+                        .setConstraints(constraints)
+                        .setInputData(androidx.work.workDataOf(KEY_ON_START to true))
+                        .build(),
                 )
             }
         }
