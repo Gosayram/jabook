@@ -135,7 +135,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.invisibleToUser
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
@@ -1767,7 +1767,7 @@ private fun PlayerContent(
                                     (seekState.timeline.totalDurationMs - seekState.currentGlobalPositionMs).coerceAtLeast(0L),
                                 )
                         Row(
-                            modifier = Modifier.fillMaxWidth().semantics { invisibleToUser() },
+                            modifier = Modifier.fillMaxWidth().semantics { hideFromAccessibility() },
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(

@@ -330,7 +330,7 @@ public fun JabookApp(
                             androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
                                 .calculateFromAdaptiveInfo(
                                     androidx.compose.material3.adaptive
-                                        .currentWindowAdaptiveInfo(),
+                                        .currentWindowAdaptiveInfoV2(),
                                 )
                         },
                     modifier =

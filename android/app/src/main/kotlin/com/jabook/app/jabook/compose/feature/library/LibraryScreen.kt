@@ -27,6 +27,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,6 +37,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -44,7 +48,8 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Whatshot
-import androidx.compose.material3.DockedSearchBar
+import androidx.compose.material3.ExpandedDockedSearchBar
+import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +57,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -68,6 +74,7 @@ import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaf
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
@@ -76,8 +83,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -476,47 +485,12 @@ public fun LibraryScreen(
                                             modifier = Modifier.weight(1f).fillMaxWidth(),
                                         )
                                     } else {
-                                        SearchBar(
-                                            inputField = {
-                                                SearchBarDefaults.InputField(
-                                                    query = searchQuery,
-                                                    onQueryChange = { searchQuery = it },
-                                                    onSearch = { searchBarExpanded = false },
-                                                    expanded = searchBarExpanded,
-                                                    onExpandedChange = { searchBarExpanded = it },
-                                                    placeholder = { Text(text = stringResource(R.string.searchBooks)) },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            imageVector = Icons.Filled.Search,
-                                                            contentDescription = null,
-                                                        )
-                                                    },
-                                                    trailingIcon = {
-                                                        if (searchQuery.isNotEmpty()) {
-                                                            IconButton(onClick = { searchQuery = "" }) {
-                                                                Icon(
-                                                                    imageVector = Icons.Filled.Clear,
-                                                                    contentDescription = stringResource(R.string.clearSearch),
-                                                                )
-                                                            }
-                                                        }
-                                                    },
-                                                )
-                                            },
+                                        LibrarySearchBar(
+                                            query = searchQuery,
+                                            onQueryChange = { searchQuery = it },
                                             expanded = searchBarExpanded,
                                             onExpandedChange = { searchBarExpanded = it },
-                                            // The top bar already handles the status bar; only the full-screen expanded state needs it.
-                                            windowInsets =
-                                                if (searchBarExpanded) {
-                                                    SearchBarDefaults.windowInsets
-                                                } else {
-                                                    WindowInsets(
-                                                        0,
-                                                        0,
-                                                        0,
-                                                        0,
-                                                    )
-                                                },
+                                            docked = false,
                                             modifier =
                                                 Modifier
                                                     .fillMaxWidth()
@@ -756,35 +730,12 @@ public fun LibraryScreen(
                                                 )
                                             } else {
                                                 // M3 spec: compact=full-screen SearchBar, expanded=docked 360-720 with scrim over content
-                                                DockedSearchBar(
-                                                    inputField = {
-                                                        SearchBarDefaults.InputField(
-                                                            query = searchQuery,
-                                                            onQueryChange = { searchQuery = it },
-                                                            onSearch = { searchBarExpanded = false },
-                                                            expanded = searchBarExpanded,
-                                                            onExpandedChange = { searchBarExpanded = it },
-                                                            placeholder = { Text(text = stringResource(R.string.searchBooks)) },
-                                                            leadingIcon = {
-                                                                Icon(
-                                                                    imageVector = Icons.Filled.Search,
-                                                                    contentDescription = null,
-                                                                )
-                                                            },
-                                                            trailingIcon = {
-                                                                if (searchQuery.isNotEmpty()) {
-                                                                    IconButton(onClick = { searchQuery = "" }) {
-                                                                        Icon(
-                                                                            imageVector = Icons.Filled.Clear,
-                                                                            contentDescription = stringResource(R.string.clearSearch),
-                                                                        )
-                                                                    }
-                                                                }
-                                                            },
-                                                        )
-                                                    },
+                                                LibrarySearchBar(
+                                                    query = searchQuery,
+                                                    onQueryChange = { searchQuery = it },
                                                     expanded = searchBarExpanded,
                                                     onExpandedChange = { searchBarExpanded = it },
+                                                    docked = true,
                                                     modifier =
                                                         Modifier
                                                             .fillMaxWidth()
@@ -1225,3 +1176,75 @@ private fun LibraryViewMode.toBookDisplayMode(): BookDisplayMode =
         LibraryViewMode.GRID_COMPACT -> BookDisplayMode.GRID_COMPACT
         LibraryViewMode.GRID_COMFORTABLE -> BookDisplayMode.GRID_COMFORTABLE
     }
+
+/**
+ * Library search: a collapsed bar that expands to full screen on phones or to a docked popup on
+ * wide layouts, showing [results] for the current query. [query]/[expanded] stay owned by the screen
+ * (genre chips, scan completion and Ctrl+F change them from outside) and are kept in sync both ways.
+ */
+@Composable
+private fun LibrarySearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    docked: Boolean,
+    modifier: Modifier = Modifier,
+    results: @Composable ColumnScope.() -> Unit,
+) {
+    val searchBarState = rememberSearchBarState()
+    val textFieldState = rememberTextFieldState(query)
+    val scope = rememberCoroutineScope()
+    val currentOnQueryChange by rememberUpdatedState(onQueryChange)
+    val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
+
+    // Last text the field itself reported: an echo of it must not be written back, or keys typed in the
+    // meantime are lost ("Master" became "Ma").
+    val lastReported = remember { arrayOf(query) }
+    LaunchedEffect(query) {
+        if (query != lastReported[0]) {
+            lastReported[0] = query
+            textFieldState.setTextAndPlaceCursorAtEnd(query)
+        }
+    }
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }.collect {
+            lastReported[0] = it
+            currentOnQueryChange(it)
+        }
+    }
+    LaunchedEffect(expanded) {
+        if (expanded) searchBarState.animateToExpanded() else searchBarState.animateToCollapsed()
+    }
+    LaunchedEffect(searchBarState) {
+        snapshotFlow { searchBarState.currentValue == SearchBarValue.Expanded }
+            .collect { currentOnExpandedChange(it) }
+    }
+
+    val inputField: @Composable () -> Unit = {
+        SearchBarDefaults.InputField(
+            textFieldState = textFieldState,
+            searchBarState = searchBarState,
+            onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
+            placeholder = { Text(text = stringResource(R.string.searchBooks)) },
+            leadingIcon = { Icon(imageVector = Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (textFieldState.text.isNotEmpty()) {
+                    IconButton(onClick = { textFieldState.clearText() }) {
+                        Icon(
+                            imageVector = Icons.Filled.Clear,
+                            contentDescription = stringResource(R.string.clearSearch),
+                        )
+                    }
+                }
+            },
+        )
+    }
+
+    SearchBar(state = searchBarState, inputField = inputField, modifier = modifier)
+    if (docked) {
+        ExpandedDockedSearchBar(state = searchBarState, inputField = inputField, content = results)
+    } else {
+        ExpandedFullScreenSearchBar(state = searchBarState, inputField = inputField, content = results)
+    }
+}

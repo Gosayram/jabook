@@ -112,10 +112,6 @@ public fun SleepTimerSheet(
                     lastUsedDurationMinutes?.let { minutes ->
                         ListItem(
                             colors = itemColors,
-                            headlineContent = {
-                                // The duration is the supporting line; the last use may have been today.
-                                Text(stringResource(R.string.sleepTimerRepeatYesterday))
-                            },
                             supportingContent = {
                                 Text(
                                     pluralStringResource(
@@ -140,15 +136,15 @@ public fun SleepTimerSheet(
                                     onStartTimer(minutes)
                                     onDismiss()
                                 },
-                        )
+                        ) {
+                            // The duration is the supporting line; the last use may have been today.
+                            Text(stringResource(R.string.sleepTimerRepeatYesterday))
+                        }
                     }
 
                     // End of Chapter option
                     ListItem(
                         colors = itemColors,
-                        headlineContent = {
-                            Text(stringResource(R.string.endOfChapterLabel))
-                        },
                         leadingContent = {
                             Icon(
                                 Icons.AutoMirrored.Filled.MenuBook,
@@ -164,13 +160,12 @@ public fun SleepTimerSheet(
                                 onStartTimerEndOfChapter()
                                 onDismiss()
                             },
-                    )
+                    ) {
+                        Text(stringResource(R.string.endOfChapterLabel))
+                    }
 
                     ListItem(
                         colors = itemColors,
-                        headlineContent = {
-                            Text(stringResource(R.string.endOfTrackLabel))
-                        },
                         leadingContent = {
                             Icon(
                                 Icons.Filled.Audiotrack,
@@ -186,13 +181,12 @@ public fun SleepTimerSheet(
                                 onStartTimerEndOfTrack()
                                 onDismiss()
                             },
-                    )
+                    ) {
+                        Text(stringResource(R.string.endOfTrackLabel))
+                    }
 
                     ListItem(
                         colors = itemColors,
-                        headlineContent = {
-                            Text(stringResource(R.string.stopAtSpecificTime))
-                        },
                         supportingContent = {
                             Text(stringResource(R.string.stopAtSpecificTimeDesc))
                         },
@@ -226,7 +220,9 @@ public fun SleepTimerSheet(
                                     DateFormat.is24HourFormat(context),
                                 ).show()
                             },
-                    )
+                    ) {
+                        Text(stringResource(R.string.stopAtSpecificTime))
+                    }
 
                     // Timer options
                     SleepTimerPresetChips(
