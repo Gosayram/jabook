@@ -179,7 +179,6 @@ private fun OverflowMenuItem(
     iconTint: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     ListItem(
-        headlineContent = { Text(text = stringResource(titleRes)) },
         leadingContent = {
             Icon(
                 imageVector = icon,
@@ -192,7 +191,9 @@ private fun OverflowMenuItem(
             Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClick = onClick),
-    )
+    ) {
+        Text(text = stringResource(titleRes))
+    }
 }
 
 @Composable
@@ -204,7 +205,6 @@ private fun OverflowMenuItemWithSubtitle(
     iconTint: Color = MaterialTheme.colorScheme.onSurface,
 ) {
     ListItem(
-        headlineContent = { Text(text = title) },
         supportingContent = {
             Text(
                 text = subtitle,
@@ -224,5 +224,7 @@ private fun OverflowMenuItemWithSubtitle(
             Modifier
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClick = onClick),
-    )
+    ) {
+        Text(text = title)
+    }
 }
