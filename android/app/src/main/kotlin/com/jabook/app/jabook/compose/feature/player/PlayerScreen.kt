@@ -164,6 +164,7 @@ import com.jabook.app.jabook.compose.core.util.rememberReduceMotion
 import com.jabook.app.jabook.compose.designsystem.component.EmptyState
 import com.jabook.app.jabook.compose.designsystem.component.ErrorScreen
 import com.jabook.app.jabook.compose.designsystem.component.JabookModalBottomSheet
+import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
 import com.jabook.app.jabook.compose.domain.model.BookmarkItem
 import com.jabook.app.jabook.compose.util.rememberClickDebouncer
 import dev.chrisbanes.haze.HazeState
@@ -318,7 +319,13 @@ public fun PlayerScreen(
         // collect, not collectLatest: a later effect must not cancel a shown snackbar and its Undo action.
         viewModel.effects.collect { effect ->
             when (effect) {
-                is PlayerEffect.ShowError -> scope.launch { snackbarHostState.showSnackbar(effect.message) }
+                is PlayerEffect.ShowError ->
+                    scope.launch {
+                        snackbarHostState.showSnackbar(
+                            com.jabook.app.jabook.compose.designsystem.component
+                                .JabookSnackbarVisuals(effect.message, isError = true),
+                        )
+                    }
                 is PlayerEffect.ShowSnackbar ->
                     scope.launch {
                         val result =
@@ -765,7 +772,7 @@ public fun PlayerScreen(
                             bottom = WindowInsets.systemBars.getBottom(scaffoldDensity),
                         ),
                     modifier = Modifier.fillMaxSize(),
-                    snackbarHost = { androidx.compose.material3.SnackbarHost(hostState = snackbarHostState) },
+                    snackbarHost = { JabookSnackbarHost(hostState = snackbarHostState) },
                     topBar = {
                         androidx.compose.material3.TopAppBar(
                             title = {

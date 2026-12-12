@@ -41,7 +41,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -70,6 +69,7 @@ import androidx.lifecycle.compose.dropUnlessResumed
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.designsystem.component.ConfirmDialog
+import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
 import com.jabook.app.jabook.compose.designsystem.component.SortOrderBottomSheet
 import com.jabook.app.jabook.compose.domain.model.FavoriteItem
 import com.jabook.app.jabook.compose.ui.favorites.FavoritesViewModel
@@ -113,7 +113,12 @@ public fun FavoritesScreen(
 
     // Show error messages
     LaunchedEffect(viewModel) {
-        viewModel.errorMessages.collect { snackbarHostState.showSnackbar(it) }
+        viewModel.errorMessages.collect {
+            snackbarHostState.showSnackbar(
+                com.jabook.app.jabook.compose.designsystem.component
+                    .JabookSnackbarVisuals(it, isError = true),
+            )
+        }
     }
 
     Scaffold(
@@ -266,7 +271,7 @@ public fun FavoritesScreen(
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { JabookSnackbarHost(snackbarHostState) },
     ) { padding ->
         if (favorites.isEmpty()) {
             FavoritesEmptyState(modifier = Modifier.padding(padding))

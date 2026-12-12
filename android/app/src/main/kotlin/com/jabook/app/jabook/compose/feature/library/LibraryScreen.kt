@@ -36,7 +36,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -58,8 +57,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SearchBarValue
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -118,6 +115,7 @@ import com.jabook.app.jabook.compose.designsystem.component.BookActionsBottomShe
 import com.jabook.app.jabook.compose.designsystem.component.ChipRow
 import com.jabook.app.jabook.compose.designsystem.component.EmptyState
 import com.jabook.app.jabook.compose.designsystem.component.ErrorScreen
+import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
 import com.jabook.app.jabook.compose.designsystem.component.LibraryFilterChip
 import com.jabook.app.jabook.compose.designsystem.component.LibraryLoadingSkeleton
 import com.jabook.app.jabook.compose.designsystem.component.SortOrderBottomSheet
@@ -842,26 +840,14 @@ public fun LibraryScreen(
             )
         }
 
-        // Adaptive Snackbar (bottom, compact, themed)
-        SnackbarHost(
+        // App-styled snackbar: a tonal card in the current theme, not the stock inverse bar.
+        JabookSnackbarHost(
             hostState = snackbarHostState,
             modifier =
                 Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 16.dp),
-            snackbar = { snackbarData ->
-                Snackbar(
-                    snackbarData = snackbarData,
-                    containerColor = MaterialTheme.colorScheme.inverseSurface,
-                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                    shape =
-                        RoundedCornerShape(12.dp),
-                    // Compact on tablets
-                    modifier = Modifier.widthIn(max = 600.dp),
-                )
-            },
+                    .padding(bottom = 8.dp),
         )
 
         selectedBookForActions?.let { book ->

@@ -2188,6 +2188,7 @@
     <!-- Режим повтора всего плейлиста -->
     <string name="repeatPlaylist">Повторять плейлист</string>
     <!-- Пункт меню повтора A-B -->
+    <string name="abRepeatPointBBeforeA">Точка B должна быть после точки A</string>
     <string name="abRepeatTitle">Повтор A-B</string>
     <!-- Повтор A-B не активен -->
     <string name="abRepeatInactive">Нажмите, чтобы задать точку A</string>

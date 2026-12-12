@@ -44,7 +44,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -70,6 +69,7 @@ import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.util.UiFormatters
 import com.jabook.app.jabook.compose.data.debug.DebugNetworkOverrideMode
 import com.jabook.app.jabook.compose.data.debug.toIcon
+import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
 import kotlinx.coroutines.launch
 
 /**
@@ -105,7 +105,12 @@ public fun DebugScreen(
     // Show error messages
     LaunchedEffect(uiState) {
         if (uiState is DebugUiState.Error) {
-            snackbarHostState.showSnackbar((uiState as DebugUiState.Error).message)
+            snackbarHostState.showSnackbar(
+                com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarVisuals(
+                    (uiState as DebugUiState.Error).message,
+                    isError = true,
+                ),
+            )
         }
     }
 
@@ -160,7 +165,7 @@ public fun DebugScreen(
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { JabookSnackbarHost(snackbarHostState) },
     ) { paddingValues ->
         Column(
             modifier =

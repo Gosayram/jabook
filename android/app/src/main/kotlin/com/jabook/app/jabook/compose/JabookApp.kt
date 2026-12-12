@@ -26,7 +26,6 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -64,6 +63,7 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
+import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
 import com.jabook.app.jabook.compose.feature.player.mapBareArrowKeyUpToSeekDeltaMs
 import com.jabook.app.jabook.compose.navigation.JabookAppState
 import com.jabook.app.jabook.compose.navigation.JabookNavHost
@@ -241,8 +241,17 @@ public fun JabookApp(
         selectedFont = selectedFont,
         festive = festive.showColors,
     ) {
+        val appScope = androidx.compose.runtime.rememberCoroutineScope()
+        val appSnackbar =
+            androidx.compose.runtime.remember(appState.snackbarHostState, appScope) {
+                com.jabook.app.jabook.compose.designsystem.component
+                    .AppSnackbar(appState.snackbarHostState, appScope)
+            }
         com.jabook.app.jabook.compose.feature.festive.ProvideFestive(festive) {
-            CompositionLocalProvider(LocalWindowSizeClass provides effectiveWindowSizeClass) {
+            CompositionLocalProvider(
+                LocalWindowSizeClass provides effectiveWindowSizeClass,
+                com.jabook.app.jabook.compose.designsystem.component.LocalAppSnackbar provides appSnackbar,
+            ) {
                 // Mini-player state management using MiniPlayerViewModel
                 // MiniPlayerViewModel is a lightweight wrapper around AudioPlayerController
                 // Safe to instantiate at app root (no navigation dependencies)
@@ -400,7 +409,7 @@ public fun JabookApp(
                                             .SnowOverlay()
                                     }
 
-                                    SnackbarHost(
+                                    JabookSnackbarHost(
                                         hostState = appState.snackbarHostState,
                                         modifier =
                                             Modifier

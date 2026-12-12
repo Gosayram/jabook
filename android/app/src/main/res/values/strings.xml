@@ -2181,6 +2181,7 @@
     <!-- Repeat entire playlist mode -->
     <string name="repeatPlaylist">Repeat playlist</string>
     <!-- A-B repeat menu item title -->
+    <string name="abRepeatPointBBeforeA">Point B must be after point A</string>
     <string name="abRepeatTitle">A-B Repeat</string>
     <!-- A-B repeat is inactive -->
     <string name="abRepeatInactive">Tap to set point A</string>

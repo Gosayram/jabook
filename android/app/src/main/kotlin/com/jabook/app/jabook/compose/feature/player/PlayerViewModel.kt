@@ -293,6 +293,7 @@ public class PlayerViewModel
                 uiState = uiState,
                 viewModelScope = viewModelScope,
                 emitEffect = ::emitEffect,
+                getString = { context.getString(it) },
             )
 
         public val abRepeatState: StateFlow<ABRepeatState> = abRepeatHandler.abRepeatState
