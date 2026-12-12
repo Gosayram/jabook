@@ -37,6 +37,7 @@ import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.ExecutionException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -129,6 +130,31 @@ public class SleepTimerRepositoryImpl
             }
         }
 
+        /**
+         * The controller for a user action: right after playback starts the poll loop may not have connected yet
+         * (it reconnects on its idle heartbeat), and the timer the user picked was dropped. Connects to a running
+         * service and waits for it; never starts an idle service.
+         */
+        private suspend fun awaitController(): MediaController? {
+            mediaController?.let { return it }
+            if (AudioPlayerService.getInstance() == null) return null
+            if (mediaControllerFuture == null) initMediaController()
+            val future = mediaControllerFuture ?: return null
+            return try {
+                val connected =
+                    withTimeoutOrNull(com.jabook.app.jabook.audio.MediaControllerConstants.DEFAULT_TIMEOUT_SECONDS * 1000L) {
+                        future.await()
+                    }
+                // The future's own listener stores the controller (or releases a failed one).
+                mediaController ?: connected
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.w { "MediaController not ready for a timer action: ${e.message}" }
+                null
+            }
+        }
+
         private fun releaseMediaController() {
             // Idempotent and reconnect-safe: releaseFuture cancels/ignores an
             // already-completed future, and nulling both fields lets the next
@@ -199,7 +225,7 @@ public class SleepTimerRepositoryImpl
         override fun startTimer(durationMinutes: Int) {
             // Use MediaController custom command for setSleepTimerMinutes
             scope.launch {
-                val controller = mediaController
+                val controller = awaitController()
                 if (controller != null) {
                     try {
                         val result =
@@ -233,7 +259,7 @@ public class SleepTimerRepositoryImpl
         override fun startTimerEndOfChapter() {
             // Use MediaController custom command for setSleepTimerEndOfChapter
             scope.launch {
-                val controller = mediaController
+                val controller = awaitController()
                 if (controller != null) {
                     try {
                         val result =
@@ -269,7 +295,7 @@ public class SleepTimerRepositoryImpl
 
         override fun startTimerEndOfTrack() {
             scope.launch {
-                val controller = mediaController
+                val controller = awaitController()
                 if (controller != null) {
                     try {
                         val result =
@@ -295,7 +321,7 @@ public class SleepTimerRepositoryImpl
         override fun cancelTimer() {
             // Use MediaController custom command for cancelSleepTimer
             scope.launch {
-                val controller = mediaController
+                val controller = awaitController()
                 if (controller != null) {
                     try {
                         val result =

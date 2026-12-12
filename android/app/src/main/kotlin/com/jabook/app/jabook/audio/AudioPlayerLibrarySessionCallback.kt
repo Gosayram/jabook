@@ -83,12 +83,16 @@ public class AudioPlayerLibrarySessionCallback(
     private var completionExtrasRefreshJob: kotlinx.coroutines.Job? = null
 
     // Shake-to-extend is off only while the car is connected; without this it stayed off after one Auto session.
+    // Session callbacks run on the application thread, so a plain set is enough.
+    private val automotiveControllers = mutableSetOf<MediaSession.ControllerInfo>()
+
     @OptIn(UnstableApi::class)
     override fun onDisconnected(
         session: MediaSession,
         controller: MediaSession.ControllerInfo,
     ) {
-        if (session.isAutomotiveController(controller)) {
+        // Off only after the last car controller leaves (Auto can connect more than one).
+        if (automotiveControllers.remove(controller) && automotiveControllers.isEmpty()) {
             service.sleepTimerManager?.isAutomotiveActive = false
         }
         super.onDisconnected(session, controller)
@@ -112,6 +116,7 @@ public class AudioPlayerLibrarySessionCallback(
 
             // ponytail: disable shake-to-extend while Auto is active (bumps false-trigger)
             if (session.isAutomotiveController(controller)) {
+                automotiveControllers.add(controller)
                 service.sleepTimerManager?.isAutomotiveActive = true
             }
 
@@ -1426,6 +1431,9 @@ public class AudioPlayerLibrarySessionCallback(
 
                     // Rebind the session's book so position savers (keyed by currentGroupPath) work
                     // for this resumed session; items mirror the restored queue (missing files skipped).
+                    if (persistedState.groupPath.isNotBlank() && persistedState.groupPath != service.currentGroupPath) {
+                        service.bindBookLoudness(persistedState.groupPath)
+                    }
                     service.playlistManager?.apply {
                         currentFilePaths = keptItems.map(PlaylistItem::path)
                         currentPlaylistItems = keptItems
@@ -1833,6 +1841,7 @@ public class AudioPlayerLibrarySessionCallback(
             }
         val startIndex = book.currentChapterIndex.coerceIn(0, mediaItems.size - 1)
         val startPosition = if (startIndex == book.currentChapterIndex) book.currentPosition.coerceAtLeast(0L) else 0L
+        if (bookId != service.currentGroupPath) service.bindBookLoudness(bookId)
         service.playlistManager?.apply {
             currentFilePaths = playlistItems.map(PlaylistItem::path)
             currentPlaylistItems = playlistItems

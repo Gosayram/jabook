@@ -88,6 +88,8 @@ internal class SleepTimerManager(
                 isShakeListenerRegistered = false
                 LogUtils.d("AudioPlayerService", "Shake listener unregistered (automotive active)")
             }
+            // Car gone: a running fixed timer gets shake-to-extend back (setup re-checks its own conditions).
+            if (!value) setupShakeListener()
         }
 
     // Injectable clock so tests can drive the detector deterministically.

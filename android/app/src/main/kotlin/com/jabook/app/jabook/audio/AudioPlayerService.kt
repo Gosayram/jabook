@@ -675,6 +675,17 @@ public class AudioPlayerService : MediaLibraryService() {
 
     private fun resetBookCompletionIfNeeded(actionLabel: String) = playbackContextHelper.resetBookCompletionIfNeeded(actionLabel)
 
+    /**
+     * Points the loudness gain at [groupPath]'s book: unity until the background analysis stores its loudness, then
+     * its gain at once. Every path that makes a book current calls it (app playlist, playback resumption, Auto) -
+     * a later setPlaylist of the same book skips the switch and would never bind it.
+     */
+    internal fun bindBookLoudness(groupPath: String) {
+        val bookId = groupPath.substringAfterLast("/").takeIf { it.isNotBlank() } ?: groupPath
+        bookLoudnessCompensator.applyCompensation(bookId, booksDao, playerServiceScope)
+        maybeScheduleLufsAnalysis(bookId)
+    }
+
     /** Delegates playlist setup to [PlaylistManager] with loudness compensation. */
     public fun setPlaylist(
         filePaths: List<String>,
@@ -689,10 +700,7 @@ public class AudioPlayerService : MediaLibraryService() {
         if (groupPath != null && groupPath != currentGroupPath) {
             // Book switch: stop chapter subtitle loop and clear its override.
             stopChapterNotificationUpdates()
-            val bookId = groupPath.substringAfterLast("/").takeIf { it.isNotBlank() } ?: groupPath
-            // Unity until the background analysis stores the book's loudness, then its gain at once.
-            bookLoudnessCompensator.applyCompensation(bookId, booksDao, playerServiceScope)
-            maybeScheduleLufsAnalysis(bookId)
+            bindBookLoudness(groupPath)
         }
 
         // Crossfade to a different book if crossfade is enabled and currently playing

@@ -36,17 +36,18 @@ public class BookLoudnessCompensator(
     private val policy: LufsLoudnessCompensationPolicy = LufsLoudnessCompensationPolicy(PLAYBACK_TARGET_LUFS),
 ) {
     private var observeJob: Job? = null
+    private val lock = Any()
+    private var currentBookId: String? = null
+
+    private fun isMeasured(lufs: Double?): Boolean = LufsAnalysisWorker.isValidLufs(lufs) && !lufs.isNaN() && lufs < 0.0
 
     /**
      * Linear gain for a book measured at [bookLufs], within [GAIN_RANGE]; [NO_GAIN] when it is not measured yet
      * or the value is invalid.
      */
     public fun computeBookGain(bookLufs: Double?): Float {
-        // Explicit null check first: the contract smart-cast from isValidLufs does not
-        // survive the negated disjunction below.
-        if (bookLufs == null || !LufsAnalysisWorker.isValidLufs(bookLufs) || bookLufs.isNaN() || bookLufs >= 0.0) {
-            return NO_GAIN
-        }
+        // Explicit null check first: the contract smart-cast from isValidLufs does not survive the helper call.
+        if (bookLufs == null || !isMeasured(bookLufs)) return NO_GAIN
         return policy.compensationGain(bookLufs).coerceIn(GAIN_RANGE.start, GAIN_RANGE.endInclusive)
     }
 
@@ -60,8 +61,13 @@ public class BookLoudnessCompensator(
         scope: CoroutineScope,
     ) {
         observeJob?.cancel()
-        // Never carry the previous book's gain into this one, even for the moment before its value is read.
-        BookLoudnessGain.linear = null
+        // cancel() does not stop a collector already inside its body: the book id (under the lock) decides who may
+        // publish, so the previous book's late write cannot replace this one's gain.
+        synchronized(lock) {
+            currentBookId = newBookId
+            // Never carry the previous book's gain into this one, even for the moment before its value is read.
+            BookLoudnessGain.linear = null
+        }
         observeJob =
             scope.launch(Dispatchers.IO) {
                 booksDao
@@ -72,8 +78,12 @@ public class BookLoudnessCompensator(
                         LogUtils.w("BookLoudnessCompensator", "Failed to read loudness for book=$newBookId: ${e.message}")
                         CrashDiagnostics.reportNonFatal("book_loudness_compensation", e)
                     }.collect { lufs ->
-                        val gain = computeBookGain(lufs).takeIf { lufs != null && it != NO_GAIN }
-                        BookLoudnessGain.linear = gain
+                        // A book measured at the target gets unity, not null: null would fall back to a ReplayGain tag.
+                        val gain = if (isMeasured(lufs)) computeBookGain(lufs) else null
+                        synchronized(lock) {
+                            if (currentBookId != newBookId) return@collect
+                            BookLoudnessGain.linear = gain
+                        }
                         LogUtils.i("BookLoudnessCompensator", "Book gain: ${gain ?: NO_GAIN}x, lufs=$lufs, book=$newBookId")
                     }
             }

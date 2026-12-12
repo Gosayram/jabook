@@ -18,4 +18,5 @@ package com.jabook.app.jabook.compose.data.preferences
 public val UserPreferences.autoSleepMinutes: Int
     get() = if (autoSleepTimerMinutes <= 0) DEFAULT_AUTO_SLEEP_MINUTES else autoSleepTimerMinutes.coerceIn(5, 240)
 
+/** Auto sleep timer length used when the user never picked one (the proto field is unset, i.e. 0). */
 public const val DEFAULT_AUTO_SLEEP_MINUTES: Int = 30
