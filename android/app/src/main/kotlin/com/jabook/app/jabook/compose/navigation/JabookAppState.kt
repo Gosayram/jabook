@@ -60,6 +60,14 @@ public class JabookAppState(
     public val navController: NavHostController,
     public val snackbarHostState: androidx.compose.material3.SnackbarHostState,
 ) {
+    init {
+        // Screen trail for crash reports; routes carry ids only, no personal data.
+        navController.addOnDestinationChangedListener { _, destination, _ ->
+            com.jabook.app.jabook.crash.CrashBreadcrumbs
+                .screen(destination.route)
+        }
+    }
+
     /**
      * Current navigation destination.
      */

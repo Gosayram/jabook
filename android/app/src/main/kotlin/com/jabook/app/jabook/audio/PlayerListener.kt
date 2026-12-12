@@ -213,6 +213,8 @@ internal class PlayerListener(
                 else -> "UNKNOWN($reason)"
             }
         LogUtils.i("AudioPlayerService", "onPlayWhenReadyChanged: playWhenReady=$playWhenReady, reason=$reasonText")
+        com.jabook.app.jabook.crash.CrashBreadcrumbs
+            .add("PLAYER playWhenReady=$playWhenReady reason=$reasonText")
 
         if (!playWhenReady) {
             LogUtils.d("AudioPlayerService", "Playback paused (reason=$reasonText), saving position")
@@ -221,6 +223,8 @@ internal class PlayerListener(
     }
 
     override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+        com.jabook.app.jabook.crash.CrashBreadcrumbs
+            .add("PLAYER error ${error.errorCodeName}")
         playerErrorHandler.logErrorContext(error)
         playerErrorHandler.handlePlayerError(error)
     }
@@ -230,6 +234,8 @@ internal class PlayerListener(
         reason: Int,
     ) {
         val currentIndex = capturedActivePlayer().currentMediaItemIndex
+        com.jabook.app.jabook.crash.CrashBreadcrumbs
+            .add("PLAYER item #$currentIndex reason=$reason")
         val reasonName =
             when (reason) {
                 Player.MEDIA_ITEM_TRANSITION_REASON_AUTO -> "AUTO"

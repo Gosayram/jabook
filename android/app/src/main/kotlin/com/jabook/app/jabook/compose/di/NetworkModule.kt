@@ -197,6 +197,7 @@ public object NetworkModule {
             .addInterceptor(dynamicBaseUrlInterceptor) // Dynamic base URL for mirrors
             .addInterceptor(dynamicTimeoutInterceptor) // Per-endpoint timeout override via @RequestTimeout
             .addInterceptor(loggingInterceptor) // Logging last for complete request/response
+            .addInterceptor(com.jabook.app.jabook.crash.CrashBreadcrumbInterceptor) // Crash-report trail (no query strings)
             // Improved timeouts with better defaults
             .callTimeout(NetworkRuntimePolicy.API_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .connectTimeout(NetworkRuntimePolicy.API_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -227,6 +228,7 @@ public object NetworkModule {
             // Deliberately NO cookies/auth/mirror rewriting (untrusted URLs).
             .addInterceptor(BrotliInterceptor)
             .addInterceptor(rutrackerHeadersInterceptor)
+            .addInterceptor(com.jabook.app.jabook.crash.CrashBreadcrumbInterceptor)
             .callTimeout(NetworkRuntimePolicy.API_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .connectTimeout(NetworkRuntimePolicy.API_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(NetworkRuntimePolicy.API_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)

@@ -130,6 +130,37 @@ public class JabookApplication :
             }
         }
 
+        // Activity start/stop feeds the crash report's foreground state and breadcrumb trail.
+        registerActivityLifecycleCallbacks(
+            object : ActivityLifecycleCallbacks {
+                override fun onActivityStarted(activity: android.app.Activity) {
+                    com.jabook.app.jabook.crash.CrashBreadcrumbs
+                        .activityStarted(activity.javaClass.simpleName)
+                }
+
+                override fun onActivityStopped(activity: android.app.Activity) {
+                    com.jabook.app.jabook.crash.CrashBreadcrumbs
+                        .activityStopped(activity.javaClass.simpleName)
+                }
+
+                override fun onActivityCreated(
+                    activity: android.app.Activity,
+                    savedInstanceState: android.os.Bundle?,
+                ) = Unit
+
+                override fun onActivityResumed(activity: android.app.Activity) = Unit
+
+                override fun onActivityPaused(activity: android.app.Activity) = Unit
+
+                override fun onActivitySaveInstanceState(
+                    activity: android.app.Activity,
+                    outState: android.os.Bundle,
+                ) = Unit
+
+                override fun onActivityDestroyed(activity: android.app.Activity) = Unit
+            },
+        )
+
         // Initialize Global Exception Handler (writes crash report to disk)
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler(
@@ -226,6 +257,8 @@ public class JabookApplication :
 
     public override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        com.jabook.app.jabook.crash.CrashBreadcrumbs
+            .trimMemory(level)
 
         try {
             criticalMemoryTrimHandler.onTrimMemory(level)

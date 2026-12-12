@@ -104,7 +104,12 @@ public class AnrWatchdog(
             false
         } else {
             stallReported = true
-            LogUtils.e(TAG, "ANR detected: main thread blocked >=${timeoutMs}ms\n${mainThreadStackTrace()}")
+            val stack = mainThreadStackTrace()
+            LogUtils.e(TAG, "ANR detected: main thread blocked >=${timeoutMs}ms\n$stack")
+            // A later crash report then shows the stall and where the main thread was stuck.
+            CrashBreadcrumbs.add(
+                "ANR main thread blocked >=${timeoutMs}ms at ${stack.lineSequence().firstOrNull { it.isNotBlank() }?.trim()}",
+            )
             true
         }
     }

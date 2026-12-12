@@ -46,6 +46,7 @@ public class GlobalExceptionHandler(
         private const val CRASH_REPORT_MARKER = "has_crash_report"
         private const val CLEAN_SHUTDOWN_KEY = "clean_shutdown"
         private const val SAFE_MODE_KEY = "safe_mode"
+        private const val MAX_CAUSE_DEPTH = 10
 
         @Volatile
         private var lastPlaybackContext: String? = null
@@ -157,7 +158,14 @@ public class GlobalExceptionHandler(
         throwable: Throwable,
     ) {
         try {
-            val report = buildCrashReport(thread, throwable)
+            val report =
+                try {
+                    buildCrashReport(thread, throwable)
+                } catch (oom: OutOfMemoryError) {
+                    // The heap is exhausted (the usual reason we are here): keep the one line that matters.
+                    "=== JaBook Crash Report ===\nBuild: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n" +
+                        "Exception: ${throwable.javaClass.name}: ${throwable.message}\n(full report ran out of memory)\n"
+                }
             val file = File(application.filesDir, CRASH_REPORT_FILE)
             file.writeText(report)
             // commit(): process is about to die; apply() would lose the marker
@@ -188,10 +196,22 @@ public class GlobalExceptionHandler(
             if (playbackCtx != null) {
                 appendLine("Playback: $playbackCtx")
             }
+            appendLine("Exception: ${summarize(throwable)}")
+            rootCause(throwable).takeIf { it !== throwable }?.let { appendLine("Root cause: ${summarize(it)}") }
             appendLine()
             appendLine("Stack trace:")
             val sw = StringWriter()
             throwable.printStackTrace(PrintWriter(sw))
             appendLine(sw.toString())
+            // After the stack trace, so the essentials are written even if a section runs out of memory.
+            CrashReportSections.appendAll(this, application, thread)
         }
+
+    private fun summarize(throwable: Throwable): String = "${throwable.javaClass.name}: ${throwable.message?.take(300)}"
+
+    private fun rootCause(throwable: Throwable): Throwable {
+        var current = throwable
+        repeat(MAX_CAUSE_DEPTH) { current = current.cause ?: return current }
+        return current
+    }
 }

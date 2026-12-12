@@ -251,6 +251,8 @@ public class RemoteIndexSync
                     listOfNotNull(shard.stats, shard.meta, shard.covers, shard.details).all { it.file.matches(SHARD_FILE) }
                 }
             val statsToFetch = shards.filter { it.stats.sha256 != prefs.getString(KEY_SHA + it.stats.file, null) }
+            com.jabook.app.jabook.crash.CrashBreadcrumbs
+                .add("INDEX stats ${statsToFetch.size}/${shards.size} shards")
             var changed = 0
             val forumsWithInserts = HashSet<String>()
             val statsApplied =
@@ -279,6 +281,9 @@ public class RemoteIndexSync
             val metaToFetch = shards.filter { needs(it.meta, it.forum) }.map { it.meta }
             val coversToFetch = shards.mapNotNull { shard -> shard.covers?.takeIf { needs(it, shard.forum) } }
             val detailsToFetch = shards.mapNotNull { shard -> shard.details?.takeIf { needs(it, shard.forum) } }
+            com.jabook.app.jabook.crash.CrashBreadcrumbs.add(
+                "INDEX meta ${metaToFetch.size}, covers ${coversToFetch.size}, details ${detailsToFetch.size} shards",
+            )
             var described = 0
             var covered = 0
             var detailed = 0

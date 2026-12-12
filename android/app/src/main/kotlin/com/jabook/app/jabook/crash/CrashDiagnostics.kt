@@ -78,6 +78,7 @@ public object CrashDiagnostics {
     }
 
     public fun log(message: String) {
+        CrashBreadcrumbs.add(message)
         if (!isEnabled()) return
         safeRun {
             sinkFactory().log(sanitize(message))
@@ -106,6 +107,7 @@ public object CrashDiagnostics {
         bookId: String,
         positionMs: Long,
     ) {
+        CrashBreadcrumbs.add("PLAYER $action pos=${positionMs}ms")
         if (!isEnabled()) return
         safeRun {
             val sink = sinkFactory()
@@ -123,13 +125,14 @@ public object CrashDiagnostics {
         statusCode: Int,
         durationMs: Long,
     ) {
+        CrashBreadcrumbs.network("NET $statusCode ${durationMs}ms ${CrashBreadcrumbs.redactUrl(url)}")
         if (!isEnabled()) return
         safeRun {
             val sink = sinkFactory()
-            sink.log("NET: $statusCode ${durationMs}ms ${sanitize(url)}")
+            sink.log("NET: $statusCode ${durationMs}ms ${sanitize(CrashBreadcrumbs.redactUrl(url))}")
             if (statusCode >= 500) {
                 sink.setCustomKey("last_server_error_code", statusCode.toString())
-                sink.setCustomKey("last_server_error_url", sanitize(url))
+                sink.setCustomKey("last_server_error_url", sanitize(CrashBreadcrumbs.redactUrl(url)))
             }
         }
     }
@@ -159,6 +162,7 @@ public object CrashDiagnostics {
         throwable: Throwable,
         attributes: Map<String, Any?> = emptyMap(),
     ) {
+        CrashBreadcrumbs.add("NON_FATAL $tag ${throwable.javaClass.simpleName}")
         if (!isEnabled()) return
         if (!shouldReport(throwable)) return
         safeRun {
