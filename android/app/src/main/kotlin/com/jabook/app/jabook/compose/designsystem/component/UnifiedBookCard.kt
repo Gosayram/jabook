@@ -465,6 +465,8 @@ private fun GridBookCard(
                             trackColor = Color.White.copy(alpha = 0.3f),
                             progressColor = Color.White,
                             height = 3.dp,
+                            // A card is not playing: a still wave (a moving one redrew the library every frame).
+                            moving = false,
                         )
                     }
                 }
@@ -723,6 +725,7 @@ private fun ListBookCard(
                         trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
                         progressColor = MaterialTheme.colorScheme.primary,
                         height = 4.dp,
+                        moving = false,
                     )
                 }
             }
