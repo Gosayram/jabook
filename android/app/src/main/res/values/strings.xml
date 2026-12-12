@@ -2878,6 +2878,7 @@
     <!-- Torrent Actions -->
     <string name="pause_download">Pause</string>
     <string name="resume_download">Resume</string>
+    <string name="deleteDownloadTitle">Delete download?</string>
     <string name="delete_download">Delete</string>
 
     <!-- Torrent States -->

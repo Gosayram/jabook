@@ -487,7 +487,7 @@ private fun CustomEqBandsSliders(
                 )
             },
             confirmButton = {
-                TextButton(
+                androidx.compose.material3.Button(
                     enabled = presetName.isNotBlank(),
                     onClick = {
                         if (presetName.isNotBlank()) {

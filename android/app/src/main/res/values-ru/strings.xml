@@ -2888,6 +2888,7 @@
     <!-- Действия -->
     <string name="pause_download">Пауза</string>
     <string name="resume_download">Продолжить</string>
+    <string name="deleteDownloadTitle">Удалить загрузку?</string>
     <string name="delete_download">Удалить</string>
 
     <!-- Статусы торрента -->

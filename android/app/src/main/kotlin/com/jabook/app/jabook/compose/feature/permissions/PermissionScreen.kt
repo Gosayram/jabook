@@ -296,12 +296,11 @@ private fun LimitedModeConfirmDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(
-                    text = stringResource(R.string.continueWithLimitedMode),
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
+            com.jabook.app.jabook.compose.designsystem.component.DialogConfirmButton(
+                text = stringResource(R.string.continueWithLimitedMode),
+                onClick = onConfirm,
+                destructive = true,
+            )
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
