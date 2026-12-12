@@ -304,10 +304,19 @@ public fun JabookApp(
                     // - Medium/Expanded: Navigation rail
                     // - Large/Extra-large: Wide navigation rail or drawer
                     val navItemColors = festiveNavColors()
+                    // A detail screen (topic, book, downloads item) is not a tab: keep the tab it was opened from
+                    // highlighted instead of none.
+                    val currentTopLevel =
+                        appState.topLevelDestinations.firstOrNull { currentDestination.isTopLevelDestinationInHierarchy(it) }
+                    var lastTopLevel by remember { mutableStateOf<TopLevelDestination?>(null) }
+                    if (currentTopLevel != null && currentTopLevel != lastTopLevel) {
+                        androidx.compose.runtime.SideEffect { lastTopLevel = currentTopLevel }
+                    }
+                    val highlightedTopLevel = currentTopLevel ?: lastTopLevel
                     NavigationSuiteScaffold(
                         navigationSuiteItems = {
                             appState.topLevelDestinations.forEach { destination ->
-                                val selected = currentDestination.isTopLevelDestinationInHierarchy(destination)
+                                val selected = destination == highlightedTopLevel
 
                                 item(
                                     icon = {
