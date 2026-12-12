@@ -21,7 +21,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
-import android.text.format.Formatter
 import androidx.core.app.NotificationCompat
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.ComposeMainActivity
@@ -52,7 +51,7 @@ public class TorrentNotificationManager
                     .setSmallIcon(R.drawable.ic_download)
                     .setContentTitle(download.name)
                     .setContentText(getProgressText(download))
-                    .setSubText("${download.completedFiles}/${download.totalFiles} files")
+                    .setSubText(context.getString(R.string.torrentNotificationFiles, download.completedFiles, download.totalFiles))
                     .setProgress(100, (download.progress * 100).toInt(), false)
                     .setOngoing(download.isActive)
                     .setOnlyAlertOnce(true)
@@ -178,16 +177,18 @@ public class TorrentNotificationManager
                 }
             }
 
-        private fun formatBytes(bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
+        // Same 1024-based units as the app screens (Formatter is SI: 276 MB here vs 263,6 MB in the card).
+        private fun formatBytes(bytes: Long): String =
+            com.jabook.app.jabook.compose.core.util.UiFormatters
+                .formatFileSize(bytes, context.resources)
 
-        private fun formatSpeed(bytesPerSecond: Long): String = "${formatBytes(bytesPerSecond)}/s"
+        private fun formatSpeed(bytesPerSecond: Long): String =
+            com.jabook.app.jabook.compose.core.util.UiFormatters
+                .formatSpeedBytes(bytesPerSecond, context.resources)
 
         private fun formatETA(seconds: Long): String =
-            when {
-                seconds < 60 -> "${seconds}s"
-                seconds < 3600 -> "${seconds / 60}m"
-                else -> "${seconds / 3600}h ${(seconds % 3600) / 60}m"
-            }
+            com.jabook.app.jabook.compose.core.util.UiFormatters
+                .formatEta(seconds, context.resources)
 
         private fun createActionIntent(
             action: String,

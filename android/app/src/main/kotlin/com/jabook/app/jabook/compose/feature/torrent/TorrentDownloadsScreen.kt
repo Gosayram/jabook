@@ -589,7 +589,7 @@ private fun ActiveDownloadsSummaryCard(
                         stringResource(
                             R.string.downloadsActiveStats,
                             downloadingCount,
-                            UiFormatters.formatSpeedBytes(downloadSpeed),
+                            UiFormatters.formatSpeedBytes(downloadSpeed, LocalContext.current.resources),
                             queuedCount,
                         )
                     } else if (downloadingCount > 0 || queuedCount > 0) {
@@ -637,8 +637,8 @@ private fun StorageSummaryCard(
                 text =
                     stringResource(
                         R.string.storageUsedLabel,
-                        UiFormatters.formatFileSize(audiobookStorageUsed),
-                        UiFormatters.formatFileSize(availableStorage),
+                        UiFormatters.formatFileSize(audiobookStorageUsed, LocalContext.current.resources),
+                        UiFormatters.formatFileSize(availableStorage, LocalContext.current.resources),
                     ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

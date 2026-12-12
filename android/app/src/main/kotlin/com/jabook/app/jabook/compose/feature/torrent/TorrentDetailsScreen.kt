@@ -54,6 +54,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -179,7 +180,10 @@ public fun TorrentDetailsScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             Text(
-                                stringResource(R.string.torrentSizeLabel, UiFormatters.formatFileSize(state.totalSize)),
+                                stringResource(
+                                    R.string.torrentSizeLabel,
+                                    UiFormatters.formatFileSize(state.totalSize, LocalContext.current.resources),
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
 
@@ -241,7 +245,7 @@ private fun FileItem(
     ListItem(
         supportingContent = {
             Column {
-                Text(UiFormatters.formatFileSize(file.size))
+                Text(UiFormatters.formatFileSize(file.size, LocalContext.current.resources))
                 LinearWavyProgressIndicator(
                     progress = { file.progress },
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),

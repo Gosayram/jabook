@@ -2894,6 +2894,8 @@
     <string name="seeding_paused_state">Seeding (Paused)</string>
     
     <!-- Torrent Stats -->
+    <string name="speed_per_second">%1$s/s</string>
+    <string name="torrentNotificationFiles">Files: %1$d/%2$d</string>
     <string name="size_gb">%.1f GB</string>
     <string name="size_mb">%.1f MB</string>
     <string name="size_kb">%.0f KB</string>

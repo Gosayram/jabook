@@ -112,6 +112,27 @@ public object UiFormatters {
 
     public fun formatSpeedBytes(bytesPerSecond: Long): String = formatFileSize(bytesPerSecond) + "/s"
 
+    /** Localized speed ("2,4 МБ/с"); the plain variant above mixes Latin units into Russian UI. */
+    public fun formatSpeedBytes(
+        bytesPerSecond: Long,
+        resources: Resources,
+    ): String = resources.getString(R.string.speed_per_second, formatFileSize(bytesPerSecond, resources))
+
+    /** Localized time left: "1ч 5м", "≈ 12 мин", "<1м"; "--" when unknown (negative). */
+    public fun formatEta(
+        seconds: Long,
+        resources: Resources,
+    ): String {
+        if (seconds < 0) return "--"
+        val hours = seconds / 3600
+        val minutes = (seconds % 3600) / 60
+        return when {
+            hours > 0 -> resources.getString(R.string.duration_hm, hours, minutes)
+            minutes > 0 -> resources.getString(R.string.eta_approx_min, minutes)
+            else -> resources.getString(R.string.duration_less_minute)
+        }
+    }
+
     public fun formatMegaBytes(mb: Float): String {
         if (mb >= 1024) {
             return String.format(Locale.getDefault(), "%.1f GB", mb / 1024)
