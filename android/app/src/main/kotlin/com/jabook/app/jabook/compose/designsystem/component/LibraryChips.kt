@@ -59,6 +59,16 @@ public fun LibraryFilterChip(
         },
         modifier = modifier,
         enabled = enabled,
+        // Winter look: the selected chip is one of the gold details.
+        colors =
+            com.jabook.app.jabook.compose.feature.festive.festiveGold()?.let { (container, content) ->
+                androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = container,
+                    selectedLabelColor = content,
+                    selectedLeadingIconColor = content,
+                )
+            } ?: androidx.compose.material3.FilterChipDefaults
+                .filterChipColors(),
         leadingIcon =
             leadingIcon?.let { icon ->
                 @Composable {

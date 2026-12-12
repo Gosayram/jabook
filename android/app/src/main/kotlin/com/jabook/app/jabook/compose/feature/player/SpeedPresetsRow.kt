@@ -47,8 +47,10 @@ internal fun SpeedPresetsRow(
 
     FlowRow(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
+        // An even 3 x 2 grid: pills of their own width wrapped 4 + 2 off-centre.
+        maxItemsInEachRow = 3,
     ) {
         presets.forEach { speed ->
             val selected = kotlin.math.abs(currentSpeed - speed) < 0.01f
@@ -56,12 +58,14 @@ internal fun SpeedPresetsRow(
             Box(
                 modifier =
                     Modifier
+                        .weight(1f)
                         .heightIn(min = 48.dp)
+                        // Clip first, so the press ripple follows the pill instead of a square.
+                        .clip(chipShape)
                         .clickable(
                             role = Role.Button,
                             onClick = { onPresetClick(speed) },
-                        ).clip(chipShape)
-                        .background(
+                        ).background(
                             color =
                                 if (selected) {
                                     MaterialTheme.colorScheme.primaryContainer

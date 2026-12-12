@@ -292,6 +292,7 @@ public fun JabookApp(
                     // - Compact: Bottom navigation bar
                     // - Medium/Expanded: Navigation rail
                     // - Large/Extra-large: Wide navigation rail or drawer
+                    val navItemColors = festiveNavColors()
                     NavigationSuiteScaffold(
                         navigationSuiteItems = {
                             appState.topLevelDestinations.forEach { destination ->
@@ -314,6 +315,7 @@ public fun JabookApp(
                                     label = { Text(stringResource(destination.titleTextId)) },
                                     selected = selected,
                                     onClick = { appState.navigateToTopLevelDestination(destination) },
+                                    colors = navItemColors,
                                 )
                             }
                         },
@@ -556,3 +558,23 @@ private fun androidx.navigation.NavDestination?.isTopLevelDestinationInHierarchy
             TopLevelDestination.SETTINGS -> navDestination.hasRoute<SettingsRoute>()
         }
     } == true
+
+/** Winter look: the selected tab gets the gold details (bar and rail); null keeps the defaults. */
+@Composable
+private fun festiveNavColors(): androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItemColors? {
+    val (container, content) =
+        com.jabook.app.jabook.compose.feature.festive
+            .festiveGold() ?: return null
+    return androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults.itemColors(
+        navigationBarItemColors =
+            androidx.compose.material3.NavigationBarItemDefaults.colors(
+                indicatorColor = container,
+                selectedIconColor = content,
+            ),
+        navigationRailItemColors =
+            androidx.compose.material3.NavigationRailItemDefaults.colors(
+                indicatorColor = container,
+                selectedIconColor = content,
+            ),
+    )
+}

@@ -74,9 +74,8 @@ public fun ColorScheme.festive(dark: Boolean): ColorScheme =
             onPrimary = Color(0xFF05243D),
             primaryContainer = Color(0xFF1E3A5F),
             onPrimaryContainer = Color(0xFFD3EAFF),
-            // Selected nav item, selected chips, tonal buttons: the warm gold details of the winter look.
-            secondaryContainer = Color(0xFF4A3A0E),
-            onSecondaryContainer = Color(0xFFFFD54F),
+            secondaryContainer = Color(0xFF1E3A5F),
+            onSecondaryContainer = Color(0xFFD3EAFF),
             tertiary = Color(0xFFFFD54F),
             onTertiary = Color(0xFF3A2600),
             // AMOLED keeps its black; other dark themes get the winter-night blue.
@@ -94,8 +93,6 @@ public fun ColorScheme.festive(dark: Boolean): ColorScheme =
             onPrimary = Color.White,
             primaryContainer = Color(0xFFCFE5FF),
             onPrimaryContainer = Color(0xFF001D33),
-            secondaryContainer = Color(0xFFFFE9A8),
-            onSecondaryContainer = Color(0xFF3A2A00),
             tertiary = Color(0xFFF2B600),
             onTertiary = Color(0xFF2E2000),
         )
@@ -239,6 +236,17 @@ public fun HangingGarland(modifier: Modifier = Modifier) {
                 }
             },
     )
+}
+
+/** Gold container and content for the few warm details (selected tab, selected chip); null outside the look. */
+@Composable
+public fun festiveGold(): Pair<Color, Color>? {
+    if (!LocalFestive.current.showColors) return null
+    return if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) {
+        Color(0xFF4A3A0E) to Color(0xFFFFD54F)
+    } else {
+        Color(0xFFFFE9A8) to Color(0xFF3A2A00)
+    }
 }
 
 /** The hanging string of lights above a screen title, below the status bar; nothing outside the season. */
