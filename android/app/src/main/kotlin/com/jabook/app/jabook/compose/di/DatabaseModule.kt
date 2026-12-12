@@ -407,6 +407,7 @@ public object DatabaseModule {
             MIGRATION_39_40,
             com.jabook.app.jabook.compose.data.local.migration.MIGRATION_40_41,
             com.jabook.app.jabook.compose.data.local.migration.MIGRATION_41_42,
+            com.jabook.app.jabook.compose.data.local.migration.MIGRATION_42_43,
         )
 
     @Provides

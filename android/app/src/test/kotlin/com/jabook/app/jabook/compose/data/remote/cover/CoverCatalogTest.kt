@@ -45,12 +45,15 @@ class CoverCatalogTest {
     fun `columns are found by the header, so added columns do not break the dump`() {
         val wider =
             sequenceOf(
-                "source\tkind\ttitle\tauthor\tpage_url\tcover_url\tdescription\treleased\tnarrator",
-                "litres.com\taudiobook\tСтратег из ниоткуда\tМихаил Атаманов\thttps://p/1\thttps://c/1.jpg\t\t2024\tИван Чабан",
+                "source\tkind\ttitle\tauthor\tpage_url\tcover_url\tdescription\treleased\tnarrator\tgenre",
+                "akniga.org\taudiobook\tСтратег из ниоткуда\tМихаил Атаманов\thttps://p/1\thttps://c/1.jpg\tКороткая аннотация\t2024\t" +
+                    "Иван Чабан\tФантастика, фэнтези",
             )
         val parsed = CoverCatalog.parseTsv(wider, CoverCatalog.KIND_AUDIOBOOK)
         assertThat(parsed.map { it.coverUrl }).containsExactly("https://c/1.jpg")
         assertThat(parsed.single().narratorKey).isEqualTo("иван чабан")
+        assertThat(parsed.single().description).isEqualTo("Короткая аннотация")
+        assertThat(parsed.single().genre).isEqualTo("Фантастика, фэнтези")
         assertThat(CoverCatalog.parseTsv(sequenceOf("a\tb\tc", "1\t2\t3"), CoverCatalog.KIND_BOOK)).isEmpty()
     }
 
@@ -139,4 +142,13 @@ class CoverCatalogTest {
             // No narrator known: an audiobook edition over the print cover.
             assertThat(catalog.lookup("Мастер и Маргарита", "Булгаков Михаил")).isNotEqualTo("https://c/print.jpg")
         }
+
+    @Test
+    fun `a RuTracker series title yields the book title for a second lookup`() {
+        assertThat(CoverCatalog.seriesBookTitle("Святые грешники 03, Скандальный")).isEqualTo("Скандальный")
+        assertThat(CoverCatalog.seriesBookTitle("Работа над ошибками. Книга 1. Шанс")).isEqualTo("Шанс")
+        // A trailing volume number or no number: nothing to strip.
+        assertThat(CoverCatalog.seriesBookTitle("Ревизор: возвращение в СССР 66")).isNull()
+        assertThat(CoverCatalog.seriesBookTitle("Мастер и Маргарита")).isNull()
+    }
 }

@@ -50,4 +50,10 @@ public data class CoverCatalogEntity(
     /** Normalized narrator when the dump names one: tells apart editions of one book read by different people. */
     @ColumnInfo(name = "narrator_key", defaultValue = "")
     val narratorKey: String = "",
+    /** Short annotation when the source has one (akniga): fills a release or library book that has none. */
+    @ColumnInfo(name = "description", defaultValue = "")
+    val description: String = "",
+    /** The source's category ("Детективы, триллеры"), a fallback genre. */
+    @ColumnInfo(name = "genre", defaultValue = "")
+    val genre: String = "",
 )

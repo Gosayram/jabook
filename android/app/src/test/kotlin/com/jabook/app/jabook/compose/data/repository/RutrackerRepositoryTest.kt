@@ -57,6 +57,7 @@ class RutrackerRepositoryTest {
                 connectivityScheduler,
                 NoOpLoggerFactory,
                 remoteCoverProvider,
+                mock<com.jabook.app.jabook.compose.data.remote.cover.CoverCatalog>(),
             )
         runTest {
             whenever(connectivityScheduler.awaitOnline(any(), any())).thenReturn(true)

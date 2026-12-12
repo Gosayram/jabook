@@ -76,18 +76,34 @@ public object CoverMatchPolicy {
         queryAuthor: String,
     ): Boolean = score(candidateTitle, candidateAuthors, queryTitle, queryAuthor) > REJECT_THRESHOLD
 
-    /** 1.0 when the normalized surnames are equal, 0.5 on partial overlap, 0 on none. */
+    /** 1.0 when the names agree word for word (any order), 0.5 on a partial surname overlap, 0 on none. */
     private fun surnameSimilarity(
         author: String,
         queryAuthor: String,
     ): Float {
-        val querySurname = queryAuthor.substringAfterLast(' ')
-        if (querySurname.length <= 2) return 0f
-        val authorSurname = author.substringAfterLast(' ')
-        if (authorSurname.length > 2 && authorSurname == querySurname) return 1f
-        val partial =
-            author.length > 2 && (author.contains(querySurname) || querySurname.contains(author))
-        return if (partial) PARTIAL_SURNAME_MATCH else 0f
+        // Name words of 3+ letters, in any order: RuTracker writes "Surname Name" or "Шэн Л. Дж." (last word an
+        // initial), catalogs often "Name Surname"; comparing only the last word missed both.
+        val queryWords = queryAuthor.split(' ').filter { it.length > 2 }
+        val authorWords = author.split(' ').filter { it.length > 2 }
+        if (queryWords.isEmpty() || authorWords.isEmpty()) return 0f
+        val shorter = if (queryWords.size <= authorWords.size) queryWords else authorWords
+        val longer = if (shorter === queryWords) authorWords else queryWords
+        val unmatched = shorter.filterNot { it in longer }
+        if (unmatched.isEmpty()) return 1f
+        // The rest only as spelling variants ("Дойль"/"Дойл"): a shared first name alone is two different people
+        // ("Михаил Булгаков" / "Михаил Атаманов"), which the old substring check accepted.
+        val variantsOnly = unmatched.all { word -> longer.any { other -> isSpellingVariant(word, other) } }
+        return if (variantsOnly) PARTIAL_SURNAME_MATCH else 0f
+    }
+
+    private fun isSpellingVariant(
+        a: String,
+        b: String,
+    ): Boolean {
+        if (minOf(a.length, b.length) < MIN_VARIANT_LENGTH) return false
+        if (a.contains(b) || b.contains(a)) return true
+        val common = a.zip(b).takeWhile { (x, y) -> x == y }.size
+        return common >= maxOf(a.length, b.length) - 2
     }
 
     /** Lowercase, punctuation to spaces, collapsed spaces, a trailing "аудиокнига"/"book" dropped. */
@@ -101,4 +117,5 @@ public object CoverMatchPolicy {
     }
 
     private const val REJECT_THRESHOLD = 0.35f
+    private const val MIN_VARIANT_LENGTH = 4
 }

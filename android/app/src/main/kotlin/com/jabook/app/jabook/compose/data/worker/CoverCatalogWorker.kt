@@ -87,7 +87,7 @@ public class CoverCatalogWorker
                     for ((file, kind) in DUMPS) {
                         val expected = parseSha256Sums(text)[file] ?: continue
                         val hasRows = dao.hasKind(kind)
-                        if (prefs.getString(file, null) == expected && hasRows) continue
+                        if (prefs.getString(file, null) == applied(expected) && hasRows) continue
                         // Mobile data: only the very first audiobook fill (~1 MB); updates and the book dump wait for Wi-Fi.
                         if (metered && (hasRows || kind != CoverCatalog.KIND_AUDIOBOOK)) {
                             upToDate = false
@@ -106,6 +106,12 @@ public class CoverCatalogWorker
                     if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
                 }
             }
+
+        /**
+         * What is remembered per dump: its hash plus the parser format, so an app update that reads more columns
+         * re-imports an unchanged dump once instead of leaving the new columns empty until the source changes.
+         */
+        private fun applied(hash: String): String = "$PARSER_FORMAT:$hash"
 
         /** True when [file] was downloaded, verified against [expected] and stored. */
         private suspend fun applyDump(
@@ -128,14 +134,14 @@ public class CoverCatalogWorker
                 return false
             }
             dao.replaceKind(kind, rows)
-            prefs.edit().putString(file, expected).apply()
+            prefs.edit().putString(file, applied(expected)).apply()
             logger.i { "Cover catalog $file: ${rows.size} rows" }
             return true
         }
 
         /**
-         * Library books still without a cover, looked up in the fresh catalog: local only, so books whose remote
-         * lookup already failed (and is never repeated) get a cover the day the catalog learns it.
+         * Library books still without a cover or an annotation, looked up in the fresh catalog: local only, so books
+         * whose remote lookup already failed (and is never repeated) get them the day the catalog learns them.
          */
         private suspend fun fillLibraryCovers() {
             var found = 0
@@ -145,7 +151,17 @@ public class CoverCatalogWorker
                     found++
                 }
             }
-            if (found > 0) logger.i { "Cover catalog filled $found library covers" }
+            var described = 0
+            booksDao.getBooksWithoutDescription().forEach { book ->
+                coverCatalog
+                    .lookupDetails(book.title, book.author)
+                    .first
+                    ?.let { text ->
+                        booksDao.updateDescription(book.id, text)
+                        described++
+                    }
+            }
+            if (found > 0 || described > 0) logger.i { "Cover catalog filled $found covers, $described descriptions in the library" }
         }
 
         /** The checksum file and its ETag, or null when the server says it did not change (304, empty body). */
@@ -190,9 +206,14 @@ public class CoverCatalogWorker
             private const val MAX_DUMP_BYTES = 32L * 1024 * 1024
             private const val MAX_ATTEMPTS = 3
             private const val HTTP_NOT_MODIFIED = 304
+
+            /** Bump when [CoverCatalog.parseTsv] starts reading new columns. 3: narrator, description, genre. */
+            private const val PARSER_FORMAT = 3
             private const val KEY_ON_START = "on_start"
             private const val KEY_LAST_CHECK = "last_check_ms"
-            private const val KEY_SUMS_ETAG = "sums_etag"
+
+            // Per parser format: after an update that reads new columns, a 304 must not skip the one re-import.
+            private const val KEY_SUMS_ETAG = "sums_etag_v$PARSER_FORMAT"
             private const val ON_START_MIN_INTERVAL_MS = 6 * 60 * 60 * 1000L
             private val DUMPS =
                 listOf(

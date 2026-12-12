@@ -502,7 +502,10 @@ public fun JabookNavHost(
         }
 
         // Topic details screen - shows RuTracker topic information
-        composable<TopicRoute> { backStackEntry ->
+        composable<TopicRoute>(
+            // "jabook://topic/<id>": a release card (ComposeMainActivity accepts only a numeric id).
+            deepLinks = listOf(androidx.navigation.navDeepLink<TopicRoute>(basePath = "jabook://topic")),
+        ) { backStackEntry ->
             val route = backStackEntry.toRoute<TopicRoute>()
             TopicScreen(
                 topicId = route.topicId,

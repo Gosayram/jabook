@@ -122,6 +122,7 @@ public class RutrackerRepositoryImpl
         private val connectivityScheduler: ConnectivityAwareRequestScheduler,
         loggerFactory: LoggerFactory,
         private val remoteCoverProvider: com.jabook.app.jabook.compose.data.remote.cover.RemoteCoverProvider,
+        private val coverCatalog: com.jabook.app.jabook.compose.data.remote.cover.CoverCatalog,
     ) : RutrackerRepository {
         private val logger = loggerFactory.get("RutrackerRepositoryImpl")
 
@@ -272,7 +273,7 @@ public class RutrackerRepositoryImpl
 
         override suspend fun getIndexedTopicDetails(topicId: String): RutrackerTopicDetails? =
             try {
-                offlineSearchDao.getTopicById(topicId)?.toOfflineTopicDetails()
+                offlineSearchDao.getTopicById(topicId)?.toOfflineTopicDetails()?.withCatalogFallback()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -290,10 +291,31 @@ public class RutrackerRepositoryImpl
                     null
                 }
             // The card shows everything known: the page's fields, gaps filled from the index (catalog data, cover, details).
-            if (live is Result.Success) return Result.Success(live.data.withIndexFallback(cached))
+            if (live is Result.Success) return Result.Success(live.data.withIndexFallback(cached).withCatalogFallback())
             if (live !is Result.Error) return live
             // Offline, logged out or a broken page: the index snapshot still has the release card.
-            return cached?.let { Result.Success(it.toOfflineTopicDetails()) } ?: live
+            return cached?.let { Result.Success(it.toOfflineTopicDetails().withCatalogFallback()) } ?: live
+        }
+
+        /**
+         * Gaps the page and the index left (no annotation, genre or cover) filled from the public cover catalog's
+         * matching edition: local lookup, no request. Guests mostly get the index card without an annotation.
+         */
+        private suspend fun RutrackerTopicDetails.withCatalogFallback(): RutrackerTopicDetails {
+            if (!description.isNullOrBlank() && genres.isNotEmpty() && hasCover()) return this
+            val parts =
+                com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
+                    .parse(title)
+            val bookAuthor = author ?: parts.author.orEmpty()
+            return runCatching {
+                val (catalogDescription, catalogGenre) = coverCatalog.lookupDetails(parts.title, bookAuthor, performer)
+                val cover = if (hasCover()) coverUrl else coverCatalog.lookup(parts.title, bookAuthor, performer)
+                copy(
+                    description = description?.takeIf(String::isNotBlank) ?: catalogDescription,
+                    genres = genres.ifEmpty { listOfNotNull(catalogGenre) },
+                    coverUrl = cover,
+                )
+            }.onFailure { if (it is CancellationException) throw it }.getOrDefault(this)
         }
 
         private suspend fun fetchTopicDetails(topicId: String): Result<RutrackerTopicDetails, AppError> {

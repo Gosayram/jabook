@@ -81,6 +81,8 @@ public class ComposeMainActivity : AppCompatActivity() {
     private var autoPipEnabled: Boolean = false
 
     internal companion object {
+        private val TOPIC_PATH = Regex("^/\\d{1,10}$")
+
         internal val ALLOWED_JABOOK_HOSTS =
             setOf(
                 "library",
@@ -124,6 +126,8 @@ public class ComposeMainActivity : AppCompatActivity() {
             if (uri.scheme != "jabook") return false
             val host = uri.host?.lowercase().orEmpty()
             val path = uri.path.orEmpty()
+            // A release card: "jabook://topic/<numeric id>" only (the id goes into a RuTracker request).
+            if (host == "topic") return TOPIC_PATH.matches(path)
             return (isDebugBuild && (host == "debug" || path.startsWith("/debug", ignoreCase = true))) ||
                 host in ALLOWED_JABOOK_HOSTS ||
                 ALLOWED_JABOOK_PATH_PREFIXES.any { prefix -> path.startsWith(prefix, ignoreCase = true) }
