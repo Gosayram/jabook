@@ -15,6 +15,7 @@
 package com.jabook.app.jabook.compose.data.remote.cover
 
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.data.remote.parser.RutrackerParser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -113,7 +114,7 @@ public class RemoteCoverProvider(
     private fun fetchText(url: String): String? =
         try {
             client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-                if (response.isSuccessful) response.body.string() else null
+                if (response.isSuccessful) RutrackerParser.readCappedBody(response.body).decodeToString() else null
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -231,7 +232,7 @@ public class RemoteCoverProvider(
                 .execute()
                 .use { response ->
                     if (!response.isSuccessful) return null
-                    response.body.string().let { json.parseToJsonElement(it) }
+                    RutrackerParser.readCappedBody(response.body).decodeToString().let { json.parseToJsonElement(it) }
                 }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
