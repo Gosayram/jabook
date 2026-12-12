@@ -518,6 +518,10 @@ public fun PlayerScreen(
             !scaffoldNavigator.canNavigateBack()
         ) {
             scaffoldNavigator.navigateTo(SupportingPaneScaffoldRole.Supporting)
+        } else if (isCompactScreen && scaffoldNavigator.canNavigateBack()) {
+            // Phones show chapters in a bottom sheet. The pane opened in landscape stayed the destination after
+            // rotating back, and the player showed only the chapter list.
+            scaffoldNavigator.navigateBack()
         }
     }
 

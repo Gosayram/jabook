@@ -89,6 +89,10 @@ public fun ColorScheme.festive(dark: Boolean): ColorScheme =
             onPrimary = Color.White,
             primaryContainer = Color(0xFFCFE5FF),
             onPrimaryContainer = Color(0xFF001D33),
+            // Like the dark branch: a wallpaper (dynamic) secondary container stayed - a slate selection with the
+            // winter-blue badge and icons on it (current chapter, selected items) read poorly.
+            secondaryContainer = Color(0xFFDCEBF8),
+            onSecondaryContainer = Color(0xFF0E2A40),
             tertiary = Color(0xFFF2B600),
             onTertiary = Color(0xFF2E2000),
         )
