@@ -84,26 +84,30 @@ public class TorrentDownloadService : Service() {
         shutdownJob?.cancel()
         shutdownJob = null
 
-        // Initialize torrent manager with error handling
-        // Wrap in try-catch to prevent crashes from libtorrent4j initialization errors
-        try {
-            torrentManager.initialize()
-        } catch (e: NoSuchMethodError) {
-            logger.e({ "libtorrent4j version mismatch - native library incompatible" }, e)
-            // Don't crash - allow service to continue without torrent functionality
-            // User will see error when trying to download
-        } catch (e: NoClassDefFoundError) {
-            logger.e({ "libtorrent4j classes not available - version mismatch" }, e)
-            // Don't crash - allow service to continue
-        } catch (e: UnsatisfiedLinkError) {
-            logger.e({ "Failed to load libtorrent4j native library" }, e)
-            // Don't crash - allow service to continue
-        } catch (e: LinkageError) {
-            logger.e({ "libtorrent4j linkage error - version mismatch" }, e)
-            // Don't crash - allow service to continue
-        } catch (e: Exception) {
-            logger.e({ "Failed to initialize TorrentManager" }, e)
-            // Don't crash - allow service to continue
+        // Off the main thread: initialize() is @Synchronized with a shutdown that can hold the lock for seconds
+        // (resume data, alert thread), and starts the native session itself - onCreate blocked input (ANR).
+        serviceScope.launch(Dispatchers.IO) {
+            // Initialize torrent manager with error handling
+            // Wrap in try-catch to prevent crashes from libtorrent4j initialization errors
+            try {
+                torrentManager.initialize()
+            } catch (e: NoSuchMethodError) {
+                logger.e({ "libtorrent4j version mismatch - native library incompatible" }, e)
+                // Don't crash - allow service to continue without torrent functionality
+                // User will see error when trying to download
+            } catch (e: NoClassDefFoundError) {
+                logger.e({ "libtorrent4j classes not available - version mismatch" }, e)
+                // Don't crash - allow service to continue
+            } catch (e: UnsatisfiedLinkError) {
+                logger.e({ "Failed to load libtorrent4j native library" }, e)
+                // Don't crash - allow service to continue
+            } catch (e: LinkageError) {
+                logger.e({ "libtorrent4j linkage error - version mismatch" }, e)
+                // Don't crash - allow service to continue
+            } catch (e: Exception) {
+                logger.e({ "Failed to initialize TorrentManager" }, e)
+                // Don't crash - allow service to continue
+            }
         }
 
         // Observe downloads for notification updates

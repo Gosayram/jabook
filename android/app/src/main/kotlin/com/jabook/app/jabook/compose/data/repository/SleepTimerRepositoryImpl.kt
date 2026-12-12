@@ -73,8 +73,8 @@ public class SleepTimerRepositoryImpl
         private var mediaControllerFuture: ListenableFuture<MediaController>? = null
 
         init {
-            // Initialize MediaController for service access
-            initMediaController()
+            // Initialize MediaController for service access (the poll loop connects later if the service starts).
+            if (AudioPlayerService.getInstance() != null) initMediaController()
 
             // Poll service for timer state with adaptive polling interval.
             // Poll fast only while a timer is believed active; idle heartbeat is slow
@@ -155,8 +155,9 @@ public class SleepTimerRepositoryImpl
         private suspend fun updateTimerState(): SleepTimerState {
             val controller = mediaController
             if (controller == null) {
-                // Try to reinitialize if not available
-                if (mediaControllerFuture == null) {
+                // Reconnect only to a running service: building a controller binds and so creates the service,
+                // and this loop runs for the whole process - it brought the player back every minute after a stop.
+                if (mediaControllerFuture == null && AudioPlayerService.getInstance() != null) {
                     initMediaController()
                 }
                 if (_timerState.value !is SleepTimerState.Idle) {

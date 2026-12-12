@@ -28,6 +28,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -40,8 +41,13 @@ public class PlayerTileService : TileService() {
     }
 
     override fun onStopListening() {
+        // Start/stop listening repeats on one instance; a cancelled scope would drop every later update.
+        tileScope.coroutineContext.cancelChildren()
+    }
+
+    override fun onDestroy() {
         tileScope.cancel()
-        // no-op, tile will be updated on next onStartListening
+        super.onDestroy()
     }
 
     override fun onClick() {

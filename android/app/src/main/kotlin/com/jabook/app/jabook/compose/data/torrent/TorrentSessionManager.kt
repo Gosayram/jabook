@@ -617,12 +617,6 @@ public class TorrentSessionManager
                 // stopSession() can still request its resume data and session.stop() cleans it up.
                 session?.remove(handle)
 
-                if (deleteFiles && savePath != null) {
-                    // NEVER delete the save root itself — it is shared by all torrents
-                    // (deleting it would wipe every other download in the directory).
-                    deleteTorrentFiles(savePath, torrentFilePaths, torrentName)
-                }
-
                 torrents.remove(hash)
                 topicIds.remove(hash)
                 pendingAdds.remove(hash)
@@ -635,7 +629,17 @@ public class TorrentSessionManager
                 //  - deleteFiles=false -> stopped, keep files/history, mark STOPPED.
                 // Uses statePersistenceScope: it survives stopSession()/shutdown(), which
                 // cancels sessionScope (e.g. deleteAllTorrents() -> stopDownloadService()).
+                // Files are deleted here, on IO and outside the session lock: callers run on Main
+                // (delete download, delete all) and hundreds of files froze the UI while every other
+                // session call (pause/resume receiver, trim memory, alerts) waited on the lock.
+                val filesRoot = savePath
                 statePersistenceScope.launch {
+                    if (deleteFiles && filesRoot != null) {
+                        // NEVER delete the save root itself — it is shared by all torrents
+                        // (deleting it would wipe every other download in the directory).
+                        runCatching { deleteTorrentFiles(filesRoot, torrentFilePaths, torrentName) }
+                            .onFailure { logger.w({ "Failed to delete files for $hash" }, it) }
+                    }
                     try {
                         if (deleteFiles) {
                             torrentResumeDao.deleteTorrent(torrentDownloadDao, hash)

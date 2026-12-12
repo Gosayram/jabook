@@ -137,7 +137,7 @@ public open class AudioEqualizerManager
             presetCollectionJob = null
             equalizer?.release()
             equalizer = null
-            scope.cancel()
+            // The scope stays alive: this is a @Singleton and the next service lifetime calls initialize() again.
             LogUtils.d(TAG, "Equalizer released")
         }
 
