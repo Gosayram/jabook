@@ -179,6 +179,15 @@ message UserPreferences {
   // Headset/steering-wheel next/previous: false (default) = skip forward/back by the seek
   // interval, true = change chapter. Audiobook listeners mostly want the seek.
   bool headset_buttons_change_chapter = 80;
+
+  // Winter holiday look. Mode: "" or "AUTO" (by date and season), "ALWAYS", "OFF".
+  string festive_mode = 81;
+  // Season window for AUTO: "" or "AUTO" (detected from SIM/network/locale), or a FestiveSeasonProfile name.
+  string festive_season = 82;
+  // Parts are on by default, so the flags store the opt-out.
+  bool festive_snow_off = 83;
+  bool festive_lights_off = 84;
+  bool festive_colors_off = 85;
 }
 
 message SleepTimerState {

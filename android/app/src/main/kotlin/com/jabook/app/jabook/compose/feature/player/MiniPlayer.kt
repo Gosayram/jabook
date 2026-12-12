@@ -276,13 +276,23 @@ public fun MiniPlayer(
                     onCheckedChange = { onPlayPauseClick() },
                     shapes = IconButtonDefaults.toggleableShapes(),
                     // Primary in both states (the unchecked default washed out on the bar); only the shape morphs.
+                    // In the winter look it is gold, like a Christmas-tree bauble.
                     colors =
-                        IconButtonDefaults.filledIconToggleButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            checkedContainerColor = MaterialTheme.colorScheme.primary,
-                            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
+                        if (com.jabook.app.jabook.compose.feature.festive.LocalFestive.current.showColors) {
+                            IconButtonDefaults.filledIconToggleButtonColors(
+                                containerColor = MaterialTheme.colorScheme.tertiary,
+                                contentColor = MaterialTheme.colorScheme.onTertiary,
+                                checkedContainerColor = MaterialTheme.colorScheme.tertiary,
+                                checkedContentColor = MaterialTheme.colorScheme.onTertiary,
+                            )
+                        } else {
+                            IconButtonDefaults.filledIconToggleButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedContainerColor = MaterialTheme.colorScheme.primary,
+                                checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                            )
+                        },
                     modifier = Modifier.size(48.dp),
                 ) {
                     Icon(

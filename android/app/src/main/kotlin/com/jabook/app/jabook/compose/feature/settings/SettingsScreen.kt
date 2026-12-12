@@ -318,6 +318,13 @@ public fun SettingsScreen(
                     }
                 }
 
+                FestiveSettingsSection(
+                    viewModel = hiltViewModel(),
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
                 SettingsItemWithContent(
                     title = stringResource(R.string.fontTitle),
                     subtitle = stringResource(R.string.chooseFontFamily),

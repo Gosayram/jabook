@@ -353,55 +353,44 @@ public fun LibraryScreen(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
-                    TopAppBar(
-                        title = {
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.libraryTitle),
-                                    style = MaterialTheme.typography.headlineSmall,
-                                )
-                                if (libraryTotalCount != null) {
-                                    Text(
-                                        text =
-                                            pluralStringResource(
-                                                R.plurals.booksCount,
-                                                libraryTotalCount,
-                                                libraryTotalCount,
-                                            ),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Column {
+                        com.jabook.app.jabook.compose.feature.festive
+                            .FestiveHeaderGarland()
+                        TopAppBar(
+                            title = {
+                                LibraryTitle(libraryTotalCount)
+                            },
+                            windowInsets =
+                                com.jabook.app.jabook.compose.feature.festive
+                                    .festiveTopBarInsets(WindowInsets.statusBars),
+                            scrollBehavior = compactScrollBehavior,
+                            colors =
+                                TopAppBarDefaults.topAppBarColors(
+                                    containerColor = Color.Transparent,
+                                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                ),
+                            actions = {
+                                Box {
+                                    IconButton(onClick = { showOverflowMenu = true }) {
+                                        Icon(
+                                            imageVector = Icons.Default.MoreVert,
+                                            contentDescription = stringResource(R.string.overflowMenu),
+                                        )
+                                    }
+                                    LibraryOverflowMenu(
+                                        expanded = showOverflowMenu,
+                                        onDismiss = { showOverflowMenu = false },
+                                        sortOrder = sortOrder,
+                                        viewMode = viewMode,
+                                        showDiscovery = showDiscovery,
+                                        onToggleDiscovery = { showDiscovery = !showDiscovery },
+                                        onShowSortSheet = { showSortBottomSheet = true },
+                                        onViewModeChanged = viewModel::onViewModeChanged,
                                     )
                                 }
-                            }
-                        },
-                        windowInsets = WindowInsets.statusBars,
-                        scrollBehavior = compactScrollBehavior,
-                        colors =
-                            TopAppBarDefaults.topAppBarColors(
-                                containerColor = Color.Transparent,
-                                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            ),
-                        actions = {
-                            Box {
-                                IconButton(onClick = { showOverflowMenu = true }) {
-                                    Icon(
-                                        imageVector = Icons.Default.MoreVert,
-                                        contentDescription = stringResource(R.string.overflowMenu),
-                                    )
-                                }
-                                LibraryOverflowMenu(
-                                    expanded = showOverflowMenu,
-                                    onDismiss = { showOverflowMenu = false },
-                                    sortOrder = sortOrder,
-                                    viewMode = viewMode,
-                                    showDiscovery = showDiscovery,
-                                    onToggleDiscovery = { showDiscovery = !showDiscovery },
-                                    onShowSortSheet = { showSortBottomSheet = true },
-                                    onViewModeChanged = viewModel::onViewModeChanged,
-                                )
-                            }
-                        },
-                    )
+                            },
+                        )
+                    }
                 },
             ) { padding ->
                 val isRefreshing = scanState is ScanState.Scanning
@@ -593,54 +582,45 @@ public fun LibraryScreen(
                             modifier = Modifier.nestedScroll(listPaneScrollBehavior.nestedScrollConnection),
                             containerColor = Color.Transparent,
                             topBar = {
-                                TopAppBar(
-                                    title = {
-                                        Column {
-                                            Text(
-                                                text = stringResource(R.string.libraryTitle),
-                                                style = MaterialTheme.typography.headlineSmall,
-                                            )
-                                            if (libraryTotalCount != null) {
-                                                Text(
-                                                    text =
-                                                        pluralStringResource(
-                                                            R.plurals.booksCount,
-                                                            libraryTotalCount,
-                                                            libraryTotalCount,
-                                                        ),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                Column {
+                                    com.jabook.app.jabook.compose.feature.festive
+                                        .FestiveHeaderGarland()
+                                    TopAppBar(
+                                        title = {
+                                            LibraryTitle(libraryTotalCount)
+                                        },
+                                        scrollBehavior = listPaneScrollBehavior,
+                                        windowInsets =
+                                            com.jabook.app.jabook.compose.feature.festive.festiveTopBarInsets(
+                                                TopAppBarDefaults.windowInsets,
+                                            ),
+                                        colors =
+                                            TopAppBarDefaults.topAppBarColors(
+                                                containerColor = Color.Transparent,
+                                                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                            ),
+                                        actions = {
+                                            Box {
+                                                IconButton(onClick = { showOverflowMenu = true }) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.MoreVert,
+                                                        contentDescription = stringResource(R.string.overflowMenu),
+                                                    )
+                                                }
+                                                LibraryOverflowMenu(
+                                                    expanded = showOverflowMenu,
+                                                    onDismiss = { showOverflowMenu = false },
+                                                    sortOrder = sortOrder,
+                                                    viewMode = viewMode,
+                                                    showDiscovery = false,
+                                                    onToggleDiscovery = {},
+                                                    onShowSortSheet = { showSortBottomSheet = true },
+                                                    onViewModeChanged = viewModel::onViewModeChanged,
                                                 )
                                             }
-                                        }
-                                    },
-                                    scrollBehavior = listPaneScrollBehavior,
-                                    colors =
-                                        TopAppBarDefaults.topAppBarColors(
-                                            containerColor = Color.Transparent,
-                                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                        ),
-                                    actions = {
-                                        Box {
-                                            IconButton(onClick = { showOverflowMenu = true }) {
-                                                Icon(
-                                                    imageVector = Icons.Default.MoreVert,
-                                                    contentDescription = stringResource(R.string.overflowMenu),
-                                                )
-                                            }
-                                            LibraryOverflowMenu(
-                                                expanded = showOverflowMenu,
-                                                onDismiss = { showOverflowMenu = false },
-                                                sortOrder = sortOrder,
-                                                viewMode = viewMode,
-                                                showDiscovery = false,
-                                                onToggleDiscovery = {},
-                                                onShowSortSheet = { showSortBottomSheet = true },
-                                                onViewModeChanged = viewModel::onViewModeChanged,
-                                            )
-                                        }
-                                    },
-                                )
+                                        },
+                                    )
+                                }
                             },
                         ) { padding ->
                             val isRefreshing = scanState is ScanState.Scanning
@@ -1246,5 +1226,29 @@ private fun LibrarySearchBar(
         ExpandedDockedSearchBar(state = searchBarState, inputField = inputField, content = results)
     } else {
         ExpandedFullScreenSearchBar(state = searchBarState, inputField = inputField, content = results)
+    }
+}
+
+/** Library title with the book count, plus the New Year countdown in the festive season. */
+@Composable
+private fun LibraryTitle(libraryTotalCount: Int?) {
+    val daysToNewYear = com.jabook.app.jabook.compose.feature.festive.LocalFestive.current.daysToNewYear
+    Column {
+        Text(
+            text = stringResource(R.string.libraryTitle),
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        val parts =
+            listOfNotNull(
+                libraryTotalCount?.let { pluralStringResource(R.plurals.booksCount, it, it) },
+                daysToNewYear?.toInt()?.let { pluralStringResource(R.plurals.festiveDaysToNewYear, it, it) },
+            )
+        if (parts.isNotEmpty()) {
+            Text(
+                text = parts.joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }

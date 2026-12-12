@@ -227,6 +227,10 @@ public fun JabookApp(
             }
         }
 
+    // Winter look: theme colors, snow and lights follow the season and the user's festive settings.
+    val festiveViewModel: com.jabook.app.jabook.compose.feature.festive.FestiveViewModel = hiltViewModel()
+    val festive by festiveViewModel.state.collectAsStateWithLifecycle()
+
     // Setup Lyricist for type-safe localization - REMOVED, using standard Android resources
     JabookTheme(
         darkTheme = darkTheme,
@@ -235,245 +239,253 @@ public fun JabookApp(
         accentSwatchIndex = accentSwatchIndex,
         isBetaFlavor = isBetaFlavor,
         selectedFont = selectedFont,
+        festive = festive.showColors,
     ) {
-        CompositionLocalProvider(LocalWindowSizeClass provides effectiveWindowSizeClass) {
-            // Mini-player state management using MiniPlayerViewModel
-            // MiniPlayerViewModel is a lightweight wrapper around AudioPlayerController
-            // Safe to instantiate at app root (no navigation dependencies)
-            val miniPlayerViewModel: com.jabook.app.jabook.compose.feature.miniplayer.MiniPlayerViewModel = hiltViewModel()
-            val isPlaying by miniPlayerViewModel.isPlaying.collectAsStateWithLifecycle()
-            val hasNextChapter by miniPlayerViewModel.hasNextChapter.collectAsStateWithLifecycle()
-            val hasPreviousChapter by miniPlayerViewModel.hasPreviousChapter.collectAsStateWithLifecycle()
-            val currentBook by miniPlayerViewModel.currentBook.collectAsStateWithLifecycle()
-            // Real-playback gate from the VM: visible only while the player session is
-            // actually live (book loaded into the player, no terminal error) — not merely
-            // because a "last played" book exists.
-            val miniPlayerSessionActive by miniPlayerViewModel.isVisible.collectAsStateWithLifecycle()
-            val miniPlayerResumable by miniPlayerViewModel.isResumable.collectAsStateWithLifecycle()
-            val currentDestination = appState.currentDestination // Hoist to Composable scope
-            val currentOnPlayerScreenVisibilityChanged by rememberUpdatedState(onPlayerScreenVisibilityChanged)
+        com.jabook.app.jabook.compose.feature.festive.ProvideFestive(festive) {
+            CompositionLocalProvider(LocalWindowSizeClass provides effectiveWindowSizeClass) {
+                // Mini-player state management using MiniPlayerViewModel
+                // MiniPlayerViewModel is a lightweight wrapper around AudioPlayerController
+                // Safe to instantiate at app root (no navigation dependencies)
+                val miniPlayerViewModel: com.jabook.app.jabook.compose.feature.miniplayer.MiniPlayerViewModel = hiltViewModel()
+                val isPlaying by miniPlayerViewModel.isPlaying.collectAsStateWithLifecycle()
+                val hasNextChapter by miniPlayerViewModel.hasNextChapter.collectAsStateWithLifecycle()
+                val hasPreviousChapter by miniPlayerViewModel.hasPreviousChapter.collectAsStateWithLifecycle()
+                val currentBook by miniPlayerViewModel.currentBook.collectAsStateWithLifecycle()
+                // Real-playback gate from the VM: visible only while the player session is
+                // actually live (book loaded into the player, no terminal error) — not merely
+                // because a "last played" book exists.
+                val miniPlayerSessionActive by miniPlayerViewModel.isVisible.collectAsStateWithLifecycle()
+                val miniPlayerResumable by miniPlayerViewModel.isResumable.collectAsStateWithLifecycle()
+                val currentDestination = appState.currentDestination // Hoist to Composable scope
+                val currentOnPlayerScreenVisibilityChanged by rememberUpdatedState(onPlayerScreenVisibilityChanged)
 
-            // Check if we're on the player screen - hide mini player in that case
-            val isOnPlayerScreen = currentDestination?.hierarchy?.any { it.hasRoute<PlayerRoute>() } == true
-            androidx.compose.runtime.DisposableEffect(isOnPlayerScreen) {
-                currentOnPlayerScreenVisibilityChanged(isOnPlayerScreen)
-                onDispose {
-                    currentOnPlayerScreenVisibilityChanged(false)
+                // Check if we're on the player screen - hide mini player in that case
+                val isOnPlayerScreen = currentDestination?.hierarchy?.any { it.hasRoute<PlayerRoute>() } == true
+                androidx.compose.runtime.DisposableEffect(isOnPlayerScreen) {
+                    currentOnPlayerScreenVisibilityChanged(isOnPlayerScreen)
+                    onDispose {
+                        currentOnPlayerScreenVisibilityChanged(false)
+                    }
                 }
-            }
 
-            // State for mini player visibility — user-dismiss override on top of the
-            // session gate (dismiss stays hidden until the book changes).
-            var isMiniPlayerVisible by remember { mutableStateOf(true) }
-            val miniPlayerShown = (miniPlayerSessionActive || miniPlayerResumable) && isMiniPlayerVisible && !isOnPlayerScreen
+                // State for mini player visibility — user-dismiss override on top of the
+                // session gate (dismiss stays hidden until the book changes).
+                var isMiniPlayerVisible by remember { mutableStateOf(true) }
+                val miniPlayerShown = (miniPlayerSessionActive || miniPlayerResumable) && isMiniPlayerVisible && !isOnPlayerScreen
 
-            // Reset visibility when book changes
-            LaunchedEffect(currentBook?.id) {
-                isMiniPlayerVisible = true
-            }
-            // Playback started elsewhere (notification, headset, car) brings a hidden mini player back.
-            LaunchedEffect(isPlaying) {
-                if (isPlaying) isMiniPlayerVisible = true
-            }
+                // Reset visibility when book changes
+                LaunchedEffect(currentBook?.id) {
+                    isMiniPlayerVisible = true
+                }
+                // Playback started elsewhere (notification, headset, car) brings a hidden mini player back.
+                LaunchedEffect(isPlaying) {
+                    if (isPlaying) isMiniPlayerVisible = true
+                }
 
-            // Drawer State
-            val scope = rememberCoroutineScope()
+                // Drawer State
+                val scope = rememberCoroutineScope()
 
-            // No navigation drawer: four destinations fit the bar/rail (M3: drawer only for 5+,
-            // deprecated in M3 Expressive); the player is reached through the mini player.
-            run {
-                // NavigationSuiteScaffold automatically adapts navigation to screen size
-                // - Compact: Bottom navigation bar
-                // - Medium/Expanded: Navigation rail
-                // - Large/Extra-large: Wide navigation rail or drawer
-                NavigationSuiteScaffold(
-                    navigationSuiteItems = {
-                        appState.topLevelDestinations.forEach { destination ->
-                            val selected = currentDestination.isTopLevelDestinationInHierarchy(destination)
+                // No navigation drawer: four destinations fit the bar/rail (M3: drawer only for 5+,
+                // deprecated in M3 Expressive); the player is reached through the mini player.
+                run {
+                    // NavigationSuiteScaffold automatically adapts navigation to screen size
+                    // - Compact: Bottom navigation bar
+                    // - Medium/Expanded: Navigation rail
+                    // - Large/Extra-large: Wide navigation rail or drawer
+                    NavigationSuiteScaffold(
+                        navigationSuiteItems = {
+                            appState.topLevelDestinations.forEach { destination ->
+                                val selected = currentDestination.isTopLevelDestinationInHierarchy(destination)
 
-                            item(
-                                icon = {
-                                    val icon =
-                                        if (selected) {
-                                            destination.selectedIcon
-                                        } else {
-                                            destination.unselectedIcon
-                                        }
-                                    TopLevelDestinationIcon(
-                                        destination = destination,
-                                        icon = icon,
-                                        activeDownloadsCount = activeDownloadsCount,
-                                    )
-                                },
-                                label = { Text(stringResource(destination.titleTextId)) },
-                                selected = selected,
-                                onClick = { appState.navigateToTopLevelDestination(destination) },
-                            )
-                        }
-                    },
-                    // The player is full-screen: the bottom bar pushed Play below the fold on phones.
-                    layoutType =
-                        if (currentDestination?.hierarchy?.any {
-                                it.hasRoute<com.jabook.app.jabook.compose.navigation.PlayerRoute>()
-                            } == true
-                        ) {
-                            androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType.None
-                        } else if (
-                            LocalWindowSizeClass.current?.widthSizeClass?.let {
-                                it != androidx.compose.material3.windowsizeclass.WindowWidthSizeClass.Compact
-                            } == true
-                        ) {
-                            // Wide but short windows (phone in landscape) get a rail: the default
-                            // bottom bar took a third of the height there.
-                            androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType.NavigationRail
-                        } else {
-                            androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
-                                .calculateFromAdaptiveInfo(
-                                    androidx.compose.material3.adaptive
-                                        .currentWindowAdaptiveInfoV2(),
-                                )
-                        },
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            // ponytail: global Space play/pause + bare Left/Right seek (spotube
-                            // SeekAction pattern) — BUBBLING onKeyEvent, so children that consume
-                            // these keys (TextField Space, focus-target arrows) never reach this
-                            // root handler; we only ever see un-consumed events. Returning false
-                            // for everything else lets focus traversal proceed untouched.
-                            // ponytail: single-step per KeyUp — PlayerScreen has no key-repeat
-                            // handler/policy (its repeats are incidental KeyDown auto-repeat),
-                            // which a KeyUp handler cannot mirror; add a repeat policy if needed.
-                            .onKeyEvent { event ->
-                                if (event.type == KeyEventType.KeyUp && miniPlayerShown) {
-                                    when {
-                                        event.key == Key.Spacebar -> {
-                                            miniPlayerViewModel.togglePlayPause()
-                                            true
-                                        }
-                                        else -> {
-                                            val seekDeltaMs = mapBareArrowKeyUpToSeekDeltaMs(event)
-                                            if (seekDeltaMs != null) {
-                                                miniPlayerViewModel.seekBy(seekDeltaMs)
-                                                true
+                                item(
+                                    icon = {
+                                        val icon =
+                                            if (selected) {
+                                                destination.selectedIcon
                                             } else {
-                                                false
+                                                destination.unselectedIcon
                                             }
-                                        }
-                                    }
-                                } else {
-                                    false
-                                }
-                            },
-                ) {
-                    // ponytail: SharedTransitionLayout wraps both NavHost and mini-player so cover
-                    // morphs via sharedElement ("cover_${bookId}") instead of crossfade.
-                    @OptIn(ExperimentalSharedTransitionApi::class)
-                    androidx.compose.animation.SharedTransitionLayout(
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .weight(1f)
-                                        .fillMaxSize(),
-                            ) {
-                                JabookNavHost(
-                                    appState = appState,
-                                    modifier = Modifier.fillMaxSize(),
-                                    sharedTransitionScope = this@SharedTransitionLayout,
-                                    onFirstMeaningfulContentDrawn = onFirstMeaningfulContentDrawn,
-                                    onPlayerShortcut = { appState.navigateToPlayer(currentBook?.id) },
-                                )
-
-                                SnackbarHost(
-                                    hostState = appState.snackbarHostState,
-                                    modifier =
-                                        Modifier
-                                            .align(Alignment.BottomCenter)
-                                            .padding(
-                                                bottom = if (miniPlayerShown) MINI_PLAYER_FOOTER_CLEARANCE else 16.dp,
-                                            ),
+                                        TopLevelDestinationIcon(
+                                            destination = destination,
+                                            icon = icon,
+                                            activeDownloadsCount = activeDownloadsCount,
+                                        )
+                                    },
+                                    label = { Text(stringResource(destination.titleTextId)) },
+                                    selected = selected,
+                                    onClick = { appState.navigateToTopLevelDestination(destination) },
                                 )
                             }
-
-                            // Mini player — inside same SharedTransitionLayout for cover morph
-                            // Slides in from / out to the bottom edge instead of popping.
-                            androidx.compose.animation.AnimatedVisibility(
-                                visible = miniPlayerShown && currentBook != null,
-                                // In a Column: expand/shrink too, so the content above resizes smoothly.
-                                enter =
-                                    androidx.compose.animation.slideInVertically { it } +
-                                        androidx.compose.animation.expandVertically() +
-                                        androidx.compose.animation.fadeIn(),
-                                exit =
-                                    androidx.compose.animation.slideOutVertically { it } +
-                                        androidx.compose.animation.shrinkVertically() +
-                                        androidx.compose.animation.fadeOut(),
+                        },
+                        // The player is full-screen: the bottom bar pushed Play below the fold on phones.
+                        layoutType =
+                            if (currentDestination?.hierarchy?.any {
+                                    it.hasRoute<com.jabook.app.jabook.compose.navigation.PlayerRoute>()
+                                } == true
                             ) {
-                                currentBook?.let { book ->
-                                    run {
-                                        com.jabook.app.jabook.compose.feature.player.MiniPlayer(
-                                            // Local books keep their cover in files, not in coverUrl.
-                                            coverUrl =
-                                                com.jabook.app.jabook.compose.core.util
-                                                    .rememberCoverModel(book),
-                                            title = book.title,
-                                            author = book.author,
-                                            isPlaying = isPlaying,
-                                            onPlayPauseClick = {
-                                                if (miniPlayerSessionActive) {
-                                                    miniPlayerViewModel.togglePlayPause()
+                                androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType.None
+                            } else if (
+                                LocalWindowSizeClass.current?.widthSizeClass?.let {
+                                    it != androidx.compose.material3.windowsizeclass.WindowWidthSizeClass.Compact
+                                } == true
+                            ) {
+                                // Wide but short windows (phone in landscape) get a rail: the default
+                                // bottom bar took a third of the height there.
+                                androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType.NavigationRail
+                            } else {
+                                androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+                                    .calculateFromAdaptiveInfo(
+                                        androidx.compose.material3.adaptive
+                                            .currentWindowAdaptiveInfoV2(),
+                                    )
+                            },
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                // ponytail: global Space play/pause + bare Left/Right seek (spotube
+                                // SeekAction pattern) — BUBBLING onKeyEvent, so children that consume
+                                // these keys (TextField Space, focus-target arrows) never reach this
+                                // root handler; we only ever see un-consumed events. Returning false
+                                // for everything else lets focus traversal proceed untouched.
+                                // ponytail: single-step per KeyUp — PlayerScreen has no key-repeat
+                                // handler/policy (its repeats are incidental KeyDown auto-repeat),
+                                // which a KeyUp handler cannot mirror; add a repeat policy if needed.
+                                .onKeyEvent { event ->
+                                    if (event.type == KeyEventType.KeyUp && miniPlayerShown) {
+                                        when {
+                                            event.key == Key.Spacebar -> {
+                                                miniPlayerViewModel.togglePlayPause()
+                                                true
+                                            }
+                                            else -> {
+                                                val seekDeltaMs = mapBareArrowKeyUpToSeekDeltaMs(event)
+                                                if (seekDeltaMs != null) {
+                                                    miniPlayerViewModel.seekBy(seekDeltaMs)
+                                                    true
                                                 } else {
-                                                    // Nothing loaded yet: open the player and start where the book stopped.
-                                                    appState.navController.navigate(PlayerRoute(bookId = book.id, autoPlay = true)) {
-                                                        launchSingleTop = true
-                                                    }
+                                                    false
                                                 }
-                                            },
-                                            onNextClick = { miniPlayerViewModel.skipToNext() },
-                                            onPreviousClick = { miniPlayerViewModel.skipToPrevious() },
-                                            // Chapter swipes need a loaded playlist; the resume offer has none yet.
-                                            hasNextChapter = miniPlayerSessionActive && hasNextChapter,
-                                            hasPreviousChapter = miniPlayerSessionActive && hasPreviousChapter,
-                                            onMiniPlayerClick = {
-                                                appState.navController.navigate(PlayerRoute(bookId = book.id)) {
-                                                    launchSingleTop = true
-                                                }
-                                            },
-                                            onDismiss = {
-                                                miniPlayerViewModel.pause()
-                                                isMiniPlayerVisible = false
-                                                scope.launch {
-                                                    val result =
-                                                        appState.snackbarHostState.showSnackbar(
-                                                            message = context.getString(R.string.mini_player_dismissed_undo),
-                                                            actionLabel = context.getString(R.string.mini_player_dismissed_resume),
-                                                            withDismissAction = true,
-                                                            duration = SnackbarDuration.Long,
-                                                        )
-                                                    if (result == SnackbarResult.ActionPerformed) {
-                                                        miniPlayerViewModel.play()
-                                                        isMiniPlayerVisible = true
-                                                    }
-                                                }
-                                            },
-                                            modifier =
-                                                Modifier.fillMaxWidth().let { m ->
-                                                    if (windowSizeClass.widthSizeClass == WindowWidthSizeClass.Compact) {
-                                                        m
+                                            }
+                                        }
+                                    } else {
+                                        false
+                                    }
+                                },
+                    ) {
+                        // ponytail: SharedTransitionLayout wraps both NavHost and mini-player so cover
+                        // morphs via sharedElement ("cover_${bookId}") instead of crossfade.
+                        @OptIn(ExperimentalSharedTransitionApi::class)
+                        androidx.compose.animation.SharedTransitionLayout(
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .weight(1f)
+                                            .fillMaxSize(),
+                                ) {
+                                    JabookNavHost(
+                                        appState = appState,
+                                        modifier = Modifier.fillMaxSize(),
+                                        sharedTransitionScope = this@SharedTransitionLayout,
+                                        onFirstMeaningfulContentDrawn = onFirstMeaningfulContentDrawn,
+                                        onPlayerShortcut = { appState.navigateToPlayer(currentBook?.id) },
+                                    )
+
+                                    if (festive.showSnow) {
+                                        com.jabook.app.jabook.compose.feature.festive
+                                            .SnowOverlay()
+                                    }
+
+                                    SnackbarHost(
+                                        hostState = appState.snackbarHostState,
+                                        modifier =
+                                            Modifier
+                                                .align(Alignment.BottomCenter)
+                                                .padding(
+                                                    bottom = if (miniPlayerShown) MINI_PLAYER_FOOTER_CLEARANCE else 16.dp,
+                                                ),
+                                    )
+                                }
+
+                                // Mini player — inside same SharedTransitionLayout for cover morph
+                                // Slides in from / out to the bottom edge instead of popping.
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = miniPlayerShown && currentBook != null,
+                                    // In a Column: expand/shrink too, so the content above resizes smoothly.
+                                    enter =
+                                        androidx.compose.animation.slideInVertically { it } +
+                                            androidx.compose.animation.expandVertically() +
+                                            androidx.compose.animation.fadeIn(),
+                                    exit =
+                                        androidx.compose.animation.slideOutVertically { it } +
+                                            androidx.compose.animation.shrinkVertically() +
+                                            androidx.compose.animation.fadeOut(),
+                                ) {
+                                    currentBook?.let { book ->
+                                        run {
+                                            com.jabook.app.jabook.compose.feature.player.MiniPlayer(
+                                                // Local books keep their cover in files, not in coverUrl.
+                                                coverUrl =
+                                                    com.jabook.app.jabook.compose.core.util
+                                                        .rememberCoverModel(book),
+                                                title = book.title,
+                                                author = book.author,
+                                                isPlaying = isPlaying,
+                                                onPlayPauseClick = {
+                                                    if (miniPlayerSessionActive) {
+                                                        miniPlayerViewModel.togglePlayPause()
                                                     } else {
-                                                        m.navigationBarsPadding()
+                                                        // Nothing loaded yet: open the player and start where the book stopped.
+                                                        appState.navController.navigate(PlayerRoute(bookId = book.id, autoPlay = true)) {
+                                                            launchSingleTop = true
+                                                        }
                                                     }
                                                 },
-                                            currentPositionMs = miniPlayerViewModel.currentPosition,
-                                            durationMs = miniPlayerViewModel.duration,
-                                            fallbackProgress = if (miniPlayerSessionActive) 0f else book.progress,
-                                            bookId = book.id,
-                                            sharedTransitionScope = this@SharedTransitionLayout,
-                                            animatedVisibilityScope = this@AnimatedVisibility,
-                                        )
+                                                onNextClick = { miniPlayerViewModel.skipToNext() },
+                                                onPreviousClick = { miniPlayerViewModel.skipToPrevious() },
+                                                // Chapter swipes need a loaded playlist; the resume offer has none yet.
+                                                hasNextChapter = miniPlayerSessionActive && hasNextChapter,
+                                                hasPreviousChapter = miniPlayerSessionActive && hasPreviousChapter,
+                                                onMiniPlayerClick = {
+                                                    appState.navController.navigate(PlayerRoute(bookId = book.id)) {
+                                                        launchSingleTop = true
+                                                    }
+                                                },
+                                                onDismiss = {
+                                                    miniPlayerViewModel.pause()
+                                                    isMiniPlayerVisible = false
+                                                    scope.launch {
+                                                        val result =
+                                                            appState.snackbarHostState.showSnackbar(
+                                                                message = context.getString(R.string.mini_player_dismissed_undo),
+                                                                actionLabel = context.getString(R.string.mini_player_dismissed_resume),
+                                                                withDismissAction = true,
+                                                                duration = SnackbarDuration.Long,
+                                                            )
+                                                        if (result == SnackbarResult.ActionPerformed) {
+                                                            miniPlayerViewModel.play()
+                                                            isMiniPlayerVisible = true
+                                                        }
+                                                    }
+                                                },
+                                                modifier =
+                                                    Modifier.fillMaxWidth().let { m ->
+                                                        if (windowSizeClass.widthSizeClass == WindowWidthSizeClass.Compact) {
+                                                            m
+                                                        } else {
+                                                            m.navigationBarsPadding()
+                                                        }
+                                                    },
+                                                currentPositionMs = miniPlayerViewModel.currentPosition,
+                                                durationMs = miniPlayerViewModel.duration,
+                                                fallbackProgress = if (miniPlayerSessionActive) 0f else book.progress,
+                                                bookId = book.id,
+                                                sharedTransitionScope = this@SharedTransitionLayout,
+                                                animatedVisibilityScope = this@AnimatedVisibility,
+                                            )
+                                        }
                                     }
                                 }
                             }

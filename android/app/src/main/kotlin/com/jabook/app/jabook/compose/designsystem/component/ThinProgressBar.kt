@@ -23,6 +23,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -57,7 +59,19 @@ public fun ThinProgressBar(
 ) {
     val shouldDrawStop = drawStopIndicator ?: (trackColor.alpha < 0.25f)
     val value = progress.coerceIn(0f, 1f).takeIf { it.isFinite() } ?: 0f
-    if (wavy) {
+    if (wavy && com.jabook.app.jabook.compose.feature.festive.LocalFestive.current.showLights) {
+        // Winter look: the wave becomes a string of lights, lit up to the progress.
+        com.jabook.app.jabook.compose.feature.festive.GarlandProgress(
+            progress = value,
+            modifier =
+                modifier.semantics {
+                    progressBarRangeInfo =
+                        androidx.compose.ui.semantics
+                            .ProgressBarRangeInfo(value, 0f..1f)
+                },
+            height = 16.dp,
+        )
+    } else if (wavy) {
         val stroke = wavyStroke(height)
         LinearWavyProgressIndicator(
             progress = { value },

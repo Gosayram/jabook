@@ -38,6 +38,7 @@ import com.jabook.app.jabook.compose.core.theme.LocalJabookMotionScheme
 import com.jabook.app.jabook.compose.core.theme.getAccentSwatch
 import com.jabook.app.jabook.compose.core.theme.getDefaultAccentIndex
 import com.jabook.app.jabook.compose.core.util.rememberReduceMotion
+import com.jabook.app.jabook.compose.feature.festive.festive
 import com.materialkolor.contrast.Contrast
 import com.materialkolor.hct.Hct
 import com.materialkolor.scheme.SchemeContent
@@ -572,6 +573,8 @@ public fun JabookTheme(
     accentSwatchIndex: Int = getDefaultAccentIndex(),
     isBetaFlavor: Boolean = true,
     selectedFont: com.jabook.app.jabook.compose.data.model.AppFont = com.jabook.app.jabook.compose.data.model.AppFont.DEFAULT,
+    /** Winter holiday palette on top of the chosen one (see FestiveRepository). */
+    festive: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     // ponytail: palette precedence dynamicColor (S+) > accent swatch (> default index) > flavor branding; AMOLED blackens surfaces on top
@@ -605,11 +608,17 @@ public fun JabookTheme(
     val baseScheme = if (darkTheme && amoledMode) paletteScheme.withAmoledSurfaces() else paletteScheme
     // ponytail: flavor/dynamic get the M3 hand-tuned medium/high pass; swatch schemes carry the
     // native MCU ContrastCurve from [accentSwatchColorScheme] — no second pass on top
-    val colorScheme =
+    val contrastScheme =
         if (contrastLevel == ContrastLevel.Standard || swatchScheme != null) {
             baseScheme
         } else {
             baseScheme.withContrast(contrastLevel, darkTheme)
+        }
+    val colorScheme =
+        if (festive) {
+            contrastScheme.festive(darkTheme)
+        } else {
+            contrastScheme
         }
 
     // Create typography based on font preference

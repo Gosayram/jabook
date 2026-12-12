@@ -3314,4 +3314,31 @@
     <string name="topicAddedLabel">На RuTracker с</string>
     <string name="addedToRutracker">добавлено %1$s</string>
     <string name="searchPopularTitle">Популярное на RuTracker</string>
+    <!-- Новогоднее оформление -->
+    <plurals name="festiveDaysToNewYear">
+        <item quantity="one">до Нового года %d день</item>
+        <item quantity="few">до Нового года %d дня</item>
+        <item quantity="many">до Нового года %d дней</item>
+        <item quantity="other">до Нового года %d дня</item>
+    </plurals>
+    <string name="festiveTitle">Новогоднее оформление</string>
+    <string name="festiveModeAuto">Авто</string>
+    <string name="festiveModeOn">Вкл</string>
+    <string name="festiveModeOff">Выкл</string>
+    <string name="festiveHelpAuto">Включается с %1$s по %2$s · сейчас %3$s</string>
+    <string name="festiveNowOn">включено</string>
+    <string name="festiveNowOff">выключено</string>
+    <string name="festiveHelpAlways">Включено круглый год</string>
+    <string name="festiveHelpOff">Выключено</string>
+    <string name="festiveSeason">Праздничный сезон</string>
+    <string name="festiveSeasonDetect">Определять автоматически (%1$s)</string>
+    <string name="festiveSeasonCis">СНГ и православные страны</string>
+    <string name="festiveSeasonWorld">Весь мир</string>
+    <string name="festiveSeasonChristmas">Только до Рождества</string>
+    <string name="festiveSnow">Снег</string>
+    <string name="festiveSnowDesc">Отключается в режиме энергосбережения и на слабых устройствах</string>
+    <string name="festiveLights">Гирлянда</string>
+    <string name="festiveLightsDesc">Полосы прогресса превращаются в гирлянду</string>
+    <string name="festiveColors">Праздничные цвета</string>
+    <string name="festiveColorsDesc">Ледяной акцент и золотые детали</string>
 </resources>

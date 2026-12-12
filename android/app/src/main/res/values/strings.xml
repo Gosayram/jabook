@@ -3263,4 +3263,29 @@
     <string name="topicAddedLabel">On RuTracker since</string>
     <string name="addedToRutracker">added %1$s</string>
     <string name="searchPopularTitle">Popular on RuTracker</string>
+    <!-- Winter holiday look -->
+    <plurals name="festiveDaysToNewYear">
+        <item quantity="one">%d day to New Year</item>
+        <item quantity="other">%d days to New Year</item>
+    </plurals>
+    <string name="festiveTitle">Winter holiday look</string>
+    <string name="festiveModeAuto">Auto</string>
+    <string name="festiveModeOn">On</string>
+    <string name="festiveModeOff">Off</string>
+    <string name="festiveHelpAuto">On from %1$s to %2$s · now %3$s</string>
+    <string name="festiveNowOn">on</string>
+    <string name="festiveNowOff">off</string>
+    <string name="festiveHelpAlways">On all year</string>
+    <string name="festiveHelpOff">Off</string>
+    <string name="festiveSeason">Holiday season</string>
+    <string name="festiveSeasonDetect">Detect automatically (%1$s)</string>
+    <string name="festiveSeasonCis">CIS and Orthodox countries</string>
+    <string name="festiveSeasonWorld">Worldwide</string>
+    <string name="festiveSeasonChristmas">Until Christmas</string>
+    <string name="festiveSnow">Snow</string>
+    <string name="festiveSnowDesc">Off in battery saver and on low-end devices</string>
+    <string name="festiveLights">Garland</string>
+    <string name="festiveLightsDesc">Progress bars become strings of lights</string>
+    <string name="festiveColors">Festive colors</string>
+    <string name="festiveColorsDesc">Ice-blue accent with gold details</string>
 </resources>
