@@ -130,7 +130,11 @@ public class TopicViewModel
 
         private fun loadTopicDetails() {
             viewModelScope.launch {
-                _uiState.value = TopicUiState.Loading
+                // The index already knows the release (title, author, cover, size, seeds): show it at once
+                // instead of a bare spinner while the topic page loads (it can take seconds through a mirror).
+                val preview = rutrackerRepository.getIndexedTopicDetails(topicId)
+                _uiState.value = preview?.let { TopicUiState.Success(it) } ?: TopicUiState.Loading
+                _isRefreshing.value = preview != null
                 // Reset pagination state on initial load
                 loadedComments.clear()
                 currentLoadedPage = 1
@@ -202,6 +206,7 @@ public class TopicViewModel
                         _uiState.value = TopicUiState.Loading
                     }
                 }
+                _isRefreshing.value = false
                 fillMissingCover()
             }
         }

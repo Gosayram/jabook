@@ -187,6 +187,7 @@ public fun SearchScreen(
     val context = LocalContext.current
     val isIndexing by indexingViewModel.isIndexing.collectAsStateWithLifecycle()
     val indexSize by indexingViewModel.indexSize.collectAsStateWithLifecycle()
+    val indexSizeKnown by indexingViewModel.indexSizeKnown.collectAsStateWithLifecycle()
     val popularTopics by viewModel.popularTopics.collectAsStateWithLifecycle()
     // A guest's first sync fills the index after this screen opened: fill the shelf then.
     LaunchedEffect(indexSize > 0) {
@@ -398,7 +399,7 @@ public fun SearchScreen(
                                     ),
                         ) {
                             // Show indexing message if index is empty
-                            if (indexSize == 0 && !isIndexing) {
+                            if (indexSizeKnown && indexSize == 0 && !isIndexing) {
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
                                     colors =
@@ -442,7 +443,7 @@ public fun SearchScreen(
                                     }
                                 }
                                 Spacer(Modifier.height(16.dp))
-                            } else if (indexSize == 0) {
+                            } else if (indexSizeKnown && indexSize == 0) {
                                 // Indexing queued or running: the start banner hid, so show progress instead of nothing
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),

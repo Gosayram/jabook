@@ -33,6 +33,12 @@ public data class RutrackerTitleParts(
         private val AUTHOR_SEPARATOR = Regex("""\s+[-–—]\s+""")
         private val FORMAT_TOKEN = Regex("""^(mp3|m4b|m4a|aac|flac|ogg|opus|wma|wav)$""", RegexOption.IGNORE_CASE)
 
+        /** "Series 66, Series 66" (series name equal to the book name on RuTracker) → "Series 66". */
+        internal fun collapseRepeat(title: String): String {
+            val halves = title.split(", ")
+            return if (halves.size == 2 && halves[0].isNotBlank() && halves[0].equals(halves[1], ignoreCase = true)) halves[0] else title
+        }
+
         /** Splits [raw]; titles without the bracket block come back whole in [title]. */
         public fun parse(raw: String): RutrackerTitleParts {
             val trimmed = raw.trim()
@@ -51,11 +57,11 @@ public data class RutrackerTitleParts(
             return if (separator != null && separator.range.first > 0) {
                 RutrackerTitleParts(
                     author = head.substring(0, separator.range.first).trim(),
-                    title = head.substring(separator.range.last + 1).trim().ifEmpty { head },
+                    title = collapseRepeat(head.substring(separator.range.last + 1).trim().ifEmpty { head }),
                     details = details,
                 )
             } else {
-                RutrackerTitleParts(author = null, title = head.ifEmpty { trimmed }, details = details)
+                RutrackerTitleParts(author = null, title = collapseRepeat(head.ifEmpty { trimmed }), details = details)
             }
         }
     }

@@ -60,4 +60,15 @@ class RutrackerTitlePartsTest {
         assertNull(parts.author)
         assertEquals("Санкт-Петербург", parts.title)
     }
+
+    @Test
+    fun `a series name repeated as the book name collapses to one`() {
+        val parts =
+            RutrackerTitleParts.parse(
+                "Винтеркей Серж - Ревизор: возвращение в СССР 66, Ревизор: возвращение в СССР 66 [Сергей Уделов, 2026]",
+            )
+        assertEquals("Ревизор: возвращение в СССР 66", parts.title)
+        // Different series and book names stay as they are.
+        assertEquals("Метро, Книга 2", RutrackerTitleParts.parse("Метро, Книга 2").title)
+    }
 }

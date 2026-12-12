@@ -330,7 +330,7 @@ private fun TopicDetailsContent(
                             contentDescription = null,
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.downloadLabel))
+                        Text(stringResource(R.string.download))
                     }
 
                     DropdownMenu(
@@ -1116,27 +1116,31 @@ private fun TopicHeader(
 @Composable
 private fun TopicFacts(details: RutrackerTopicDetails) {
     val quality = listOfNotNull(details.bitrate?.takeIf(String::isNotBlank), details.audioCodec?.takeIf(String::isNotBlank))
+    // Two equal columns: tiles of their own width wrapped into a ragged right edge.
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = 2,
         modifier = Modifier.fillMaxWidth(),
     ) {
+        val tile = Modifier.weight(1f)
         details.duration?.takeIf(String::isNotBlank)?.let {
-            FactTile(Icons.Default.Schedule, formatRunningTime(it), stringResource(R.string.durationLabel))
+            FactTile(Icons.Default.Schedule, formatRunningTime(it), stringResource(R.string.durationLabel), tile)
         }
         // Two different dates, labelled so they are not confused: the book's edition year and the RuTracker upload date.
-        details.year?.let { FactTile(Icons.Default.CalendarMonth, it, stringResource(R.string.topicYearLabel)) }
+        details.year?.let { FactTile(Icons.Default.CalendarMonth, it, stringResource(R.string.topicYearLabel), tile) }
         val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
         com.jabook.app.jabook.compose.core.util.UiFormatters
             .formatDate(details.registeredAtEpochSec, locale)
-            ?.let { FactTile(Icons.Default.Publish, it, stringResource(R.string.topicAddedLabel)) }
+            ?.let { FactTile(Icons.Default.Publish, it, stringResource(R.string.topicAddedLabel), tile) }
         if (quality.isNotEmpty()) {
-            FactTile(Icons.Default.GraphicEq, quality.joinToString(" · "), stringResource(R.string.topicQualityLabel))
+            FactTile(Icons.Default.GraphicEq, quality.joinToString(" · "), stringResource(R.string.topicQualityLabel), tile)
         }
-        if (details.size.isNotBlank()) FactTile(Icons.Default.Storage, details.size, stringResource(R.string.sizeLabel))
+        if (details.size.isNotBlank()) FactTile(Icons.Default.Storage, details.size, stringResource(R.string.sizeLabel), tile)
         Surface(
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = tile,
         ) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1168,11 +1172,12 @@ private fun FactTile(
     icon: ImageVector,
     value: String,
     label: String,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "$label: $value" },
+        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = "$label: $value" },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

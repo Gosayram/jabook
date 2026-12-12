@@ -68,6 +68,9 @@ public interface RutrackerRepository {
      */
     public suspend fun getTopicDetails(topicId: String): Result<RutrackerTopicDetails, AppError>
 
+    /** The release card from the local index (no network), or null when the topic is not indexed. */
+    public suspend fun getIndexedTopicDetails(topicId: String): RutrackerTopicDetails?
+
     /**
      * Get topic details at a specific page.
      *
@@ -258,6 +261,15 @@ public class RutrackerRepositoryImpl
                 throw e
             } catch (e: Exception) {
                 Result.Error(e.toAppError())
+            }
+
+        override suspend fun getIndexedTopicDetails(topicId: String): RutrackerTopicDetails? =
+            try {
+                offlineSearchDao.getTopicById(topicId)?.toOfflineTopicDetails()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
             }
 
         override suspend fun getTopicDetails(topicId: String): Result<RutrackerTopicDetails, AppError> {
