@@ -88,6 +88,18 @@
     <uses-feature
         android:name="android.hardware.wifi"
         android:required="false" />
+    <!-- RECORD_AUDIO (voice notes) and READ_PHONE_STATE (pause on calls) imply microphone and telephony as
+         REQUIRED: Google Play then hid the app from Wi-Fi tablets, Chromebooks and TVs. Both are optional extras. -->
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="false" />
+    <!-- Shake to extend the sleep timer; devices without an accelerometer just lack that gesture -->
+    <uses-feature
+        android:name="android.hardware.sensor.accelerometer"
+        android:required="false" />
     <!-- Leanback for Android TV - optional so app works on phones too -->
     <uses-feature
         android:name="android.software.leanback"
@@ -97,6 +109,7 @@
         android:name=".JabookApplication"
         android:label="jabook"
         android:icon="@mipmap/ic_launcher"
+        android:appCategory="audio"
         android:networkSecurityConfig="@xml/network_security_config"
         android:allowBackup="true"
         android:hasFragileUserData="true"
