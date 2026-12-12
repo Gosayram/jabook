@@ -404,7 +404,7 @@ public class JabookApplication :
 
     /**
      * Schedule periodic forum indexing via WorkManager.
-     * Runs daily on Wi-Fi, respects charging/idle constraints.
+     * Runs daily on Wi-Fi while charging.
      */
     private fun schedulePeriodicIndexing() {
         try {
@@ -413,6 +413,8 @@ public class JabookApplication :
                     .Builder()
                     .setRequiredNetworkType(androidx.work.NetworkType.UNMETERED)
                     .setRequiresBatteryNotLow(true)
+                    // Background catalogue refresh: wait for the charger (usually overnight).
+                    .setRequiresCharging(true)
                     .build()
 
             val workRequest =
@@ -434,7 +436,7 @@ public class JabookApplication :
                 androidx.work.ExistingPeriodicWorkPolicy.UPDATE,
                 workRequest,
             )
-            LogUtils.d("JabookApplication", "Periodic indexing scheduled (daily, Wi-Fi only, selected forums)")
+            LogUtils.d("JabookApplication", "Periodic indexing scheduled (daily, Wi-Fi + charging, selected forums)")
         } catch (e: Exception) {
             LogUtils.e("JabookApplication", "Failed to schedule periodic indexing", e)
         }

@@ -743,7 +743,13 @@ public class AudioPlayerService : MediaLibraryService() {
                 val request =
                     OneTimeWorkRequestBuilder<LufsAnalysisWorker>()
                         .setInputData(workDataOf(LufsAnalysisWorker.KEY_BOOK_ID to bookId))
-                        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                        // Minutes of decoding: not on a nearly flat battery (the file's ReplayGain covers until then).
+                        .setConstraints(
+                            androidx.work.Constraints
+                                .Builder()
+                                .setRequiresBatteryNotLow(true)
+                                .build(),
+                        ).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                         .build()
                 workManager.enqueueUniqueWork(
                     "lufs_analysis_$bookId",

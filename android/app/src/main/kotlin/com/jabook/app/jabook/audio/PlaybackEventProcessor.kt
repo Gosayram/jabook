@@ -204,6 +204,9 @@ internal class PlaybackEventProcessor(
         if (!isPlaying && !player.playWhenReady && playbackState == Player.STATE_READY) {
             LogUtils.d("AudioPlayerService", "Playback stopped, saving position")
             saveCurrentPosition()
+            // A paused widget only changes on events (requestUpdate above); the 30 s
+            // progress alarm comes back with the next play.
+            PlayerWidgetProvider.cancelPeriodicUpdate(context)
         }
 
         // Update last played timestamp when playback starts
