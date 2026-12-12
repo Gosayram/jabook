@@ -254,7 +254,9 @@ public class RutrackerRepositoryImpl
                         Result.Success(coverUrl)
                     }
                     live is Result.Error && cached == null -> Result.Error(live.error)
-                    live == null && cached == null -> Result.Error(AppError.NetworkError.HttpError(code = HTTP_FORBIDDEN))
+                    // The topic page was skipped (refused recently), not answered: retryable once the pause ends,
+                    // indexed or not - Success(null) told the cover loader "no cover anywhere" for the whole session.
+                    live == null -> Result.Error(AppError.NetworkError.HttpError(code = HTTP_FORBIDDEN))
                     else -> Result.Success(null)
                 }
             } catch (e: CancellationException) {
@@ -556,4 +558,4 @@ internal fun RutrackerTopicDetails.withIndexFallback(
 
 // A refused topic page (RuTracker challenge for guests) pauses topic-page cover lookups for this long.
 private const val HTTP_FORBIDDEN = 403
-private const val TOPIC_REFUSED_COOLDOWN_MS = 30 * 60_000L
+private const val TOPIC_REFUSED_COOLDOWN_MS = 5 * 60_000L

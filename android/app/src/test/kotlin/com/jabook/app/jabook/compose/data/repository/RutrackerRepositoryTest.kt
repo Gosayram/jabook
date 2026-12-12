@@ -32,6 +32,7 @@ import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -146,5 +147,33 @@ class RutrackerRepositoryTest {
 
             assertEquals("https://c/1.jpg", (result as Result.Success).data)
             verify(offlineSearchDao).updateCoverUrl("7", "https://c/1.jpg")
+        }
+
+    @Test
+    fun `a topic page skipped during the refusal pause is retryable, not no-cover`() =
+        runTest {
+            whenever(api.getTopicDetails("8")).thenReturn(
+                retrofit2.Response.error(403, "Just a moment...".toResponseBody(null)),
+            )
+            whenever(offlineSearchDao.getTopicById("8")).thenReturn(
+                com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity(
+                    topicId = "8",
+                    title = "Автор - Книга [Чтец, 2026, MP3]",
+                    author = "Автор",
+                    category = "Аудиокниги",
+                    size = "1 MB",
+                    seeders = 1,
+                    leechers = 0,
+                    timestamp = 0L,
+                ),
+            )
+
+            // First call: the page answered 403, nothing else had a cover.
+            assertTrue(repository.fetchAndSaveCover("8") is Result.Success)
+            // Within the pause the page is skipped: an error the cover loader retries later, not "no cover".
+            val skipped = repository.fetchAndSaveCover("8")
+            assertTrue(skipped is Result.Error)
+            assertEquals(403, ((skipped as Result.Error).error as AppError.NetworkError.HttpError).code)
+            verify(api, times(1)).getTopicDetails("8")
         }
 }
