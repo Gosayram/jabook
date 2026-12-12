@@ -1950,6 +1950,7 @@
     <string name="githubRepository">GitHub</string>
     <!-- Subtitle for GitHub repository -->
     <string name="githubRepositoryDescription">Source code and changelog</string>
+    <string name="telegramChannelDescription">News and releases · @jabook_audiobook</string>
     <!-- Menu item for changelog -->
     <string name="changelog">Changelog</string>
     <!-- Subtitle for changelog -->

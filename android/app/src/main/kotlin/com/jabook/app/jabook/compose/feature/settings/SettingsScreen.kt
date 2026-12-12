@@ -115,6 +115,7 @@ private object GitHubUrls {
     public const val LICENSE = "$REPOSITORY/blob/main/LICENSE"
     public const val CHANGELOG = "$REPOSITORY/blob/main/CHANGELOG.md"
     public const val APACHE_LICENSE = "https://www.apache.org/licenses/LICENSE-2.0"
+    public const val TELEGRAM_CHANNEL = "https://t.me/jabook_audiobook"
 
     public fun releaseTag(version: String): String {
         val cleanVersion = version.replace("-dev", "").replace("-beta", "").replace("-prod", "")
@@ -1812,6 +1813,22 @@ public fun SettingsScreen(
                                 android.net.Uri.parse(GitHubUrls.REPOSITORY),
                             )
                         context.startActivity(intent)
+                    },
+                )
+
+                SettingsItem(
+                    title = stringResource(R.string.telegramChannel),
+                    subtitle = stringResource(R.string.telegramChannelDescription),
+                    onClick = {
+                        // t.me links open in the Telegram app when it is installed, otherwise in the browser.
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(GitHubUrls.TELEGRAM_CHANNEL),
+                                ),
+                            )
+                        }
                     },
                 )
 

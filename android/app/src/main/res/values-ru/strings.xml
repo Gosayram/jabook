@@ -1957,6 +1957,7 @@
     <string name="githubRepository">GitHub</string>
     <!-- Подпись для GitHub репозитория -->
     <string name="githubRepositoryDescription">Исходный код и список изменений</string>
+    <string name="telegramChannelDescription">Новости и релизы · @jabook_audiobook</string>
     <!-- Пункт меню для списка изменений -->
     <string name="changelog">Список изменений</string>
     <!-- Подпись для списка изменений -->
