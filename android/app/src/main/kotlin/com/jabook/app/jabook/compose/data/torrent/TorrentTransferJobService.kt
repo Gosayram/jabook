@@ -26,13 +26,14 @@ import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.utils.loggingCoroutineExceptionHandler
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -59,6 +60,7 @@ public class TorrentTransferJobService : JobService() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + loggingCoroutineExceptionHandler("TorrentTransferJob"))
     private var transfer: Job? = null
     private var finished = false
+    private var initGeneration: Deferred<Long?>? = null
 
     override fun onStartJob(params: JobParameters): Boolean {
         logger.i { "Transfer job started" }
@@ -70,12 +72,16 @@ public class TorrentTransferJobService : JobService() {
         )
         transfer?.cancel()
         finished = false
+        // Off Main (initialize() is @Synchronized with a shutdown that can hold the lock for seconds) and detached:
+        // a stop during initialization must shut down the generation it produces, not the one before it.
+        val init =
+            CoroutineScope(Dispatchers.IO + loggingCoroutineExceptionHandler("TorrentTransferInit")).async {
+                runCatching { torrentManager.initialize() }.onFailure { logger.e({ "Torrent init failed" }, it) }.getOrNull()
+            }
+        initGeneration = init
         transfer =
             scope.launch {
-                // Off Main: initialize() is @Synchronized with a shutdown that can hold the lock for seconds.
-                withContext(Dispatchers.IO) {
-                    runCatching { torrentManager.initialize() }.onFailure { logger.e({ "Torrent init failed" }, it) }
-                }
+                init.await()
                 var observedActive = false
                 // first {} ends the collection once nothing is left to transfer.
                 torrentManager.downloadsFlow.first { downloads ->
@@ -115,10 +121,11 @@ public class TorrentTransferJobService : JobService() {
         if (finished) return
         finished = true
         notifications.cancelAll()
-        // Captured now: a later initialize() (job restarted) bumps it and the stale shutdown skips.
-        val generation = torrentManager.currentGeneration
+        // This lifecycle's generation: a later initialize() (job restarted) bumps it and the stale shutdown skips.
+        val init = initGeneration
+        val fallbackGeneration = torrentManager.currentGeneration
         CoroutineScope(Dispatchers.IO + loggingCoroutineExceptionHandler("TorrentTransferShutdown")).launch {
-            torrentManager.shutdown(generation)
+            torrentManager.shutdown(init?.await() ?: fallbackGeneration)
         }
     }
 

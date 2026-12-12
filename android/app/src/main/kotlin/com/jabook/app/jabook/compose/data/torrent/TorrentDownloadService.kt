@@ -25,9 +25,11 @@ import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.utils.loggingCoroutineExceptionHandler
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -58,6 +60,7 @@ public class TorrentDownloadService : Service() {
     private val notifications by lazy { TorrentNotificationPoster(this, notificationManager) }
     private var shutdownScope: CoroutineScope? = null
     private var shutdownJob: Job? = null
+    private var initGeneration: Deferred<Long?>? = null
 
     private val foregroundStartPolicy =
         ForegroundServiceStartPolicy(
@@ -80,29 +83,37 @@ public class TorrentDownloadService : Service() {
 
         // Off the main thread: initialize() is @Synchronized with a shutdown that can hold the lock for seconds
         // (resume data, alert thread), and starts the native session itself - onCreate blocked input (ANR).
-        serviceScope.launch(Dispatchers.IO) {
-            // Initialize torrent manager with error handling
-            // Wrap in try-catch to prevent crashes from libtorrent4j initialization errors
-            try {
-                torrentManager.initialize()
-            } catch (e: NoSuchMethodError) {
-                logger.e({ "libtorrent4j version mismatch - native library incompatible" }, e)
-                // Don't crash - allow service to continue without torrent functionality
-                // User will see error when trying to download
-            } catch (e: NoClassDefFoundError) {
-                logger.e({ "libtorrent4j classes not available - version mismatch" }, e)
-                // Don't crash - allow service to continue
-            } catch (e: UnsatisfiedLinkError) {
-                logger.e({ "Failed to load libtorrent4j native library" }, e)
-                // Don't crash - allow service to continue
-            } catch (e: LinkageError) {
-                logger.e({ "libtorrent4j linkage error - version mismatch" }, e)
-                // Don't crash - allow service to continue
-            } catch (e: Exception) {
-                logger.e({ "Failed to initialize TorrentManager" }, e)
-                // Don't crash - allow service to continue
+        // Detached from serviceScope: onDestroy waits for this lifecycle's generation. Captured before the init
+        // ran, a stop during initialization shut down a stale generation and left the session running.
+        initGeneration =
+            CoroutineScope(Dispatchers.IO + loggingCoroutineExceptionHandler("TorrentServiceInit")).async {
+                // Initialize torrent manager with error handling
+                // Wrap in try-catch to prevent crashes from libtorrent4j initialization errors
+                try {
+                    torrentManager.initialize()
+                } catch (e: NoSuchMethodError) {
+                    logger.e({ "libtorrent4j version mismatch - native library incompatible" }, e)
+                    // Don't crash - allow service to continue without torrent functionality
+                    // User will see error when trying to download
+                    null
+                } catch (e: NoClassDefFoundError) {
+                    logger.e({ "libtorrent4j classes not available - version mismatch" }, e)
+                    // Don't crash - allow service to continue
+                    null
+                } catch (e: UnsatisfiedLinkError) {
+                    logger.e({ "Failed to load libtorrent4j native library" }, e)
+                    // Don't crash - allow service to continue
+                    null
+                } catch (e: LinkageError) {
+                    logger.e({ "libtorrent4j linkage error - version mismatch" }, e)
+                    // Don't crash - allow service to continue
+                    null
+                } catch (e: Exception) {
+                    logger.e({ "Failed to initialize TorrentManager" }, e)
+                    // Don't crash - allow service to continue
+                    null
+                }
             }
-        }
 
         // Observe downloads for notification updates
         observeDownloads()
@@ -145,14 +156,15 @@ public class TorrentDownloadService : Service() {
         // manager, so capturing inside the coroutine could falsely match the NEW
         // lifecycle and tear down the fresh session. A generation mismatch makes
         // the stale shutdown skip teardown instead.
-        val generation = torrentManager.currentGeneration
+        val init = initGeneration
+        val fallbackGeneration = torrentManager.currentGeneration
         shutdownScope?.cancel()
         shutdownScope =
             CoroutineScope(Dispatchers.IO + loggingCoroutineExceptionHandler("TorrentServiceShutdown"))
         shutdownJob =
             shutdownScope?.launch {
                 try {
-                    torrentManager.shutdown(generation)
+                    torrentManager.shutdown(init?.await() ?: fallbackGeneration)
                 } catch (e: Exception) {
                     logger.e({ "Torrent shutdown failed" }, e)
                 }

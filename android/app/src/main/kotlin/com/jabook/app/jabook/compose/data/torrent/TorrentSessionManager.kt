@@ -98,6 +98,9 @@ public class TorrentSessionManager
         private val torrents = ConcurrentHashMap<String, TorrentHandle>()
         private val topicIds = ConcurrentHashMap<String, String>()
 
+        /** Removals with files whose cleanup (file deletion, row delete) is still running, by hash. */
+        private val pendingDeletions = ConcurrentHashMap<String, kotlinx.coroutines.Job>()
+
         // Hashes added via addTorrent() whose ADD_TORRENT alert has not fired yet.
         // Guards restoreActiveDownloads() (running concurrently after session init)
         // from re-adding a just-added torrent via a second code path.
@@ -438,6 +441,13 @@ public class TorrentSessionManager
 
                 logger.d { "Parsed magnet URI: hash=$hash" }
 
+                // The same torrent removed with its files a moment ago: its cleanup deletes these paths and this hash's
+                // rows, so adding it now would lose the new download's files and row.
+                if (pendingDeletions[hash]?.isActive == true) {
+                    logger.w { "Torrent $hash is still being deleted" }
+                    return Result.failure(IllegalStateException("The previous copy of this torrent is still being deleted, try again"))
+                }
+
                 // Check if already added
                 if (torrents.containsKey(hash)) {
                     logger.w { "Torrent already added: $hash" }
@@ -633,22 +643,27 @@ public class TorrentSessionManager
                 // (delete download, delete all) and hundreds of files froze the UI while every other
                 // session call (pause/resume receiver, trim memory, alerts) waited on the lock.
                 val filesRoot = savePath
-                statePersistenceScope.launch {
-                    if (deleteFiles && filesRoot != null) {
-                        // NEVER delete the save root itself — it is shared by all torrents
-                        // (deleting it would wipe every other download in the directory).
-                        runCatching { deleteTorrentFiles(filesRoot, torrentFilePaths, torrentName) }
-                            .onFailure { logger.w({ "Failed to delete files for $hash" }, it) }
-                    }
-                    try {
-                        if (deleteFiles) {
-                            torrentResumeDao.deleteTorrent(torrentDownloadDao, hash)
-                        } else {
-                            torrentDownloadDao.updateState(hash, TorrentState.STOPPED)
+                val cleanup =
+                    statePersistenceScope.launch {
+                        if (deleteFiles && filesRoot != null) {
+                            // NEVER delete the save root itself — it is shared by all torrents
+                            // (deleting it would wipe every other download in the directory).
+                            runCatching { deleteTorrentFiles(filesRoot, torrentFilePaths, torrentName) }
+                                .onFailure { logger.w({ "Failed to delete files for $hash" }, it) }
                         }
-                    } catch (e: Exception) {
-                        logger.w({ "Failed to persist terminal state for $hash" }, e)
+                        try {
+                            if (deleteFiles) {
+                                torrentResumeDao.deleteTorrent(torrentDownloadDao, hash)
+                            } else {
+                                torrentDownloadDao.updateState(hash, TorrentState.STOPPED)
+                            }
+                        } catch (e: Exception) {
+                            logger.w({ "Failed to persist terminal state for $hash" }, e)
+                        }
                     }
+                if (deleteFiles) {
+                    pendingDeletions[hash] = cleanup
+                    cleanup.invokeOnCompletion { pendingDeletions.remove(hash, cleanup) }
                 }
 
                 updateDownloads()

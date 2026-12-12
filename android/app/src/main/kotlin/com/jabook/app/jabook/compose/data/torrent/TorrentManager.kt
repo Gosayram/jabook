@@ -95,17 +95,18 @@ public class TorrentManager
         private var networkConstraintJob: Job? = null
 
         /**
-         * Initialize torrent system
+         * Initialize torrent system. Returns this lifecycle's generation: the owner passes it to [shutdown], so a
+         * stop that races the (off-Main) initialization still shuts down exactly what it started.
          */
         @Synchronized
-        public fun initialize() {
+        public fun initialize(): Long {
             // Bump first: any in-flight shutdown for an older generation becomes
             // stale the moment a new lifecycle starts — even if this call is
             // idempotent (session already alive).
-            lifecycleGeneration.incrementAndGet()
+            val generation = lifecycleGeneration.incrementAndGet()
             if (isInitialized) {
                 logger.w { "Already initialized" }
-                return
+                return generation
             }
 
             try {
@@ -131,6 +132,7 @@ public class TorrentManager
                 // Don't throw - allow app to continue
                 isInitialized = false
             }
+            return generation
         }
 
         /**
