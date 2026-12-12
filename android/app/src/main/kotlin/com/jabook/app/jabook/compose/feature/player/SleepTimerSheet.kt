@@ -276,28 +276,32 @@ public fun SleepTimerSheet(
                     }
 
                     if (autoSleepEnabled) {
-                        FlowRow(
+                        // Rows of three equal chips like the presets above; empty cells keep the last row aligned.
+                        Column(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            listOf(15, 30, 45, 60, 90).forEach { minutes ->
-                                FilterChip(
-                                    selected = minutes == autoSleepMinutes,
-                                    onClick = {
-                                        HapticManager.performTap(hapticFeedback)
-                                        onAutoSleepMinutesChange(minutes)
-                                    },
-                                    label = {
-                                        Text(
-                                            pluralStringResource(
-                                                R.plurals.durationMinutesFull,
-                                                minutes,
-                                                minutes,
-                                            ),
+                            listOf(15, 30, 45, 60, 90).chunked(3).forEach { row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    row.forEach { minutes ->
+                                        FilterChip(
+                                            selected = minutes == autoSleepMinutes,
+                                            onClick = {
+                                                HapticManager.performTap(hapticFeedback)
+                                                onAutoSleepMinutesChange(minutes)
+                                            },
+                                            label = {
+                                                Text(
+                                                    pluralStringResource(R.plurals.durationMinutesFull, minutes, minutes),
+                                                    textAlign = TextAlign.Center,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
+                                            },
+                                            modifier = Modifier.weight(1f),
                                         )
-                                    },
-                                )
+                                    }
+                                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                                }
                             }
                         }
                         Spacer(Modifier.height(8.dp))

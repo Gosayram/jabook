@@ -38,8 +38,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.ExecutionException
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -98,29 +96,24 @@ public class SleepTimerRepositoryImpl
                         ComponentName(context, AudioPlayerService::class.java),
                     )
 
-                mediaControllerFuture =
+                // The listener reads its own future: get() on a newer, still-pending one from this main-thread
+                // callback would block the looper that has to complete it; a stale or cancelled one is ignored.
+                val future =
                     MediaController
                         .Builder(context, sessionToken)
                         .setApplicationLooper(context.mainLooper)
                         .buildAsync()
+                mediaControllerFuture = future
 
-                mediaControllerFuture?.addListener(
+                future.addListener(
                     {
+                        if (future !== mediaControllerFuture || future.isCancelled) return@addListener
                         try {
-                            val controller =
-                                mediaControllerFuture?.get(
-                                    com.jabook.app.jabook.audio.MediaControllerConstants.DEFAULT_TIMEOUT_SECONDS
-                                        .toLong(),
-                                    TimeUnit.SECONDS,
-                                )
-                            mediaController = controller
+                            mediaController = future.get()
                             logger.d { "MediaController initialized" }
                         } catch (e: InterruptedException) {
                             Thread.currentThread().interrupt()
                             logger.e({ "MediaController initialization interrupted" }, e)
-                            releaseMediaController()
-                        } catch (e: TimeoutException) {
-                            logger.e({ "Timed out while initializing MediaController" }, e)
                             releaseMediaController()
                         } catch (e: ExecutionException) {
                             logger.e({ "Failed to initialize MediaController" }, e)
