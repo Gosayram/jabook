@@ -34,7 +34,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -54,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.audio.processors.SpeedDialPolicy
 import com.jabook.app.jabook.compose.designsystem.component.JabookModalBottomSheet
+import com.jabook.app.jabook.compose.designsystem.component.WavySlider
 
 /**
  * Bottom sheet for selecting playback speed.
@@ -166,7 +166,7 @@ public fun PlaybackSpeedSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Slider(
+            WavySlider(
                 value = sliderSpeed,
                 onValueChange = { next ->
                     val snapped = SpeedDialPolicy.snapToStep(next)

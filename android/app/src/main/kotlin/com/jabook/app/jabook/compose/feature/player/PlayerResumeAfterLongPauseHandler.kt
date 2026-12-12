@@ -66,11 +66,11 @@ internal class PlayerResumeAfterLongPauseHandler(
                 if (daysAgo < 7) return@collect
                 hasShownResumeAfterLongPause = true
                 val chapter = activeState.currentChapter
-                val chapterName = chapter?.title ?: (chapter?.displayNumber?.toString() ?: "—")
                 val positionFormatted = PlayerTimeFormatter.formatDuration(playerController.currentPosition.value)
                 _resumeAfterLongPauseState.value =
                     PlayerViewModel.ResumeAfterLongPauseData(
-                        chapterName = chapterName,
+                        chapterName = chapter?.title.orEmpty(),
+                        chapterIndex = activeState.currentChapterIndex,
                         chapterPosition = positionFormatted,
                         daysAgo = daysAgo,
                     )

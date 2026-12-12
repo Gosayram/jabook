@@ -24,10 +24,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -58,6 +61,7 @@ public fun BookmarksSheet(
     onDeleteBookmark: (String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onAddBookmark: (() -> Unit)? = null,
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(16.dp),
@@ -68,9 +72,16 @@ public fun BookmarksSheet(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Visible way to add one: long-press on the seekbar alone was undiscoverable.
+            if (onAddBookmark != null) {
+                FilledTonalButton(onClick = onAddBookmark, modifier = Modifier.weight(1f)) {
+                    Icon(Icons.Filled.BookmarkAdd, contentDescription = null)
+                    Text(stringResource(R.string.addBookmark), modifier = Modifier.padding(start = 8.dp))
+                }
+            }
             if (bookmarks.isNotEmpty()) {
                 Text(
-                    text = stringResource(R.string.bookmarkCount, bookmarks.size),
+                    text = pluralStringResource(R.plurals.bookmarkCount, bookmarks.size, bookmarks.size),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -139,8 +150,11 @@ private fun BookmarkItemRow(
     onDelete: () -> Unit,
 ) {
     val chapterName =
-        chapters.getOrNull(bookmark.chapterIndex)?.title
-            ?: stringResource(R.string.chapterFallback, bookmark.chapterIndex + 1)
+        com.jabook.app.jabook.compose.core.util.ChapterUtils.displayTitle(
+            chapters.getOrNull(bookmark.chapterIndex)?.title,
+            bookmark.chapterIndex,
+            stringResource(R.string.chapter_prefix),
+        )
     val isActive =
         bookmark.chapterIndex == currentChapterIndex &&
             abs(bookmark.positionMs - currentPositionMs) < 5000

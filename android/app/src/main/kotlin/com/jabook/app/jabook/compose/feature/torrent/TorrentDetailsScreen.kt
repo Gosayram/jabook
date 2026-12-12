@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.feature.torrent
 
 import androidx.compose.foundation.layout.Arrangement
@@ -32,7 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -154,7 +156,7 @@ public fun TorrentDetailsScreen(
                 if (isBuffering && monitoredHash == viewModel.hash) {
                     item {
                         Column(modifier = Modifier.fillMaxWidth()) {
-                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
                             Text(
                                 stringResource(R.string.torrentBufferingDescription),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -241,7 +243,7 @@ private fun FileItem(
         supportingContent = {
             Column {
                 Text(UiFormatters.formatFileSize(file.size))
-                LinearProgressIndicator(
+                LinearWavyProgressIndicator(
                     progress = { file.progress },
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                 )

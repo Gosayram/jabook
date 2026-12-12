@@ -37,9 +37,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -67,6 +67,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,9 +82,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.dropUnlessResumed
 import com.jabook.app.jabook.R
-import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.core.util.UiFormatters
@@ -108,6 +107,7 @@ public fun TorrentDownloadsScreen(
     onNavigateBack: () -> Unit,
     onNavigateToDetails: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onFindBooks: (() -> Unit)? = null,
     viewModel: TorrentDownloadsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -141,11 +141,8 @@ public fun TorrentDownloadsScreen(
         viewModel.snackbarEvent.collect(snackbarHostState::showSnackbar)
     }
 
-    val navigationClickGuard = remember { NavigationClickGuard() }
-    val safeNavigateBack = dropUnlessResumed { navigationClickGuard.run(onNavigateBack) }
-
     var downloadToDelete by remember { mutableStateOf<TorrentDownload?>(null) }
-    var showDeleteCompletedDialog by remember { mutableStateOf(false) }
+    var showDeleteCompletedDialog by rememberSaveable { mutableStateOf(false) }
 
     val pendingMagnetLink by viewModel.pendingMagnetLink.collectAsStateWithLifecycle()
     val pendingDownloadPath by viewModel.pendingDownloadPath.collectAsStateWithLifecycle()
@@ -296,17 +293,12 @@ public fun TorrentDownloadsScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.torrent_downloads)) },
-                navigationIcon = {
-                    IconButton(onClick = safeNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back),
-                        )
-                    }
-                },
+                title = { Text(stringResource(R.string.downloads)) },
+                // Top-level tab: no up arrow (Material 3); system back still works.
                 scrollBehavior = scrollBehavior,
                 actions = {
+                    // Bulk actions only make sense once there is something to act on.
+                    if (uiState !is TorrentDownloadsUiState.Success) return@TopAppBar
                     Box {
                         var menuExpanded by remember { mutableStateOf(false) }
 
@@ -323,7 +315,7 @@ public fun TorrentDownloadsScreen(
                         ) {
                             // Pause All
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.torrent_pause)) },
+                                text = { Text(stringResource(R.string.pauseAll)) },
                                 onClick = {
                                     viewModel.pauseAll()
                                     menuExpanded = false
@@ -335,7 +327,7 @@ public fun TorrentDownloadsScreen(
 
                             // Resume All
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.torrent_resume)) },
+                                text = { Text(stringResource(R.string.resumeAll)) },
                                 onClick = {
                                     viewModel.resumeAll()
                                     menuExpanded = false
@@ -347,7 +339,7 @@ public fun TorrentDownloadsScreen(
 
                             // Delete Completed
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.delete_download)) },
+                                text = { Text(stringResource(R.string.deleteAllCompleted)) },
                                 onClick = {
                                     showDeleteCompletedDialog = true
                                     menuExpanded = false
@@ -376,8 +368,13 @@ public fun TorrentDownloadsScreen(
                 }
 
                 is TorrentDownloadsUiState.Empty -> {
+                    // Not a dead end: say how downloads appear and offer the way there.
                     EmptyState(
                         message = stringResource(R.string.no_downloads),
+                        subtitle = stringResource(R.string.noDownloadsHint),
+                        icon = Icons.Filled.Download,
+                        ctaText = onFindBooks?.let { stringResource(R.string.search_rutracker) },
+                        onCta = onFindBooks,
                         modifier = Modifier.align(Alignment.Center),
                     )
                 }

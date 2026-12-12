@@ -58,7 +58,7 @@ public fun PlayerOverflowMenuSheet(
     onToggleFavorite: () -> Unit,
     onToggleLyrics: (() -> Unit)? = null,
     onAudioSettingsClick: () -> Unit,
-    onVisualizerModeCycle: () -> Unit,
+    onVisualizerModeCycle: (() -> Unit)?,
     onChapterRepeatClick: () -> Unit,
     onABRepeatClick: () -> Unit,
     chapterRepeatMode: ChapterRepeatMode,
@@ -113,28 +113,29 @@ public fun PlayerOverflowMenuSheet(
             },
         )
 
-        OverflowMenuItem(
-            icon = Icons.Filled.Visibility,
-            titleRes = R.string.enableVisualizer,
-            onClick = {
-                onVisualizerModeCycle()
-                onDismiss()
-            },
-        )
+        if (onVisualizerModeCycle != null) {
+            OverflowMenuItem(
+                icon = Icons.Filled.Visibility,
+                titleRes = R.string.enableVisualizer,
+                onClick = {
+                    onVisualizerModeCycle()
+                    onDismiss()
+                },
+            )
+        }
 
-        OverflowMenuItem(
-            icon =
-                when (chapterRepeatMode) {
-                    ChapterRepeatMode.INFINITE -> Icons.Filled.RepeatOne
-                    ChapterRepeatMode.ONCE -> Icons.Filled.RepeatOne
-                    ChapterRepeatMode.OFF -> Icons.Outlined.Repeat
-                },
-            titleRes =
-                when (chapterRepeatMode) {
-                    ChapterRepeatMode.OFF -> R.string.noRepeat
-                    ChapterRepeatMode.ONCE -> R.string.repeatTrack
-                    ChapterRepeatMode.INFINITE -> R.string.repeatTrack
-                },
+        // ONCE and INFINITE used to share one label: the subtitle names the current mode.
+        OverflowMenuItemWithSubtitle(
+            icon = if (chapterRepeatMode == ChapterRepeatMode.OFF) Icons.Outlined.Repeat else Icons.Filled.RepeatOne,
+            title = stringResource(R.string.chapterRepeatTitle),
+            subtitle =
+                stringResource(
+                    when (chapterRepeatMode) {
+                        ChapterRepeatMode.OFF -> R.string.off
+                        ChapterRepeatMode.ONCE -> R.string.chapterRepeatOnce
+                        ChapterRepeatMode.INFINITE -> R.string.chapterRepeatAlways
+                    },
+                ),
             onClick = {
                 onChapterRepeatClick()
                 onDismiss()

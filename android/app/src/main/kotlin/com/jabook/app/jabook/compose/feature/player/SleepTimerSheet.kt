@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.feature.player
 
 import android.app.TimePickerDialog
@@ -30,21 +32,27 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
@@ -97,17 +105,16 @@ public fun SleepTimerSheet(
                 Modifier
                     .fillMaxWidth(),
         ) {
+            // Rows sit on the sheet surface instead of a lighter band of their own.
+            val itemColors = ListItemDefaults.colors(containerColor = Color.Transparent)
             when (currentState) {
                 is SleepTimerState.Idle -> {
                     lastUsedDurationMinutes?.let { minutes ->
                         ListItem(
+                            colors = itemColors,
                             headlineContent = {
-                                Text(
-                                    stringResource(
-                                        R.string.sleepTimerRepeatYesterday,
-                                        minutes,
-                                    ),
-                                )
+                                // The duration is the supporting line; the last use may have been today.
+                                Text(stringResource(R.string.sleepTimerRepeatYesterday))
                             },
                             supportingContent = {
                                 Text(
@@ -120,7 +127,7 @@ public fun SleepTimerSheet(
                             },
                             leadingContent = {
                                 Icon(
-                                    Icons.Filled.Timer,
+                                    Icons.Filled.History,
                                     contentDescription = null,
                                 )
                             },
@@ -138,12 +145,13 @@ public fun SleepTimerSheet(
 
                     // End of Chapter option
                     ListItem(
+                        colors = itemColors,
                         headlineContent = {
                             Text(stringResource(R.string.endOfChapterLabel))
                         },
                         leadingContent = {
                             Icon(
-                                Icons.Filled.Timer,
+                                Icons.AutoMirrored.Filled.MenuBook,
                                 contentDescription = null,
                             )
                         },
@@ -159,12 +167,13 @@ public fun SleepTimerSheet(
                     )
 
                     ListItem(
+                        colors = itemColors,
                         headlineContent = {
                             Text(stringResource(R.string.endOfTrackLabel))
                         },
                         leadingContent = {
                             Icon(
-                                Icons.Filled.Timer,
+                                Icons.Filled.Audiotrack,
                                 contentDescription = null,
                             )
                         },
@@ -180,6 +189,7 @@ public fun SleepTimerSheet(
                     )
 
                     ListItem(
+                        colors = itemColors,
                         headlineContent = {
                             Text(stringResource(R.string.stopAtSpecificTime))
                         },
@@ -188,7 +198,7 @@ public fun SleepTimerSheet(
                         },
                         leadingContent = {
                             Icon(
-                                Icons.Filled.Timer,
+                                Icons.Filled.Schedule,
                                 contentDescription = null,
                             )
                         },
@@ -420,10 +430,15 @@ private fun ActiveTimerContent(
                 modifier = Modifier.size(96.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator(
+                CircularWavyProgressIndicator(
                     progress = { progressFraction },
                     modifier = Modifier.size(96.dp),
-                    strokeWidth = 6.dp,
+                    stroke =
+                        com.jabook.app.jabook.compose.designsystem.component
+                            .wavyStroke(6.dp),
+                    trackStroke =
+                        com.jabook.app.jabook.compose.designsystem.component
+                            .wavyStroke(6.dp),
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
                 Icon(

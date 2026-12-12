@@ -57,6 +57,7 @@ class ScanSettingsViewModelTest {
             any<ExistingWorkPolicy>(),
             any<OneTimeWorkRequest>(),
         )
+
     private val dispatcher = StandardTestDispatcher()
 
     @OptIn(ExperimentalCoroutinesApi::class)

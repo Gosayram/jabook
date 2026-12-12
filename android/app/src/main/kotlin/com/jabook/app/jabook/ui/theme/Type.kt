@@ -90,9 +90,24 @@ public val InterFontFamily: FontFamily =
  */
 public val InterVariableFontFamily: FontFamily =
     FontFamily(
-        Font(R.font.inter_regular, FontWeight.Normal, FontStyle.Normal, variationSettings = brandSettings(FontWeight.Normal, 100f, opsz = 16.sp)),
-        Font(R.font.inter_medium, FontWeight.Medium, FontStyle.Normal, variationSettings = brandSettings(FontWeight.Medium, 100f, opsz = 16.sp)),
-        Font(R.font.inter_semibold, FontWeight.SemiBold, FontStyle.Normal, variationSettings = brandSettings(FontWeight.SemiBold, 100f, opsz = 32.sp)),
+        Font(
+            R.font.inter_regular,
+            FontWeight.Normal,
+            FontStyle.Normal,
+            variationSettings = brandSettings(FontWeight.Normal, 100f, opsz = 16.sp),
+        ),
+        Font(
+            R.font.inter_medium,
+            FontWeight.Medium,
+            FontStyle.Normal,
+            variationSettings = brandSettings(FontWeight.Medium, 100f, opsz = 16.sp),
+        ),
+        Font(
+            R.font.inter_semibold,
+            FontWeight.SemiBold,
+            FontStyle.Normal,
+            variationSettings = brandSettings(FontWeight.SemiBold, 100f, opsz = 32.sp),
+        ),
         Font(R.font.inter_bold, FontWeight.Bold, FontStyle.Normal, variationSettings = brandSettings(FontWeight.Bold, 100f, opsz = 57.sp)),
     )
 
@@ -103,15 +118,30 @@ public val InterVariableFontFamily: FontFamily =
  */
 public val InterVariableEmphasizedFamily: FontFamily =
     FontFamily(
-        Font(R.font.inter_regular, FontWeight.Normal, FontStyle.Normal, variationSettings = brandSettings(FontWeight.Normal, 110f, opsz = 16.sp)),
-        Font(R.font.inter_medium, FontWeight.Medium, FontStyle.Normal, variationSettings = brandSettings(FontWeight.Medium, 110f, opsz = 16.sp)),
+        Font(
+            R.font.inter_regular,
+            FontWeight.Normal,
+            FontStyle.Normal,
+            variationSettings = brandSettings(FontWeight.Normal, 110f, opsz = 16.sp),
+        ),
+        Font(
+            R.font.inter_medium,
+            FontWeight.Medium,
+            FontStyle.Normal,
+            variationSettings = brandSettings(FontWeight.Medium, 110f, opsz = 16.sp),
+        ),
         Font(
             R.font.inter_semibold,
             FontWeight.SemiBold,
             FontStyle.Normal,
             variationSettings = brandSettings(FontWeight.SemiBold, 110f, grade = 12, opsz = 32.sp),
         ),
-        Font(R.font.inter_bold, FontWeight.Bold, FontStyle.Normal, variationSettings = brandSettings(FontWeight.Bold, 110f, grade = 18, opsz = 57.sp)),
+        Font(
+            R.font.inter_bold,
+            FontWeight.Bold,
+            FontStyle.Normal,
+            variationSettings = brandSettings(FontWeight.Bold, 110f, grade = 18, opsz = 57.sp),
+        ),
     )
 
 /**

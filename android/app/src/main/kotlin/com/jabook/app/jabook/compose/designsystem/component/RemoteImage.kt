@@ -12,13 +12,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.designsystem.component
 
 import android.graphics.drawable.ColorDrawable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -124,12 +126,17 @@ public fun RemoteImage(
             onState = { state -> isLoading = state is AsyncImagePainter.State.Loading },
         )
         if (showLoadingIndicator && isLoading) {
-            CircularProgressIndicator(
+            CircularWavyProgressIndicator(
                 modifier =
                     Modifier
                         .align(Alignment.Center)
                         .size(24.dp),
-                strokeWidth = 2.dp,
+                stroke =
+                    com.jabook.app.jabook.compose.designsystem.component
+                        .wavyStroke(2.dp),
+                trackStroke =
+                    com.jabook.app.jabook.compose.designsystem.component
+                        .wavyStroke(2.dp),
             )
         }
     }

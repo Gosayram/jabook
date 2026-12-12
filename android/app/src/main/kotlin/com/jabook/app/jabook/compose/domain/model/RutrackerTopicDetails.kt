@@ -81,6 +81,10 @@ public data class RutrackerTopicDetails(
     val totalPages: Int = 1,
     /** All extracted metadata fields */
     val allMetadata: Map<String, String> = emptyMap(),
+    /** Release year (e.g. "2015"), from the page, the index or the title. */
+    val year: String? = null,
+    /** When the release was registered on RuTracker (epoch seconds); not the book's own year. */
+    val registeredAtEpochSec: Long? = null,
 ) {
     /**
      * Validates that the topic details have required fields.

@@ -68,10 +68,14 @@ internal fun PlayerCoverSection(
     currentPositionMs: Long = 0L,
 ) {
     val context = LocalContext.current
+    val coverModel =
+        com.jabook.app.jabook.compose.core.util
+            .rememberCoverModel(state.book)
     val imageRequest =
         CoverUtils
             .createCoverImageRequest(
                 book = state.book,
+                coverModel = coverModel,
                 context = context,
                 placeholderColor = MaterialTheme.colorScheme.surfaceVariant,
                 errorColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -126,7 +130,8 @@ internal fun PlayerCoverSection(
             imageRequest = imageRequest,
             isPlaying = state.isPlaying,
             modifier =
-                modifier
+                imageModifier
+                    .then(modifier)
                     .fillMaxWidth(coverWidth)
                     .semantics {
                         if (canToggleLyrics) {
@@ -153,9 +158,11 @@ internal fun PlayerCoverSection(
                     .mapNotNull { it.firstOrNull()?.uppercaseChar() }
                     .joinToString("")
             }
+        // imageModifier carries the shared-element morph, swipe gestures and pause scale from the caller.
         Box(
             modifier =
-                modifier
+                imageModifier
+                    .then(modifier)
                     .fillMaxWidth(coverWidth)
                     .aspectRatio(1f)
                     .graphicsLayer {

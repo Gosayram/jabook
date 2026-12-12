@@ -1229,7 +1229,7 @@ internal class PlaylistManager(
         path: String,
         index: Int,
         metadata: Map<String, String>?,
-        totalChapters: Int,
+        chapterTitle: String?,
     ): androidx.media3.common.MediaMetadata {
         val fileName = PlaylistTrackTitlePolicy.deriveFileName(path, index)
         val resolvedFields = PlaylistMetadataFieldPolicy.resolve(metadata)
@@ -1246,13 +1246,18 @@ internal class PlaylistManager(
             androidx.media3.common.MediaMetadata
                 .Builder()
                 .setTitle(titleWithFlavor)
+                // Car/legacy surfaces render displayTitle + subtitle: "<book>" / "<chapter> · <author>".
+                // Readable, localized chapter name (was a hard-coded English "Chapter N of M").
+                .setDisplayTitle(baseTitle)
                 .setSubtitle(
-                    NotificationChapterSubtitlePolicy.resolveSubtitle(
-                        path = path,
-                        index = index,
-                        metadata = metadata,
-                        totalChapters = totalChapters,
-                    ),
+                    listOfNotNull(
+                        com.jabook.app.jabook.compose.core.util.ChapterUtils.displayTitle(
+                            chapterTitle ?: fileName,
+                            index,
+                            context.getString(com.jabook.app.jabook.R.string.chapter_prefix),
+                        ),
+                        resolvedFields.artist,
+                    ).joinToString(" · "),
                 ).setMediaType(androidx.media3.common.MediaMetadata.MEDIA_TYPE_AUDIO_BOOK)
 
         if (resolvedFields.artist != null) {
@@ -1290,7 +1295,7 @@ internal class PlaylistManager(
         val item = playlistItems[index]
         val path = item.path
         val uri = createUriForPath(path)
-        val mediaMetadata = createMediaMetadata(path, index, metadata, playlistItems.size)
+        val mediaMetadata = createMediaMetadata(path, index, metadata, item.title)
 
         LogUtils.d(
             "AudioPlayerService",

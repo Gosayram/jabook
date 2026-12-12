@@ -173,6 +173,7 @@ class SettingsViewModelClearCacheTest {
     fun `failed full clear does not clear the auth session`() =
         runTest {
             wheneverBlocking { cacheManager.clearAllCache() }.thenReturn(false)
+            whenever(context.getString(any())).thenReturn("failed")
             val viewModel = createViewModel()
             advanceUntilIdle()
 

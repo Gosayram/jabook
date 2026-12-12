@@ -24,6 +24,7 @@ public object CoverMatchPolicy {
     private val COMMON_TITLE_SUFFIXES = listOf("аудиокнига", "audiobook", "книга", "book")
     private val NON_WORD = Regex("[^\\p{L}\\p{N}\\s]")
     private val SPACES = Regex("\\s+")
+    private val NUMBER = Regex("\\d+")
 
     private const val TITLE_WEIGHT = 0.5f
     private const val AUTHOR_WEIGHT = 0.5f
@@ -46,6 +47,8 @@ public object CoverMatchPolicy {
         val candidate = normalize(candidateTitle)
         if (query.length <= 3 || candidate.length <= 3) return 0f
         if (!candidate.contains(query) && !query.contains(candidate)) return 0f
+        // Volume numbers must agree: "Ревизор 64" is neither "Ревизор" (book 1) nor "Ревизор 6".
+        if (NUMBER.findAll(query).map { it.value }.toSet() != NUMBER.findAll(candidate).map { it.value }.toSet()) return 0f
         val titleSimilarity =
             minOf(query.length, candidate.length).toFloat() / maxOf(query.length, candidate.length)
 

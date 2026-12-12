@@ -55,6 +55,7 @@ internal class PlayerPlaybackBootstrapHandler(
      * Loads [state]'s chapters into the controller; when [resolveHierarchicalSpeed] is set,
      * also applies the per-book/global speed hierarchy (initialization path).
      */
+
     /**
      * Start position for loading the book. Before the controller holds this book its position is 0,
      * so the saved (DB/DataStore) position is used — that was the "always starts at 0:00" bug.
@@ -73,7 +74,7 @@ internal class PlayerPlaybackBootstrapHandler(
         val playlistItems =
             state.chapters.mapNotNull { chapter ->
                 chapter.fileUrl?.let { path ->
-                    PlaylistItem(path, chapter.id, chapter.startMs, chapter.endMs)
+                    PlaylistItem(path, chapter.id, chapter.startMs, chapter.endMs, chapter.title)
                 }
             }
         val filePaths = playlistItems.map(PlaylistItem::path)

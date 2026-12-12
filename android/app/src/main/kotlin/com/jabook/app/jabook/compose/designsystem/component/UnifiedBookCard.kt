@@ -39,8 +39,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Headphones
@@ -189,6 +191,7 @@ private fun AnimatedFavoriteIcon(
     isFavorite: Boolean,
     unselectedTint: Color,
     modifier: Modifier = Modifier,
+    selectedTint: Color = MaterialTheme.colorScheme.primary,
 ) {
     val fadeSpec = tween<Float>(durationMillis = MotionTokens.PRESS_DURATION_MS)
     // M3 motion: scale is SPATIAL — springs overshoot into place; fade is an effect — tween, no overshoot
@@ -219,7 +222,7 @@ private fun AnimatedFavoriteIcon(
                 ),
             tint =
                 if (favorite) {
-                    MaterialTheme.colorScheme.primary
+                    selectedTint
                 } else {
                     unselectedTint
                 },
@@ -306,11 +309,15 @@ private fun GridBookCard(
             val context = LocalContext.current
             val placeholderColor = MaterialTheme.colorScheme.surfaceVariant
             val errorColor = MaterialTheme.colorScheme.surfaceVariant // missing cover is normal, not an alarm
+            val coverModel =
+                com.jabook.app.jabook.compose.core.util
+                    .rememberCoverModel(book)
             val imageRequest =
-                remember(book.id, book.coverUrl, book.localPath, context, placeholderColor, errorColor) {
+                remember(coverModel, book.id, context, placeholderColor, errorColor) {
                     CoverUtils
                         .createCoverImageRequest(
                             book = book,
+                            coverModel = coverModel,
                             context = context,
                             placeholderColor = placeholderColor,
                             errorColor = errorColor,
@@ -330,6 +337,7 @@ private fun GridBookCard(
                     ),
                 contentScale = ContentScale.Crop,
             )
+            if (coverModel == null) MissingCoverIcon(size = 48.dp)
 
             Box(
                 modifier =
@@ -354,8 +362,15 @@ private fun GridBookCard(
                 ) {
                     AnimatedFavoriteIcon(
                         isFavorite = isFavorite,
-                        unselectedTint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(AdaptiveUtils.getIconSize(effectiveWSC)),
+                        unselectedTint = Color.White,
+                        // Light accent: the dark primary vanishes on the scrim disc.
+                        selectedTint = MaterialTheme.colorScheme.inversePrimary,
+                        // A small scrim disc keeps the heart readable on light and dark covers alike.
+                        modifier =
+                            Modifier
+                                .background(Color.Black.copy(alpha = 0.35f), CircleShape)
+                                .padding(6.dp)
+                                .size(AdaptiveUtils.getIconSize(effectiveWSC)),
                     )
                 }
             }
@@ -442,22 +457,17 @@ private fun GridBookCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    // Inside the caption, under the text: white reads on the dark gradient.
+                    if (actionsProvider.showProgress && book.progress > 0f) {
+                        ThinProgressBar(
+                            progress = book.progress,
+                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                            trackColor = Color.White.copy(alpha = 0.3f),
+                            progressColor = Color.White,
+                            height = 3.dp,
+                        )
+                    }
                 }
-            }
-
-            if (actionsProvider.showProgress && book.progress > 0f) {
-                ThinProgressBar(
-                    progress = book.progress,
-                    modifier =
-                        Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth(),
-                    trackColor =
-                        Color.White
-                            .copy(alpha = 0.2f),
-                    progressColor = MaterialTheme.colorScheme.primary,
-                    height = 2.dp,
-                )
             }
         }
     }
@@ -544,11 +554,15 @@ private fun ListBookCard(
                 val context = LocalContext.current
                 val placeholderColor = MaterialTheme.colorScheme.surfaceVariant
                 val errorColor = MaterialTheme.colorScheme.surfaceVariant // missing cover is normal, not an alarm
+                val coverModel =
+                    com.jabook.app.jabook.compose.core.util
+                        .rememberCoverModel(book)
                 val imageRequest =
-                    remember(book.id, book.coverUrl, book.localPath, context, placeholderColor, errorColor) {
+                    remember(coverModel, book.id, context, placeholderColor, errorColor) {
                         CoverUtils
                             .createCoverImageRequest(
                                 book = book,
+                                coverModel = coverModel,
                                 context = context,
                                 placeholderColor = placeholderColor,
                                 errorColor = errorColor,
@@ -563,6 +577,7 @@ private fun ListBookCard(
                     modifier = imageModifier.then(Modifier.size(coverSize)),
                     contentScale = ContentScale.Crop,
                 )
+                if (coverModel == null) MissingCoverIcon(size = 28.dp)
 
                 Box(
                     modifier =
@@ -864,3 +879,14 @@ private fun Modifier.onSecondaryClick(
             }
         }
     }
+
+/** Book glyph on an empty cover, so a release without art reads as "no cover" rather than "still loading". */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.MissingCoverIcon(size: androidx.compose.ui.unit.Dp) {
+    Icon(
+        imageVector = Icons.AutoMirrored.Filled.MenuBook,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+        modifier = Modifier.align(Alignment.Center).size(size),
+    )
+}

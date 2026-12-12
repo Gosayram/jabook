@@ -73,8 +73,23 @@ class RemoteCoverProviderTest {
                 googleBaseUrl = base,
                 olCoverBaseUrl = base,
                 authorTodayBaseUrl = server.url("/search").toString(),
+                // Most tests script the first three sources; iTunes has its own tests below.
+                itunesBaseUrl = null,
+                knigavuheBaseUrl = null,
             )
     }
+
+    private fun providerWithItunes() =
+        RemoteCoverProvider(
+            OkHttpClient(),
+            NoopLoggerFactory,
+            olBaseUrl = server.url("/").toString(),
+            googleBaseUrl = server.url("/").toString(),
+            olCoverBaseUrl = server.url("/").toString(),
+            authorTodayBaseUrl = server.url("/search").toString(),
+            itunesBaseUrl = server.url("/").toString(),
+            knigavuheBaseUrl = null,
+        )
 
     @After
     fun tearDown() {
@@ -159,7 +174,7 @@ class RemoteCoverProviderTest {
                 jsonBody(
                     """{"docs":[""" +
                         """{"cover_i":1,"title":"Совершенно другое произведение","author_name":["Ктото"]},""" +
-                        """{"cover_i":2,"title":"Война и мир (том 1)","author_name":["Толстой"]}]}""",
+                        """{"cover_i":2,"title":"Война и мир (роман)","author_name":["Толстой"]}]}""",
                 ),
             )
             server.enqueue(jsonBody("""{"items":[]}"""))
@@ -182,7 +197,7 @@ class RemoteCoverProviderTest {
             server.enqueue(
                 jsonBody(
                     """{"docs":[""" +
-                        """{"cover_i":1,"title":"Война и мир (том 1)","author_name":["Толстой"]},""" +
+                        """{"cover_i":1,"title":"Война и мир (роман)","author_name":["Толстой"]},""" +
                         """{"cover_i":2,"title":"Война и мир","author_name":["Лев Толстой"]}]}""",
                 ),
             )
@@ -209,7 +224,7 @@ class RemoteCoverProviderTest {
                 jsonBody(
                     """{"docs":[""" +
                         """{"cover_i":1,"title":"Война и мир","author_name":["Лев Толстой"]},""" +
-                        """{"cover_i":2,"title":"Война и мир (том 1)","author_name":["Толстой"]}]}""",
+                        """{"cover_i":2,"title":"Война и мир (роман)","author_name":["Толстой"]}]}""",
                 ),
             )
             server.enqueue(jsonBody("""{"items":[]}"""))
@@ -271,7 +286,7 @@ class RemoteCoverProviderTest {
             // Google's partial match (tom-marker title) scores below the exact AT hit.
             server.enqueue(
                 jsonBody(
-                    """{"items":[{"volumeInfo":{"title":"Война и мир (том 1)","authors":["Толстой"],""" +
+                    """{"items":[{"volumeInfo":{"title":"Война и мир (роман)","authors":["Толстой"],""" +
                         """"imageLinks":{"thumbnail":"${server.url("/g/thumb.jpg")}"}}}]}""",
                 ),
             )
@@ -448,5 +463,71 @@ class RemoteCoverProviderTest {
             throwable: Throwable?,
             message: () -> String,
         ) = Unit
+    }
+
+    @Test
+    fun `itunes audiobook art is requested at 600px`() =
+        runBlocking {
+            server.enqueue(atEmpty())
+            server.enqueue(jsonBody("""{"docs":[]}"""))
+            server.enqueue(jsonBody("""{"items":[]}"""))
+            val art = server.url("/image/thumb/Music126/v4/ab/source/100x100bb.jpg").toString()
+            server.enqueue(
+                jsonBody("""{"results":[{"collectionName":"Война и мир","artistName":"Лев Толстой","artworkUrl100":"$art"}]}"""),
+            )
+            server.enqueue(portraitImage())
+
+            assertEquals(
+                server.url("/image/thumb/Music126/v4/ab/source/600x600bb.jpg").toString(),
+                providerWithItunes().lookup("Война и мир", "Лев Толстой"),
+            )
+            val itunesRequest = recordedPaths(4)[3]
+            assertEquals("/search", itunesRequest)
+        }
+
+    @Test
+    fun `itunes result for another book is ignored`() =
+        runBlocking {
+            server.enqueue(atEmpty())
+            server.enqueue(jsonBody("""{"docs":[]}"""))
+            server.enqueue(jsonBody("""{"items":[]}"""))
+            server.enqueue(
+                jsonBody(
+                    """{"results":[{"collectionName":"Совсем другая книга","artistName":"Кто-то","artworkUrl100":"https://x/100x100bb.jpg"}]}""",
+                ),
+            )
+
+            assertEquals(null, providerWithItunes().lookup("Война и мир", "Лев Толстой"))
+        }
+
+    @Test
+    fun `itunes artwork size segment is rewritten`() {
+        assertEquals(
+            "https://is1-ssl.mzstatic.com/image/thumb/a/b/source/600x600bb.jpg",
+            itunesArtworkAt600("https://is1-ssl.mzstatic.com/image/thumb/a/b/source/100x100bb.jpg"),
+        )
+    }
+
+    @Test
+    fun `knigavuhe search items give cover, title and author`() {
+        val html =
+            """<div class="bookitem"><a class="bookitem_cover" href="/book/metro-2033/">
+            <img class="bookitem_cover_img" src="/1/covers/1/1-1.jpg?v=2" alt="Метро 2033" /></a>
+            <span class="bookitem_author"><a href="/author/g/">Дмитрий Глуховский</a></span></div>
+            <div class="bookitem"><a class="bookitem_cover" href="/book/x/"></a></div>"""
+        assertEquals(
+            listOf(Triple("https://knigavuhe.org/1/covers/1/1.jpg?v=2", "Метро 2033", "Дмитрий Глуховский")),
+            parseKnigavuhe(html, "https://knigavuhe.org/search/?q=x"),
+        )
+        val mobile =
+            """<span class="bookitem" id="book1"><a class="bookitem_cover" href="/book/m/">
+            <img class="bookitem_cover_img" src="https://s5.knigavuhe.org/1/covers/1/2-1.jpg" alt="img" /></a>
+            <span class="bookitem_right"><div class="bookitem_name"><a href="/book/m/" class="bookitem_name"> <span>Метро</span> 2034</a></div>
+            <div class="bookitem_meta_block"><a href="/author/g/">Дмитрий Глуховский</a></div>
+            <div class="bookitem_meta_block"><a href="/reader/v/">Вячеслав Герасимов</a></div></span></span>"""
+        assertEquals(
+            listOf(Triple("https://s5.knigavuhe.org/1/covers/1/2.jpg", "Метро 2034", "Дмитрий Глуховский")),
+            parseKnigavuhe(mobile, "https://m.knigavuhe.org/search/?q=x"),
+        )
     }
 }

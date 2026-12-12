@@ -82,14 +82,7 @@ internal class PlayerSeekState internal constructor(
 
     val abRepeatFractions: State<Pair<Float, Float>?> =
         derivedStateOf {
-            if (abRepeat.phase == ABRepeatPhase.ACTIVE && timeline.totalDurationMs > 0L) {
-                Pair(
-                    (abRepeat.pointA.toFloat() / timeline.totalDurationMs.toFloat()).coerceIn(0f, 1f),
-                    (abRepeat.pointB.toFloat() / timeline.totalDurationMs.toFloat()).coerceIn(0f, 1f),
-                )
-            } else {
-                null
-            }
+            abRepeatFractions(abRepeat, timeline.totalDurationMs)
         }
 
     val currentGlobalPositionMs: Long
@@ -101,8 +94,7 @@ internal class PlayerSeekState internal constructor(
             }
 
     /** Position inside the current chapter for a seekbar [progress]. */
-    internal fun chapterPositionAt(progress: Float): Long =
-        (progress.coerceIn(0f, 1f) * timeline.totalDurationMs.toFloat()).toLong()
+    internal fun chapterPositionAt(progress: Float): Long = (progress.coerceIn(0f, 1f) * timeline.totalDurationMs.toFloat()).toLong()
 
     internal fun onSliderValueChange(
         newProgress: Float,
@@ -236,4 +228,22 @@ internal fun rememberPlayerSeekState(
     }
 
     return seekState
+}
+
+/**
+ * Seekbar range for A-B repeat: the loop once both points exist, and a zero-width range
+ * (drawn as a marker) while only A is set, so the first tap has visible feedback.
+ */
+internal fun abRepeatFractions(
+    abRepeat: ABRepeatState,
+    totalDurationMs: Long,
+): Pair<Float, Float>? {
+    if (totalDurationMs <= 0L) return null
+
+    fun fractionOf(ms: Long) = (ms.toFloat() / totalDurationMs.toFloat()).coerceIn(0f, 1f)
+    return when (abRepeat.phase) {
+        ABRepeatPhase.ACTIVE -> Pair(fractionOf(abRepeat.pointA), fractionOf(abRepeat.pointB))
+        ABRepeatPhase.A_SET -> fractionOf(abRepeat.pointA).let { Pair(it, it) }
+        ABRepeatPhase.INACTIVE -> null
+    }
 }

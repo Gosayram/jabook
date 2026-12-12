@@ -81,6 +81,7 @@ internal fun buildPlayerUiState(
     isPlaybackRestoreReady: StateFlow<Boolean>,
     themeColors: StateFlow<PlayerThemeColors?>,
     lyrics: StateFlow<ImmutableList<LyricLine>?>,
+    bookmarks: Flow<List<com.jabook.app.jabook.compose.domain.model.BookmarkItem>>,
 ): PlayerStateFlowContract =
     combine(
         combine(bookFlow, chaptersFlow, isPlaying, currentChapterIndex) {
@@ -207,6 +208,9 @@ internal fun buildPlayerUiState(
         } else {
             state
         }
+    }.combine(bookmarks) { state, items ->
+        // Bookmarks sheet, seekbar markers and the bookmark count all read state.bookmarks.
+        if (state is PlayerState.Active) state.copy(bookmarks = items.toImmutableList()) else state
     }.stateIn(
         scope = scope,
         started = SharingStarted.WhileSubscribed(5_000),

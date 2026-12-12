@@ -20,12 +20,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.jabook.app.jabook.R
-import com.jabook.app.jabook.audio.PlaylistItem
 import com.jabook.app.jabook.audio.data.repository.ListeningSessionRepository
 import com.jabook.app.jabook.audio.data.repository.PlaybackPositionRepository
-import com.jabook.app.jabook.audio.processors.SpeedMemoryHierarchy
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
-import com.jabook.app.jabook.compose.core.util.runCatchingCancelable
 import com.jabook.app.jabook.compose.core.util.safeEnum
 import com.jabook.app.jabook.compose.domain.model.Book
 import com.jabook.app.jabook.compose.domain.model.BookmarkItem
@@ -40,7 +37,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -220,6 +216,9 @@ public class PlayerViewModel
                 isPlaybackRestoreReady = isPlaybackRestoreReady,
                 themeColors = themeColorsHandler.themeColors,
                 lyrics = lyricsHandler.lyricsState,
+                // The shared StateFlow: subscribing here also keeps bookmarks.value fresh for the
+                // bookmark handler (note save looked the bookmark up in an always-empty list).
+                bookmarks = bookmarks,
             )
 
         public data class NextBookAutoplayState(
@@ -251,7 +250,9 @@ public class PlayerViewModel
 
         // Resume after long pause dialog state (TASK-PLAYER-38)
         public data class ResumeAfterLongPauseData(
+            /** Raw chapter title; the screen renders it with ChapterUtils.displayTitle. */
             val chapterName: String,
+            val chapterIndex: Int,
             val chapterPosition: String,
             val daysAgo: Int,
         )

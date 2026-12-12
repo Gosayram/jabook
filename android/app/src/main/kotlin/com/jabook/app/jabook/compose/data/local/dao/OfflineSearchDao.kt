@@ -58,7 +58,7 @@ public interface OfflineSearchDao {
     @Query(
         """
         UPDATE cached_topics SET seeders = :seeders, leechers = :leechers,
-            magnet_url = COALESCE(magnet_url, :magnetUrl)
+            magnet_url = COALESCE(magnet_url, :magnetUrl), topic_date = COALESCE(:topicDate, topic_date)
         WHERE topic_id = :topicId
     """,
     )
@@ -67,12 +67,56 @@ public interface OfflineSearchDao {
         seeders: Int,
         leechers: Int,
         magnetUrl: String,
+        topicDate: Long?,
     )
 
     /** Applies remote-snapshot seeders/leechers (and a magnet where none is stored) in one transaction. */
     @Transaction
     public suspend fun updateTopicStats(stats: List<RemoteTopicStats>) {
-        stats.forEach { updateTopicStats(it.topicId, it.seeders, it.leechers, it.magnetUrl) }
+        stats.forEach { updateTopicStats(it.topicId, it.seeders, it.leechers, it.magnetUrl, it.topicDate) }
+    }
+
+    /** Fills a missing cover and refreshes the description from the index snapshot; a cover from the live page wins. */
+    @Query(
+        """
+        UPDATE cached_topics
+        SET cover_url = COALESCE(cover_url, :coverUrl), description = COALESCE(:description, description)
+        WHERE topic_id = :topicId
+    """,
+    )
+    public suspend fun updateTopicMeta(
+        topicId: String,
+        coverUrl: String?,
+        description: String?,
+    )
+
+    /** Applies snapshot metadata in one transaction. */
+    @Transaction
+    public suspend fun updateTopicMeta(meta: List<RemoteTopicMeta>) {
+        meta.forEach { updateTopicMeta(it.topicId, it.coverUrl, it.description) }
+    }
+
+    /** Release details from the snapshot's details shard; a null value keeps what is stored. */
+    @Query(
+        """
+        UPDATE cached_topics
+        SET description = COALESCE(:description, description), narrator = COALESCE(:narrator, narrator),
+            duration = COALESCE(:duration, duration), release_year = COALESCE(:year, release_year), genre = COALESCE(:genre, genre)
+        WHERE topic_id = :topicId
+    """,
+    )
+    public suspend fun updateTopicDetails(
+        topicId: String,
+        description: String?,
+        narrator: String?,
+        duration: String?,
+        year: String?,
+        genre: String?,
+    )
+
+    @Transaction
+    public suspend fun updateTopicDetails(details: List<RemoteTopicDetails>) {
+        details.forEach { updateTopicDetails(it.topicId, it.description, it.narrator, it.duration, it.year, it.genre) }
     }
 
     /**
@@ -341,6 +385,8 @@ public data class RemoteTopicStats(
     val seeders: Int,
     val leechers: Int,
     val magnetUrl: String,
+    /** RuTracker registration time of the release in epoch millis (API reg_time); null keeps the stored one. */
+    val topicDate: Long? = null,
 )
 
 /**
@@ -357,4 +403,21 @@ public data class IndexMetadata(
     val oldestUpdated: Long?,
     @ColumnInfo(name = "newest_updated")
     val newestUpdated: Long?,
+)
+
+/** Snapshot metadata of one topic: poster link and short description (either may be absent). */
+public data class RemoteTopicMeta(
+    val topicId: String,
+    val coverUrl: String?,
+    val description: String?,
+)
+
+/** Validated release details of one topic from the snapshot (any field may be absent). */
+public data class RemoteTopicDetails(
+    val topicId: String,
+    val description: String?,
+    val narrator: String?,
+    val duration: String?,
+    val year: String?,
+    val genre: String?,
 )

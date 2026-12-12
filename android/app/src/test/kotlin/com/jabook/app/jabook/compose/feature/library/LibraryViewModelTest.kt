@@ -53,10 +53,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.argThat
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
-import org.mockito.kotlin.wheneverBlocking
 import java.util.UUID
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
@@ -152,6 +153,10 @@ class LibraryViewModelTest {
         whenever(userPreferencesRepository.userData).thenReturn(userDataFlow)
         whenever(listeningStatsUseCase.observeSummary(any(), any()))
             .thenReturn(flowOf(ListeningStatsSummary(0L, 0L, 0, 0)))
+        // A bare mock answers 0 (= PERMISSION_GRANTED); default to no storage access so an
+        // empty library does not auto-start a scan in unrelated tests.
+        whenever(application.checkPermission(any(), any(), any()))
+            .thenReturn(android.content.pm.PackageManager.PERMISSION_DENIED)
     }
 
     @After
@@ -553,4 +558,78 @@ class LibraryViewModelTest {
 
             assertEquals("Alpha", viewModel.searchQuery.value)
         }
+
+    @Test
+    fun `empty library starts one scan once storage access exists`() =
+        runTest(testDispatcher.scheduler) {
+            stubSucceededScan(booksFound = 0)
+            whenever(application.getString(any())).thenReturn("none")
+            whenever(application.checkPermission(any(), any(), any()))
+                .thenReturn(android.content.pm.PackageManager.PERMISSION_GRANTED)
+
+            viewModel = createViewModel(books = emptyList())
+            viewModel.autoScanIfLibraryEmpty()
+            viewModel.autoScanIfLibraryEmpty() // second resume must not rescan
+            advanceUntilIdle()
+
+            verify(workManager).enqueueUniqueWork(any<String>(), any(), any<androidx.work.OneTimeWorkRequest>())
+        }
+
+    // --- Mark finished / reset progress ---
+
+    @Test
+    fun `mark as finished puts the book and the player at the end of the last chapter`() =
+        runTest(testDispatcher.scheduler) {
+            val chapters =
+                listOf(
+                    com.jabook.app.jabook.compose.domain.model.Chapter
+                        .preview()
+                        .copy(chapterIndex = 0, duration = 60_000.milliseconds),
+                    com.jabook.app.jabook.compose.domain.model.Chapter
+                        .preview()
+                        .copy(chapterIndex = 1, duration = 90_000.milliseconds),
+                )
+            whenever(getChaptersUseCase.invoke("book-1")).thenReturn(flowOf(chapters))
+            viewModel = createViewModel()
+
+            viewModel.setBookFinished("book-1", finished = true)
+            advanceUntilIdle()
+
+            verify(booksDao).updatePlaybackProgress(eq("book-1"), eq(90_000L), eq(1f), eq(1), any())
+            verify(booksDao).setAllChaptersCompleted("book-1", true)
+            verify(playbackPositionDao).upsertPosition(
+                argThat { bookId == "book-1" && trackIndex == 1 && position == 90_000L },
+            )
+        }
+
+    @Test
+    fun `reset progress puts the book and the player back at the start`() =
+        runTest(testDispatcher.scheduler) {
+            viewModel = createViewModel()
+
+            viewModel.setBookFinished("book-1", finished = false)
+            advanceUntilIdle()
+
+            verify(booksDao).updatePlaybackProgress(eq("book-1"), eq(0L), eq(0f), eq(0), any())
+            verify(booksDao).setAllChaptersCompleted("book-1", false)
+            verify(playbackPositionDao).upsertPosition(
+                argThat { bookId == "book-1" && trackIndex == 0 && position == 0L },
+            )
+        }
+
+    @Test
+    fun `finished position is the end of the highest chapter, none without chapters`() {
+        val chapters =
+            listOf(
+                com.jabook.app.jabook.compose.domain.model.Chapter
+                    .preview()
+                    .copy(chapterIndex = 2, duration = 5_000.milliseconds),
+                com.jabook.app.jabook.compose.domain.model.Chapter
+                    .preview()
+                    .copy(chapterIndex = 0, duration = 9_000.milliseconds),
+            )
+
+        org.junit.Assert.assertEquals(2 to 5_000L, finishedPosition(chapters))
+        org.junit.Assert.assertNull(finishedPosition(emptyList()))
+    }
 }

@@ -17,6 +17,7 @@ package com.jabook.app.jabook.compose.data.remote.parser
 import com.jabook.app.jabook.BuildConfig
 import com.jabook.app.jabook.compose.data.network.MirrorManager
 import com.jabook.app.jabook.compose.data.remote.encoding.RutrackerSimpleDecoder
+import com.jabook.app.jabook.compose.data.remote.mapper.toDomain
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody
@@ -576,6 +577,15 @@ class RutrackerParserTest {
         assertNotNull(details)
         assertEquals("21-Май-19 15:42", details?.registeredDate)
         assertEquals("11,783", details?.downloadsCount)
+        // The domain card gets the registration moment as epoch seconds (local time of the page).
+        val registered =
+            details!!.toDomain().registeredAtEpochSec
+        val expected =
+            java.time.LocalDateTime
+                .of(2019, 5, 21, 15, 42)
+                .atZone(java.time.ZoneId.systemDefault())
+                .toEpochSecond()
+        assertEquals(expected, registered)
     }
 
     @Test

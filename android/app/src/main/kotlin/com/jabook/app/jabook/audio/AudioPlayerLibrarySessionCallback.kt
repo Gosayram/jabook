@@ -66,6 +66,10 @@ public class AudioPlayerLibrarySessionCallback(
     private val torrentDownloadRepository: com.jabook.app.jabook.compose.data.torrent.TorrentDownloadRepository,
     private val mediaButtonHandler: MediaButtonHandler?,
     private val getDurationForFile: (String) -> Long?,
+    // Room library for car browsing/playback; defaults keep the torrent-only behaviour (tests).
+    private val loadLibraryBooks: suspend () -> List<com.jabook.app.jabook.compose.data.local.entity.BookEntity> = { emptyList() },
+    private val loadBook: suspend (String) -> com.jabook.app.jabook.compose.data.local.entity.BookEntity? = { null },
+    private val loadBookChapters: suspend (String) -> List<com.jabook.app.jabook.compose.data.local.entity.ChapterEntity> = { emptyList() },
 ) : MediaLibraryService.MediaLibrarySession.Callback {
     private enum class RootBrowseMode {
         ALL,
@@ -124,6 +128,13 @@ public class AudioPlayerLibrarySessionCallback(
         }
 
         if (service.isFullyInitialized() || service.initializationCompleteFuture.isDone) {
+            return Futures.immediateFuture(buildResult())
+        }
+        // Legacy MediaBrowser clients (Android Auto, older car/watch hosts) connect through
+        // MediaLibraryServiceLegacyStub.onGetRoot, which BLOCKS the main thread until this result
+        // arrives — but initialization completes in a coroutine on that same main thread. Deferring
+        // here deadlocked a cold start from the car (endless spinner + ANR). Answer them at once.
+        if (controller.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) {
             return Futures.immediateFuture(buildResult())
         }
         // Defer until initializationCompleteFuture completes; on init failure reject the controller.
@@ -351,6 +362,35 @@ public class AudioPlayerLibrarySessionCallback(
         }
 
         return when (customAction) {
+            CUSTOM_COMMAND_PREVIOUS_CHAPTER -> {
+                service.previous()
+                Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            CUSTOM_COMMAND_NEXT_CHAPTER -> {
+                service.next()
+                Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            CUSTOM_COMMAND_CYCLE_SPEED -> {
+                // One tap = next step; past 2x wraps to 1x. Speeds in between snap to the next step.
+                val current = service.getActivePlayer().playbackParameters.speed
+                val next = CAR_SPEEDS.firstOrNull { it > current + 0.01f } ?: CAR_SPEEDS.first()
+                // The label refreshes from MediaSessionManager's onPlaybackParametersChanged.
+                service.playbackController?.setSpeed(next)
+                Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
+            CUSTOM_COMMAND_CYCLE_SLEEP_TIMER -> {
+                // off → 15 → 30 → 60 min → end of chapter → off
+                val minutesLeft = (service.getSleepTimerRemainingSeconds() ?: 0) / 60
+                when {
+                    service.isSleepTimerEndOfChapter() -> service.cancelSleepTimer()
+                    !service.isSleepTimerActive() -> service.setSleepTimerMinutes(15)
+                    minutesLeft < 30 -> service.setSleepTimerMinutes(30)
+                    minutesLeft < 60 -> service.setSleepTimerMinutes(60)
+                    else -> service.setSleepTimerEndOfChapterOrFallback()
+                }
+                service.mediaSessionLayoutHelper.refresh()
+                Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+            }
             CUSTOM_COMMAND_REWIND -> {
                 val rewindSeconds = service.mediaSessionManager?.getRewindDuration()?.toInt() ?: 10
                 service.rewind(rewindSeconds)
@@ -544,6 +584,10 @@ public class AudioPlayerLibrarySessionCallback(
             builder
                 .add(androidx.media3.session.SessionCommand(CUSTOM_COMMAND_REWIND, Bundle.EMPTY))
                 .add(androidx.media3.session.SessionCommand(CUSTOM_COMMAND_FORWARD, Bundle.EMPTY))
+                .add(androidx.media3.session.SessionCommand(CUSTOM_COMMAND_PREVIOUS_CHAPTER, Bundle.EMPTY))
+                .add(androidx.media3.session.SessionCommand(CUSTOM_COMMAND_NEXT_CHAPTER, Bundle.EMPTY))
+                .add(androidx.media3.session.SessionCommand(CUSTOM_COMMAND_CYCLE_SPEED, Bundle.EMPTY))
+                .add(androidx.media3.session.SessionCommand(CUSTOM_COMMAND_CYCLE_SLEEP_TIMER, Bundle.EMPTY))
         }
 
         if (includePrivilegedCommands) {
@@ -609,7 +653,7 @@ public class AudioPlayerLibrarySessionCallback(
     private suspend fun notifyLibraryRootsChanged(session: MediaSession) {
         val librarySession = session as? MediaLibraryService.MediaLibrarySession ?: return
         val rootCount = estimateRootChildrenCount()
-        librarySession.notifyChildrenChanged(ROOT_ID, rootCount, null)
+        librarySession.notifyChildrenChanged(ROOT_ID_LIBRARY, rootCount, null)
         librarySession.notifyChildrenChanged(ROOT_ID_RECENT, rootCount.coerceAtMost(1), null)
         librarySession.notifyChildrenChanged(ROOT_ID_OFFLINE, rootCount, null)
         librarySession.notifyChildrenChanged(ROOT_ID_SUGGESTED, rootCount, null)
@@ -630,6 +674,11 @@ public class AudioPlayerLibrarySessionCallback(
     public companion object {
         public const val CUSTOM_COMMAND_REWIND: String = "com.jabook.app.jabook.rewind"
         public const val CUSTOM_COMMAND_FORWARD: String = "com.jabook.app.jabook.forward"
+        public const val CUSTOM_COMMAND_PREVIOUS_CHAPTER: String = "com.jabook.app.jabook.previousChapter"
+        public const val CUSTOM_COMMAND_NEXT_CHAPTER: String = "com.jabook.app.jabook.nextChapter"
+        public const val CUSTOM_COMMAND_CYCLE_SPEED: String = "com.jabook.app.jabook.cycleSpeed"
+        public const val CUSTOM_COMMAND_CYCLE_SLEEP_TIMER: String = "com.jabook.app.jabook.cycleSleepTimer"
+        private val CAR_SPEEDS = floatArrayOf(1f, 1.25f, 1.5f, 1.75f, 2f)
 
         // Playlist management commands
         public const val CUSTOM_COMMAND_SET_PLAYLIST: String = "com.jabook.app.jabook.setPlaylist"
@@ -673,6 +722,13 @@ public class AudioPlayerLibrarySessionCallback(
         public const val ROOT_ID_RECENT: String = "root_recent"
         public const val ROOT_ID_OFFLINE: String = "root_offline"
         public const val ROOT_ID_SUGGESTED: String = "root_suggested"
+
+        /** "Library" tab under [ROOT_ID]: all books (browse mode ALL). */
+        public const val ROOT_ID_LIBRARY: String = "root_library"
+
+        /** Car item id of an app-library book: "book:<bookId>". */
+        public const val BOOK_ID_PREFIX: String = "book:"
+        private const val RECENT_BOOKS_LIMIT = 10
     }
 
     // Minimal implementation for library operations (required by MediaLibrarySession.Callback)
@@ -682,49 +738,55 @@ public class AudioPlayerLibrarySessionCallback(
         browser: MediaSession.ControllerInfo,
         params: MediaLibraryService.LibraryParams?,
     ): ListenableFuture<LibraryResult<MediaItem>> =
-        service.playerServiceScope.future(Dispatchers.IO) {
-            val browseMode = resolveBrowseModeFromParams(params)
-            val rootMediaId = rootIdForBrowseMode(browseMode)
+        // Synchronous on purpose: legacy browsers (Android Auto) reach this through
+        // MediaLibraryServiceLegacyStub.onGetRoot, which blocks the main thread while Media3 delivers
+        // the result via that same thread — an async future here deadlocked the car (spinner + ANR).
+        // Building the root is cheap: no IO.
+        Futures.immediateFuture(
+            run {
+                val browseMode = resolveBrowseModeFromParams(params)
+                val rootMediaId = rootIdForBrowseMode(browseMode)
 
-            // Log recommended media art size for optimization (Android Auto provides size hints)
-            val recommendedArtSize = MediaMetadataExtrasHelper.getRecommendedArtSize(params)
-            LogUtils.d(
-                "LibrarySession",
-                "Recommended media art size: ${recommendedArtSize}px (from Android Auto/browser)",
-            )
+                // Log recommended media art size for optimization (Android Auto provides size hints)
+                val recommendedArtSize = MediaMetadataExtrasHelper.getRecommendedArtSize(params)
+                LogUtils.d(
+                    "LibrarySession",
+                    "Recommended media art size: ${recommendedArtSize}px (from Android Auto/browser)",
+                )
 
-            // Create content style preferences for Android Auto
-            val rootExtras =
-                MediaMetadataExtrasHelper
-                    .createRootExtras()
-                    .apply {
-                        putString("jabook.library.root_mode", browseMode.name)
-                    }
+                // Create content style preferences for Android Auto
+                val rootExtras =
+                    MediaMetadataExtrasHelper
+                        .createRootExtras()
+                        .apply {
+                            putString("jabook.library.root_mode", browseMode.name)
+                        }
 
-            val rootItem =
-                MediaItem
-                    .Builder()
-                    .setMediaId(rootMediaId)
-                    .setMediaMetadata(
-                        MediaMetadata
-                            .Builder()
-                            .setTitle(service.getString(com.jabook.app.jabook.R.string.media3_library_root_title))
-                            .setIsBrowsable(true)
-                            .setIsPlayable(false)
-                            .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
-                            .setExtras(rootExtras)
-                            .build(),
-                    ).build()
+                val rootItem =
+                    MediaItem
+                        .Builder()
+                        .setMediaId(rootMediaId)
+                        .setMediaMetadata(
+                            MediaMetadata
+                                .Builder()
+                                .setTitle(service.getString(com.jabook.app.jabook.R.string.media3_library_root_title))
+                                .setIsBrowsable(true)
+                                .setIsPlayable(false)
+                                .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                                .setExtras(rootExtras)
+                                .build(),
+                        ).build()
 
-            // Return root with style preferences in params too
-            val resultParams =
-                MediaLibraryService.LibraryParams
-                    .Builder()
-                    .setExtras(rootExtras)
-                    .build()
+                // Return root with style preferences in params too
+                val resultParams =
+                    MediaLibraryService.LibraryParams
+                        .Builder()
+                        .setExtras(rootExtras)
+                        .build()
 
-            LibraryResult.ofItem(rootItem, resultParams)
-        }
+                LibraryResult.ofItem(rootItem, resultParams)
+            },
+        )
 
     override fun onGetItem(
         session: MediaLibraryService.MediaLibrarySession,
@@ -767,7 +829,7 @@ public class AudioPlayerLibrarySessionCallback(
                         if (coverPath.isNotEmpty()) {
                             val artworkFile = File(coverPath)
                             if (artworkFile.exists()) {
-                                metadataBuilder.setArtworkUri(android.net.Uri.fromFile(artworkFile))
+                                metadataBuilder.setArtworkUri(ArtworkContentProvider.uriFor(service, artworkFile))
                             }
                         }
                     }
@@ -857,9 +919,23 @@ public class AudioPlayerLibrarySessionCallback(
         params: MediaLibraryService.LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
         service.playerServiceScope.future(Dispatchers.IO) {
+            // Car hosts render the root's children as tabs (browsable only, usually max 4), so the
+            // main root lists tabs, not books — listing books there showed at most 4 in the car.
+            if (parentId == ROOT_ID) {
+                return@future LibraryResult.ofItemList(ImmutableList.copyOf(rootTabs()), params)
+            }
+            val browseMode = resolveBrowseMode(parentId = parentId, params = params)
+            // The app's own library (Room) is the source of truth: books from user folders were
+            // invisible in the car when this listed torrent downloads only. Torrent/persisted
+            // fallbacks below stay for an empty library.
+            if (isRootId(parentId)) {
+                val books = libraryBookItems(browseMode)
+                if (books.isNotEmpty()) {
+                    return@future LibraryResult.ofItemList(ImmutableList.copyOf(books.paginate(page, pageSize)), params)
+                }
+            }
             val persistedState = playerPersistenceManager.retrievePersistedPlayerState()
             val items = mutableListOf<MediaItem>()
-            val browseMode = resolveBrowseMode(parentId = parentId, params = params)
 
             // 1. "Last Played" Item
             if (isRootId(parentId) && persistedState != null) {
@@ -886,7 +962,7 @@ public class AudioPlayerLibrarySessionCallback(
                         if (coverPath.isNotEmpty()) {
                             val artworkFile = File(coverPath)
                             if (artworkFile.exists()) {
-                                metadataBuilder.setArtworkUri(android.net.Uri.fromFile(artworkFile))
+                                metadataBuilder.setArtworkUri(ArtworkContentProvider.uriFor(service, artworkFile))
                             }
                         }
                     }
@@ -1059,6 +1135,11 @@ public class AudioPlayerLibrarySessionCallback(
         params: MediaLibraryService.LibraryParams?,
     ): ListenableFuture<LibraryResult<Void>> =
         service.playerServiceScope.future(Dispatchers.IO) {
+            val libraryHits = searchLibraryBooks(query)
+            if (libraryHits.isNotEmpty()) {
+                session.notifySearchResultChanged(browser, query, libraryHits.size, params)
+                return@future LibraryResult.ofVoid(params)
+            }
             val persistedState = playerPersistenceManager.retrievePersistedPlayerState()
             var count = 0
             if (persistedState != null) {
@@ -1082,6 +1163,10 @@ public class AudioPlayerLibrarySessionCallback(
         params: MediaLibraryService.LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
         service.playerServiceScope.future(Dispatchers.IO) {
+            val libraryHits = searchLibraryBooks(query)
+            if (libraryHits.isNotEmpty()) {
+                return@future LibraryResult.ofItemList(ImmutableList.copyOf(libraryHits.paginate(page, pageSize)), params)
+            }
             val persistedState = playerPersistenceManager.retrievePersistedPlayerState()
             val items = mutableListOf<MediaItem>()
 
@@ -1102,7 +1187,7 @@ public class AudioPlayerLibrarySessionCallback(
                         if (coverPath.isNotEmpty()) {
                             val artworkFile = File(coverPath)
                             if (artworkFile.exists()) {
-                                metadataBuilder.setArtworkUri(android.net.Uri.fromFile(artworkFile))
+                                metadataBuilder.setArtworkUri(ArtworkContentProvider.uriFor(service, artworkFile))
                             }
                         }
                     }
@@ -1252,7 +1337,7 @@ public class AudioPlayerLibrarySessionCallback(
                                 if (coverPath.isNotEmpty()) {
                                     val artworkFile = File(coverPath)
                                     if (artworkFile.exists()) {
-                                        metadataBuilder.setArtworkUri(android.net.Uri.fromFile(artworkFile))
+                                        metadataBuilder.setArtworkUri(ArtworkContentProvider.uriFor(service, artworkFile))
                                     }
                                 }
                             }
@@ -1416,7 +1501,7 @@ public class AudioPlayerLibrarySessionCallback(
                         // Local file path
                         val artworkFile = File(artworkPath)
                         if (artworkFile.exists()) {
-                            metadataBuilder.setArtworkUri(android.net.Uri.fromFile(artworkFile))
+                            metadataBuilder.setArtworkUri(ArtworkContentProvider.uriFor(service, artworkFile))
                         }
                     }
                 } catch (e: Exception) {
@@ -1591,8 +1676,215 @@ public class AudioPlayerLibrarySessionCallback(
             RootBrowseMode.SUGGESTED -> ROOT_ID_SUGGESTED
         }
 
+    /**
+     * Books from the app library as playable car items ("book:<id>"): a tap plays the whole book
+     * from its saved chapter/position (see [onSetMediaItems]). "Continue listening" = started books,
+     * most recent first; the other tabs = every book.
+     */
+    private suspend fun libraryBookItems(mode: RootBrowseMode): List<MediaItem> {
+        val books = loadLibraryBooks()
+        val selected =
+            when (mode) {
+                RootBrowseMode.RECENT ->
+                    books
+                        .filter { it.lastPlayedDate != null || it.currentPosition > 0L }
+                        .sortedByDescending { it.lastPlayedDate ?: 0L }
+                        .take(RECENT_BOOKS_LIMIT)
+                RootBrowseMode.OFFLINE -> books.filter { it.isDownloaded }
+                RootBrowseMode.SUGGESTED -> books.sortedByDescending { it.lastPlayedDate ?: it.addedDate }.take(RECENT_BOOKS_LIMIT)
+                RootBrowseMode.ALL -> books.sortedByDescending { it.lastPlayedDate ?: it.addedDate }
+            }
+        return selected.map(::bookItem)
+    }
+
+    /** Car/voice search over the app library: every word must appear in the title or author. */
+    private suspend fun searchLibraryBooks(query: String): List<MediaItem> {
+        val words =
+            query
+                .trim()
+                .lowercase()
+                .split(Regex("\\s+"))
+                .filter(String::isNotEmpty)
+        if (words.isEmpty()) return emptyList()
+        return loadLibraryBooks()
+            .filter { book ->
+                val haystack = "${book.title} ${book.author}".lowercase()
+                words.all(haystack::contains)
+            }.sortedByDescending { it.lastPlayedDate ?: it.addedDate }
+            .map(::bookItem)
+    }
+
+    private fun bookItem(book: com.jabook.app.jabook.compose.data.local.entity.BookEntity): MediaItem {
+        val listenedMs = (book.totalProgress.coerceIn(0f, 1f) * book.totalDuration).toLong()
+        val extras =
+            CompletionStatusHelper.createCompletionExtras(positionMs = listenedMs, durationMs = book.totalDuration).apply {
+                MediaMetadataExtrasHelper.run { addDownloadStatus(book.isDownloaded) }
+            }
+        return MediaItem
+            .Builder()
+            .setMediaId(BOOK_ID_PREFIX + book.id)
+            .setMediaMetadata(
+                MediaMetadata
+                    .Builder()
+                    .setTitle(book.title)
+                    .setArtist(book.author)
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK)
+                    .setDurationMs(book.totalDuration.takeIf { it > 0 })
+                    .apply { coverFile(book)?.let { setArtworkUri(ArtworkContentProvider.uriFor(service, it)) } }
+                    .setExtras(extras)
+                    .build(),
+            ).build()
+    }
+
+    private fun coverFile(book: com.jabook.app.jabook.compose.data.local.entity.BookEntity): File? {
+        val embeddedScheme = com.jabook.app.jabook.compose.core.util.EmbeddedArtworkFetcher.SCHEME
+        book.coverUrl?.takeIf { it.startsWith(embeddedScheme) }?.let { marker ->
+            return embeddedCoverFile(book.id, File(marker.removePrefix(embeddedScheme)))
+        }
+        return sequenceOf(book.coverPath, book.coverUrl?.takeUnless { it.startsWith("http") })
+            .filterNotNull()
+            .map { File(it.removePrefix("file://")) }
+            .firstOrNull { it.isFile }
+    }
+
+    /** Cover embedded in the audio file (scanned books: "audio-artwork://<path>"), cached as a file the car can read. */
+    private fun embeddedCoverFile(
+        bookId: String,
+        audio: File,
+    ): File? {
+        val cached = File(service.cacheDir, "car-artwork/${bookId.hashCode().toUInt()}.jpg")
+        if (cached.isFile) return cached
+        if (!audio.isFile) return null
+        val picture =
+            runCatching {
+                android.media.MediaMetadataRetriever().use { retriever ->
+                    retriever.setDataSource(audio.absolutePath)
+                    retriever.embeddedPicture
+                }
+            }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return null
+        return runCatching {
+            cached.parentFile?.mkdirs()
+            cached.writeBytes(picture)
+            cached
+        }.getOrNull()
+    }
+
+    /**
+     * The whole book as the player queue, like the app's own loader (one item per chapter, M4B
+     * chapters as clip windows), starting at the saved chapter/position. Rebinds the service to the
+     * book so periodic saves land on it. Null if the book has no playable files.
+     */
+    private suspend fun buildBookQueue(bookId: String): MediaSession.MediaItemsWithStartPosition? {
+        val book = loadBook(bookId) ?: return null
+        val chapters = loadBookChapters(bookId).sortedBy { it.chapterIndex }.filter { it.fileUrl?.let { p -> File(p).isFile } == true }
+        if (chapters.isEmpty()) return null
+        val cover = coverFile(book)?.let { ArtworkContentProvider.uriFor(service, it) }
+        val playlistItems =
+            chapters.map { PlaylistItem(checkNotNull(it.fileUrl), it.id, it.startPositionMs, it.endPositionMs, it.title) }
+        val chapterPrefix = service.getString(com.jabook.app.jabook.R.string.chapter_prefix)
+        val mediaItems =
+            chapters.zip(playlistItems).mapIndexed { index, (chapter, item) ->
+                MediaItem
+                    .Builder()
+                    .setUri(android.net.Uri.fromFile(File(item.path)))
+                    .setMediaId(item.mediaId)
+                    .setMediaMetadata(
+                        MediaMetadata
+                            .Builder()
+                            // Same shape as the app's own queue: book / readable chapter / author.
+                            .setTitle(book.title)
+                            .setDisplayTitle(book.title)
+                            .setSubtitle(
+                                com.jabook.app.jabook.compose.core.util.ChapterUtils
+                                    .displayTitle(chapter.title, index, chapterPrefix) + " · " + book.author,
+                            ).setArtist(book.author)
+                            .setAlbumTitle(book.title)
+                            .setIsBrowsable(false)
+                            .setIsPlayable(true)
+                            .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER)
+                            .apply { cover?.let(::setArtworkUri) }
+                            .build(),
+                    ).apply {
+                        if (item.clipStartPositionMs != null || item.clipEndPositionMs != null) {
+                            setClippingConfiguration(
+                                MediaItem.ClippingConfiguration
+                                    .Builder()
+                                    .apply {
+                                        item.clipStartPositionMs?.let(::setStartPositionMs)
+                                        item.clipEndPositionMs?.let(::setEndPositionMs)
+                                    }.build(),
+                            )
+                        }
+                    }.build()
+            }
+        val startIndex = book.currentChapterIndex.coerceIn(0, mediaItems.size - 1)
+        val startPosition = if (startIndex == book.currentChapterIndex) book.currentPosition.coerceAtLeast(0L) else 0L
+        service.playlistManager?.apply {
+            currentFilePaths = playlistItems.map(PlaylistItem::path)
+            currentPlaylistItems = playlistItems
+            currentMetadata = mapOf("title" to book.title, "author" to book.author, "artist" to book.author)
+            currentGroupPath = bookId
+            actualTrackIndex = startIndex
+        }
+        LogUtils.i("LibrarySession", "Car plays book $bookId from chapter $startIndex at ${startPosition}ms")
+        return MediaSession.MediaItemsWithStartPosition(mediaItems, startIndex, startPosition)
+    }
+
+    override fun onSetMediaItems(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        mediaItems: MutableList<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long,
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        val request = mediaItems.singleOrNull()
+        val bookId = request?.mediaId?.takeIf { it.startsWith(BOOK_ID_PREFIX) }?.removePrefix(BOOK_ID_PREFIX)
+        // Voice ("play <book> on JaBook"): Media3 passes the spoken text as searchQuery with no mediaId.
+        val voiceQuery = request?.requestMetadata?.searchQuery?.takeIf { request.mediaId.isEmpty() }
+        if (bookId == null && voiceQuery == null) {
+            return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+        }
+        return service.playerServiceScope.future(Dispatchers.IO) {
+            val targetId =
+                bookId
+                    ?: searchLibraryBooks(voiceQuery.orEmpty()).firstOrNull()?.mediaId?.removePrefix(BOOK_ID_PREFIX)
+                    // Empty/unmatched query: guidelines ask to play something sensible — the latest book.
+                    ?: loadLibraryBooks().maxByOrNull { it.lastPlayedDate ?: it.addedDate }?.id
+                    ?: throw UnsupportedOperationException("No book for voice query '$voiceQuery'")
+            buildBookQueue(targetId) ?: throw UnsupportedOperationException("Book $targetId has no playable files")
+        }
+    }
+
+    private fun rootTabs(): List<MediaItem> =
+        listOf(
+            Triple(ROOT_ID_RECENT, com.jabook.app.jabook.R.string.continueListening, com.jabook.app.jabook.R.drawable.ic_auto_tab_continue),
+            Triple(
+                ROOT_ID_LIBRARY,
+                com.jabook.app.jabook.R.string.media3_library_root_title,
+                com.jabook.app.jabook.R.drawable.ic_auto_tab_library,
+            ),
+        ).map { (id, titleRes, iconRes) ->
+            MediaItem
+                .Builder()
+                .setMediaId(id)
+                .setMediaMetadata(
+                    MediaMetadata
+                        .Builder()
+                        .setTitle(service.getString(titleRes))
+                        .setIsBrowsable(true)
+                        .setIsPlayable(false)
+                        .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
+                        .setArtworkUri(
+                            android.net.Uri.parse("android.resource://${service.packageName}/$iconRes"),
+                        ).build(),
+                ).build()
+        }
+
     private fun isRootId(parentId: String): Boolean =
         parentId == ROOT_ID ||
+            parentId == ROOT_ID_LIBRARY ||
             parentId == ROOT_ID_RECENT ||
             parentId == ROOT_ID_OFFLINE ||
             parentId == ROOT_ID_SUGGESTED

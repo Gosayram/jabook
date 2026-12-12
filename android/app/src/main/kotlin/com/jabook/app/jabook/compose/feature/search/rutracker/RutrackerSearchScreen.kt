@@ -139,10 +139,10 @@ public fun RutrackerSearchScreen(
     val indexingStartTime by indexingViewModel.indexingStartTime.collectAsStateWithLifecycle()
     val navigationClickGuard = remember { NavigationClickGuard() }
     val safeNavigateBack = dropUnlessResumed { navigationClickGuard.run(onNavigateBack) }
-    var showIndexingDialog by remember { mutableStateOf(false) }
+    var showIndexingDialog by rememberSaveable { mutableStateOf(false) }
 
-    var showFilters by remember { mutableStateOf(false) }
-    var showSortMenu by remember { mutableStateOf(false) }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    var showSortMenu by rememberSaveable { mutableStateOf(false) }
     var indexCheckCompleted by remember { mutableStateOf(false) }
 
     // Initial index check for UI status; do not auto-open indexing dialog here to avoid
@@ -203,7 +203,7 @@ public fun RutrackerSearchScreen(
                     IconButton(onClick = safeNavigateBack) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.close),
+                            contentDescription = stringResource(R.string.back),
                         )
                     }
                 },
@@ -327,6 +327,9 @@ public fun RutrackerSearchScreen(
                                     style = MaterialTheme.typography.bodySmall,
                                     textAlign = TextAlign.Center,
                                 )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+                                androidx.compose.material3.LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
                             }
                         }
                         Spacer(modifier = Modifier.height(itemSpacing))
@@ -709,7 +712,8 @@ private fun SearchResultCard(
             // Content
             val titleParts =
                 androidx.compose.runtime.remember(result.title) {
-                    com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts.parse(result.title)
+                    com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
+                        .parse(result.title)
                 }
             Column(
                 modifier = Modifier.weight(1f),
@@ -775,11 +779,16 @@ private fun SearchResultCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    // Size
+                    // Size and when the release appeared on RuTracker (the title's year is the book's own)
+                    val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                    val added =
+                        com.jabook.app.jabook.compose.core.util.UiFormatters
+                            .formatDate(result.registeredAtEpochSec, locale)
                     Text(
-                        result.size,
+                        if (added != null) "${result.size} · ${stringResource(R.string.addedToRutracker, added)}" else result.size,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
 
                     Spacer(modifier = Modifier.width(16.dp))

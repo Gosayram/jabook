@@ -157,7 +157,8 @@ public class CoverLoader
                                 loadedCache.clear()
                             }
                         } else {
-                            scheduleRetry(topicId)
+                            // Every source answered and none had a cover: retrying would only repeat the same lookups.
+                            loadedCache.add(topicId)
                         }
                     }
                     is Result.Error -> scheduleRetry(topicId)

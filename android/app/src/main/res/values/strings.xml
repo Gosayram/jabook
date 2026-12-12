@@ -44,7 +44,6 @@
     <!-- Indicator that results are from local database -->
     <string name="resultsFromLocalDb">Results from local database</string>
     <!-- Prompt to start searching -->
-    <string name="enterSearchTerm">Enter a search term to begin</string>
     <!-- Label for author field -->
     <string name="authorLabel">Author</string>
     <string name="performerLabel">Performer</string>
@@ -318,8 +317,8 @@
     <!-- Label for dark mode -->
     <string name="darkMode">Dark mode</string>
     <string name="themeAmoled">AMOLED / Pure Black</string>
-    <string name="themePreviewTitle">Live preview</string>
-    <string name="themePreviewBookTitle">Mini player preview</string>
+    <string name="themeSystemShort">System</string>
+    <string name="themeAmoledShort" translatable="false">AMOLED</string>
     <string name="lyrics">Lyrics</string>
     <string name="toggleLyricsView">Toggle lyrics view</string>
     <string name="lyricsSeekToLine">Play from this line</string>
@@ -2176,16 +2175,19 @@
     <string name="noRepeat">No repeat</string>
     <!-- Repeat current track mode -->
     <string name="repeatTrack">Repeat track</string>
+    <string name="chapterRepeatTitle">Repeat chapter</string>
+    <string name="chapterRepeatOnce">Once more</string>
+    <string name="chapterRepeatAlways">Always</string>
     <!-- Repeat entire playlist mode -->
     <string name="repeatPlaylist">Repeat playlist</string>
     <!-- A-B repeat menu item title -->
     <string name="abRepeatTitle">A-B Repeat</string>
     <!-- A-B repeat is inactive -->
-    <string name="abRepeatInactive">Inactive</string>
+    <string name="abRepeatInactive">Tap to set point A</string>
     <!-- A-B repeat: point A is set -->
-    <string name="abRepeatActive">A set</string>
+    <string name="abRepeatActive">A set · tap to set B</string>
     <!-- A-B repeat: full A→B range is active -->
-    <string name="abRepeatRangeActive">A→B active</string>
+    <string name="abRepeatRangeActive">Looping A→B · tap to stop</string>
     <!-- Sleep timer label -->
     <string name="timerLabel">Timer</string>
     <!-- Playback speed label -->
@@ -2374,7 +2376,10 @@
     <string name="sleepTimer">Sleep Timer</string>
     <!-- Bookmarks -->
     <string name="bookmarks">Bookmarks</string>
-    <string name="bookmarkCount">%1$d bookmarks</string>
+    <plurals name="bookmarkCount">
+        <item quantity="one">%1$d bookmark</item>
+        <item quantity="other">%1$d bookmarks</item>
+    </plurals>
     <string name="noBookmarks">No bookmarks yet</string>
     <string name="noBookmarksDescription">Long press on the seekbar to add a bookmark</string>
     <string name="jumpToBookmark">Jump to bookmark</string>
@@ -2429,7 +2434,7 @@
     <string name="accentColorDescription">Choose a fallback accent color when dynamic colors are disabled</string>
     <!-- Accent swatch color names (accessibility), order matches CURATED_ACCENT_SWATCHES -->
     <string-array name="accentSwatchNames">
-        <item>Violet</item>
+        <item>Default</item>
         <item>Indigo</item>
         <item>Blue</item>
         <item>Turquoise</item>
@@ -2506,7 +2511,6 @@
     <!-- Login failed -->
     <string name="loginFailed">Login failed</string>
     <!-- Login to Rutracker -->
-    <string name="loginToRutracker">Login to Rutracker</string>
     <!-- Max Speed -->
     <string name="maxSpeed">Max Speed</string>
     <!-- Minimum Seeders -->
@@ -2596,12 +2600,6 @@
     <string name="errorMessageFormat">Error: $message</string>
     <string name="pause">Pause</string>
     <string name="searchBooksTitle">Search books</string>
-    <string name="spotlightSkip">Skip</string>
-    <string name="spotlightNext">Next</string>
-    <string name="spotlightSearchTitle">Search books faster</string>
-    <string name="spotlightSearchDescription">Use search to quickly find books by title or author.</string>
-    <string name="spotlightDownloadsTitle">Track downloads</string>
-    <string name="spotlightDownloadsDescription">Open downloads to monitor progress and manage queued items.</string>
     <string name="previousChapterTitle">Previous chapter</string>
     <string name="check">Check</string>
     <string name="expand">Expand</string>
@@ -2617,7 +2615,7 @@
     <string name="sleep_timer_end_of_track">%1$s</string>
     <string name="sleep_timer_idle">Not active</string>
     <string name="sleepTimerTitle">Sleep Timer</string>
-    <string name="sleepTimerRepeatYesterday">Same as yesterday (%1$d min)</string>
+    <string name="sleepTimerRepeatYesterday">Same as last time</string>
     <string name="sleepTimerStopsAt">Stops at %1$s (in %2$s)</string>
     <string name="sleepTimerResumeHint">Sleep timer paused playback. Continue from the same spot.</string>
     <string name="phoneCallBookmarkSnackbar">Added a bookmark — continue from where you left off?</string>
@@ -2737,6 +2735,11 @@
     <string name="share">Share</string>
     <string name="addToPlaylist">Add to Playlist</string>
     <string name="bookInfo">Book Info</string>
+    <string name="markAsFinished">Mark as finished</string>
+    <string name="resetProgress">Reset progress</string>
+    <string name="resetProgressConfirmTitle">Reset progress?</string>
+    <string name="resetProgressConfirmText">Listening will start from the beginning of the book.</string>
+    <string name="resetProgressConfirm">Reset</string>
     <string name="scan_library">Scan Library</string>
     <string name="tap_to_scan_now">Tap to scan for new books</string>
     <string name="scan_status_discovery">Discovering files (%d)...</string>
@@ -2789,12 +2792,12 @@
     <string name="jumpToChapterNumber">Jump to chapter #...</string>
     <string name="playerChapterNavigationSnackbar">Moved to chapter %1$d</string>
     <string name="undoAction">Undo</string>
-    <string name="bookmarkAddedMessage">Bookmark added</string>
     <string name="bookmarkDeleted">Bookmark deleted</string>
     <string name="dragToReorder">Drag to reorder</string>
     <string name="continueSeriesLabel">Continue series</string>
     <string name="playNowAction">Play now</string>
     <string name="dismissAction">Dismiss</string>
+    <string name="openPlayer">Open player</string>
     <string name="playerCoverAccessibilityDescription">%1$s cover art by %2$s</string>
     <string name="playbackStatePlaying">Playing</string>
     <string name="playbackStatePaused">Paused</string>
@@ -2809,9 +2812,18 @@
     <string name="yearRecapSessionsLabel">Sessions</string>
     <string name="yearRecapTopAuthorLabel">Most listened author</string>
     <string name="laterAction">Later</string>
-    <string name="minutesLabel">minutes</string>
-    <string name="booksLabel">books</string>
-    <string name="streakDaysLabel">streak</string>
+    <plurals name="minutesLabel">
+        <item quantity="one">minute</item>
+        <item quantity="other">minutes</item>
+    </plurals>
+    <plurals name="booksLabel">
+        <item quantity="one">book</item>
+        <item quantity="other">books</item>
+    </plurals>
+    <plurals name="streakDaysLabel">
+        <item quantity="one">active day</item>
+        <item quantity="other">active days</item>
+    </plurals>
     <string name="productivePeriodLabel">Most productive: %1$s</string>
     <string name="productiveMorning">Morning</string>
     <string name="productiveDay">Day</string>
@@ -2891,6 +2903,7 @@
     
     <string name="peers_seeds">Peers: %1$d (%2$d seeds)</string>
     <string name="no_downloads">No downloads yet</string>
+    <string name="noDownloadsHint">Find an audiobook on RuTracker: its download will appear here.</string>
     <string name="more_options">More options</string>
     <string name="select_files">Select Files</string>
     <string name="selected_size_format">Selected: %s</string>
@@ -2941,7 +2954,7 @@
     <string name="limitedModeActiveDescription">You are using limited mode. USB/OTG storage, external folder browsing, and custom download locations are not available.</string>
     <string name="indexNotCreatedTitle">Index is not created</string>
     <string name="indexNotCreatedDescriptionShort">Search works on a forum index. Build it once, it runs in the background</string>
-    <string name="indexNotCreatedDescriptionLong">To search audiobooks, you need to create a forum index. Indexing runs in background, and you can keep using the app.</string>
+    <string name="indexNotCreatedDescriptionLong">Search uses the shared index, updated daily. Signing in to RuTracker lets the app add the newest releases on top of it.</string>
     <string name="startIndexing">Start indexing</string>
     <string name="indexStatusWithTopics">Index: %1$s</string>
     <string name="searchWorksOffline">Search works offline</string>
@@ -2983,6 +2996,17 @@
     <string name="torrentEtaLabel">ETA: %1$s</string>
     <string name="manageFiles">Manage files</string>
     <string name="deleteDownloadConfirmMessage">Are you sure you want to delete "%1$s"?</string>
+    <string name="settingsSummaryAppearance">Language, theme, font</string>
+    <string name="settingsSummaryPlayback">Speed, skips, sleep timer, sound</string>
+    <string name="settingsSummaryLibrary">Folders, scanning, statistics</string>
+    <string name="settingsSummaryDownloads">Location, Wi-Fi, storage</string>
+    <string name="settingsSummaryData">Backup, cache, forum index</string>
+    <string name="settingsSummaryNetwork">RuTracker mirror</string>
+    <string name="settingsSummaryAbout">Version, licenses</string>
+    <string name="indexingFailedRetry">Could not load the index. Check the connection and try again.</string>
+    <string name="sectionExpanded">Expanded</string>
+    <string name="sectionCollapsed">Collapsed</string>
+    <string name="deleteAllCompleted">Delete completed</string>
     <string name="deleteAllCompletedConfirmMessage">Are you sure you want to delete all completed downloads?</string>
     <string name="deleteDownloadWithFiles">Also delete downloaded files</string>
     <string name="indexingForumsSectionTitle">Forum indexing</string>
@@ -3021,8 +3045,8 @@
     <string name="audioVisualizerPermissionHint">Audio visualizer needs microphone permission</string>
 
     <plurals name="indexTopicsCount">
-        <item quantity="one">%d topic</item>
-        <item quantity="other">%d topics</item>
+        <item quantity="one">%,d topic</item>
+        <item quantity="other">%,d topics</item>
     </plurals>
     <plurals name="indexTopicsIndexed">
         <item quantity="one">Indexed: %d topic</item>
@@ -3208,7 +3232,7 @@
     <string name="streaming_from_torrent">Streaming from torrent: %1$s</string>
     <string name="notificationPermissionDeniedToast">Notification permission denied. Indexing progress will not be visible.</string>
     <string name="mirrorExamplesHint">Examples: mirror1.example, mirror2.example</string>
-    <string name="cdSwitchAccount">Switch Account</string>
+    <string name="cdSwitchAccount">Open account</string>
     <string name="webViewLoadFailed">Failed to load page</string>
     <string name="playbackErrorFallback">Playback error</string>
     <string name="statsBufferStreaming">%1$s (streaming)</string>
@@ -3223,4 +3247,19 @@
     <string name="notificationChannelIndexing">Indexing</string>
     <string name="decreaseSpeed">Decrease speed</string>
     <string name="increaseSpeed">Increase speed</string>
+    <string name="carPlaybackSpeed">Speed %1$s</string>
+    <string name="carSleepTimerOff">Sleep timer</string>
+    <string name="carSleepTimerEndOfChapter">Sleep: end of chapter</string>
+    <string name="carSleepTimerMinutes">Sleep: %1$d min</string>
+    <string name="topicReadBy">Read by %1$s</string>
+    <string name="topicYearLabel">Release year</string>
+    <string name="topicQualityLabel">Quality</string>
+    <string name="topicPeersLabel">Seeders · leechers</string>
+    <string name="topicRunningTime">%1$d h %2$d min</string>
+    <string name="topicSectionLabel">Section</string>
+    <string name="topicAboutRelease">About this release</string>
+    <string name="topicCoverDescription">Cover of %1$s</string>
+    <string name="topicAddedLabel">On RuTracker since</string>
+    <string name="addedToRutracker">added %1$s</string>
+    <string name="searchPopularTitle">Popular on RuTracker</string>
 </resources>

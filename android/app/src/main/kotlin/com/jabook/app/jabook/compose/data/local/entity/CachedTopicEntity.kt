@@ -84,6 +84,21 @@ public data class CachedTopicEntity(
     val lastUpdated: Long = System.currentTimeMillis(), // When this record was last updated
     @ColumnInfo(name = "index_version")
     val indexVersion: Int = 1, // Version of index when this was indexed
+    /** Short plain-text release description from the index snapshot (RuTracker XML dump); null when unknown. */
+    @ColumnInfo(name = "description")
+    val description: String? = null,
+    /** Narrator of this reading, validated by the index builder (post field or a catalog page of the same reading). */
+    @ColumnInfo(name = "narrator")
+    val narrator: String? = null,
+    /** Running time "H:MM:SS" from the index; null when unknown. */
+    @ColumnInfo(name = "duration")
+    val duration: String? = null,
+    /** Release year from the index; null when unknown. */
+    @ColumnInfo(name = "release_year")
+    val releaseYear: String? = null,
+    /** Genres from the index, comma-separated; null when unknown. */
+    @ColumnInfo(name = "genre")
+    val genre: String? = null,
 )
 
 /**
@@ -140,4 +155,5 @@ public fun CachedTopicEntity.toSearchResult(): SearchResult =
         magnetUrl = magnetUrl,
         torrentUrl = torrentUrl ?: "", // SearchResult requires non-null, use empty string if null
         coverUrl = coverUrl,
+        registeredAtEpochSec = topicDate?.div(1000),
     )

@@ -19,19 +19,18 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.filled.Contrast
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,6 +41,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -63,137 +66,35 @@ import com.jabook.app.jabook.compose.core.theme.getAllAccentSwatches
 import com.jabook.app.jabook.compose.core.util.ContrastPolicy
 import com.jabook.app.jabook.compose.data.model.AppTheme
 
+/** One segmented row (like the language picker): the choice applies at once, so the app itself is the preview. */
 @Composable
 internal fun ThemeSelector(
     selectedTheme: AppTheme,
     onThemeSelected: (AppTheme) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier) {
-        Spacer(modifier = Modifier.height(8.dp))
-        ThemeLivePreviewCard(selectedTheme = selectedTheme)
-        Spacer(modifier = Modifier.height(12.dp))
-
-        ThemeOption(
-            theme = AppTheme.LIGHT,
-            label = stringResource(R.string.light),
-            selected = selectedTheme == AppTheme.LIGHT,
-            onSelected = { onThemeSelected(AppTheme.LIGHT) },
+    val options =
+        listOf(
+            Triple(AppTheme.SYSTEM, R.string.themeSystemShort, Icons.Filled.BrightnessAuto),
+            Triple(AppTheme.LIGHT, R.string.light, Icons.Filled.LightMode),
+            Triple(AppTheme.DARK, R.string.dark, Icons.Filled.DarkMode),
+            Triple(AppTheme.AMOLED, R.string.themeAmoledShort, Icons.Filled.Contrast),
         )
-
-        ThemeOption(
-            theme = AppTheme.DARK,
-            label = stringResource(R.string.dark),
-            selected = selectedTheme == AppTheme.DARK,
-            onSelected = { onThemeSelected(AppTheme.DARK) },
-        )
-
-        ThemeOption(
-            theme = AppTheme.AMOLED,
-            label = stringResource(R.string.themeAmoled),
-            selected = selectedTheme == AppTheme.AMOLED,
-            onSelected = { onThemeSelected(AppTheme.AMOLED) },
-        )
-
-        ThemeOption(
-            theme = AppTheme.SYSTEM,
-            label = stringResource(R.string.systemDefault),
-            selected = selectedTheme == AppTheme.SYSTEM,
-            onSelected = { onThemeSelected(AppTheme.SYSTEM) },
-        )
-    }
-}
-
-@Composable
-private fun ThemeLivePreviewCard(
-    selectedTheme: AppTheme,
-    modifier: Modifier = Modifier,
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            ),
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Text(
-                text = stringResource(R.string.themePreviewTitle),
-                style = MaterialTheme.typography.titleSmall,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Card(
-                colors =
-                    CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                    ),
-            ) {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.themePreviewBookTitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            text =
-                                when (selectedTheme) {
-                                    AppTheme.SYSTEM -> stringResource(R.string.systemDefault)
-                                    AppTheme.LIGHT -> stringResource(R.string.light)
-                                    AppTheme.DARK -> stringResource(R.string.dark)
-                                    AppTheme.AMOLED -> stringResource(R.string.themeAmoled)
-                                },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth().padding(top = 8.dp)) {
+        options.forEachIndexed { index, (theme, labelRes, icon) ->
+            val selected = theme == selectedTheme
+            SegmentedButton(
+                selected = selected,
+                onClick = { onThemeSelected(theme) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                icon = {
+                    SegmentedButtonDefaults.Icon(active = selected) {
+                        Icon(icon, contentDescription = null, modifier = Modifier.size(SegmentedButtonDefaults.IconSize))
                     }
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
+                },
+                label = { Text(stringResource(labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            )
         }
-    }
-}
-
-@Composable
-private fun ThemeOption(
-    theme: AppTheme,
-    label: String,
-    selected: Boolean,
-    onSelected: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .selectable(
-                    selected = selected,
-                    onClick = onSelected,
-                    role = Role.RadioButton,
-                ).padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(
-            selected = selected,
-            onClick = null,
-        )
-
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(start = 8.dp),
-        )
     }
 }
 
@@ -264,6 +165,16 @@ internal fun AccentSwatchSelector(
 ) {
     // Localized color names for a11y; falls back to the curated English name
     val swatchNames = stringArrayResource(R.array.accentSwatchNames)
+    // Index 0 means "flavor branding", not a fixed colour: show the colour the app really uses.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val darkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val defaultColor =
+        com.jabook.app.jabook.ui.theme.brandPrimary(
+            isBetaFlavor =
+                com.jabook.app.jabook.ui.theme
+                    .isBetaFlavorPackage(context.packageName),
+            darkTheme = darkTheme,
+        )
     Row(
         modifier =
             Modifier
@@ -273,12 +184,13 @@ internal fun AccentSwatchSelector(
     ) {
         getAllAccentSwatches().forEachIndexed { index, swatch ->
             val isSelected = index == selectedIndex
+            val swatchColor = if (index == 0) defaultColor else swatch.primary
             Box(
                 modifier =
                     Modifier
                         .size(40.dp)
                         .background(
-                            color = swatch.primary,
+                            color = swatchColor,
                             shape = androidx.compose.foundation.shape.CircleShape,
                         ).then(
                             if (isSelected) {
@@ -308,7 +220,7 @@ internal fun AccentSwatchSelector(
                         imageVector = Icons.Filled.Check,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
-                        tint = ContrastPolicy.preferredOnColor(swatch.primary),
+                        tint = ContrastPolicy.preferredOnColor(swatchColor),
                     )
                 }
             }

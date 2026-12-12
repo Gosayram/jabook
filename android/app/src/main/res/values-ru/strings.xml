@@ -44,7 +44,6 @@
     <!-- Индикатор что результаты из локальной базы данных -->
     <string name="resultsFromLocalDb">Результаты из локальной базы данных</string>
     <!-- Приглашение начать поиск -->
-    <string name="enterSearchTerm">Введите поисковый запрос чтобы начать</string>
     <!-- Метка для поля автора -->
     <string name="authorLabel">Автор</string>
     <string name="performerLabel">Исполнитель</string>
@@ -298,8 +297,7 @@
     <!-- Метка для высокой контрастности -->
     <string name="highContrast">Высокая контрастность</string>
     <string name="themeAmoled">AMOLED / Чистый черный</string>
-    <string name="themePreviewTitle">Живой предпросмотр</string>
-    <string name="themePreviewBookTitle">Превью мини-плеера</string>
+    <string name="themeSystemShort">Система</string>
     <string name="lyrics">Текст песни</string>
     <string name="toggleLyricsView">Переключить отображение текста</string>
     <string name="lyricsSeekToLine">Воспроизвести с этой строки</string>
@@ -2184,16 +2182,19 @@
     <string name="noRepeat">Без повтора</string>
     <!-- Режим повтора текущего трека -->
     <string name="repeatTrack">Повторять трек</string>
+    <string name="chapterRepeatTitle">Повтор главы</string>
+    <string name="chapterRepeatOnce">Ещё раз</string>
+    <string name="chapterRepeatAlways">Всегда</string>
     <!-- Режим повтора всего плейлиста -->
     <string name="repeatPlaylist">Повторять плейлист</string>
     <!-- Пункт меню повтора A-B -->
     <string name="abRepeatTitle">Повтор A-B</string>
     <!-- Повтор A-B не активен -->
-    <string name="abRepeatInactive">Не активен</string>
+    <string name="abRepeatInactive">Нажмите, чтобы задать точку A</string>
     <!-- Повтор A-B: задана точка A -->
-    <string name="abRepeatActive">Задан</string>
+    <string name="abRepeatActive">Точка A задана · нажмите для B</string>
     <!-- Повтор A-B: активен весь диапазон A→B -->
-    <string name="abRepeatRangeActive">Повтор A→B активен</string>
+    <string name="abRepeatRangeActive">Повтор A→B · нажмите, чтобы выключить</string>
     <!-- Метка таймера сна -->
     <string name="timerLabel">Таймер</string>
     <!-- Метка скорости воспроизведения -->
@@ -2329,7 +2330,12 @@
     <string name="sleepTimer">Таймер сна</string>
     <!-- Закладки -->
     <string name="bookmarks">Закладки</string>
-    <string name="bookmarkCount">%1$d закладок</string>
+    <plurals name="bookmarkCount">
+        <item quantity="one">%1$d закладка</item>
+        <item quantity="few">%1$d закладки</item>
+        <item quantity="many">%1$d закладок</item>
+        <item quantity="other">%1$d закладки</item>
+    </plurals>
     <string name="noBookmarks">Закладок пока нет</string>
     <string name="noBookmarksDescription">Долгое нажатие на ползунок для добавления закладки</string>
     <string name="jumpToBookmark">Перейти к закладке</string>
@@ -2389,7 +2395,7 @@
     <string name="accentColorDescription">Выберите запасной цвет, если динамические цвета отключены</string>
     <!-- Названия цветов акцента (доступность), порядок соответствует CURATED_ACCENT_SWATCHES -->
     <string-array name="accentSwatchNames">
-        <item>Фиолетовый</item>
+        <item>По умолчанию</item>
         <item>Индиго</item>
         <item>Синий</item>
         <item>Бирюзовый</item>
@@ -2408,7 +2414,7 @@
     <string name="systemFont">Системный</string>
     <!-- Очистка кеша... -->
     <!-- Завершенный -->
-    <string name="completed">Завершенный</string>
+    <string name="completed">Прослушано</string>
     <!-- Завершенные загрузки появятся здесь. -->
     <string name="completedDownloadsWillAppearHere">Завершенные загрузки появятся здесь.</string>
     <!-- ComposeMainActivity -->
@@ -2444,7 +2450,7 @@
     <!-- Импорт выполнен успешно! $статистика -->
     <string name="importSuccessfulStats">Импорт выполнен успешно! $статистика</string>
     <!-- В ходе выполнения -->
-    <string name="inProgress">В ходе выполнения</string>
+    <string name="inProgress">Слушаю</string>
     <!-- Внутреннее хранилище приложений (по умолчанию) -->
     <string name="internalAppStorageDefault">Загрузки/JabookAudio (по умолчанию)</string>
     <!-- Резервное копирование Jabook -->
@@ -2467,7 +2473,6 @@
     <!-- Ошибка входа -->
     <string name="loginFailed">Ошибка входа</string>
     <!-- Вход на Рутрекер -->
-    <string name="loginToRutracker">Вход на Рутрекер</string>
     <!-- Максимальная скорость -->
     <string name="maxSpeed">Максимальная скорость</string>
     <!-- Минимальные сеялки -->
@@ -2587,19 +2592,13 @@
     <string name="errorMessageFormat">Ошибка: $message</string>
     <string name="pause">Пауза</string>
     <string name="searchBooksTitle">Поиск книг</string>
-    <string name="spotlightSkip">Пропустить</string>
-    <string name="spotlightNext">Далее</string>
-    <string name="spotlightSearchTitle">Поиск книг быстрее</string>
-    <string name="spotlightSearchDescription">Используйте поиск, чтобы быстро находить книги по названию или автору.</string>
-    <string name="spotlightDownloadsTitle">Контроль загрузок</string>
-    <string name="spotlightDownloadsDescription">Откройте загрузки, чтобы следить за прогрессом и очередью.</string>
     <string name="previousChapterTitle">Предыдущая глава</string>
     <string name="check">Проверить</string>
     <string name="expand">Развернуть</string>
     <string name="collapse">Свернуть</string>
     <string name="lightThemeName">Светлая</string>
     <string name="nowPlayingTitle">Сейчас играет</string>
-    <string name="networkAndMirrors">Сеть и Зеркала</string>
+    <string name="networkAndMirrors">Сеть и зеркала</string>
     <string name="systemThemeName">Системная</string>
     <string name="nextChapterTitle">Следующая глава</string>
     <string name="timerActive">Таймер активен</string>
@@ -2608,7 +2607,7 @@
     <string name="sleep_timer_end_of_track">%1$s</string>
     <string name="sleep_timer_idle">Не активен</string>
     <string name="sleepTimerTitle">Таймер сна</string>
-    <string name="sleepTimerRepeatYesterday">Как вчера (%1$d мин)</string>
+    <string name="sleepTimerRepeatYesterday">Как в прошлый раз</string>
     <string name="sleepTimerStopsAt">Остановка в %1$s (через %2$s)</string>
     <string name="sleepTimerResumeHint">Таймер сна остановил воспроизведение. Продолжить с того же места.</string>
     <string name="phoneCallBookmarkSnackbar">Добавили закладку — продолжить с того места?</string>
@@ -2727,6 +2726,11 @@
     <string name="share">Поделиться</string>
     <string name="addToPlaylist">Добавить в плейлист</string>
     <string name="bookInfo">Инфо о книге</string>
+    <string name="markAsFinished">Отметить прослушанной</string>
+    <string name="resetProgress">Сбросить прогресс</string>
+    <string name="resetProgressConfirmTitle">Сбросить прогресс?</string>
+    <string name="resetProgressConfirmText">Прослушивание начнётся с начала книги.</string>
+    <string name="resetProgressConfirm">Сбросить</string>
     <string name="scan_library">Сканировать библиотеку</string>
     <string name="tap_to_scan_now">Нажмите для поиска новых книг</string>
     <string name="scan_status_discovery">Поиск файлов (%d)...</string>
@@ -2784,7 +2788,6 @@
     <string name="jumpToChapterNumber">Перейти к главе №...</string>
     <string name="playerChapterNavigationSnackbar">Перешли к главе %1$d</string>
     <string name="undoAction">Отменить</string>
-    <string name="bookmarkAddedMessage">Закладка добавлена</string>
     <string name="bookmarkDeleted">Закладка удалена</string>
     <string name="dragToReorder">Перетащите для сортировки</string>
     <string name="weeklyRecapTitle">Ваша неделя</string>
@@ -2801,12 +2804,28 @@
     <string name="continueSeriesLabel">Продолжить серию</string>
     <string name="playNowAction">Слушать сейчас</string>
     <string name="dismissAction">Скрыть</string>
+    <string name="openPlayer">Открыть плеер</string>
     <string name="playerCoverAccessibilityDescription">Обложка книги «%1$s», автор %2$s</string>
     <string name="playbackStatePlaying">Воспроизводится</string>
     <string name="playbackStatePaused">На паузе</string>
-    <string name="minutesLabel">минут</string>
-    <string name="booksLabel">книг</string>
-    <string name="streakDaysLabel">дней подряд</string>
+    <plurals name="minutesLabel">
+        <item quantity="one">минута</item>
+        <item quantity="few">минуты</item>
+        <item quantity="many">минут</item>
+        <item quantity="other">минуты</item>
+    </plurals>
+    <plurals name="booksLabel">
+        <item quantity="one">книга</item>
+        <item quantity="few">книги</item>
+        <item quantity="many">книг</item>
+        <item quantity="other">книги</item>
+    </plurals>
+    <plurals name="streakDaysLabel">
+        <item quantity="one">активный день</item>
+        <item quantity="few">активных дня</item>
+        <item quantity="many">активных дней</item>
+        <item quantity="other">активного дня</item>
+    </plurals>
     <string name="productivePeriodLabel">Самое продуктивное время: %1$s</string>
     <string name="productiveMorning">Утро</string>
     <string name="productiveDay">День</string>
@@ -2912,6 +2931,7 @@
     
     <string name="peers_seeds">Пиры: %1$d (сидов: %2$d)</string>
     <string name="no_downloads">Нет загрузок</string>
+    <string name="noDownloadsHint">Найдите аудиокнигу на RuTracker — загрузка появится здесь.</string>
     <string name="more_options">Еще опции</string>
     <string name="select_files">Выбрать файлы</string>
     <string name="selected_size_format">Выбрано: %s</string>
@@ -2976,7 +2996,7 @@
     <string name="limitedModeActiveDescription">Вы используете ограниченный режим. USB/OTG-накопители, просмотр внешних папок и пользовательские расположения загрузок недоступны.</string>
     <string name="indexNotCreatedTitle">Индекс не создан</string>
     <string name="indexNotCreatedDescriptionShort">Поиск работает по индексу форумов. Создайте его один раз, он строится в фоне</string>
-    <string name="indexNotCreatedDescriptionLong">Для поиска аудиокниг необходимо создать индекс форумов. Индексация работает в фоне, вы можете продолжать использовать приложение.</string>
+    <string name="indexNotCreatedDescriptionLong">Поиск работает по общему индексу, он обновляется раз в день. После входа в RuTracker приложение докачает самые свежие раздачи.</string>
     <string name="startIndexing">Начать индексацию</string>
     <string name="indexStatusWithTopics">Индекс: %1$s</string>
     <string name="searchWorksOffline">Поиск работает офлайн</string>
@@ -3018,6 +3038,17 @@
     <string name="torrentEtaLabel">Осталось: %1$s</string>
     <string name="manageFiles">Управление файлами</string>
     <string name="deleteDownloadConfirmMessage">Вы уверены, что хотите удалить "%1$s"?</string>
+    <string name="settingsSummaryAppearance">Язык, тема, шрифт</string>
+    <string name="settingsSummaryPlayback">Скорость, перемотка, таймер сна, звук</string>
+    <string name="settingsSummaryLibrary">Папки, сканирование, статистика</string>
+    <string name="settingsSummaryDownloads">Папка, Wi-Fi, место</string>
+    <string name="settingsSummaryData">Резервная копия, кэш, индекс форума</string>
+    <string name="settingsSummaryNetwork">Зеркало RuTracker</string>
+    <string name="settingsSummaryAbout">Версия, лицензии</string>
+    <string name="indexingFailedRetry">Не удалось загрузить индекс. Проверьте подключение и попробуйте ещё раз.</string>
+    <string name="sectionExpanded">Развёрнуто</string>
+    <string name="sectionCollapsed">Свёрнуто</string>
+    <string name="deleteAllCompleted">Удалить завершённые</string>
     <string name="deleteAllCompletedConfirmMessage">Вы уверены, что хотите удалить все завершённые загрузки?</string>
     <string name="deleteDownloadWithFiles">Также удалить загруженные файлы</string>
     <string name="indexingForumsSectionTitle">Индексация форумов</string>
@@ -3056,10 +3087,10 @@
     <string name="audioVisualizerPermissionHint">Аудиовизуализатору нужно разрешение на микрофон</string>
 
     <plurals name="indexTopicsCount">
-        <item quantity="one">%d тема</item>
-        <item quantity="few">%d темы</item>
-        <item quantity="many">%d тем</item>
-        <item quantity="other">%d темы</item>
+        <item quantity="one">%,d тема</item>
+        <item quantity="few">%,d темы</item>
+        <item quantity="many">%,d тем</item>
+        <item quantity="other">%,d темы</item>
     </plurals>
     <plurals name="indexTopicsIndexed">
         <item quantity="one">Проиндексировано: %d тема</item>
@@ -3252,7 +3283,7 @@
     <string name="streaming_from_torrent">Стриминг из торрента: %1$s</string>
     <string name="notificationPermissionDeniedToast">Разрешение на уведомления отклонено. Вы не увидите прогресс индексации.</string>
     <string name="mirrorExamplesHint">Примеры: mirror1.example, mirror2.example</string>
-    <string name="cdSwitchAccount">Переключить аккаунт</string>
+    <string name="cdSwitchAccount">Открыть аккаунт</string>
     <string name="webViewLoadFailed">Не удалось загрузить страницу</string>
     <string name="playbackErrorFallback">Ошибка воспроизведения</string>
     <string name="statsBufferStreaming">%1$s (стрим)</string>
@@ -3267,4 +3298,19 @@
     <string name="notificationChannelIndexing">Индексация</string>
     <string name="decreaseSpeed">Уменьшить скорость</string>
     <string name="increaseSpeed">Увеличить скорость</string>
+    <string name="carPlaybackSpeed">Скорость %1$s</string>
+    <string name="carSleepTimerOff">Таймер сна</string>
+    <string name="carSleepTimerEndOfChapter">Сон: до конца главы</string>
+    <string name="carSleepTimerMinutes">Сон: %1$d мин</string>
+    <string name="topicReadBy">Читает %1$s</string>
+    <string name="topicYearLabel">Год издания</string>
+    <string name="topicQualityLabel">Качество</string>
+    <string name="topicPeersLabel">Сиды · личи</string>
+    <string name="topicRunningTime">%1$d ч %2$d мин</string>
+    <string name="topicSectionLabel">Раздел</string>
+    <string name="topicAboutRelease">О раздаче</string>
+    <string name="topicCoverDescription">Обложка: %1$s</string>
+    <string name="topicAddedLabel">На RuTracker с</string>
+    <string name="addedToRutracker">добавлено %1$s</string>
+    <string name="searchPopularTitle">Популярное на RuTracker</string>
 </resources>

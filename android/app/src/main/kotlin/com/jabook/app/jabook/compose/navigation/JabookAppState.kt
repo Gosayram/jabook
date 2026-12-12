@@ -90,7 +90,10 @@ public class JabookAppState(
                 // This handles cases where we're navigating from player or other screens
                 navigateToLibrary()
             }
-            TopLevelDestination.SETTINGS -> {
+            TopLevelDestination.SEARCH,
+            TopLevelDestination.DOWNLOADS,
+            TopLevelDestination.SETTINGS,
+            -> {
                 val topLevelNavOptions =
                     navOptions {
                         // Pop up to the start destination of the graph to
@@ -105,8 +108,12 @@ public class JabookAppState(
                         // Restore state when reselecting a previously selected item
                         restoreState = true
                     }
-                navController.navigate(SettingsRoute, topLevelNavOptions)
-                navigationLogger.d { "Navigated to Settings" }
+                when (topLevelDestination) {
+                    TopLevelDestination.SEARCH -> navController.navigate(SearchRoute, topLevelNavOptions)
+                    TopLevelDestination.DOWNLOADS -> navController.navigate(DownloadsRoute(), topLevelNavOptions)
+                    else -> navController.navigate(SettingsRoute, topLevelNavOptions)
+                }
+                navigationLogger.d { "Navigated to ${topLevelDestination.name}" }
             }
         }
     }

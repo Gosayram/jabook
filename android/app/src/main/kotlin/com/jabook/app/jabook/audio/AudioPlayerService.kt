@@ -244,7 +244,19 @@ public class AudioPlayerService : MediaLibraryService() {
     internal val notificationIntentFactory = NotificationIntentFactory(this) { currentGroupPath }
 
     internal val mediaSessionLayoutHelper =
-        MediaSessionLayoutHelper(this, playerServiceScope) { mediaLibrarySession }
+        MediaSessionLayoutHelper(
+            context = this,
+            scope = playerServiceScope,
+            getSession = { mediaLibrarySession },
+            getSpeed = { runCatching { getActivePlayer().playbackParameters.speed }.getOrDefault(1f) },
+            getSleepTimerState = {
+                when {
+                    isSleepTimerEndOfChapter() -> -1
+                    isSleepTimerActive() -> ((getSleepTimerRemainingSeconds() ?: 0) + 59) / 60
+                    else -> null
+                }
+            },
+        )
 
     internal val foregroundNotificationCoordinator by lazy {
         ForegroundNotificationCoordinator(

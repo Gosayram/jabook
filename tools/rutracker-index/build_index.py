@@ -4,6 +4,7 @@
 Output (in OUT_DIR):
   index.tsv.gz   one line per live topic, tab-separated:
                  topic_id, forum_id, seeders, leechers, reg_time, size_bytes, info_hash, title (empty if unknown)
+  index.html     human-readable status page for the Pages site
   manifest.json  {"v":1,"generated":<epoch>,"count":N,"titles":bool,"fields":[...],
                   "forums":{"<id>":"<name>"},"sha256":"<of index.tsv.gz>","file":"index.tsv.gz"}
 
@@ -15,15 +16,25 @@ Usage: build_index.py OUT_DIR [--forums 1,2,3]   (default forums: read from Rutr
 """
 
 import argparse
+import concurrent.futures
 import gzip
 import hashlib
 import json
 import pathlib
 import re
+import lzma
+import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
+
+import catalogs as catalogs_mod
+import dump_meta
+
+from covers import CoverFinder
+from render_page import render_page
 
 API = "https://api.rutracker.cc/v1"
 FORUM_IDS_SOURCE = (
@@ -108,13 +119,196 @@ def forum_names(forum_ids):
     return {fid: re.sub(r"^\[[^\]]*\]\s*", "", tree.get(fid, f"Forum {fid}")) for fid in forum_ids}
 
 
+PAGES = "https://atlet99.github.io/quiet-moss-ledger/"
+_UNSAFE = re.compile(r"[\t\r\n]+")
+
+
+def tsv(rows):
+    """One record per line, tab-separated, gzip with a fixed mtime: unchanged data keeps its sha256."""
+    lines = "".join("\t".join("" if v is None else _UNSAFE.sub(" ", str(v)) for v in row) + "\n" for row in rows)
+    return gzip.compress(lines.encode(), mtime=0)
+
+
+def fetch_bytes(url):
+    request = urllib.request.Request(url, headers={"User-Agent": "jabook-index/1.0"})
+    with urllib.request.urlopen(request, timeout=120) as resp:
+        return resp.read()
+
+
+def previous_shards(pages, kind, width):
+    """{topic_id: columns[1:]} from the last published snapshot's `kind` shards, or {} when there are none."""
+    try:
+        manifest = json.loads(fetch_bytes(pages + "manifest2.json"))
+        rows = {}
+        for shard in manifest["shards"]:
+            if kind not in shard:
+                continue
+            for line in gzip.decompress(fetch_bytes(pages + shard[kind]["file"])).decode().splitlines():
+                cols = line.split("\t")
+                if len(cols) == width:
+                    rows[cols[0]] = cols[1:]
+        return manifest, rows
+    except (urllib.error.URLError, KeyError, ValueError, OSError) as exc:
+        print(f"  no previous {kind}: {exc!r}", file=sys.stderr)
+        return {}, {}
+
+
+# Fields parsed from the dump; bump DUMP_META_VERSION when parsing changes so the dump is re-read.
+DUMP_META_FIELDS = ["topic_id", "title", "poster_url", "description", "narrator", "year", "genre", "duration"]
+DUMP_META_VERSION = 2
+DETAILS_FIELDS = ["topic_id", "description", "narrator", "duration", "year", "genre", "catalog_url", "cover_url", "checked"]
+
+
+def previous_meta(pages):
+    """(dump_hash, {topic_id: (title, poster, description, narrator, year, genre, duration)}) parsed from the last
+    dump, kept in the snapshot as dm.tsv.gz; (None, {}) when absent or parsed by an older version."""
+    try:
+        manifest = json.loads(fetch_bytes(pages + "manifest2.json"))
+        dump = manifest.get("dump") or {}
+        if dump.get("meta_version") != DUMP_META_VERSION:
+            # Older parser: keep its titles and posters as a fallback, but report no hash so the dump is re-read.
+            _, rows = previous_shards(pages, "meta", 4)
+            return None, {tid: (cols[0], cols[1] or None, "", "", "", "", "") for tid, cols in rows.items()}
+        meta = {}
+        for line in gzip.decompress(fetch_bytes(pages + "dm.tsv.gz")).decode().splitlines():
+            cols = line.split("\t")
+            if len(cols) == len(DUMP_META_FIELDS):
+                meta[cols[0]] = (cols[1], cols[2] or None, *cols[3:])
+        return dump.get("hash"), meta
+    except (urllib.error.URLError, KeyError, ValueError, OSError) as exc:
+        print(f"  no previous dump metadata: {exc!r}", file=sys.stderr)
+        return None, {}
+
+
+COVER_RETRY_SEC = 30 * 86400
+
+
+def enrich(rows, meta, args, finder, catalogs_future):
+    """(details, covers) for the snapshot, with one pipeline per release instead of two sequential passes.
+
+    details: {topic_id: (description, narrator, duration, year, genre, catalog_url, cover_url, checked)} — RuTracker's
+    validated fields completed from open catalogs for releases that lack a description.
+    covers: {topic_id: (url, source, checked)} — the first live cover in priority order.
+    Each worker takes one release (most seeded first): catalog lookup, then the cover search with the catalog's cover
+    as a candidate. All hosts are queried at once, each politely (one request per second per host, CoverFinder), so the
+    run takes as long as its busiest host instead of the sum of both passes. Results are cached in the published
+    snapshot: hits are never looked up again, misses are retried after COVER_RETRY_SEC.
+    """
+    _, cached_details = previous_shards(args.pages, "details", len(DETAILS_FIELDS))
+    _, cached_covers = previous_shards(args.pages, "covers", 4)
+    details_prev = dict(cached_details)
+    covers = {tid: (cols[0], cols[1], int(cols[2] or 0)) for tid, cols in cached_covers.items()}
+    now = int(time.time())
+
+    def own(tid):
+        _title, _poster, description, narrator, year, genre, duration = meta.get(tid) or ("", None, "", "", "", "", "")
+        return {"description": description, "narrator": narrator, "duration": duration, "year": year, "genre": genre}
+
+    def details_due(tid):
+        cols = details_prev.get(tid)
+        return not own(tid)["description"] and (cols is None or (not cols[5] and now - int(cols[7] or 0) > COVER_RETRY_SEC))
+
+    def cover_due(tid):
+        return tid not in covers or (not covers[tid][0] and now - covers[tid][2] > COVER_RETRY_SEC)
+
+    ranked = [row for row in sorted(rows, key=lambda r: -int(r[2] or 0)) if row[7]]
+    want_details = set([str(row[0]) for row in ranked if details_due(str(row[0]))][: args.details_budget])
+    want_cover = set([str(row[0]) for row in ranked if cover_due(str(row[0]))][: args.cover_budget])
+    todo = [row for row in ranked if str(row[0]) in want_details or str(row[0]) in want_cover]
+
+    catalogs = catalogs_future.result() if want_details else []
+    print(
+        f"enrich: {len(want_details)} catalog + {len(want_cover)} cover lookups over {len(todo)} releases, "
+        f"sources {[(c.name, len({u for e in c.by_word.values() for u, _ in e})) if hasattr(c, 'by_word') else c.name for c in catalogs]}",
+        file=sys.stderr,
+    )
+    deadline = time.monotonic() + args.enrich_minutes * 60
+
+    def work(row):
+        if time.monotonic() > deadline:
+            return None
+        tid = str(row[0])
+        record = None
+        if tid in want_details:
+            record = catalogs_mod.lookup_all(catalogs, row[7], finder._text) or {}
+        cover = None
+        if tid in want_cover:
+            catalog_cover = (record or {}).get("cover") or (details_prev.get(tid) or ("",) * 8)[6]
+            extra = [("catalog", catalog_cover)] if catalog_cover else []
+            url, source = finder.find(row[7], (meta.get(tid) or (None, None))[1], extra)
+            cover = (url or "", source or "", now)
+        return tid, record, cover
+
+    found_details, found_covers = {}, {}
+    with concurrent.futures.ThreadPoolExecutor(args.workers) as pool:
+        for result in pool.map(work, todo):
+            if result:
+                tid, record, cover = result
+                if record is not None:
+                    found_details[tid] = record
+                if cover is not None:
+                    found_covers[tid] = cover
+    covers.update(found_covers)
+    print(
+        f"enrich: catalogs {sum(1 for r in found_details.values() if r)}/{len(found_details)}, "
+        f"covers {sum(1 for u, _s, _c in found_covers.values() if u)}/{len(found_covers)} found this run, "
+        f"{sum(1 for u, _s, _c in covers.values() if u)} covers total",
+        file=sys.stderr,
+    )
+
+    details = {}
+    for row in rows:
+        tid = str(row[0])
+        prev = details_prev.get(tid)
+        if tid in found_details:
+            record = found_details[tid]
+            url, cover, checked = record.get("url", ""), record.get("cover", ""), now
+        elif prev:
+            record = dict(zip(DETAILS_FIELDS[1:6], prev[:5]))
+            url, cover, checked = prev[5], prev[6], int(prev[7] or 0)
+        else:
+            record, url, cover, checked = {}, "", "", 0
+        merged = catalogs_mod.merge(own(tid), record)
+        if any(merged.values()) or checked:
+            details[tid] = (merged["description"], merged["narrator"], merged["duration"], merged["year"], merged["genre"], url, cover, checked)
+    return details, covers
+
+
+def load_meta(forum_ids, args):
+    """Dump metadata: reused while the dump is unchanged, re-read from a fresh download otherwise."""
+    dump_hash, dump_time = dump_meta.find_dump_hash(get_json)
+    prev_hash, prev = previous_meta(args.pages)
+    if dump_hash and dump_hash == prev_hash and prev:
+        print(f"dump {dump_hash} unchanged, reusing {len(prev)} records", file=sys.stderr)
+        return {"hash": dump_hash, "reg_time": dump_time}, prev
+    if dump_hash and not args.no_dump:
+        try:
+            meta = dump_meta.read_dump(dump_meta.download_dump(dump_hash, args.dump_dir), forum_ids)
+            print(f"dump {dump_hash}: {len(meta)} records", file=sys.stderr)
+            return {"hash": dump_hash, "reg_time": dump_time}, meta
+        except (OSError, subprocess.CalledProcessError, ET.ParseError, lzma.LZMAError, SystemExit) as exc:
+            print(f"  dump unavailable ({exc!r}), keeping previous metadata", file=sys.stderr)
+    return {"hash": prev_hash, "reg_time": 0}, prev
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("out_dir", type=pathlib.Path)
     parser.add_argument("--forums", help="comma-separated forum ids")
+    parser.add_argument("--pages", default=PAGES, help="published snapshot to reuse dump metadata from")
+    parser.add_argument("--dump-dir", default="/tmp/rutracker-dump", help="where the XML dump torrent is fetched")
+    parser.add_argument("--no-dump", action="store_true", help="never download the dump (local runs)")
+    parser.add_argument("--cover-budget", type=int, default=3000, help="max new cover lookups per run")
+    parser.add_argument("--workers", type=int, default=16, help="releases enriched at once (each host stays at 1 req/s)")
+    parser.add_argument("--details-budget", type=int, default=3000, help="max catalog lookups per run (releases without a description)")
+    parser.add_argument("--enrich-minutes", type=int, default=60, help="time cap for catalog and cover lookups together")
     args = parser.parse_args()
 
     forum_ids = args.forums.split(",") if args.forums else default_forum_ids()
+    # Catalog sitemaps (~1 min of polite requests) load in the background while the API and the dump are read.
+    finder = CoverFinder()
+    background = concurrent.futures.ThreadPoolExecutor(1)
+    catalogs_future = background.submit(catalogs_mod.load_catalogs, finder._text, finder._json)
     rows = []
     for forum_id in forum_ids:
         forum = forum_rows(forum_id)
@@ -124,30 +318,83 @@ def main():
     # Safety net: an API outage must not publish an empty index (the app would delete everything).
     if not rows:
         sys.exit("no topics fetched, refusing to publish")
-    has_titles = fill_titles(rows)
+    fill_titles(rows)
+    dump, meta = load_meta(forum_ids, args)
+    for row in rows:
+        if not row[7] and str(row[0]) in meta:
+            row[7] = meta[str(row[0])][0]
+    has_titles = any(row[7] for row in rows)
+    details, covers = enrich(rows, meta, args, finder, catalogs_future)
+    background.shutdown(wait=False)
 
     rows.sort(key=lambda row: row[0])
     generated = int(time.time())
-    # One topic per line, tab-separated: the phone streams it without building a JSON tree.
-    lines = "".join(
-        "\t".join("" if value is None else re.sub(r"[\t\r\n]+", " ", str(value)) for value in row) + "\n"
-        for row in rows
-    )
-    args.out_dir.mkdir(parents=True, exist_ok=True)
-    payload = gzip.compress(lines.encode(), mtime=0)
-    (args.out_dir / "index.tsv.gz").write_bytes(payload)
+    names = forum_names(forum_ids)
+    out = args.out_dir
+    (out / "s").mkdir(parents=True, exist_ok=True)
+    (out / "m").mkdir(parents=True, exist_ok=True)
+    (out / "c").mkdir(parents=True, exist_ok=True)
+    (out / "d").mkdir(parents=True, exist_ok=True)
+    # Parsed dump fields, reused by the next run while the dump is unchanged (the app does not read this file).
+    (out / "dm.tsv.gz").write_bytes(tsv(sorted((tid, *values) for tid, values in meta.items())))
+    dump = {**dump, "meta_version": DUMP_META_VERSION}
+
+    # v1: one file, kept for installed app versions (now with titles from the dump).
+    payload = tsv(rows)
+    (out / "index.tsv.gz").write_bytes(payload)
     manifest = {
         "v": 1,
         "generated": generated,
         "count": len(rows),
         "titles": has_titles,
         "fields": FIELDS,
-        "forums": forum_names(forum_ids),
+        "forums": names,
         "sha256": hashlib.sha256(payload).hexdigest(),
         "file": "index.tsv.gz",
     }
-    (args.out_dir / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")
-    print(f"{len(rows)} topics, {len(payload) / 1e6:.1f} MB gz, titles={has_titles}", file=sys.stderr)
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf-8")
+
+    # v2: per-forum shards; stats change daily, metadata only with a new dump, so clients fetch just what changed.
+    shards = []
+    for forum_id in forum_ids:
+        forum_rows_ = [row for row in rows if str(row[1]) == str(forum_id)]
+        tids = [str(row[0]) for row in forum_rows_]
+        # The app reads 4 columns; the description is the merged one (RuTracker annotation, else a catalog's).
+        forum_meta = sorted(
+            (tid, meta[tid][0], meta[tid][1], details[tid][0] if tid in details else meta[tid][2]) for tid in tids if tid in meta
+        )
+        forum_details = sorted((tid, *details[tid]) for tid in tids if tid in details)
+        forum_covers = sorted((tid, *covers[tid]) for tid in (str(row[0]) for row in forum_rows_) if tid in covers)
+        entry = {"forum": str(forum_id)}
+        files = (
+            ("stats", "s", tsv(forum_rows_), len(forum_rows_)),
+            ("meta", "m", tsv(forum_meta), len(forum_meta)),
+            ("covers", "c", tsv(forum_covers), sum(1 for c in forum_covers if c[1])),
+            ("details", "d", tsv(forum_details), sum(1 for d in forum_details if any(d[1:6]))),
+        )
+        for kind, folder, data, count in files:
+            path = f"{folder}/{forum_id}.tsv.gz"
+            (out / path).write_bytes(data)
+            entry[kind] = {"file": path, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data), "count": count}
+        shards.append(entry)
+    manifest2 = {
+        "v": 2,
+        "generated": generated,
+        "count": len(rows),
+        "forums": names,
+        "dump": dump,
+        "stats_fields": FIELDS,
+        "meta_fields": ["topic_id", "title", "poster_url", "description"],
+        # Verified live image per topic in priority order rutracker > fantlab > itunes > openlibrary; empty url = none yet.
+        "covers_fields": ["topic_id", "cover_url", "source", "checked"],
+        # Validated RuTracker post fields completed from open catalogs (baza-knig.info, audiokniga.pro); '' = unknown.
+        "details_fields": DETAILS_FIELDS,
+        "shards": shards,
+    }
+    (out / "manifest2.json").write_text(json.dumps(manifest2, indent=1, ensure_ascii=False), encoding="utf-8")
+    # The Pages repo is replaced by each snapshot, so the landing page is rebuilt with it.
+    (out / "index.html").write_text(render_page(manifest, rows, len(payload), covers), encoding="utf-8")
+    print(f"{len(rows)} topics, {len(payload) / 1e6:.1f} MB gz, titles={has_titles}, meta={len(meta)}", file=sys.stderr)
 
 
 if __name__ == "__main__":

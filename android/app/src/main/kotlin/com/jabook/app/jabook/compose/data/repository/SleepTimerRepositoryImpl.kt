@@ -27,7 +27,6 @@ import com.jabook.app.jabook.compose.domain.model.SleepTimerState
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
@@ -55,9 +54,13 @@ public class SleepTimerRepositoryImpl
     constructor(
         @param:ApplicationContext private val context: Context,
         private val loggerFactory: LoggerFactory,
+        dispatchers: com.jabook.app.jabook.compose.core.di.AppDispatchers,
     ) : SleepTimerRepository {
         private val logger = loggerFactory.get("SleepTimerRepository")
-        private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+
+        // Main: the MediaController is bound to the main looper and throws "called from a wrong
+        // thread" otherwise — every sleep-timer button from the app silently failed on Default.
+        private val scope = CoroutineScope(dispatchers.main + SupervisorJob())
         private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
         private val _timerState = MutableStateFlow<SleepTimerState>(SleepTimerState.Idle)
@@ -217,6 +220,8 @@ public class SleepTimerRepositoryImpl
                                     initialSeconds = durationMinutes * 60,
                                 )
                             persistLastFixedDurationMinutes(durationMinutes)
+                        } else {
+                            logger.w { "Sleep timer command rejected: code=${result.resultCode}" }
                         }
                     } catch (e: TimeoutCancellationException) {
                         logger.e({ "Timed out while setting sleep timer" }, e)

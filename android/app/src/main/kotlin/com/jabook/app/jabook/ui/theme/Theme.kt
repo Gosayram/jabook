@@ -43,6 +43,12 @@ import com.materialkolor.hct.Hct
 import com.materialkolor.scheme.SchemeContent
 
 // Beta Light Color Scheme (Cyber-Premium Tech)
+// M3 neutrals carry the seed's hue at low chroma; the old fixed hue 0 tinted every surface pink/brown.
+private fun neutralTone(
+    seed: Color,
+    tone: Double,
+): Color = Color(Hct.from(Hct.fromInt(seed.toArgb()).hue, 4.0, tone).toInt())
+
 internal val BetaLightColorScheme =
     lightColorScheme(
         primary = beta_light_primary,
@@ -75,13 +81,13 @@ internal val BetaLightColorScheme =
         inverseSurface = Color(0xFF2F3033),
         inverseOnSurface = Color(0xFFF1F0F4),
         inversePrimary = Color(0xFFB8F5A2),
-        surfaceDim = Color(Hct.from(0.0, 6.0, 87.0).toInt()),
-        surfaceBright = Color(Hct.from(0.0, 6.0, 98.0).toInt()),
-        surfaceContainerLowest = Color(Hct.from(0.0, 6.0, 100.0).toInt()),
-        surfaceContainerLow = Color(Hct.from(0.0, 6.0, 98.0).toInt()),
-        surfaceContainer = Color(Hct.from(0.0, 6.0, 94.0).toInt()),
-        surfaceContainerHigh = Color(Hct.from(0.0, 6.0, 92.0).toInt()),
-        surfaceContainerHighest = Color(Hct.from(0.0, 6.0, 90.0).toInt()),
+        surfaceDim = neutralTone(beta_light_primary, 87.0),
+        surfaceBright = neutralTone(beta_light_primary, 98.0),
+        surfaceContainerLowest = neutralTone(beta_light_primary, 100.0),
+        surfaceContainerLow = neutralTone(beta_light_primary, 98.0),
+        surfaceContainer = neutralTone(beta_light_primary, 94.0),
+        surfaceContainerHigh = neutralTone(beta_light_primary, 92.0),
+        surfaceContainerHighest = neutralTone(beta_light_primary, 90.0),
         primaryFixed = Color(0xFFB8F5A2),
         primaryFixedDim = Color(0xFF8FE080),
         onPrimaryFixed = Color(0xFF002200),
@@ -128,13 +134,13 @@ internal val BetaDarkColorScheme =
         inverseSurface = Color(0xFFE2E2E6),
         inverseOnSurface = Color(0xFF2F3033),
         inversePrimary = Color(0xFF006600),
-        surfaceDim = Color(Hct.from(0.0, 6.0, 6.0).toInt()),
-        surfaceBright = Color(Hct.from(0.0, 6.0, 24.0).toInt()),
-        surfaceContainerLowest = Color(Hct.from(0.0, 6.0, 4.0).toInt()),
-        surfaceContainerLow = Color(Hct.from(0.0, 6.0, 10.0).toInt()),
-        surfaceContainer = Color(Hct.from(0.0, 6.0, 12.0).toInt()),
-        surfaceContainerHigh = Color(Hct.from(0.0, 6.0, 17.0).toInt()),
-        surfaceContainerHighest = Color(Hct.from(0.0, 6.0, 22.0).toInt()),
+        surfaceDim = neutralTone(beta_dark_primary, 6.0),
+        surfaceBright = neutralTone(beta_dark_primary, 24.0),
+        surfaceContainerLowest = neutralTone(beta_dark_primary, 4.0),
+        surfaceContainerLow = neutralTone(beta_dark_primary, 10.0),
+        surfaceContainer = neutralTone(beta_dark_primary, 12.0),
+        surfaceContainerHigh = neutralTone(beta_dark_primary, 17.0),
+        surfaceContainerHighest = neutralTone(beta_dark_primary, 22.0),
         primaryFixed = Color(0xFFB8F5A2),
         primaryFixedDim = Color(0xFF8FE080),
         onPrimaryFixed = Color(0xFF002200),
@@ -181,13 +187,13 @@ internal val ProdLightColorScheme =
         inverseSurface = Color(0xFF2F3033),
         inverseOnSurface = Color(0xFFF1F0F4),
         inversePrimary = Color(0xFFFFDEA6),
-        surfaceDim = Color(Hct.from(0.0, 6.0, 87.0).toInt()),
-        surfaceBright = Color(Hct.from(0.0, 6.0, 98.0).toInt()),
-        surfaceContainerLowest = Color(Hct.from(0.0, 6.0, 100.0).toInt()),
-        surfaceContainerLow = Color(Hct.from(0.0, 6.0, 98.0).toInt()),
-        surfaceContainer = Color(Hct.from(0.0, 6.0, 94.0).toInt()),
-        surfaceContainerHigh = Color(Hct.from(0.0, 6.0, 92.0).toInt()),
-        surfaceContainerHighest = Color(Hct.from(0.0, 6.0, 90.0).toInt()),
+        surfaceDim = neutralTone(prod_light_primary, 87.0),
+        surfaceBright = neutralTone(prod_light_primary, 98.0),
+        surfaceContainerLowest = neutralTone(prod_light_primary, 100.0),
+        surfaceContainerLow = neutralTone(prod_light_primary, 98.0),
+        surfaceContainer = neutralTone(prod_light_primary, 94.0),
+        surfaceContainerHigh = neutralTone(prod_light_primary, 92.0),
+        surfaceContainerHighest = neutralTone(prod_light_primary, 90.0),
         primaryFixed = Color(0xFFFFDEA6),
         primaryFixedDim = Color(0xFFFFC95C),
         onPrimaryFixed = Color(0xFF271900),
@@ -234,13 +240,13 @@ internal val ProdDarkColorScheme =
         inverseSurface = Color(0xFFE6E1E6),
         inverseOnSurface = Color(0xFF2F3033),
         inversePrimary = Color(0xFF7B5800),
-        surfaceDim = Color(Hct.from(0.0, 6.0, 6.0).toInt()),
-        surfaceBright = Color(Hct.from(0.0, 6.0, 24.0).toInt()),
-        surfaceContainerLowest = Color(Hct.from(0.0, 6.0, 4.0).toInt()),
-        surfaceContainerLow = Color(Hct.from(0.0, 6.0, 10.0).toInt()),
-        surfaceContainer = Color(Hct.from(0.0, 6.0, 12.0).toInt()),
-        surfaceContainerHigh = Color(Hct.from(0.0, 6.0, 17.0).toInt()),
-        surfaceContainerHighest = Color(Hct.from(0.0, 6.0, 22.0).toInt()),
+        surfaceDim = neutralTone(prod_dark_primary, 6.0),
+        surfaceBright = neutralTone(prod_dark_primary, 24.0),
+        surfaceContainerLowest = neutralTone(prod_dark_primary, 4.0),
+        surfaceContainerLow = neutralTone(prod_dark_primary, 10.0),
+        surfaceContainer = neutralTone(prod_dark_primary, 12.0),
+        surfaceContainerHigh = neutralTone(prod_dark_primary, 17.0),
+        surfaceContainerHighest = neutralTone(prod_dark_primary, 22.0),
         primaryFixed = Color(0xFFFFDEA6),
         primaryFixedDim = Color(0xFFFFC95C),
         onPrimaryFixed = Color(0xFF271900),
@@ -328,8 +334,8 @@ private fun ColorScheme.withMediumContrast(isDark: Boolean): ColorScheme =
         copy(
             outline = adjustTone(outline, -14.0),
             outlineVariant = adjustTone(outlineVariant, -10.0),
-            surfaceContainer = Color(Hct.from(0.0, 6.0, 98.0).toInt()),
-            surfaceContainerLow = Color(Hct.from(0.0, 6.0, 98.0).toInt()),
+            surfaceContainer = neutralTone(primary, 98.0),
+            surfaceContainerLow = neutralTone(primary, 98.0),
             surfaceContainerHigh = adjustTone(surfaceContainerHigh, 4.0),
             surfaceContainerHighest = adjustTone(surfaceContainerHighest, 2.0),
             surfaceDim = adjustTone(surfaceDim, 2.0),
@@ -342,18 +348,18 @@ private fun ColorScheme.withHighContrast(isDark: Boolean): ColorScheme =
         copy(
             background = Color.Black,
             surface = Color.Black,
-            surfaceVariant = Color(Hct.from(0.0, 6.0, 12.0).toInt()),
+            surfaceVariant = neutralTone(primary, 12.0),
             surfaceDim = Color.Black,
             surfaceBright = adjustTone(surfaceBright, 12.0),
             surfaceContainerLowest = Color.Black,
-            surfaceContainerLow = Color(Hct.from(0.0, 6.0, 10.0).toInt()),
-            surfaceContainer = Color(Hct.from(0.0, 6.0, 12.0).toInt()),
-            surfaceContainerHigh = Color(Hct.from(0.0, 6.0, 17.0).toInt()),
-            surfaceContainerHighest = Color(Hct.from(0.0, 6.0, 22.0).toInt()),
+            surfaceContainerLow = neutralTone(primary, 10.0),
+            surfaceContainer = neutralTone(primary, 12.0),
+            surfaceContainerHigh = neutralTone(primary, 17.0),
+            surfaceContainerHighest = neutralTone(primary, 22.0),
             onBackground = Color.White,
             onSurface = Color.White,
             outline = Color.White,
-            outlineVariant = Color(Hct.from(0.0, 6.0, 80.0).toInt()),
+            outlineVariant = neutralTone(primary, 80.0),
             scrim = Color.Black.copy(alpha = 0.60f),
             inverseSurface = Color.White,
             inverseOnSurface = Color.Black,
@@ -361,20 +367,20 @@ private fun ColorScheme.withHighContrast(isDark: Boolean): ColorScheme =
     } else {
         copy(
             background = Color.White,
-            surface = Color(Hct.from(0.0, 6.0, 98.0).toInt()),
-            surfaceVariant = Color(Hct.from(0.0, 6.0, 90.0).toInt()),
-            surfaceDim = Color(Hct.from(0.0, 6.0, 87.0).toInt()),
+            surface = neutralTone(primary, 98.0),
+            surfaceVariant = neutralTone(primary, 90.0),
+            surfaceDim = neutralTone(primary, 87.0),
             surfaceBright = Color.White,
             surfaceContainerLowest = Color.White,
             surfaceContainerLow = Color.White,
             surfaceContainer = Color.White,
-            surfaceContainerHigh = Color(Hct.from(0.0, 6.0, 92.0).toInt()),
-            surfaceContainerHighest = Color(Hct.from(0.0, 6.0, 90.0).toInt()),
+            surfaceContainerHigh = neutralTone(primary, 92.0),
+            surfaceContainerHighest = neutralTone(primary, 90.0),
             onBackground = Color.Black,
             onSurface = Color.Black,
             onSurfaceVariant = Color.Black,
             outline = Color.Black,
-            outlineVariant = Color(Hct.from(0.0, 6.0, 30.0).toInt()),
+            outlineVariant = neutralTone(primary, 30.0),
             scrim = Color.Black.copy(alpha = 0.60f),
             inverseSurface = Color(0xFF121212),
             inverseOnSurface = Color.White,
@@ -521,11 +527,11 @@ public fun rememberContrastLevel(highContrastEnabled: Boolean = false): Contrast
  * Dev/Stage flavors: Use beta theme
  *
  * Color scheme precedence (highest wins):
- * 1. AMOLED ramp (dark + [amoledMode]) — pure black surfaces on top of any base
- * 2. Dynamic color (Android 12+, [dynamicColor]) — wallpaper colors win over swatch
- * 3. Accent swatch ([accentSwatchIndex] >= 1, non-default) — [SchemeContent] scheme
+ * 1. Dynamic color (Android 12+, [dynamicColor]) — wallpaper colors win over swatch
+ * 2. Accent swatch ([accentSwatchIndex] >= 1, non-default) — [SchemeContent] scheme
  *    from the swatch seed
- * 4. Flavor branding (Beta/Prod light/dark)
+ * 3. Flavor branding (Beta/Prod light/dark)
+ * AMOLED (dark + [amoledMode]) then replaces only the surfaces with pure black.
  *
  * Swatch bases carry the native MCU ContrastCurve for [contrastLevel]; other bases
  * go through the [ContrastLevel] pass ([ColorScheme.withContrast]).
@@ -538,6 +544,23 @@ public fun rememberContrastLevel(highContrastEnabled: Boolean = false): Contrast
  * @param selectedFont The selected font preference (DEFAULT, SYSTEM, or Google Font)
  * @param content The composable content to be themed.
  */
+
+/** Beta branding (navy + neon) covers dev/stage/beta builds; prod keeps the royal palette. */
+public fun isBetaFlavorPackage(packageName: String): Boolean =
+    packageName.endsWith(".beta") || packageName.endsWith(".dev") || packageName.endsWith(".stage")
+
+/** Primary of the flavor branding: what the default accent (index 0) actually paints. */
+public fun brandPrimary(
+    isBetaFlavor: Boolean,
+    darkTheme: Boolean,
+): Color =
+    when {
+        isBetaFlavor && darkTheme -> BetaDarkColorScheme.primary
+        isBetaFlavor -> BetaLightColorScheme.primary
+        darkTheme -> ProdDarkColorScheme.primary
+        else -> ProdLightColorScheme.primary
+    }
+
 @Composable
 public fun JabookTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -551,7 +574,7 @@ public fun JabookTheme(
     selectedFont: com.jabook.app.jabook.compose.data.model.AppFont = com.jabook.app.jabook.compose.data.model.AppFont.DEFAULT,
     content: @Composable () -> Unit,
 ) {
-    // ponytail: precedence AMOLED > dynamicColor (S+) > accent swatch (> default index) > flavor branding
+    // ponytail: palette precedence dynamicColor (S+) > accent swatch (> default index) > flavor branding; AMOLED blackens surfaces on top
     val usingSwatchScheme = accentSwatchIndex != getDefaultAccentIndex()
     val swatchScheme =
         if (usingSwatchScheme) {
@@ -559,12 +582,9 @@ public fun JabookTheme(
         } else {
             null
         }
-    val baseScheme =
+    val paletteScheme =
         when {
-            // AMOLED Mode (always dark, overrides dynamic colors and flavor themes)
-            darkTheme && amoledMode -> (swatchScheme ?: ProdDarkColorScheme).withAmoledSurfaces()
-            // Dynamic color is available on Android 12+ (only when not in AMOLED mode);
-            // wins over the accent swatch
+            // Dynamic color is available on Android 12+; wins over the accent swatch
             dynamicColor && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S -> {
                 val context = LocalView.current.context
                 if (darkTheme) {
@@ -581,6 +601,8 @@ public fun JabookTheme(
             !isBetaFlavor && darkTheme -> ProdDarkColorScheme
             else -> ProdLightColorScheme
         }
+    // AMOLED only blackens the surfaces: the palette (wallpaper, swatch or flavor) stays the one the user chose.
+    val baseScheme = if (darkTheme && amoledMode) paletteScheme.withAmoledSurfaces() else paletteScheme
     // ponytail: flavor/dynamic get the M3 hand-tuned medium/high pass; swatch schemes carry the
     // native MCU ContrastCurve from [accentSwatchColorScheme] — no second pass on top
     val colorScheme =

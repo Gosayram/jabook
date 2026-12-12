@@ -54,6 +54,8 @@ public fun JabookModalBottomSheet(
             onDismissRequest = onDismissRequest,
             sheetState = sheetState,
             shape = resolvedShape,
+            // Same colour as ListItem/Surface defaults, so list rows don't paint lighter bands on the sheet.
+            containerColor = MaterialTheme.colorScheme.surface,
             dragHandle = { BottomSheetDefaults.DragHandle() }, // 48dp hit target per M3
             sheetMaxWidth = maxSheetWidth,
             // M3 spec: top margin 72dp, 56dp when window width > 640dp (28dp is the corner radius, not a margin)

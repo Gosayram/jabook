@@ -122,6 +122,24 @@ class LoudnessNormalizerTest {
     }
 
     @Test
+    fun `normal speech level is not driven into the limiter`() {
+        // Speech at ~-20 dBFS RMS with occasional -7 dBFS peaks (typical crest factor).
+        // A loud target pushed every peak into the soft knee: audible, muddy distortion.
+        var maxOut = 0
+        repeat(300) {
+            val samples =
+                IntArray(441) { i ->
+                    if (i == 100) 14_700 else (4_600 * kotlin.math.sin(i * 2 * Math.PI / 63)).toInt()
+                }
+            normalizer.queueInput(pcm16Buffer(*samples))
+            val out = normalizer.getOutput().order(ByteOrder.nativeOrder())
+            while (out.hasRemaining()) maxOut = maxOf(maxOut, abs(out.short.toInt()))
+        }
+
+        assertTrue("peak entered limiter: $maxOut", maxOut < (0.8 * Short.MAX_VALUE).toInt())
+    }
+
+    @Test
     fun `configure with unsupported encoding keeps processor inactive`() {
         val format =
             AudioProcessor.AudioFormat(

@@ -81,6 +81,8 @@ public class SearchViewModel
         private val searchRutrackerUseCase: SearchRutrackerUseCase,
         private val searchHistoryRepository: com.jabook.app.jabook.compose.data.repository.SearchHistoryRepository,
         private val favoritesRepository: FavoritesRepository,
+        private val coverLoader: com.jabook.app.jabook.compose.feature.search.rutracker.CoverLoader,
+        private val rutrackerRepository: com.jabook.app.jabook.compose.data.repository.RutrackerRepository,
         loggerFactory: LoggerFactory,
     ) : ViewModel() {
         private val logger = loggerFactory.get("SearchViewModel")
@@ -103,6 +105,27 @@ public class SearchViewModel
         // UI state - derived from raw results and filters
         private val _uiState: MutableStateFlow<SearchUiState> = MutableStateFlow(SearchUiState.Idle)
         public val uiState: StateFlow<SearchUiState> = _uiState.asStateFlow()
+
+        private val _popularTopics = MutableStateFlow<List<RutrackerSearchResult>>(emptyList())
+
+        /** Most seeded indexed releases, shown under the genre chips while the query is empty. */
+        public val popularTopics: StateFlow<List<RutrackerSearchResult>> = _popularTopics.asStateFlow()
+
+        init {
+            loadPopularTopics()
+            // Index rows often have no cover: patch each result as soon as its topic poster is fetched.
+            viewModelScope.launch {
+                coverLoader.coverLoadedEvents.collect { event ->
+                    _popularTopics.value =
+                        _popularTopics.value.map { if (it.topicId == event.topicId) it.copy(coverUrl = event.coverUrl) else it }
+                    val current = rawOnlineResults.value
+                    if (current.none { it.topicId == event.topicId }) return@collect
+                    rawOnlineResults.value =
+                        current.map { if (it.topicId == event.topicId) it.copy(coverUrl = event.coverUrl) else it }
+                    recalculateUiState()
+                }
+            }
+        }
 
         /**
          * Local search results with debouncing (300ms).
@@ -145,6 +168,15 @@ public class SearchViewModel
                     started = SharingStarted.WhileSubscribed(5000),
                     initialValue = emptySet(),
                 )
+
+        /** Reloads the shelf; called again once an index sync has filled an empty index. */
+        public fun loadPopularTopics() {
+            viewModelScope.launch {
+                val topics = (rutrackerRepository.getPopularTopics(POPULAR_LIMIT) as? Result.Success)?.data ?: return@launch
+                _popularTopics.value = topics
+                topics.filter { it.coverUrl.isNullOrBlank() }.forEach { coverLoader.loadCover(it.topicId) }
+            }
+        }
 
         /**
          * Update search query.
@@ -221,6 +253,10 @@ public class SearchViewModel
                                 }
                                 rawOnlineResults.value = result.data
                                 recalculateUiState()
+                                result.data
+                                    .filter { it.coverUrl.isNullOrBlank() }
+                                    .take(EAGER_COVER_LOADS)
+                                    .forEach { coverLoader.loadCover(it.topicId) }
                                 // ponytail: auto-save on successful search; trim handled in repo
                                 saveSearchToHistory(query, result.data.size)
                             }
@@ -400,7 +436,7 @@ public class SearchViewModel
                             seeders = result.seeders,
                             leechers = result.leechers,
                             magnetUrl = result.magnetUrl ?: "",
-                            coverUrl = null,
+                            coverUrl = result.coverUrl,
                             performer = null,
                             genres = null,
                             addedDate =
@@ -415,6 +451,12 @@ public class SearchViewModel
                     favoritesRepository.addToFavorites(favorite)
                 }
             }
+        }
+
+        private companion object {
+            /** Covers fetched right away for the top of the list; CoverLoader queues and rate-limits them. */
+            const val EAGER_COVER_LOADS = 40
+            const val POPULAR_LIMIT = 30
         }
     }
 

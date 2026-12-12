@@ -16,9 +16,13 @@ package com.jabook.app.jabook.compose.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.jabook.app.jabook.R
@@ -32,19 +36,26 @@ import com.jabook.app.jabook.R
 public enum class TopLevelDestination(
     public val selectedIcon: ImageVector,
     public val unselectedIcon: ImageVector,
-    @param:StringRes public val iconTextId: Int,
     @param:StringRes public val titleTextId: Int,
 ) {
     LIBRARY(
         selectedIcon = Icons.Filled.Home,
         unselectedIcon = Icons.Outlined.Home,
-        iconTextId = R.string.library,
         titleTextId = R.string.library,
+    ),
+    SEARCH(
+        selectedIcon = Icons.Filled.Search,
+        unselectedIcon = Icons.Outlined.Search,
+        titleTextId = R.string.search,
+    ),
+    DOWNLOADS(
+        selectedIcon = Icons.Filled.Download,
+        unselectedIcon = Icons.Outlined.Download,
+        titleTextId = R.string.downloads,
     ),
     SETTINGS(
         selectedIcon = Icons.Filled.Settings,
         unselectedIcon = Icons.Outlined.Settings,
-        iconTextId = R.string.navSettingsText,
         titleTextId = R.string.navSettingsText,
     ),
 }

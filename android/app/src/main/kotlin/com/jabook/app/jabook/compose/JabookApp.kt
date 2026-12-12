@@ -24,15 +24,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
@@ -108,14 +105,15 @@ public fun JabookApp(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val activeDownloadsCount by settingsViewModel.activeDownloadsCount.collectAsStateWithLifecycle()
-    val authStatus by settingsViewModel.authStatus.collectAsStateWithLifecycle()
     val layoutMode by settingsViewModel.layoutMode.collectAsStateWithLifecycle()
 
     // Detect if this is a beta/dev/stage flavor by checking package name
     // Beta: com.jabook.app.jabook.beta, Dev: .dev, Stage: .stage, Prod: com.jabook.app.jabook
     val context = LocalContext.current
     val packageName = context.packageName
-    val isBetaFlavor = packageName.endsWith(".beta") || packageName.endsWith(".dev") || packageName.endsWith(".stage")
+    val isBetaFlavor =
+        com.jabook.app.jabook.ui.theme
+            .isBetaFlavorPackage(packageName)
 
     // Effective WSC applies the user layout-mode override once at the shell, so every
     // LocalWindowSizeClass consumer (and rememberBreakpointValue) respects it.
@@ -188,7 +186,9 @@ public fun JabookApp(
             // and already received the intent, so navigate in place.
             val inPlace =
                 android.content.Intent(intent).apply {
-                    flags = flags and android.content.Intent.FLAG_ACTIVITY_NEW_TASK.inv()
+                    flags = flags and
+                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                            .inv()
                 }
             appState.navController.handleDeepLink(inPlace)
         }
@@ -249,6 +249,7 @@ public fun JabookApp(
             // actually live (book loaded into the player, no terminal error) — not merely
             // because a "last played" book exists.
             val miniPlayerSessionActive by miniPlayerViewModel.isVisible.collectAsStateWithLifecycle()
+            val miniPlayerResumable by miniPlayerViewModel.isResumable.collectAsStateWithLifecycle()
             val currentDestination = appState.currentDestination // Hoist to Composable scope
             val currentOnPlayerScreenVisibilityChanged by rememberUpdatedState(onPlayerScreenVisibilityChanged)
 
@@ -264,78 +265,23 @@ public fun JabookApp(
             // State for mini player visibility — user-dismiss override on top of the
             // session gate (dismiss stays hidden until the book changes).
             var isMiniPlayerVisible by remember { mutableStateOf(true) }
-            val miniPlayerShown = miniPlayerSessionActive && isMiniPlayerVisible && !isOnPlayerScreen
+            val miniPlayerShown = (miniPlayerSessionActive || miniPlayerResumable) && isMiniPlayerVisible && !isOnPlayerScreen
 
             // Reset visibility when book changes
             LaunchedEffect(currentBook?.id) {
                 isMiniPlayerVisible = true
             }
-
-            // Drawer State
-            val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-            val scope = rememberCoroutineScope()
-            val onMenuClick: () -> Unit = { scope.launch { drawerState.open() } }
-
-            // Back closes the drawer instead of popping the nav stack (Reply pattern).
-            androidx.activity.compose.BackHandler(enabled = drawerState.isOpen) {
-                scope.launch { drawerState.close() }
+            // Playback started elsewhere (notification, headset, car) brings a hidden mini player back.
+            LaunchedEffect(isPlaying) {
+                if (isPlaying) isMiniPlayerVisible = true
             }
 
-            ModalNavigationDrawer(
-                drawerState = drawerState,
-                gesturesEnabled = true,
-                drawerContent = {
-                    com.jabook.app.jabook.compose.navigation.JabookDrawerContent(
-                        destinations = appState.topLevelDestinations,
-                        currentDestination = currentDestination,
-                        onNavigateToDestination = { destination ->
-                            appState.navigateToTopLevelDestination(destination)
-                            scope.launch { drawerState.close() }
-                        },
-                        onNavigateToRecentArrivals = {
-                            appState.navController.navigate(
-                                com.jabook.app.jabook.compose.navigation
-                                    .RutrackerSearchRoute(),
-                            ) {
-                                launchSingleTop = true
-                            }
-                            scope.launch { drawerState.close() }
-                        },
-                        onNavigateToDownloads = {
-                            appState.navController.navigate(
-                                com.jabook.app.jabook.compose.navigation
-                                    .DownloadsRoute(),
-                            ) {
-                                launchSingleTop = true
-                            }
-                            scope.launch { drawerState.close() }
-                        },
-                        onNavigateToPlayer = {
-                            appState.navigateToPlayer(currentBook?.id)
-                            scope.launch { drawerState.close() }
-                        },
-                        onNavigateToSettings = {
-                            appState.navigateToTopLevelDestination(TopLevelDestination.SETTINGS)
-                            scope.launch { drawerState.close() }
-                        },
-                        onNavigateToAuth = {
-                            appState.navController.navigate(com.jabook.app.jabook.compose.feature.auth.AuthRoute)
-                            scope.launch { drawerState.close() }
-                        },
-                        accountProfile =
-                            when (val status = authStatus) {
-                                is com.jabook.app.jabook.compose.domain.model.AuthStatus.Authenticated ->
-                                    com.jabook.app.jabook.compose.navigation
-                                        .AccountProfile(status.username, "RuTracker")
-                                else ->
-                                    com.jabook.app.jabook.compose.navigation.AccountProfile(
-                                        stringResource(R.string.settingsProfileGuest),
-                                        stringResource(R.string.rutrackerLoginTooltip),
-                                    )
-                            },
-                    )
-                },
-            ) {
+            // Drawer State
+            val scope = rememberCoroutineScope()
+
+            // No navigation drawer: four destinations fit the bar/rail (M3: drawer only for 5+,
+            // deprecated in M3 Expressive); the player is reached through the mini player.
+            run {
                 // NavigationSuiteScaffold automatically adapts navigation to screen size
                 // - Compact: Bottom navigation bar
                 // - Medium/Expanded: Navigation rail
@@ -382,7 +328,10 @@ public fun JabookApp(
                             androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType.NavigationRail
                         } else {
                             androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
-                                .calculateFromAdaptiveInfo(androidx.compose.material3.adaptive.currentWindowAdaptiveInfo())
+                                .calculateFromAdaptiveInfo(
+                                    androidx.compose.material3.adaptive
+                                        .currentWindowAdaptiveInfo(),
+                                )
                         },
                     modifier =
                         Modifier
@@ -435,7 +384,6 @@ public fun JabookApp(
                                     modifier = Modifier.fillMaxSize(),
                                     sharedTransitionScope = this@SharedTransitionLayout,
                                     onFirstMeaningfulContentDrawn = onFirstMeaningfulContentDrawn,
-                                    onMenuClick = onMenuClick,
                                     onPlayerShortcut = { appState.navigateToPlayer(currentBook?.id) },
                                 )
 
@@ -451,23 +399,44 @@ public fun JabookApp(
                             }
 
                             // Mini player — inside same SharedTransitionLayout for cover morph
-                            if (miniPlayerShown) {
+                            // Slides in from / out to the bottom edge instead of popping.
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = miniPlayerShown && currentBook != null,
+                                // In a Column: expand/shrink too, so the content above resizes smoothly.
+                                enter =
+                                    androidx.compose.animation.slideInVertically { it } +
+                                        androidx.compose.animation.expandVertically() +
+                                        androidx.compose.animation.fadeIn(),
+                                exit =
+                                    androidx.compose.animation.slideOutVertically { it } +
+                                        androidx.compose.animation.shrinkVertically() +
+                                        androidx.compose.animation.fadeOut(),
+                            ) {
                                 currentBook?.let { book ->
-                                    androidx.compose.animation.AnimatedVisibility(
-                                        visible = true,
-                                        enter = androidx.compose.animation.EnterTransition.None,
-                                        exit = androidx.compose.animation.ExitTransition.None,
-                                    ) {
+                                    run {
                                         com.jabook.app.jabook.compose.feature.player.MiniPlayer(
-                                            coverUrl = book.coverUrl,
+                                            // Local books keep their cover in files, not in coverUrl.
+                                            coverUrl =
+                                                com.jabook.app.jabook.compose.core.util
+                                                    .rememberCoverModel(book),
                                             title = book.title,
                                             author = book.author,
                                             isPlaying = isPlaying,
-                                            onPlayPauseClick = { miniPlayerViewModel.togglePlayPause() },
+                                            onPlayPauseClick = {
+                                                if (miniPlayerSessionActive) {
+                                                    miniPlayerViewModel.togglePlayPause()
+                                                } else {
+                                                    // Nothing loaded yet: open the player and start where the book stopped.
+                                                    appState.navController.navigate(PlayerRoute(bookId = book.id, autoPlay = true)) {
+                                                        launchSingleTop = true
+                                                    }
+                                                }
+                                            },
                                             onNextClick = { miniPlayerViewModel.skipToNext() },
                                             onPreviousClick = { miniPlayerViewModel.skipToPrevious() },
-                                            hasNextChapter = hasNextChapter,
-                                            hasPreviousChapter = hasPreviousChapter,
+                                            // Chapter swipes need a loaded playlist; the resume offer has none yet.
+                                            hasNextChapter = miniPlayerSessionActive && hasNextChapter,
+                                            hasPreviousChapter = miniPlayerSessionActive && hasPreviousChapter,
                                             onMiniPlayerClick = {
                                                 appState.navController.navigate(PlayerRoute(bookId = book.id)) {
                                                     launchSingleTop = true
@@ -481,7 +450,8 @@ public fun JabookApp(
                                                         appState.snackbarHostState.showSnackbar(
                                                             message = context.getString(R.string.mini_player_dismissed_undo),
                                                             actionLabel = context.getString(R.string.mini_player_dismissed_resume),
-                                                            duration = SnackbarDuration.Indefinite,
+                                                            withDismissAction = true,
+                                                            duration = SnackbarDuration.Long,
                                                         )
                                                     if (result == SnackbarResult.ActionPerformed) {
                                                         miniPlayerViewModel.play()
@@ -499,9 +469,10 @@ public fun JabookApp(
                                                 },
                                             currentPositionMs = miniPlayerViewModel.currentPosition,
                                             durationMs = miniPlayerViewModel.duration,
+                                            fallbackProgress = if (miniPlayerSessionActive) 0f else book.progress,
                                             bookId = book.id,
                                             sharedTransitionScope = this@SharedTransitionLayout,
-                                            animatedVisibilityScope = this,
+                                            animatedVisibilityScope = this@AnimatedVisibility,
                                         )
                                     }
                                 }
@@ -521,7 +492,7 @@ internal fun TopLevelDestinationIcon(
     activeDownloadsCount: Int,
 ) {
     val context = LocalContext.current
-    if (destination == TopLevelDestination.SETTINGS && activeDownloadsCount > 0) {
+    if (destination == TopLevelDestination.DOWNLOADS && activeDownloadsCount > 0) {
         val downloadsStateDescription =
             context.resources.getQuantityString(
                 com.jabook.app.jabook.R.plurals.downloads_active_plural,
@@ -538,7 +509,7 @@ internal fun TopLevelDestinationIcon(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = stringResource(destination.iconTextId),
+                contentDescription = null, // the item label already names the tab
                 modifier =
                     Modifier.semantics {
                         stateDescription = downloadsStateDescription
@@ -548,7 +519,7 @@ internal fun TopLevelDestinationIcon(
     } else {
         Icon(
             imageVector = icon,
-            contentDescription = stringResource(destination.iconTextId),
+            contentDescription = null, // the item label already names the tab
         )
     }
 }
@@ -566,6 +537,10 @@ private fun androidx.navigation.NavDestination?.isTopLevelDestinationInHierarchy
     this?.hierarchy?.any { navDestination ->
         when (destination) {
             TopLevelDestination.LIBRARY -> navDestination.hasRoute<LibraryRoute>()
+            TopLevelDestination.SEARCH ->
+                navDestination.hasRoute<com.jabook.app.jabook.compose.navigation.SearchRoute>() ||
+                    navDestination.hasRoute<com.jabook.app.jabook.compose.navigation.RutrackerSearchRoute>()
+            TopLevelDestination.DOWNLOADS -> navDestination.hasRoute<com.jabook.app.jabook.compose.navigation.DownloadsRoute>()
             TopLevelDestination.SETTINGS -> navDestination.hasRoute<SettingsRoute>()
         }
     } == true

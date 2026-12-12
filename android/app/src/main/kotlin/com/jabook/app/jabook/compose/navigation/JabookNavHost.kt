@@ -56,7 +56,6 @@ public fun JabookNavHost(
     modifier: Modifier = Modifier,
     sharedTransitionScope: androidx.compose.animation.SharedTransitionScope? = null,
     onFirstMeaningfulContentDrawn: () -> Unit = {},
-    onMenuClick: () -> Unit = {},
     onPlayerShortcut: () -> Unit = {},
 ) {
     val navController = appState.navController
@@ -248,7 +247,6 @@ public fun JabookNavHost(
                     }
                 },
                 onFirstMeaningfulContentDrawn = onFirstMeaningfulContentDrawn,
-                onMenuClick = onMenuClick,
                 onNavigateToPlayer = onPlayerShortcut,
                 sharedTransitionScope = sharedTransitionScope,
                 animatedVisibilityScope = this,
@@ -462,6 +460,11 @@ public fun JabookNavHost(
                 },
                 onNavigateToDetails = { hash ->
                     navController.navigate(TorrentDetailsRoute(hash)) {
+                        launchSingleTop = true
+                    }
+                },
+                onFindBooks = {
+                    navController.navigate(RutrackerSearchRoute()) {
                         launchSingleTop = true
                     }
                 },

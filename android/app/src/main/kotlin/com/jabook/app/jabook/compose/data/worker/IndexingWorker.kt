@@ -60,6 +60,7 @@ public class IndexingWorker
         @Assisted params: WorkerParameters,
         private val forumIndexer: ForumIndexer,
         private val remoteIndexSync: RemoteIndexSync,
+        private val offlineSearchDao: com.jabook.app.jabook.compose.data.local.dao.OfflineSearchDao,
         private val authRepository: AuthRepository,
         private val settingsRepository: SettingsRepository,
         private val loggerFactory: LoggerFactory,
@@ -83,6 +84,10 @@ public class IndexingWorker
             public const val KEY_TOPICS_INDEXED: String = "topics_indexed"
             public const val KEY_FORUM_IDS: String = "forumIds"
             public const val KEY_USE_SELECTED_FORUM_IDS: String = "useSelectedForumIds"
+
+            /** Input flag: only apply the shared snapshot (a few MB), never start the forum crawl. */
+            public const val KEY_SNAPSHOT_ONLY: String = "snapshotOnly"
+            public const val WORK_NAME_SNAPSHOT: String = "jabook_snapshot_sync"
 
             /**
              * Legacy input key: cover preloading was removed. Kept so older
@@ -207,20 +212,29 @@ public class IndexingWorker
 
                     // Daily snapshot first (no login needed): drops vanished topics and refreshes
                     // seeders; the crawl below only fills what the snapshot can't (titles of new topics).
-                    try {
-                        remoteIndexSync.sync()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        logger.w { "Remote snapshot sync skipped: ${e.javaClass.simpleName}: ${e.message}" }
+                    val snapshotChanged =
+                        try {
+                            remoteIndexSync.sync()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            logger.w { "Remote snapshot sync skipped: ${e.javaClass.simpleName}: ${e.message}" }
+                            null
+                        }
+
+                    if (inputData.getBoolean(KEY_SNAPSHOT_ONLY, false)) {
+                        logger.i { "Snapshot-only run done ($snapshotChanged changed)" }
+                        return@withContext Result.success()
                     }
 
-                    // Check auth before indexing — RuTracker requires login for forum pages
+                    // Guests search the shared daily snapshot; a RuTracker login only adds the crawl on top of it.
                     if (!authRepository.isLoggedIn()) {
-                        logger.w { "Not authenticated, skipping indexing" }
-                        return@withContext Result.failure(
-                            workDataOf("error_message" to "Authentication required for indexing"),
-                        )
+                        if (snapshotChanged != null || offlineSearchDao.getTopicCount() > 0) {
+                            logger.i { "Not signed in: index served from the snapshot ($snapshotChanged changed), crawl skipped" }
+                            return@withContext Result.success()
+                        }
+                        logger.w { "Not signed in and the shared snapshot is unreachable" }
+                        return@withContext Result.failure(workDataOf("error_message" to "Shared index snapshot unavailable"))
                     }
 
                     forumIndexer.indexForums(

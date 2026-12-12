@@ -25,8 +25,10 @@ import com.jabook.app.jabook.compose.domain.model.RutrackerSearchResult
 import com.jabook.app.jabook.compose.domain.model.SearchFilters
 import com.jabook.app.jabook.compose.domain.usecase.library.SearchBooksUseCase
 import com.jabook.app.jabook.compose.domain.usecase.search.SearchRutrackerUseCase
+import com.jabook.app.jabook.compose.feature.search.rutracker.CoverLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -40,8 +42,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.stub
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -52,6 +56,9 @@ class SearchViewModelTest {
     private val searchHistoryRepository: SearchHistoryRepository = mock()
     private val favoritesRepository: FavoritesRepository = mock()
     private val loggerFactory: LoggerFactory = mock()
+    private val coverLoader: CoverLoader = mock()
+    private val rutrackerRepository: com.jabook.app.jabook.compose.data.repository.RutrackerRepository = mock()
+    private val coverEvents = MutableSharedFlow<CoverLoader.CoverLoadedEvent>()
 
     private val testDispatcher = StandardTestDispatcher()
 
@@ -89,12 +96,15 @@ class SearchViewModelTest {
         whenever(loggerFactory.get(any<String>())).thenReturn(NoOpLogger)
         whenever(searchHistoryRepository.getRecentSearches(any())).thenReturn(flowOf(emptyList()))
         whenever(favoritesRepository.favoriteIds).thenReturn(MutableStateFlow(emptyList()))
+        whenever(coverLoader.coverLoadedEvents).thenReturn(coverEvents)
         viewModel =
             SearchViewModel(
                 searchBooksUseCase,
                 searchRutrackerUseCase,
                 searchHistoryRepository,
                 favoritesRepository,
+                coverLoader,
+                rutrackerRepository,
                 loggerFactory,
             )
     }
@@ -137,6 +147,24 @@ class SearchViewModelTest {
             assertTrue(state is SearchUiState.Success)
             assertEquals(2, (state as SearchUiState.Success).onlineResults.size)
             verify(searchHistoryRepository).saveSearch("tolkien", 2)
+        }
+
+    @Test
+    fun `results without a cover are queued and patched when the poster arrives`() =
+        runTest(testDispatcher.scheduler) {
+            stubOnlineResults(listOf(resultLowSeeders, resultHighSeeders.copy(coverUrl = "https://example.com/has.jpg")))
+
+            viewModel.onSearchQueryChanged("tolkien")
+            viewModel.searchOnline()
+            advanceUntilIdle()
+            verify(coverLoader).loadCover("1")
+            verify(coverLoader, never()).loadCover("2")
+
+            coverEvents.emit(CoverLoader.CoverLoadedEvent("1", "https://example.com/poster.jpg"))
+            advanceUntilIdle()
+
+            val results = (viewModel.uiState.value as SearchUiState.Success).onlineResults
+            assertEquals("https://example.com/poster.jpg", results.first { it.topicId == "1" }.coverUrl)
         }
 
     @Test
@@ -207,5 +235,36 @@ class SearchViewModelTest {
                 assertEquals("tolkien", awaitItem())
                 cancelAndIgnoreRemainingEvents()
             }
+        }
+
+    @Test
+    fun `popular shelf loads most seeded index topics and fetches their missing covers`() =
+        runTest(testDispatcher.scheduler) {
+            rutrackerRepository.stub {
+                onBlocking { getPopularTopics(any()) } doReturn Result.Success(listOf(resultHighSeeders, resultLowSeeders))
+            }
+            val shelf =
+                SearchViewModel(
+                    searchBooksUseCase,
+                    searchRutrackerUseCase,
+                    searchHistoryRepository,
+                    favoritesRepository,
+                    coverLoader,
+                    rutrackerRepository,
+                    loggerFactory,
+                )
+            advanceUntilIdle()
+
+            assertEquals(listOf("2", "1"), shelf.popularTopics.value.map { it.topicId })
+            verify(coverLoader).loadCover("1")
+
+            coverEvents.emit(CoverLoader.CoverLoadedEvent("1", "https://example.com/poster.jpg"))
+            advanceUntilIdle()
+            assertEquals(
+                "https://example.com/poster.jpg",
+                shelf.popularTopics.value
+                    .last()
+                    .coverUrl,
+            )
         }
 }

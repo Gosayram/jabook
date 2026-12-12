@@ -128,6 +128,19 @@ public class LibraryViewModel
             }
         }
 
+        private fun hasStorageAccess(): Boolean {
+            if (android.os.Environment.isExternalStorageManager()) return true
+            val permission =
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    android.Manifest.permission.READ_MEDIA_AUDIO
+                } else {
+                    android.Manifest.permission.READ_EXTERNAL_STORAGE
+                }
+            return androidx.core.content.ContextCompat
+                .checkSelfPermission(application, permission) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
+        }
+
         /**
          * Mark spotlight coachmarks as completed and persist.
          */
@@ -200,7 +213,7 @@ public class LibraryViewModel
                             val weeklyCompletedBooks =
                                 books.count { it.isCompleted && (it.lastPlayedDate ?: 0L) >= fromEpochMs }
                             WeeklyRecapState(
-                                minutesListened = (summary.totalContentTimeMs / 1000L / 60L).toInt(),
+                                minutesListened = recapMinutes(summary.totalContentTimeMs),
                                 booksCompleted = weeklyCompletedBooks,
                                 productivePeriod = resolveProductivePeriodFromHour(peakHour),
                                 streakDays = summary.activeDays.coerceAtLeast(0),
@@ -371,6 +384,47 @@ public class LibraryViewModel
                 File(application.filesDir, "covers")
                     .listFiles { file -> file.nameWithoutExtension == bookId }
                     ?.forEach { it.delete() }
+                com.jabook.app.jabook.compose.core.util.CoverUtils
+                    .invalidateCover(bookId)
+            }
+        }
+
+        /**
+         * Marks a book finished (position at the end of its last chapter) or resets it to the start.
+         * Both the library row and the player's saved position are written, so reopening the
+         * player does not bring the old position back.
+         * shortcut: a book playing right now keeps its live position and saves it over this.
+         */
+        public fun setBookFinished(
+            bookId: String,
+            finished: Boolean,
+        ) {
+            viewModelScope.launch {
+                try {
+                    val (chapterIndex, positionMs) =
+                        if (finished) {
+                            finishedPosition(getChaptersUseCase(bookId).first()) ?: return@launch
+                        } else {
+                            0 to 0L
+                        }
+                    booksDao.updatePlaybackProgress(
+                        bookId = bookId,
+                        position = positionMs,
+                        progress = if (finished) 1f else 0f,
+                        chapterIndex = chapterIndex,
+                        timestamp = System.currentTimeMillis(),
+                    )
+                    booksDao.setAllChaptersCompleted(bookId, finished)
+                    playbackPositionDao.upsertPosition(
+                        com.jabook.app.jabook.audio.data.local.database.entity
+                            .PlaybackPositionEntity(bookId = bookId, trackIndex = chapterIndex, position = positionMs),
+                    )
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    com.jabook.app.jabook.util.LogUtils
+                        .e("LibraryViewModel", "Failed to set book finished=$finished", e)
+                }
             }
         }
 
@@ -423,6 +477,8 @@ public class LibraryViewModel
 
                     // Keep both fields aligned atomically to avoid inconsistent cover state.
                     booksDao.updateCoverPathAndUrl(bookId, targetFile.absolutePath)
+                    com.jabook.app.jabook.compose.core.util.CoverUtils
+                        .invalidateCover(bookId)
                 }
             }
 
@@ -521,6 +577,22 @@ public class LibraryViewModel
         private fun emitSideEffect(effect: SideEffect) {
             _sideEffects.trySend(effect)
         }
+
+        private var autoScanStarted = false
+
+        /**
+         * First run / reinstall: books already sitting in the default folders must show up
+         * without the user discovering pull-to-refresh. Runs once, as soon as storage access
+         * exists; called on screen resume because access is usually granted after this
+         * ViewModel is created (the library sits under onboarding / the permission screen).
+         */
+        public fun autoScanIfLibraryEmpty() {
+            if (autoScanStarted || !hasStorageAccess()) return
+            autoScanStarted = true
+            viewModelScope.launch {
+                if (getLibraryUseCase(BookSortOrder.BY_ACTIVITY).first().isEmpty()) startLibraryScan()
+            }
+        }
     }
 
 /**
@@ -561,6 +633,9 @@ public data class WeeklyRecapState(
     val productivePeriod: ProductivePeriod,
     val streakDays: Int,
 )
+
+/** Partial minutes count as one, so a short session never shows "0 minutes" next to an active day. */
+internal fun recapMinutes(contentTimeMs: Long): Int = ((contentTimeMs.coerceAtLeast(0L) + 59_999L) / 60_000L).toInt()
 
 @Immutable
 public data class YearRecapState(
@@ -648,3 +723,7 @@ public fun LibraryViewModel.createBookActionsProvider(
         onDeleteBook = ::deleteBook,
     )
 }
+
+/** Where a finished book stands: the end of its last chapter, or null for a book without chapters. */
+internal fun finishedPosition(chapters: List<Chapter>): Pair<Int, Long>? =
+    chapters.maxByOrNull { it.chapterIndex }?.let { it.chapterIndex to it.duration.inWholeMilliseconds }

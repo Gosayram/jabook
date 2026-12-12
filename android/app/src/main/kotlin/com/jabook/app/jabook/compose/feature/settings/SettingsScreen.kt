@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.feature.settings
 
 import android.content.Intent
@@ -28,13 +30,20 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LibraryBooks
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -46,8 +55,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,6 +71,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -76,6 +84,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -87,14 +96,14 @@ import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.core.util.UiFormatters
+import com.jabook.app.jabook.compose.data.indexing.IndexingProgress
 import com.jabook.app.jabook.compose.data.model.AppTheme
 import com.jabook.app.jabook.compose.data.model.ScanProgress
 import com.jabook.app.jabook.compose.data.network.MirrorHealth
 import com.jabook.app.jabook.compose.data.permissions.PersistedTreeUriPermissionGuard
+import com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode
 import com.jabook.app.jabook.compose.designsystem.component.ConfirmDialog
-import com.jabook.app.jabook.compose.designsystem.component.endItemShape
-import com.jabook.app.jabook.compose.designsystem.component.leadingItemShape
-import com.jabook.app.jabook.compose.designsystem.component.middleItemShape
+import com.jabook.app.jabook.compose.designsystem.component.WavySlider
 import com.jabook.app.jabook.compose.feature.indexing.ForumSelection
 import com.jabook.app.jabook.compose.feature.library.ListeningHeatmap
 import com.jabook.app.jabook.compose.feature.library.shareYearRecap
@@ -183,7 +192,9 @@ public fun SettingsScreen(
     val weeklyRecap by viewModel.weeklyRecapState.collectAsStateWithLifecycle()
     val yearRecap by viewModel.yearRecapState.collectAsStateWithLifecycle()
     val dailyListeningMinutes by viewModel.dailyListeningMinutes.collectAsStateWithLifecycle()
-    var showStatsExpanded by remember { mutableStateOf(false) }
+    var showStatsExpanded by rememberSaveable { mutableStateOf(false) }
+    // Categories start folded so the screen reads as a short list; the open ones survive rotation.
+    var expandedSections by rememberSaveable { mutableStateOf(emptyList<String>()) }
 
     val navigationClickGuard = remember { NavigationClickGuard() }
     val safeNavigateToAuth = dropUnlessResumed { navigationClickGuard.run(onNavigateToAuth) }
@@ -221,1667 +232,1663 @@ public fun SettingsScreen(
 
             HorizontalDivider()
 
+            // Own restart scope: download ticks (every second) recompose only this row, not the whole screen.
+            ActiveDownloadsRow(viewModel = viewModel, onClick = { safeNavigateToDownloads() })
+
             // ─── 2. Account ────────────────────────────────────────────────
+            // Guests already get "Sign in" on the profile card; the section only adds logout.
             val authStatus by viewModel.authStatus.collectAsStateWithLifecycle()
-            SettingsSection(
-                title = stringResource(R.string.account),
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-            )
-
-            when (val status = authStatus) {
-                is com.jabook.app.jabook.compose.domain.model.AuthStatus.Authenticated -> {
-                    SettingsItem(
-                        title = stringResource(R.string.loggedInAs, status.username),
-                        subtitle = stringResource(R.string.tapToLogout),
-                        onClick = { viewModel.logout() },
-                    )
-                }
-                else -> {
-                    SettingsItem(
-                        title = stringResource(R.string.loginToRutracker),
-                        subtitle = stringResource(R.string.requiredToDownloadTorrents),
-                        trailingIcon = Icons.Default.ChevronRight,
-                        onClick = { safeNavigateToAuth() },
-                    )
-                }
+            (authStatus as? com.jabook.app.jabook.compose.domain.model.AuthStatus.Authenticated)?.let { status ->
+                SettingsSection(
+                    title = stringResource(R.string.account),
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                )
+                SettingsItem(
+                    title = stringResource(R.string.loggedInAs, status.username),
+                    subtitle = stringResource(R.string.tapToLogout),
+                    onClick = { viewModel.logout() },
+                )
+                HorizontalDivider()
             }
-
-            HorizontalDivider()
 
             // ─── 3. Appearance ─────────────────────────────────────────────
             val protoSettings by viewModel.protoSettings.collectAsStateWithLifecycle()
 
-            SettingsSection(
+            CollapsibleSettingsSection(
                 title = stringResource(R.string.appearance),
+                icon = Icons.Filled.Palette,
+                summary = stringResource(R.string.settingsSummaryAppearance),
+                expanded = "appearance" in expandedSections,
+                onToggle = { expandedSections = expandedSections.toggled("appearance") },
                 contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-            )
-
-            // Language (consolidated from General + Appearance)
-            // Show the language actually on screen: with no per-app locale the UI follows the system,
-            // while the stored default ("ru") made the picker claim Russian over an English UI.
-            val shownLanguage =
-                androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language
-                    .let { if (it == "ru") "ru" else "en" }
-            var selectedLang by remember(shownLanguage) { mutableStateOf(shownLanguage) }
-            StackedSegmentedControl(
-                label = stringResource(R.string.settingsLanguage),
-                options = listOf("Русский" to "ru", "English" to "en"),
-                selectedValue = selectedLang,
-                onSelect = { value: String ->
-                    selectedLang = value
-                    viewModel.updateLanguage(value)
-                },
-                contentPadding = contentPadding,
-            )
-
-            SettingsItemWithContent(
-                title = stringResource(R.string.themeTitle),
-                subtitle = stringResource(R.string.chooseAppTheme),
             ) {
-                ThemeSelector(
-                    selectedTheme = userPreferences?.theme ?: AppTheme.SYSTEM,
-                    onThemeSelected = { theme -> viewModel.updateTheme(theme) },
-                )
-            }
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                SettingsSwitchItem(
-                    title = stringResource(R.string.dynamicColorsTitle),
-                    subtitle = stringResource(R.string.dynamicColorsDescription),
-                    checked = protoSettings.useDynamicColors,
-                    onCheckedChange = viewModel::updateDynamicColors,
+                // Language (consolidated from General + Appearance)
+                // Show the language actually on screen: with no per-app locale the UI follows the system,
+                // while the stored default ("ru") made the picker claim Russian over an English UI.
+                val shownLanguage =
+                    androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+                        .language
+                        .let { if (it == "ru") "ru" else "en" }
+                var selectedLang by remember(shownLanguage) { mutableStateOf(shownLanguage) }
+                StackedSegmentedControl(
+                    label = stringResource(R.string.settingsLanguage),
+                    options = listOf("Русский" to "ru", "English" to "en"),
+                    selectedValue = selectedLang,
+                    onSelect = { value: String ->
+                        selectedLang = value
+                        viewModel.updateLanguage(value)
+                    },
                     contentPadding = contentPadding,
-                    itemSpacing = itemSpacing,
-                    smallSpacing = smallSpacing,
                 )
-            }
 
-            SettingsItemWithContent(
-                title = stringResource(R.string.accentColorTitle),
-                subtitle = stringResource(R.string.accentColorDescription),
-            ) {
-                AccentSwatchSelector(
-                    selectedIndex = protoSettings.accentSwatchIndex,
-                    onSwatchSelected = { viewModel.updateAccentSwatchIndex(it) },
-                )
-            }
+                SettingsItemWithContent(
+                    title = stringResource(R.string.themeTitle),
+                    subtitle = stringResource(R.string.chooseAppTheme),
+                ) {
+                    ThemeSelector(
+                        selectedTheme = userPreferences?.theme ?: AppTheme.SYSTEM,
+                        onThemeSelected = { theme -> viewModel.updateTheme(theme) },
+                    )
+                }
 
-            SettingsItemWithContent(
-                title = stringResource(R.string.fontTitle),
-                subtitle = stringResource(R.string.chooseFontFamily),
-            ) {
-                FontSelector(
-                    selectedFont = userPreferences?.font ?: com.jabook.app.jabook.compose.data.model.AppFont.DEFAULT,
-                    onFontSelected = { font -> viewModel.updateFont(font) },
-                )
-            }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.dynamicColorsTitle),
+                        subtitle = stringResource(R.string.dynamicColorsDescription),
+                        checked = protoSettings.useDynamicColors,
+                        onCheckedChange = viewModel::updateDynamicColors,
+                        contentPadding = contentPadding,
+                        itemSpacing = itemSpacing,
+                        smallSpacing = smallSpacing,
+                    )
+                }
 
-            // Player cover mode (moved from Device and Layout)
-            SettingsItemWithContent(
-                title = stringResource(R.string.playerCoverModeTitle),
-                subtitle = stringResource(R.string.playerCoverModeDescription),
-            ) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    listOf(
-                        0 to R.string.coverModeCard,
-                        1 to R.string.coverModeVinyl,
-                    ).forEachIndexed { index, (mode, labelRes) ->
-                        SegmentedButton(
-                            selected = protoSettings.playerCoverMode == mode,
-                            onClick = { viewModel.updatePlayerCoverMode(mode) },
-                            label = { Text(stringResource(labelRes)) },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                // The accent is only a fallback: hidden while Material You colors are in use.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !protoSettings.useDynamicColors) {
+                    SettingsItemWithContent(
+                        title = stringResource(R.string.accentColorTitle),
+                        subtitle = stringResource(R.string.accentColorDescription),
+                    ) {
+                        AccentSwatchSelector(
+                            selectedIndex = protoSettings.accentSwatchIndex,
+                            onSwatchSelected = { viewModel.updateAccentSwatchIndex(it) },
                         )
                     }
                 }
-            }
 
-            // Layout mode override (adaptive / compact / expanded)
-            SettingsItemWithContent(
-                title = stringResource(R.string.layoutModeTitle),
-            ) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    listOf(
-                        AdaptiveUtils.LAYOUT_MODE_ADAPTIVE to R.string.layoutModeAdaptive,
-                        AdaptiveUtils.LAYOUT_MODE_COMPACT to R.string.layoutModeCompact,
-                        AdaptiveUtils.LAYOUT_MODE_EXPANDED to R.string.layoutModeExpanded,
-                    ).forEachIndexed { index, (mode, labelRes) ->
-                        SegmentedButton(
-                            selected = protoSettings.layoutMode == mode,
-                            onClick = { viewModel.updateLayoutMode(mode) },
-                            label = { Text(stringResource(labelRes)) },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = 3),
-                        )
+                SettingsItemWithContent(
+                    title = stringResource(R.string.fontTitle),
+                    subtitle = stringResource(R.string.chooseFontFamily),
+                ) {
+                    FontSelector(
+                        selectedFont = userPreferences?.font ?: com.jabook.app.jabook.compose.data.model.AppFont.DEFAULT,
+                        onFontSelected = { font -> viewModel.updateFont(font) },
+                    )
+                }
+
+                // Player cover mode (moved from Device and Layout)
+                SettingsItemWithContent(
+                    title = stringResource(R.string.playerCoverModeTitle),
+                    subtitle = stringResource(R.string.playerCoverModeDescription),
+                ) {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        listOf(
+                            0 to R.string.coverModeCard,
+                            1 to R.string.coverModeVinyl,
+                        ).forEachIndexed { index, (mode, labelRes) ->
+                            SegmentedButton(
+                                selected = protoSettings.playerCoverMode == mode,
+                                onClick = { viewModel.updatePlayerCoverMode(mode) },
+                                label = { Text(stringResource(labelRes)) },
+                                shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                            )
+                        }
+                    }
+                }
+
+                // Layout mode override (adaptive / compact / expanded)
+                SettingsItemWithContent(
+                    title = stringResource(R.string.layoutModeTitle),
+                ) {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        listOf(
+                            AdaptiveUtils.LAYOUT_MODE_ADAPTIVE to R.string.layoutModeAdaptive,
+                            AdaptiveUtils.LAYOUT_MODE_COMPACT to R.string.layoutModeCompact,
+                            AdaptiveUtils.LAYOUT_MODE_EXPANDED to R.string.layoutModeExpanded,
+                        ).forEachIndexed { index, (mode, labelRes) ->
+                            SegmentedButton(
+                                selected = protoSettings.layoutMode == mode,
+                                onClick = { viewModel.updateLayoutMode(mode) },
+                                label = { Text(stringResource(labelRes)) },
+                                shape = SegmentedButtonDefaults.itemShape(index = index, count = 3),
+                            )
+                        }
                     }
                 }
             }
-
-            HorizontalDivider()
 
             // ─── 4. Playback ───────────────────────────────────────────────
-            SettingsSection(
+            CollapsibleSettingsSection(
                 title = stringResource(R.string.playback),
+                icon = Icons.Filled.PlayCircle,
+                summary = stringResource(R.string.settingsSummaryPlayback),
+                expanded = "playback" in expandedSections,
+                onToggle = { expandedSections = expandedSections.toggled("playback") },
                 contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-            )
-
-            SettingsSwitchItem(
-                title = stringResource(R.string.autoplayNextChapter),
-                subtitle = stringResource(R.string.automaticallyPlayNextChapterWhenCurrentEnds),
-                checked = userPreferences?.autoPlayNext ?: true,
-                onCheckedChange = viewModel::updateAutoPlayNext,
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            SettingsSliderItem(
-                title = stringResource(R.string.playbackSpeed),
-                sliderValue = userPreferences?.playbackSpeed ?: 1.0f,
-                onValueChange = { viewModel.updatePlaybackSpeed(it) },
-                valueRange = PlaybackSpeedConstants.MIN_SPEED..PlaybackSpeedConstants.MAX_SPEED,
-                steps = PlaybackSpeedConstants.SLIDER_STEPS,
-                valueFormatter = { PlaybackSpeedConstants.formatSpeed(it) },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            SettingsSliderItem(
-                title = stringResource(R.string.rewindDurationTitle),
-                sliderValue = protoSettings.rewindDurationSeconds.toFloat(),
-                onValueChange = { viewModel.updateAudioSettings(rewindSeconds = it.toInt()) },
-                valueRange = 5f..60f,
-                steps = 10,
-                valueFormatter = { "${it.toInt()}s" },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            SettingsSliderItem(
-                title = stringResource(R.string.forwardDurationTitle),
-                sliderValue = protoSettings.forwardDurationSeconds.toFloat(),
-                onValueChange = { viewModel.updateAudioSettings(forwardSeconds = it.toInt()) },
-                valueRange = 5f..120f,
-                steps = 22,
-                valueFormatter = { "${it.toInt()}s" },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            // Resume rewind (inlined from AudioSettingsScreen)
-            SettingsItemWithContent(
-                title = stringResource(R.string.resume_rewind_title),
-                subtitle = stringResource(R.string.resume_rewind_desc),
             ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = protoSettings.resumeRewindMode == com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.SMART,
-                        onClick = {
-                            viewModel.updateAudioSettings(
-                                resumeRewindMode = com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.SMART,
-                            )
-                        },
-                        label = { Text(stringResource(R.string.resume_rewind_mode_smart)) },
-                        modifier =
-                            Modifier.semantics {
-                                role = Role.Checkbox
-                                selected =
-                                    protoSettings.resumeRewindMode == com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.SMART
-                            },
-                    )
-                    FilterChip(
-                        selected = protoSettings.resumeRewindMode == com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.FIXED,
-                        onClick = {
-                            viewModel.updateAudioSettings(
-                                resumeRewindMode = com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.FIXED,
-                            )
-                        },
-                        label = { Text(stringResource(R.string.resume_rewind_mode_fixed)) },
-                        modifier =
-                            Modifier.semantics {
-                                role = Role.Checkbox
-                                selected =
-                                    protoSettings.resumeRewindMode == com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.FIXED
-                            },
-                    )
-                }
-            }
+                SettingsSwitchItem(
+                    title = stringResource(R.string.autoplayNextChapter),
+                    subtitle = stringResource(R.string.automaticallyPlayNextChapterWhenCurrentEnds),
+                    checked = userPreferences?.autoPlayNext ?: true,
+                    onCheckedChange = viewModel::updateAutoPlayNext,
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
 
-            if (protoSettings.resumeRewindMode == com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.FIXED) {
+                SettingsSliderItem(
+                    title = stringResource(R.string.playbackSpeed),
+                    sliderValue = userPreferences?.playbackSpeed ?: 1.0f,
+                    onValueChange = { viewModel.updatePlaybackSpeed(it) },
+                    valueRange = PlaybackSpeedConstants.MIN_SPEED..PlaybackSpeedConstants.MAX_SPEED,
+                    steps = PlaybackSpeedConstants.SLIDER_STEPS,
+                    valueFormatter = { PlaybackSpeedConstants.formatSpeed(it) },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                SettingsSliderItem(
+                    title = stringResource(R.string.rewindDurationTitle),
+                    sliderValue = protoSettings.rewindDurationSeconds.toFloat(),
+                    onValueChange = { viewModel.updateAudioSettings(rewindSeconds = it.toInt()) },
+                    valueRange = 5f..60f,
+                    steps = 10,
+                    valueFormatter = { "${it.toInt()}s" },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                SettingsSliderItem(
+                    title = stringResource(R.string.forwardDurationTitle),
+                    sliderValue = protoSettings.forwardDurationSeconds.toFloat(),
+                    onValueChange = { viewModel.updateAudioSettings(forwardSeconds = it.toInt()) },
+                    valueRange = 5f..120f,
+                    steps = 22,
+                    valueFormatter = { "${it.toInt()}s" },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                // Resume rewind (inlined from AudioSettingsScreen)
                 SettingsItemWithContent(
-                    title = stringResource(R.string.resume_rewind_fixed_title),
-                    subtitle = stringResource(R.string.resume_rewind_fixed_desc),
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(0, 5, 10, 30).forEach { seconds ->
-                            FilterChip(
-                                selected = protoSettings.resumeRewindSeconds == seconds,
-                                onClick = { viewModel.updateAudioSettings(resumeRewindSeconds = seconds) },
-                                label = { Text(stringResource(R.string.resume_rewind_option_seconds, seconds)) },
-                                modifier =
-                                    Modifier.semantics {
-                                        role = Role.Checkbox
-                                        selected =
-                                            protoSettings.resumeRewindSeconds == seconds
-                                    },
-                            )
-                        }
-                    }
-                }
-            } else {
-                SettingsSliderItem(
-                    title = stringResource(R.string.resume_rewind_aggressiveness_title),
-                    subtitle = stringResource(R.string.resume_rewind_aggressiveness_desc),
-                    sliderValue = protoSettings.resumeRewindAggressiveness,
-                    onValueChange = { viewModel.updateAudioSettings(resumeRewindAggressiveness = it) },
-                    valueRange = 0.5f..2.0f,
-                    steps = 14,
-                    valueFormatter = { String.format(Locale.getDefault(), "%.2fx", it) },
-                    contentPadding = contentPadding,
-                    itemSpacing = itemSpacing,
-                    smallSpacing = smallSpacing,
-                )
-            }
-
-            SettingsSwitchItem(
-                title = stringResource(R.string.sleep_timer_shake_extend_title),
-                subtitle = stringResource(R.string.sleep_timer_shake_extend_desc),
-                checked = protoSettings.sleepTimerShakeExtendEnabled,
-                onCheckedChange = { viewModel.updateAudioSettings(sleepTimerShakeExtendEnabled = it) },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            SettingsSwitchItem(
-                title = stringResource(R.string.auto_sleep_timer_title),
-                subtitle = stringResource(R.string.auto_sleep_timer_desc),
-                checked = protoSettings.autoSleepTimerEnabled,
-                onCheckedChange = { viewModel.updateAudioSettings(autoSleepTimerEnabled = it) },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            if (protoSettings.autoSleepTimerEnabled) {
-                SettingsItemWithContent(
-                    title = stringResource(R.string.auto_sleep_timer_duration),
-                    subtitle = stringResource(R.string.auto_sleep_timer_desc),
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(15, 30, 45, 60, 90).forEach { minutes ->
-                            FilterChip(
-                                selected = protoSettings.autoSleepTimerMinutes == minutes,
-                                onClick = { viewModel.updateAudioSettings(autoSleepTimerMinutes = minutes) },
-                                label = {
-                                    Text(
-                                        pluralStringResource(
-                                            R.plurals.durationMinutesFull,
-                                            minutes,
-                                            minutes,
-                                        ),
-                                    )
-                                },
-                                modifier =
-                                    Modifier.semantics {
-                                        role = Role.Checkbox
-                                        selected =
-                                            protoSettings.autoSleepTimerMinutes == minutes
-                                    },
-                            )
-                        }
-                    }
-                }
-            }
-
-            SettingsItemWithContent(
-                title = stringResource(R.string.hold_to_boost_speed_title),
-                subtitle = stringResource(R.string.hold_to_boost_speed_desc),
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(2.0f, 2.5f, 3.0f).forEach { speed ->
-                        FilterChip(
-                            selected = kotlin.math.abs(protoSettings.holdToBoostSpeed - speed) < 0.01f,
-                            onClick = { viewModel.updateAudioSettings(holdToBoostSpeed = speed) },
-                            label = { Text(stringResource(R.string.playback_speed_format, speed)) },
-                            modifier =
-                                Modifier.semantics {
-                                    role = Role.Checkbox
-                                    selected =
-                                        kotlin.math.abs(protoSettings.holdToBoostSpeed - speed) < 0.01f
-                                },
-                        )
-                    }
-                }
-            }
-
-            SettingsSwitchItem(
-                title = stringResource(R.string.auto_pip_title),
-                subtitle = stringResource(R.string.auto_pip_desc),
-                checked = protoSettings.autoPipEnabled,
-                onCheckedChange = { viewModel.updateAudioSettings(autoPipEnabled = it) },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            SettingsSwitchItem(
-                title = stringResource(R.string.headset_autoplay_title),
-                subtitle = stringResource(R.string.headset_autoplay_desc),
-                checked = protoSettings.headsetAutoplayEnabled,
-                onCheckedChange = { viewModel.updateAudioSettings(headsetAutoplayEnabled = it) },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            SettingsSwitchItem(
-                title = stringResource(R.string.headset_buttons_change_chapter_title),
-                subtitle = stringResource(R.string.headset_buttons_change_chapter_desc),
-                checked = protoSettings.headsetButtonsChangeChapter,
-                onCheckedChange = { viewModel.updateAudioSettings(headsetButtonsChangeChapter = it) },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            SettingsSwitchItem(
-                title = stringResource(R.string.notification_lockscreen_title),
-                subtitle = stringResource(R.string.notification_lockscreen_desc),
-                checked = !protoSettings.notificationLockscreenPrivate,
-                onCheckedChange = { viewModel.updateAudioSettings(notificationLockscreenPrivate = !it) },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            // Crossfade
-            SettingsSwitchItem(
-                title = stringResource(R.string.crossfade_title),
-                subtitle = stringResource(R.string.crossfade_desc),
-                checked = protoSettings.crossfadeEnabled,
-                onCheckedChange = { viewModel.updateAudioSettings(crossfadeEnabled = it) },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            if (protoSettings.crossfadeEnabled) {
-                SettingsSliderItem(
-                    title = stringResource(R.string.crossfade_duration),
-                    sliderValue = protoSettings.crossfadeDurationMs.toFloat(),
-                    onValueChange = { viewModel.updateAudioSettings(crossfadeDurationMs = it.toLong()) },
-                    valueRange = 1000f..10000f,
-                    steps = 8,
-                    valueFormatter = { "${(it / 1000).toInt()} s" },
-                    contentPadding = contentPadding,
-                    itemSpacing = itemSpacing,
-                    smallSpacing = smallSpacing,
-                )
-            }
-
-            // Crossfade between different books
-            SettingsSliderItem(
-                title = stringResource(R.string.crossfade_between_books_title),
-                subtitle = stringResource(R.string.crossfade_between_books_desc),
-                sliderValue = protoSettings.crossfadeBetweenBooksMs.toFloat(),
-                onValueChange = { viewModel.updateAudioSettings(crossfadeBetweenBooksMs = it.toLong()) },
-                valueRange = 0f..2000f,
-                steps = 19,
-                valueFormatter = { "${(it.toInt() / 100) * 100} ms" },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            // Auto-rewind on pause
-            SettingsSwitchItem(
-                title = stringResource(R.string.auto_rewind_on_pause_title),
-                subtitle = stringResource(R.string.auto_rewind_on_pause_desc),
-                checked = protoSettings.autoRewindOnPause,
-                onCheckedChange = { viewModel.updateAudioSettings(autoRewindOnPause = it) },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            if (protoSettings.autoRewindOnPause) {
-                SettingsSliderItem(
-                    title = stringResource(R.string.auto_rewind_seconds_title),
-                    sliderValue = protoSettings.autoRewindSeconds.toFloat(),
-                    onValueChange = { viewModel.updateAudioSettings(autoRewindSeconds = it.toInt()) },
-                    valueRange = 1f..10f,
-                    steps = 8,
-                    valueFormatter = { "${it.toInt()} s" },
-                    contentPadding = contentPadding,
-                    itemSpacing = itemSpacing,
-                    smallSpacing = smallSpacing,
-                )
-            }
-
-            // Skip Silence
-            SettingsSwitchItem(
-                title = stringResource(R.string.skip_silence_title),
-                subtitle = stringResource(R.string.skip_silence_desc),
-                checked = protoSettings.skipSilence,
-                onCheckedChange = { viewModel.updateAudioSettings(skipSilence = it) },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            if (protoSettings.skipSilence) {
-                SettingsSliderItem(
-                    title = stringResource(R.string.skip_silence_threshold_title),
-                    subtitle = stringResource(R.string.skip_silence_threshold_desc),
-                    sliderValue = protoSettings.skipSilenceThresholdDb,
-                    onValueChange = { viewModel.updateAudioSettings(skipSilenceThresholdDb = it) },
-                    valueRange = -40f..-20f,
-                    steps = 19,
-                    valueFormatter = { "${it.toInt()} dB" },
-                    contentPadding = contentPadding,
-                    itemSpacing = itemSpacing,
-                    smallSpacing = smallSpacing,
-                )
-
-                SettingsSliderItem(
-                    title = stringResource(R.string.skip_silence_min_ms_title),
-                    subtitle = stringResource(R.string.skip_silence_min_ms_desc),
-                    sliderValue = protoSettings.skipSilenceMinMs.toFloat(),
-                    onValueChange = { viewModel.updateAudioSettings(skipSilenceMinMs = it.toInt()) },
-                    valueRange = 150f..300f,
-                    steps = 14,
-                    valueFormatter = { "${it.toInt()} ms" },
-                    contentPadding = contentPadding,
-                    itemSpacing = itemSpacing,
-                    smallSpacing = smallSpacing,
-                )
-
-                SettingsItemWithContent(
-                    title = stringResource(R.string.skip_silence_mode_title),
-                    subtitle = stringResource(R.string.skip_silence_mode_desc),
+                    title = stringResource(R.string.resume_rewind_title),
+                    subtitle = stringResource(R.string.resume_rewind_desc),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(
-                            selected = protoSettings.skipSilenceMode == com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode.SKIP,
+                            selected =
+                                protoSettings.resumeRewindMode == com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.SMART,
                             onClick = {
                                 viewModel.updateAudioSettings(
-                                    skipSilenceMode = com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode.SKIP,
+                                    resumeRewindMode = com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.SMART,
                                 )
                             },
-                            label = { Text(stringResource(R.string.skip_silence_mode_skip)) },
+                            label = { Text(stringResource(R.string.resume_rewind_mode_smart)) },
                             modifier =
                                 Modifier.semantics {
                                     role = Role.Checkbox
                                     selected =
-                                        protoSettings.skipSilenceMode == com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode.SKIP
+                                        protoSettings.resumeRewindMode ==
+                                        com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.SMART
                                 },
                         )
                         FilterChip(
                             selected =
-                                protoSettings.skipSilenceMode == com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode.SPEED_UP,
+                                protoSettings.resumeRewindMode == com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.FIXED,
                             onClick = {
                                 viewModel.updateAudioSettings(
-                                    skipSilenceMode = com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode.SPEED_UP,
+                                    resumeRewindMode = com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.FIXED,
                                 )
                             },
-                            label = { Text(stringResource(R.string.skip_silence_mode_speed_up)) },
+                            label = { Text(stringResource(R.string.resume_rewind_mode_fixed)) },
                             modifier =
                                 Modifier.semantics {
                                     role = Role.Checkbox
                                     selected =
-                                        protoSettings.skipSilenceMode ==
-                                        com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode.SPEED_UP
+                                        protoSettings.resumeRewindMode ==
+                                        com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.FIXED
                                 },
                         )
                     }
                 }
-            }
 
-            // Volume Normalization
-            SettingsSwitchItem(
-                title = stringResource(R.string.normalizeVolumeTitle),
-                subtitle = stringResource(R.string.normalizeVolumeDescription),
-                checked = protoSettings.normalizeVolume,
-                onCheckedChange = { viewModel.updateAudioSettings(normalizeVolume = it) },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
+                if (protoSettings.resumeRewindMode == com.jabook.app.jabook.compose.data.preferences.ResumeRewindMode.FIXED) {
+                    SettingsItemWithContent(
+                        title = stringResource(R.string.resume_rewind_fixed_title),
+                        subtitle = stringResource(R.string.resume_rewind_fixed_desc),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(0, 5, 10, 30).forEach { seconds ->
+                                FilterChip(
+                                    selected = protoSettings.resumeRewindSeconds == seconds,
+                                    onClick = { viewModel.updateAudioSettings(resumeRewindSeconds = seconds) },
+                                    label = { Text(stringResource(R.string.resume_rewind_option_seconds, seconds)) },
+                                    modifier =
+                                        Modifier.semantics {
+                                            role = Role.Checkbox
+                                            selected =
+                                                protoSettings.resumeRewindSeconds == seconds
+                                        },
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    SettingsSliderItem(
+                        title = stringResource(R.string.resume_rewind_aggressiveness_title),
+                        subtitle = stringResource(R.string.resume_rewind_aggressiveness_desc),
+                        sliderValue = protoSettings.resumeRewindAggressiveness,
+                        onValueChange = { viewModel.updateAudioSettings(resumeRewindAggressiveness = it) },
+                        valueRange = 0.5f..2.0f,
+                        steps = 14,
+                        valueFormatter = { String.format(Locale.getDefault(), "%.2fx", it) },
+                        contentPadding = contentPadding,
+                        itemSpacing = itemSpacing,
+                        smallSpacing = smallSpacing,
+                    )
+                }
 
-            // Reset Global Book Settings
-            var showResetBookSettingsDialog by remember { mutableStateOf(false) }
+                SettingsSwitchItem(
+                    title = stringResource(R.string.sleep_timer_shake_extend_title),
+                    subtitle = stringResource(R.string.sleep_timer_shake_extend_desc),
+                    checked = protoSettings.sleepTimerShakeExtendEnabled,
+                    onCheckedChange = { viewModel.updateAudioSettings(sleepTimerShakeExtendEnabled = it) },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
 
-            SettingsItem(
-                title = stringResource(R.string.resetAllBookSettings),
-                subtitle =
-                    stringResource(R.string.resetAllBookSettingsConfirmation)
-                        .lineSequence()
-                        .firstOrNull()
-                        ?.trim()
-                        .orEmpty(),
-                onClick = { showResetBookSettingsDialog = true },
-            )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.auto_sleep_timer_title),
+                    subtitle = stringResource(R.string.auto_sleep_timer_desc),
+                    checked = protoSettings.autoSleepTimerEnabled,
+                    onCheckedChange = { viewModel.updateAudioSettings(autoSleepTimerEnabled = it) },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
 
-            if (showResetBookSettingsDialog) {
-                ConfirmDialog(
+                if (protoSettings.autoSleepTimerEnabled) {
+                    SettingsItemWithContent(
+                        title = stringResource(R.string.auto_sleep_timer_duration),
+                        subtitle = stringResource(R.string.auto_sleep_timer_desc),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(15, 30, 45, 60, 90).forEach { minutes ->
+                                FilterChip(
+                                    selected = protoSettings.autoSleepTimerMinutes == minutes,
+                                    onClick = { viewModel.updateAudioSettings(autoSleepTimerMinutes = minutes) },
+                                    label = {
+                                        Text(
+                                            pluralStringResource(
+                                                R.plurals.durationMinutesFull,
+                                                minutes,
+                                                minutes,
+                                            ),
+                                        )
+                                    },
+                                    modifier =
+                                        Modifier.semantics {
+                                            role = Role.Checkbox
+                                            selected =
+                                                protoSettings.autoSleepTimerMinutes == minutes
+                                        },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                SettingsItemWithContent(
+                    title = stringResource(R.string.hold_to_boost_speed_title),
+                    subtitle = stringResource(R.string.hold_to_boost_speed_desc),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(2.0f, 2.5f, 3.0f).forEach { speed ->
+                            FilterChip(
+                                selected = kotlin.math.abs(protoSettings.holdToBoostSpeed - speed) < 0.01f,
+                                onClick = { viewModel.updateAudioSettings(holdToBoostSpeed = speed) },
+                                label = { Text(stringResource(R.string.playback_speed_format, speed)) },
+                                modifier =
+                                    Modifier.semantics {
+                                        role = Role.Checkbox
+                                        selected =
+                                            kotlin.math.abs(protoSettings.holdToBoostSpeed - speed) < 0.01f
+                                    },
+                            )
+                        }
+                    }
+                }
+
+                SettingsSwitchItem(
+                    title = stringResource(R.string.auto_pip_title),
+                    subtitle = stringResource(R.string.auto_pip_desc),
+                    checked = protoSettings.autoPipEnabled,
+                    onCheckedChange = { viewModel.updateAudioSettings(autoPipEnabled = it) },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                SettingsSwitchItem(
+                    title = stringResource(R.string.headset_autoplay_title),
+                    subtitle = stringResource(R.string.headset_autoplay_desc),
+                    checked = protoSettings.headsetAutoplayEnabled,
+                    onCheckedChange = { viewModel.updateAudioSettings(headsetAutoplayEnabled = it) },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                SettingsSwitchItem(
+                    title = stringResource(R.string.headset_buttons_change_chapter_title),
+                    subtitle = stringResource(R.string.headset_buttons_change_chapter_desc),
+                    checked = protoSettings.headsetButtonsChangeChapter,
+                    onCheckedChange = { viewModel.updateAudioSettings(headsetButtonsChangeChapter = it) },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                SettingsSwitchItem(
+                    title = stringResource(R.string.notification_lockscreen_title),
+                    subtitle = stringResource(R.string.notification_lockscreen_desc),
+                    checked = !protoSettings.notificationLockscreenPrivate,
+                    onCheckedChange = { viewModel.updateAudioSettings(notificationLockscreenPrivate = !it) },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                // Crossfade
+                SettingsSwitchItem(
+                    title = stringResource(R.string.crossfade_title),
+                    subtitle = stringResource(R.string.crossfade_desc),
+                    checked = protoSettings.crossfadeEnabled,
+                    onCheckedChange = { viewModel.updateAudioSettings(crossfadeEnabled = it) },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                if (protoSettings.crossfadeEnabled) {
+                    SettingsSliderItem(
+                        title = stringResource(R.string.crossfade_duration),
+                        sliderValue = protoSettings.crossfadeDurationMs.toFloat(),
+                        onValueChange = { viewModel.updateAudioSettings(crossfadeDurationMs = it.toLong()) },
+                        valueRange = 1000f..10000f,
+                        steps = 8,
+                        valueFormatter = { "${(it / 1000).toInt()} s" },
+                        contentPadding = contentPadding,
+                        itemSpacing = itemSpacing,
+                        smallSpacing = smallSpacing,
+                    )
+                }
+
+                // Crossfade between different books
+                SettingsSliderItem(
+                    title = stringResource(R.string.crossfade_between_books_title),
+                    subtitle = stringResource(R.string.crossfade_between_books_desc),
+                    sliderValue = protoSettings.crossfadeBetweenBooksMs.toFloat(),
+                    onValueChange = { viewModel.updateAudioSettings(crossfadeBetweenBooksMs = it.toLong()) },
+                    valueRange = 0f..2000f,
+                    steps = 19,
+                    valueFormatter = { "${(it.toInt() / 100) * 100} ms" },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                // Auto-rewind on pause
+                SettingsSwitchItem(
+                    title = stringResource(R.string.auto_rewind_on_pause_title),
+                    subtitle = stringResource(R.string.auto_rewind_on_pause_desc),
+                    checked = protoSettings.autoRewindOnPause,
+                    onCheckedChange = { viewModel.updateAudioSettings(autoRewindOnPause = it) },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                if (protoSettings.autoRewindOnPause) {
+                    SettingsSliderItem(
+                        title = stringResource(R.string.auto_rewind_seconds_title),
+                        sliderValue = protoSettings.autoRewindSeconds.toFloat(),
+                        onValueChange = { viewModel.updateAudioSettings(autoRewindSeconds = it.toInt()) },
+                        valueRange = 1f..10f,
+                        steps = 8,
+                        valueFormatter = { "${it.toInt()} s" },
+                        contentPadding = contentPadding,
+                        itemSpacing = itemSpacing,
+                        smallSpacing = smallSpacing,
+                    )
+                }
+
+                // Skip Silence
+                SettingsSwitchItem(
+                    title = stringResource(R.string.skip_silence_title),
+                    subtitle = stringResource(R.string.skip_silence_desc),
+                    checked = protoSettings.skipSilence,
+                    onCheckedChange = { viewModel.updateAudioSettings(skipSilence = it) },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                if (protoSettings.skipSilence) {
+                    SettingsSliderItem(
+                        title = stringResource(R.string.skip_silence_threshold_title),
+                        subtitle = stringResource(R.string.skip_silence_threshold_desc),
+                        sliderValue = protoSettings.skipSilenceThresholdDb,
+                        onValueChange = { viewModel.updateAudioSettings(skipSilenceThresholdDb = it) },
+                        valueRange = -40f..-20f,
+                        steps = 19,
+                        valueFormatter = { "${it.toInt()} dB" },
+                        contentPadding = contentPadding,
+                        itemSpacing = itemSpacing,
+                        smallSpacing = smallSpacing,
+                    )
+
+                    SettingsSliderItem(
+                        title = stringResource(R.string.skip_silence_min_ms_title),
+                        subtitle = stringResource(R.string.skip_silence_min_ms_desc),
+                        sliderValue = protoSettings.skipSilenceMinMs.toFloat(),
+                        onValueChange = { viewModel.updateAudioSettings(skipSilenceMinMs = it.toInt()) },
+                        valueRange = 150f..300f,
+                        steps = 14,
+                        valueFormatter = { "${it.toInt()} ms" },
+                        contentPadding = contentPadding,
+                        itemSpacing = itemSpacing,
+                        smallSpacing = smallSpacing,
+                    )
+
+                    SettingsItemWithContent(
+                        title = stringResource(R.string.skip_silence_mode_title),
+                        subtitle = stringResource(R.string.skip_silence_mode_desc),
+                    ) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected =
+                                    protoSettings.skipSilenceMode == SkipSilenceMode.SKIP,
+                                onClick = {
+                                    viewModel.updateAudioSettings(
+                                        skipSilenceMode = SkipSilenceMode.SKIP,
+                                    )
+                                },
+                                label = { Text(stringResource(R.string.skip_silence_mode_skip)) },
+                                modifier =
+                                    Modifier.semantics {
+                                        role = Role.Checkbox
+                                        selected =
+                                            protoSettings.skipSilenceMode ==
+                                            SkipSilenceMode.SKIP
+                                    },
+                            )
+                            FilterChip(
+                                selected =
+                                    protoSettings.skipSilenceMode == SkipSilenceMode.SPEED_UP,
+                                onClick = {
+                                    viewModel.updateAudioSettings(
+                                        skipSilenceMode = SkipSilenceMode.SPEED_UP,
+                                    )
+                                },
+                                label = { Text(stringResource(R.string.skip_silence_mode_speed_up)) },
+                                modifier =
+                                    Modifier.semantics {
+                                        role = Role.Checkbox
+                                        selected =
+                                            protoSettings.skipSilenceMode ==
+                                            SkipSilenceMode.SPEED_UP
+                                    },
+                            )
+                        }
+                    }
+                }
+
+                // Volume Normalization
+                SettingsSwitchItem(
+                    title = stringResource(R.string.normalizeVolumeTitle),
+                    subtitle = stringResource(R.string.normalizeVolumeDescription),
+                    checked = protoSettings.normalizeVolume,
+                    onCheckedChange = { viewModel.updateAudioSettings(normalizeVolume = it) },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                // Reset Global Book Settings
+                var showResetBookSettingsDialog by rememberSaveable { mutableStateOf(false) }
+
+                SettingsItem(
                     title = stringResource(R.string.resetAllBookSettings),
-                    text = stringResource(R.string.resetAllBookSettingsConfirmation),
-                    confirmLabel = stringResource(R.string.resetButton),
-                    destructive = true,
-                    onConfirm = {
-                        viewModel.resetAllBookSettings()
-                        showResetBookSettingsDialog = false
-                    },
-                    onDismiss = { showResetBookSettingsDialog = false },
+                    subtitle =
+                        stringResource(R.string.resetAllBookSettingsConfirmation)
+                            .lineSequence()
+                            .firstOrNull()
+                            ?.trim()
+                            .orEmpty(),
+                    onClick = { showResetBookSettingsDialog = true },
+                )
+
+                if (showResetBookSettingsDialog) {
+                    ConfirmDialog(
+                        title = stringResource(R.string.resetAllBookSettings),
+                        text = stringResource(R.string.resetAllBookSettingsConfirmation),
+                        confirmLabel = stringResource(R.string.resetButton),
+                        destructive = true,
+                        onConfirm = {
+                            viewModel.resetAllBookSettings()
+                            showResetBookSettingsDialog = false
+                        },
+                        onDismiss = { showResetBookSettingsDialog = false },
+                    )
+                }
+
+                SettingsItem(
+                    title = stringResource(R.string.audioSettingsTitle),
+                    subtitle = stringResource(R.string.audioDescription),
+                    onClick = { safeNavigateToAudioSettings() },
                 )
             }
 
-            HorizontalDivider()
-
-            // ─── 5. Audio Processing ───────────────────────────────────────
-            SettingsSection(
-                title = stringResource(R.string.audioTitle),
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-            )
-
-            SettingsItem(
-                title = stringResource(R.string.audioSettingsTitle),
-                subtitle = stringResource(R.string.audioDescription),
-                onClick = { safeNavigateToAudioSettings() },
-            )
-
-            HorizontalDivider()
-
             // ─── 6. Library ────────────────────────────────────────────────
-            SettingsSection(
+            CollapsibleSettingsSection(
                 title = stringResource(R.string.library),
+                icon = Icons.Filled.LibraryBooks,
+                summary = stringResource(R.string.settingsSummaryLibrary),
+                expanded = "library" in expandedSections,
+                onToggle = { expandedSections = expandedSections.toggled("library") },
                 contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-            )
-
-            // ponytail: connected shapes demo (Grit ListItemExt: leading 16/4, middle 4, end 4/16)
-            val scanProgress by viewModel.scanProgress.collectAsStateWithLifecycle()
-            Column(
-                modifier = Modifier.padding(horizontal = contentPadding),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                Surface(shape = leadingItemShape(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    SettingsItemWithContent(
-                        title = stringResource(R.string.scan_library),
-                        subtitle =
-                            when (val p = scanProgress) {
-                                is ScanProgress.Idle -> stringResource(R.string.tap_to_scan_now)
-                                is ScanProgress.Discovery -> stringResource(R.string.scan_status_discovery, p.fileCount)
-                                is ScanProgress.Parsing -> stringResource(R.string.scan_status_parsing, p.currentBook, p.progress, p.total)
-                                is ScanProgress.Saving -> stringResource(R.string.scan_status_saving)
-                                is ScanProgress.Completed ->
-                                    if (p.skippedPaths > 0) {
-                                        pluralStringResource(
-                                            R.plurals.scan_status_complete_plural,
-                                            p.booksAdded,
-                                            p.booksAdded,
-                                        ) +
-                                            " " + stringResource(R.string.scan_status_skipped_paths, p.skippedPaths)
-                                    } else {
-                                        pluralStringResource(
-                                            R.plurals.scan_status_complete_plural,
-                                            p.booksAdded,
-                                            p.booksAdded,
-                                        )
-                                    }
-                                is ScanProgress.Error -> stringResource(R.string.scan_status_error, p.message)
-                            },
-                        onClick =
-                            if (scanProgress is ScanProgress.Idle ||
-                                scanProgress is ScanProgress.Completed ||
-                                scanProgress is ScanProgress.Error
-                            ) {
-                                { viewModel.scanLibrary() }
-                            } else {
-                                null
-                            },
-                    ) {
-                        if (scanProgress is ScanProgress.Discovery ||
-                            scanProgress is ScanProgress.Parsing ||
-                            scanProgress is ScanProgress.Saving
+                val scanProgress by viewModel.scanProgress.collectAsStateWithLifecycle()
+                SettingsItemWithContent(
+                    title = stringResource(R.string.scan_library),
+                    subtitle =
+                        when (val p = scanProgress) {
+                            is ScanProgress.Idle -> stringResource(R.string.tap_to_scan_now)
+                            is ScanProgress.Discovery -> stringResource(R.string.scan_status_discovery, p.fileCount)
+                            is ScanProgress.Parsing -> stringResource(R.string.scan_status_parsing, p.currentBook, p.progress, p.total)
+                            is ScanProgress.Saving -> stringResource(R.string.scan_status_saving)
+                            is ScanProgress.Completed ->
+                                if (p.skippedPaths > 0) {
+                                    pluralStringResource(
+                                        R.plurals.scan_status_complete_plural,
+                                        p.booksAdded,
+                                        p.booksAdded,
+                                    ) +
+                                        " " + stringResource(R.string.scan_status_skipped_paths, p.skippedPaths)
+                                } else {
+                                    pluralStringResource(
+                                        R.plurals.scan_status_complete_plural,
+                                        p.booksAdded,
+                                        p.booksAdded,
+                                    )
+                                }
+                            is ScanProgress.Error -> stringResource(R.string.scan_status_error, p.message)
+                        },
+                    onClick =
+                        if (scanProgress is ScanProgress.Idle ||
+                            scanProgress is ScanProgress.Completed ||
+                            scanProgress is ScanProgress.Error
                         ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                    androidx.compose.material3.OutlinedButton(
-                                        onClick = { viewModel.cancelScan() },
-                                        modifier = Modifier.padding(top = 8.dp),
-                                    ) {
-                                        Text(stringResource(R.string.cancel))
-                                    }
+                            { viewModel.scanLibrary() }
+                        } else {
+                            null
+                        },
+                ) {
+                    if (scanProgress is ScanProgress.Discovery ||
+                        scanProgress is ScanProgress.Parsing ||
+                        scanProgress is ScanProgress.Saving
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            androidx.compose.material3.LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = { viewModel.cancelScan() },
+                                    modifier = Modifier.padding(top = 8.dp),
+                                ) {
+                                    Text(stringResource(R.string.cancel))
                                 }
                             }
                         }
                     }
                 }
-                Surface(shape = middleItemShape(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    SettingsItem(
-                        title = stringResource(R.string.libraryFoldersTitle),
-                        subtitle = stringResource(R.string.manageFoldersToScanForAudiobooks),
-                        onClick = { safeNavigateToScanSettings() },
+                SettingsItem(
+                    title = stringResource(R.string.libraryFoldersTitle),
+                    subtitle = stringResource(R.string.manageFoldersToScanForAudiobooks),
+                    onClick = { safeNavigateToScanSettings() },
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.normalizeChapterTitles),
+                    subtitle = stringResource(R.string.normalizeChapterTitlesDesc),
+                    checked = userPreferences?.normalizeChapterTitles ?: false,
+                    onCheckedChange = { viewModel.updateNormalizeChapterTitles(it) },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                // Statistics (moved into Library)
+                weeklyRecap?.let { recap ->
+                    HorizontalDivider()
+
+                    SettingsSection(
+                        title = stringResource(R.string.statistics),
+                        contentPadding = contentPadding,
+                        itemSpacing = itemSpacing,
+                    )
+
+                    WeeklyRecapCard(
+                        stats = recap,
+                        modifier = Modifier.padding(horizontal = contentPadding, vertical = 6.dp),
+                    )
+                    // Nothing to share before the first listened minute.
+                    yearRecap?.takeIf { it.totalMinutesListened > 0 }?.let { recapYear ->
+                        YearRecapPromptCard(
+                            yearRecap = recapYear,
+                            onShareClick = { shareYearRecap(context, recapYear) },
+                            modifier = Modifier.padding(horizontal = contentPadding, vertical = 6.dp),
+                        )
+                    }
+                    if (showStatsExpanded) {
+                        ListeningHeatmap(
+                            data = dailyListeningMinutes,
+                            modifier = Modifier.padding(horizontal = contentPadding, vertical = 6.dp),
+                        )
+                    }
+                    TextButton(
+                        onClick = { showStatsExpanded = !showStatsExpanded },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = contentPadding),
+                    ) {
+                        Icon(
+                            imageVector = if (showStatsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 8.dp),
+                        )
+                        Text(
+                            text =
+                                stringResource(
+                                    if (showStatsExpanded) R.string.hideStatistics else R.string.showStatistics,
+                                ),
+                        )
+                    }
+                }
+            }
+
+            // ─── 7. Downloads ──────────────────────────────────────────────
+            CollapsibleSettingsSection(
+                title = stringResource(R.string.downloads),
+                icon = Icons.Filled.Download,
+                summary = stringResource(R.string.settingsSummaryDownloads),
+                expanded = "downloads" in expandedSections,
+                onToggle = { expandedSections = expandedSections.toggled("downloads") },
+                contentPadding = contentPadding,
+            ) {
+                val folderLauncher =
+                    androidx.activity.compose.rememberLauncherForActivityResult(
+                        contract =
+                            androidx.activity.result.contract.ActivityResultContracts
+                                .OpenDocumentTree(),
+                    ) { uri ->
+                        uri?.takeIf(persistedTreePermissionGuard::take)?.let {
+                            viewModel.updateDownloadPath(it.toString())
+                        }
+                    }
+
+                SettingsItem(
+                    title = stringResource(R.string.downloadLocationTitle),
+                    subtitle =
+                        if (protoSettings.downloadPath.isNotEmpty()) {
+                            android.net.Uri
+                                .parse(protoSettings.downloadPath)
+                                .path ?: protoSettings.downloadPath
+                        } else {
+                            stringResource(R.string.internalAppStorageDefault)
+                        },
+                    onClick = { folderLauncher.launch(null) },
+                )
+
+                SettingsSwitchItem(
+                    title = stringResource(R.string.wifiOnly),
+                    subtitle = stringResource(R.string.downloadOnlyViaWifi),
+                    checked = protoSettings.wifiOnlyDownload,
+                    onCheckedChange = { enabled -> viewModel.updateWifiOnly(enabled) },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                SettingsSwitchItem(
+                    title = stringResource(R.string.autoLoadCoversOnCellular),
+                    subtitle = stringResource(R.string.autoLoadCoversOnCellularDesc),
+                    checked = protoSettings.autoLoadCoversOnCellular,
+                    onCheckedChange = viewModel::updateAutoLoadCoversOnCellular,
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                SettingsSwitchItem(
+                    title = stringResource(R.string.limitDownloadSpeed),
+                    subtitle = stringResource(R.string.setMaximumDownloadSpeed),
+                    checked = protoSettings.limitDownloadSpeed,
+                    onCheckedChange = viewModel::updateLimitDownloadSpeed,
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                if (protoSettings.limitDownloadSpeed) {
+                    SettingsSliderItem(
+                        title = stringResource(R.string.maxSpeed),
+                        sliderValue = protoSettings.maxDownloadSpeedKb.toFloat(),
+                        onValueChange = { viewModel.updateMaxDownloadSpeed(it.toInt()) },
+                        valueRange = 100f..10000f,
+                        steps = 98,
+                        valueFormatter = { "${it.toInt()} KB/s" },
+                        contentPadding = contentPadding,
+                        itemSpacing = itemSpacing,
+                        smallSpacing = smallSpacing,
                     )
                 }
-                Surface(shape = endItemShape(), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                    SettingsSwitchItem(
-                        title = stringResource(R.string.normalizeChapterTitles),
-                        subtitle = stringResource(R.string.normalizeChapterTitlesDesc),
-                        checked = userPreferences?.normalizeChapterTitles ?: false,
-                        onCheckedChange = { viewModel.updateNormalizeChapterTitles(it) },
-                        contentPadding = contentPadding,
+
+                SettingsSliderItem(
+                    title = stringResource(R.string.concurrentDownloads),
+                    sliderValue = protoSettings.maxConcurrentDownloads.toFloat(),
+                    onValueChange = { viewModel.updateMaxConcurrentDownloads(it.toInt()) },
+                    valueRange = 1f..5f,
+                    steps = 3,
+                    valueFormatter = { "${it.toInt()}" },
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                Spacer(modifier = Modifier.height(itemSpacing))
+
+                val torrentStorageSize by viewModel.torrentStorageSize.collectAsStateWithLifecycle()
+                LaunchedEffect(protoSettings.downloadPath) {
+                    viewModel.loadTorrentStorageSize()
+                }
+
+                SettingsItem(
+                    title = stringResource(R.string.downloadsStorage),
+                    subtitle = stringResource(R.string.storageUsedFormat, UiFormatters.formatFileSize(torrentStorageSize)),
+                )
+
+                var showDeleteAllDialog by rememberSaveable { mutableStateOf(false) }
+
+                SettingsItem(
+                    title = stringResource(R.string.deleteAllDownloads),
+                    subtitle = stringResource(R.string.deleteAllDownloadsDesc),
+                    onClick = { showDeleteAllDialog = true },
+                )
+
+                if (showDeleteAllDialog) {
+                    ConfirmDialog(
+                        title = stringResource(R.string.deleteAllDownloads),
+                        text = stringResource(R.string.deleteAllConfirmation),
+                        confirmLabel = stringResource(R.string.deleteButton),
+                        destructive = true,
+                        onConfirm = {
+                            viewModel.deleteAllTorrents(true)
+                            showDeleteAllDialog = false
+                        },
+                        onDismiss = { showDeleteAllDialog = false },
+                    )
+                }
+            }
+
+            // ─── 8. Data Management ────────────────────────────────────────
+            CollapsibleSettingsSection(
+                title = stringResource(R.string.dataManagement),
+                icon = Icons.Filled.Storage,
+                summary = stringResource(R.string.settingsSummaryData),
+                expanded = "data" in expandedSections,
+                onToggle = { expandedSections = expandedSections.toggled("data") },
+                contentPadding = contentPadding,
+            ) {
+                // Backup & Restore
+                val backupState by viewModel.backupState.collectAsStateWithLifecycle()
+
+                var showImportConfirmation by rememberSaveable { mutableStateOf(false) }
+                var selectedBackupUri by remember { mutableStateOf<android.net.Uri?>(null) }
+
+                val importFilePicker =
+                    androidx.activity.compose.rememberLauncherForActivityResult(
+                        contract =
+                            androidx.activity.result.contract.ActivityResultContracts
+                                .GetContent(),
+                    ) { uri: android.net.Uri? ->
+                        uri?.let {
+                            showImportConfirmation = true
+                            selectedBackupUri = it
+                        }
+                    }
+
+                SettingsItem(
+                    title = stringResource(R.string.exportDataButton),
+                    subtitle = stringResource(R.string.saveSettingsAndLibraryToBackupFile),
+                    onClick = { viewModel.exportData() },
+                )
+
+                SettingsItem(
+                    title = stringResource(R.string.importDataButton),
+                    subtitle = stringResource(R.string.restoreSettingsAndLibraryFromBackup),
+                    onClick = {
+                        importFilePicker.launch("application/json")
+                    },
+                )
+
+                if (showImportConfirmation) {
+                    ConfirmDialog(
+                        title = stringResource(R.string.importBackup),
+                        text = stringResource(R.string.thisWillReplaceYourCurrentSettingsAreYouSureYouWan),
+                        confirmLabel = stringResource(R.string.importButton),
+                        destructive = true,
+                        onConfirm = {
+                            selectedBackupUri?.let { viewModel.importData(it) }
+                            showImportConfirmation = false
+                        },
+                        onDismiss = { showImportConfirmation = false },
+                    )
+                }
+
+                LaunchedEffect(backupState) {
+                    when (val state = backupState) {
+                        is BackupUiState.ExportReady -> {
+                            val intent =
+                                android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                    type = "application/json"
+                                    putExtra(android.content.Intent.EXTRA_STREAM, state.uri)
+                                    putExtra(android.content.Intent.EXTRA_SUBJECT, context.getString(R.string.jabookBackup))
+                                    putExtra(
+                                        android.content.Intent.EXTRA_TEXT,
+                                        context.getString(R.string.backupOfJabookSettingsAndData),
+                                    )
+                                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                            context.startActivity(
+                                android.content.Intent.createChooser(intent, context.getString(R.string.exportBackup)),
+                            )
+                            viewModel.resetBackupState()
+                        }
+                        is BackupUiState.ImportComplete -> {
+                            android.widget.Toast
+                                .makeText(
+                                    context,
+                                    context.getString(R.string.importSuccessfulStats),
+                                    android.widget.Toast.LENGTH_LONG,
+                                ).show()
+                            viewModel.resetBackupState()
+                        }
+                        is BackupUiState.Error -> {
+                            android.widget.Toast
+                                .makeText(context, state.message, android.widget.Toast.LENGTH_LONG)
+                                .show()
+                            viewModel.resetBackupState()
+                        }
+                        else -> {}
+                    }
+                }
+
+                // Cache Management
+                val cacheStats by viewModel.cacheStats.collectAsStateWithLifecycle()
+                val cacheOperation by viewModel.cacheOperation.collectAsStateWithLifecycle()
+
+                var showClearCacheDialog by rememberSaveable { mutableStateOf(false) }
+
+                LaunchedEffect(Unit) {
+                    viewModel.loadCacheStatistics()
+                }
+
+                SettingsItem(
+                    title = stringResource(R.string.totalCacheSize),
+                    subtitle =
+                        cacheStats?.let { UiFormatters.formatFileSize(it.totalSize) }
+                            ?: if (cacheOperation is CacheOperationState.Loading) {
+                                stringResource(R.string.calculating)
+                            } else {
+                                stringResource(R.string.unknown)
+                            },
+                )
+
+                SettingsItem(
+                    title = stringResource(R.string.lastCleanup),
+                    subtitle =
+                        cacheStats?.let {
+                            if (it.lastCleanup > 0) {
+                                formatTimestamp(it.lastCleanup)
+                            } else {
+                                stringResource(R.string.neverDate)
+                            }
+                        } ?: "-",
+                )
+
+                SettingsItem(
+                    title = stringResource(R.string.clearAllCacheButton),
+                    subtitle =
+                        cacheStats?.let {
+                            stringResource(
+                                R.string.freeUpCacheSize,
+                                UiFormatters.formatFileSize(it.totalSize),
+                            )
+                        } ?: "",
+                    onClick = {
+                        if (cacheOperation != CacheOperationState.Clearing) {
+                            showClearCacheDialog = true
+                        }
+                    },
+                )
+
+                if (showClearCacheDialog) {
+                    ConfirmDialog(
+                        title = stringResource(R.string.clearCache),
+                        text =
+                            stringResource(
+                                R.string.clearCacheConfirmation,
+                                cacheStats?.let { UiFormatters.formatFileSize(it.totalSize) } ?: stringResource(R.string.unknown),
+                            ),
+                        confirmLabel = stringResource(R.string.clearButton),
+                        onConfirm = {
+                            viewModel.clearCache()
+                            showClearCacheDialog = false
+                        },
+                        onDismiss = { showClearCacheDialog = false },
+                    )
+                }
+
+                LaunchedEffect(cacheOperation) {
+                    when (cacheOperation) {
+                        is CacheOperationState.Success -> {
+                            android.widget.Toast
+                                .makeText(
+                                    context,
+                                    context.getString(R.string.cacheClearedSuccessMessage),
+                                    android.widget.Toast.LENGTH_SHORT,
+                                ).show()
+                            viewModel.resetCacheOperation()
+                        }
+                        is CacheOperationState.Error -> {
+                            val error = (cacheOperation as CacheOperationState.Error).message
+                            android.widget.Toast
+                                .makeText(context, error, android.widget.Toast.LENGTH_LONG)
+                                .show()
+                            viewModel.resetCacheOperation()
+                        }
+                        else -> {}
+                    }
+                }
+
+                // Indexing
+                val indexingProgress by indexingViewModel.indexingProgress.collectAsStateWithLifecycle()
+                val isIndexing by indexingViewModel.isIndexing.collectAsStateWithLifecycle()
+                val indexingStartTime by indexingViewModel.indexingStartTime.collectAsStateWithLifecycle()
+                val clearingInProgress by indexingViewModel.clearingInProgress.collectAsStateWithLifecycle()
+                val forumStatuses by indexingViewModel.forumStatuses.collectAsStateWithLifecycle()
+
+                var showIndexingDialog by rememberSaveable { mutableStateOf(false) }
+                var indexSize by remember { mutableStateOf(0) }
+                var indexMetadata by remember {
+                    mutableStateOf<com.jabook.app.jabook.compose.data.local.dao.IndexMetadata?>(
+                        null,
+                    )
+                }
+                var elapsedTimeStr by remember { mutableStateOf("") }
+
+                LaunchedEffect(isIndexing, indexingStartTime) {
+                    if (isIndexing && indexingStartTime != null) {
+                        val start = indexingStartTime ?: return@LaunchedEffect
+                        while (true) {
+                            val duration = System.currentTimeMillis() - start
+                            elapsedTimeStr = UiFormatters.formatDuration(duration)
+                            kotlinx.coroutines.delay(1000L)
+                        }
+                    } else {
+                        elapsedTimeStr = ""
+                    }
+                }
+
+                LaunchedEffect(Unit) {
+                    indexSize = indexingViewModel.getIndexSize()
+                    indexMetadata = indexingViewModel.getIndexMetadata()
+                }
+
+                LaunchedEffect(indexingProgress) {
+                    if (indexingProgress is IndexingProgress.Completed) {
+                        indexSize = indexingViewModel.getIndexSize()
+                        indexMetadata = indexingViewModel.getIndexMetadata()
+                    }
+                }
+
+                val indexTopicsCount = pluralStringResource(R.plurals.indexTopicsCount, indexSize, indexSize)
+
+                // Forum selection for indexing — explicit checkbox list ("check the
+                // forums we follow"). Same persistence: selected_forum_ids comma
+                // string, blank = all forums (proto field 74).
+                val forumNameLabels by viewModel.forumNameLabels.collectAsStateWithLifecycle()
+                val allForumIds =
+                    com.jabook.app.jabook.compose.data.remote.api.RutrackerApi.AUDIOBOOKS_FORUM_IDS
+                        .split(",")
+                        .map(String::trim)
+                val quickPreset = "574,1036" // ponytail: popular child forums
+                var selectedForums by rememberSaveable { mutableStateOf(protoSettings.selectedForumIds) }
+                var forumSelectorExpanded by rememberSaveable { mutableStateOf(false) }
+
+                LaunchedEffect(protoSettings.selectedForumIds) {
+                    selectedForums = protoSettings.selectedForumIds
+                }
+
+                val effectiveForums = selectedForums.ifBlank { allForumIds.joinToString(",") }
+                val forumCount = effectiveForums.split(",").size
+
+                SettingsItem(
+                    title = stringResource(R.string.forumsToIndex),
+                    subtitle =
+                        if (selectedForums.isBlank()) {
+                            stringResource(R.string.allForumsCount, forumCount)
+                        } else {
+                            stringResource(R.string.selectedForumsCount, forumCount)
+                        },
+                    onClick = { forumSelectorExpanded = !forumSelectorExpanded },
+                )
+
+                if (forumSelectorExpanded) {
+                    Column(modifier = Modifier.padding(horizontal = contentPadding, vertical = 4.dp)) {
+                        // Toggles: All = blank string (index everything); Quick =
+                        // the two most popular child forums. Both preserved from
+                        // the previous chip UI.
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = selectedForums.isBlank(),
+                                onClick = {
+                                    selectedForums = ""
+                                    viewModel.updateSelectedForumIds("")
+                                },
+                                label = { Text(stringResource(R.string.all)) },
+                            )
+                            FilterChip(
+                                selected = selectedForums == quickPreset,
+                                onClick = {
+                                    selectedForums = quickPreset
+                                    viewModel.updateSelectedForumIds(quickPreset)
+                                },
+                                label = { Text(stringResource(R.string.quickForumsCount, 2)) },
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        // Checkbox rows — checked set derived from the stored string.
+                        // Labels come from the ForumCatalog cache (real names);
+                        // "Forum {id}" string is the fallback while the cache is cold.
+                        val checkedSet = ForumSelection.checkedIds(selectedForums, allForumIds)
+                        allForumIds.forEach { forumId ->
+                            val checked = forumId in checkedSet
+                            Row(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .toggleable(
+                                            value = checked,
+                                            role = Role.Checkbox,
+                                            onValueChange = {
+                                                val newChecked = ForumSelection.toggle(checkedSet, forumId)
+                                                val newIds = ForumSelection.toStored(newChecked, allForumIds)
+                                                selectedForums = newIds
+                                                viewModel.updateSelectedForumIds(newIds)
+                                            },
+                                        ),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(checked = checked, onCheckedChange = null)
+                                Text(
+                                    text = forumNameLabels[forumId] ?: stringResource(R.string.forumId, forumId),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.affectsOfflineIndexingOnly),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                // Quick indexing depth window: index only what's newer than N days
+                // (0 = legacy full crawl). Keeps the 3-day re-index fast.
+                val daysWindow = protoSettings.indexingDaysWindow
+                val windowOptions = listOf(1, 7, 14, 30, 0)
+                SettingsItemWithContent(
+                    title = stringResource(R.string.indexingDepthWindow),
+                    subtitle = stringResource(R.string.indexingDepthWindowHint),
+                ) {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        windowOptions.forEachIndexed { index, days ->
+                            SegmentedButton(
+                                selected = daysWindow == days,
+                                onClick = { viewModel.updateIndexingDaysWindow(days) },
+                                shape = SegmentedButtonDefaults.itemShape(index = index, count = windowOptions.size),
+                            ) {
+                                Text(
+                                    text =
+                                        if (days == 0) {
+                                            stringResource(R.string.all)
+                                        } else {
+                                            stringResource(R.string.indexingWindowDays, days)
+                                        },
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                SettingsItem(
+                    title =
+                        if (indexSize == 0) {
+                            stringResource(R.string.indexNotCreatedTitle)
+                        } else {
+                            stringResource(R.string.indexStatusWithTopics, indexTopicsCount)
+                        },
+                    subtitle =
+                        if (indexSize == 0) {
+                            stringResource(R.string.indexTapToCreate)
+                        } else {
+                            stringResource(R.string.indexTapToUpdate)
+                        },
+                    onClick = {
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                            if (context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+                                android.content.pm.PackageManager.PERMISSION_GRANTED
+                            ) {
+                                notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                            }
+                        }
+                        showIndexingDialog = true
+                        indexingViewModel.startIndexing(context)
+                    },
+                )
+
+                if (isIndexing || indexSize > 0 || clearingInProgress) {
+                    val statusOnlyProgress =
+                        (indexingProgress as? IndexingProgress.InProgress)
+                            ?.detail
+                            ?.takeUnless { it.hasDetailedProgress }
+                    SettingsItemWithContent(
+                        title =
+                            if (clearingInProgress) {
+                                stringResource(R.string.indexClearingTitle)
+                            } else {
+                                stringResource(R.string.indexingStatusTitle)
+                            },
+                        subtitle =
+                            when {
+                                clearingInProgress -> stringResource(R.string.pleaseWait)
+                                indexingProgress is IndexingProgress.InProgress -> {
+                                    val progress = indexingProgress as IndexingProgress.InProgress
+                                    val timeText = if (elapsedTimeStr.isNotEmpty()) " • $elapsedTimeStr" else ""
+                                    if (progress.detail.hasDetailedProgress) {
+                                        stringResource(
+                                            R.string.indexingCompactStatus,
+                                            progress.detail.currentForumName,
+                                            progress.detail.totalForumsCompleted + 1,
+                                            progress.detail.totalForums,
+                                            timeText,
+                                        )
+                                    } else {
+                                        progress.detail.currentForumName
+                                            .ifBlank { stringResource(R.string.indexingPreparing) }
+                                    }
+                                }
+                                indexingProgress is IndexingProgress.Completed -> {
+                                    val completed =
+                                        indexingProgress as IndexingProgress.Completed
+                                    val displayCount =
+                                        if (indexSize > 0) {
+                                            indexSize
+                                        } else {
+                                            completed.totalTopics
+                                        }
+                                    val durationMs =
+                                        (indexingProgress as IndexingProgress.Completed)
+                                            .durationMs
+                                    val durationText =
+                                        if (durationMs > 0) {
+                                            stringResource(R.string.indexDurationSeconds, durationMs / 1000)
+                                        } else {
+                                            ""
+                                        }
+                                    val completedTopicsCount =
+                                        pluralStringResource(
+                                            R.plurals.indexTopicsCount,
+                                            displayCount,
+                                            displayCount,
+                                        )
+                                    stringResource(R.string.indexCompletedCompactStatus, completedTopicsCount, durationText)
+                                }
+                                indexingProgress is IndexingProgress.Error ->
+                                    stringResource(
+                                        R.string.errorWithMessage,
+                                        (indexingProgress as IndexingProgress.Error)
+                                            .message
+                                            .ifBlank { stringResource(R.string.unknownError) },
+                                    )
+                                else -> stringResource(R.string.indexReadyToStart)
+                            },
+                        subtitleModifier =
+                            if (statusOnlyProgress != null) {
+                                Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                            } else {
+                                Modifier
+                            },
+                    ) {
+                        if (isIndexing &&
+                            indexingProgress is IndexingProgress.InProgress
+                        ) {
+                            val progress = indexingProgress as IndexingProgress.InProgress
+
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                if (progress.detail.hasDetailedProgress) {
+                                    val progressValue = progress.detail.percentComplete
+                                    androidx.compose.material3.LinearWavyProgressIndicator(
+                                        progress = { progressValue },
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 8.dp),
+                                    )
+                                    val indexedTopics =
+                                        pluralStringResource(
+                                            R.plurals.indexTopicsCount,
+                                            progress.detail.topicsFound,
+                                            progress.detail.topicsFound,
+                                        )
+                                    Text(
+                                        text =
+                                            stringResource(
+                                                R.string.indexProgressWithTopics,
+                                                (progressValue * 100).toInt(),
+                                                indexedTopics,
+                                            ),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(top = 4.dp),
+                                    )
+                                } else {
+                                    androidx.compose.material3.LinearWavyProgressIndicator(
+                                        modifier =
+                                            Modifier
+                                                .fillMaxWidth()
+                                                .padding(top = 8.dp),
+                                    )
+                                }
+                            }
+                        } else if (clearingInProgress) {
+                            androidx.compose.material3.LinearWavyProgressIndicator(
+                                modifier =
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 8.dp),
+                            )
+                        }
+                    }
+
+                    if (indexSize > 0 && !isIndexing && !clearingInProgress) {
+                        var showClearConfirmDialog by rememberSaveable { mutableStateOf(false) }
+
+                        SettingsItem(
+                            title = stringResource(R.string.resetIndexTitle),
+                            subtitle = stringResource(R.string.resetIndexSubtitle, indexTopicsCount),
+                            onClick = {
+                                showClearConfirmDialog = true
+                            },
+                        )
+
+                        if (showClearConfirmDialog) {
+                            ConfirmDialog(
+                                title = stringResource(R.string.resetIndexDialogTitle),
+                                text = stringResource(R.string.resetIndexDialogMessage, indexTopicsCount),
+                                confirmLabel = stringResource(R.string.reset),
+                                destructive = true,
+                                onConfirm = {
+                                    showClearConfirmDialog = false
+                                    coroutineScope.launch {
+                                        val success = indexingViewModel.clearIndex()
+                                        if (success) {
+                                            indexSize = indexingViewModel.getIndexSize()
+                                            indexMetadata = indexingViewModel.getIndexMetadata()
+                                        }
+                                    }
+                                },
+                                onDismiss = { showClearConfirmDialog = false },
+                            )
+                        }
+                    }
+
+                    indexMetadata?.let { metadata ->
+                        if (indexSize > 0) {
+                            val oldestDate =
+                                metadata.oldest?.let { timestamp ->
+                                    java.time.Instant
+                                        .ofEpochMilli(timestamp)
+                                        .atZone(java.time.ZoneId.systemDefault())
+                                        .format(
+                                            java.time.format.DateTimeFormatter
+                                                .ofPattern("dd.MM.yyyy"),
+                                        )
+                                } ?: stringResource(R.string.unknown)
+                            val newestDate =
+                                metadata.newest?.let { timestamp ->
+                                    java.time.Instant
+                                        .ofEpochMilli(timestamp)
+                                        .atZone(java.time.ZoneId.systemDefault())
+                                        .format(
+                                            java.time.format.DateTimeFormatter
+                                                .ofPattern("dd.MM.yyyy"),
+                                        )
+                                } ?: stringResource(R.string.unknown)
+
+                            SettingsItem(
+                                title = stringResource(R.string.indexCheckTitle),
+                                subtitle = stringResource(R.string.indexCheckSubtitle, indexTopicsCount, oldestDate, newestDate),
+                            )
+                        }
+                    }
+                }
+
+                if (showIndexingDialog &&
+                    indexingProgress !is IndexingProgress.Idle
+                ) {
+                    com.jabook.app.jabook.compose.feature.indexing.IndexingProgressDialog(
+                        progress = indexingProgress,
+                        indexSize = indexSize,
+                        forumStatuses = forumStatuses,
+                        indexingStartTime = indexingStartTime ?: 0L,
+                        onDismiss = {
+                            if (indexingProgress is IndexingProgress.Completed ||
+                                indexingProgress is IndexingProgress.Error ||
+                                indexingProgress is IndexingProgress.Paused
+                            ) {
+                                showIndexingDialog = false
+                                coroutineScope.launch {
+                                    indexSize = indexingViewModel.getIndexSize()
+                                }
+                            }
+                        },
+                        onHide = {
+                            showIndexingDialog = false
+                            indexingViewModel.startIndexingInBackground(context)
+                        },
+                        onNavigateToAuth = safeNavigateToAuth,
+                        onPauseIndexing = indexingViewModel::pauseIndexing,
+                        onResumeIndexing = {
+                            showIndexingDialog = false
+                            // Re-enqueues the worker; backfill resumes from persisted cursors
+                            indexingViewModel.startIndexing(context)
+                        },
+                    )
+                }
+            }
+
+            // ─── 9. Network ────────────────────────────────────────────────
+            val currentMirror by viewModel.currentMirror.collectAsStateWithLifecycle()
+            val availableMirrors by viewModel.availableMirrors.collectAsStateWithLifecycle()
+
+            var showAddMirrorDialog by rememberSaveable { mutableStateOf(false) }
+            var customMirrorUrl by rememberSaveable { mutableStateOf("") }
+            var healthCheckInProgress by remember { mutableStateOf<String?>(null) }
+            val healthStatus = remember { mutableStateOf<Map<String, MirrorHealth?>>(emptyMap()) }
+
+            CollapsibleSettingsSection(
+                title = stringResource(R.string.networkAndMirrors),
+                icon = Icons.Filled.Public,
+                summary = stringResource(R.string.settingsSummaryNetwork),
+                expanded = "network" in expandedSections,
+                onToggle = { expandedSections = expandedSections.toggled("network") },
+                contentPadding = contentPadding,
+            ) {
+                SettingsItem(
+                    title = stringResource(R.string.currentMirror),
+                    subtitle = currentMirror,
+                )
+
+                Column(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = contentPadding),
+                ) {
+                    availableMirrors.forEach { mirror ->
+                        MirrorOption(
+                            domain = mirror,
+                            selected = mirror == currentMirror,
+                            healthStatus = healthStatus.value[mirror],
+                            isChecking = healthCheckInProgress == mirror,
+                            onSelected = { viewModel.updateMirror(mirror) },
+                            onCheckHealth = {
+                                healthCheckInProgress = mirror
+                                viewModel.checkMirrorHealth(mirror) { health ->
+                                    healthCheckInProgress = null
+                                    healthStatus.value = healthStatus.value + (mirror to health)
+                                }
+                            },
+                            onRemove =
+                                if (mirror !in com.jabook.app.jabook.compose.data.network.MirrorManager.DEFAULT_MIRRORS) {
+                                    { viewModel.removeCustomMirror(mirror) }
+                                } else {
+                                    null
+                                },
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(itemSpacing))
+
+                SettingsSwitchItem(
+                    title = stringResource(R.string.autoSwitching),
+                    subtitle = stringResource(R.string.autoSwitchToWorkingMirrorOnError),
+                    checked = protoSettings.autoSwitchMirror,
+                    onCheckedChange = viewModel::updateAutoSwitch,
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                SettingsItem(
+                    title = stringResource(R.string.addCustomMirror),
+                    subtitle = stringResource(R.string.enterMirrorUrl),
+                    onClick = {
+                        customMirrorUrl = ""
+                        showAddMirrorDialog = true
+                    },
+                )
+
+                if (showAddMirrorDialog) {
+                    AddMirrorDialog(
+                        currentValue = customMirrorUrl,
+                        onValueChange = { customMirrorUrl = it },
+                        onDismiss = { showAddMirrorDialog = false },
+                        onConfirm = {
+                            val domain = extractDomain(customMirrorUrl)
+                            if (domain != null && domain !in availableMirrors) {
+                                viewModel.addCustomMirror(domain)
+                                showAddMirrorDialog = false
+                                android.widget.Toast
+                                    .makeText(
+                                        context,
+                                        context.getString(R.string.mirrorAddedFormat),
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                            } else if (domain in availableMirrors) {
+                                android.widget.Toast
+                                    .makeText(
+                                        context,
+                                        context.getString(R.string.mirrorAlreadyAddedError),
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                            } else {
+                                android.widget.Toast
+                                    .makeText(
+                                        context,
+                                        context.getString(R.string.invalidUrlFormatError),
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                            }
+                        },
                         itemSpacing = itemSpacing,
                         smallSpacing = smallSpacing,
                     )
                 }
             }
 
-            // Statistics (moved into Library)
-            weeklyRecap?.let { recap ->
-                HorizontalDivider()
-
-                SettingsSection(
-                    title = stringResource(R.string.statistics),
-                    contentPadding = contentPadding,
-                    itemSpacing = itemSpacing,
-                )
-
-                WeeklyRecapCard(
-                    stats = recap,
-                    modifier = Modifier.padding(horizontal = contentPadding, vertical = 6.dp),
-                )
-                yearRecap?.let { recapYear ->
-                    YearRecapPromptCard(
-                        yearRecap = recapYear,
-                        onShareClick = { shareYearRecap(context, recapYear) },
-                        modifier = Modifier.padding(horizontal = contentPadding, vertical = 6.dp),
-                    )
-                }
-                if (showStatsExpanded) {
-                    ListeningHeatmap(
-                        data = dailyListeningMinutes,
-                        modifier = Modifier.padding(horizontal = contentPadding, vertical = 6.dp),
-                    )
-                }
-                TextButton(
-                    onClick = { showStatsExpanded = !showStatsExpanded },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = contentPadding),
-                ) {
-                    Icon(
-                        imageVector = if (showStatsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = null,
-                        modifier = Modifier.padding(end = 8.dp),
-                    )
-                    Text(
-                        text =
-                            stringResource(
-                                if (showStatsExpanded) R.string.hideStatistics else R.string.showStatistics,
-                            ),
-                    )
-                }
-            }
-
-            HorizontalDivider()
-
-            // ─── 7. Downloads ──────────────────────────────────────────────
-            // Active Downloads Card
-            val activeDownloads by viewModel.activeDownloads.collectAsStateWithLifecycle()
-
-            if (activeDownloads.isNotEmpty()) {
-                val totalSpeed = activeDownloads.sumOf { it.downloadSpeed }
-                val downloadCount =
-                    activeDownloads.count {
-                        it.state == com.jabook.app.jabook.compose.data.torrent.TorrentState.DOWNLOADING
-                    }
-
-                SettingsItemWithContent(
-                    title = stringResource(R.string.active_downloads),
-                    subtitle =
-                        if (downloadCount > 0) {
-                            stringResource(
-                                R.string.downloading_count_speed,
-                                downloadCount,
-                                UiFormatters.formatSpeedBytes(totalSpeed.toLong()),
-                            )
-                        } else {
-                            pluralStringResource(
-                                R.plurals.downloads_active_plural,
-                                activeDownloads.size,
-                                activeDownloads.size,
-                            )
-                        },
-                    onClick = { safeNavigateToDownloads() },
-                ) {
-                    androidx.compose.material3.LinearProgressIndicator(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp),
-                    )
-                }
-
-                HorizontalDivider()
-            }
-
-            SettingsSection(
-                title = stringResource(R.string.downloads),
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-            )
-
-            val folderLauncher =
-                androidx.activity.compose.rememberLauncherForActivityResult(
-                    contract =
-                        androidx.activity.result.contract.ActivityResultContracts
-                            .OpenDocumentTree(),
-                ) { uri ->
-                    uri?.takeIf(persistedTreePermissionGuard::take)?.let {
-                        viewModel.updateDownloadPath(it.toString())
-                    }
-                }
-
-            SettingsItem(
-                title = stringResource(R.string.downloadLocationTitle),
-                subtitle =
-                    if (protoSettings.downloadPath.isNotEmpty()) {
-                        android.net.Uri
-                            .parse(protoSettings.downloadPath)
-                            .path ?: protoSettings.downloadPath
-                    } else {
-                        stringResource(R.string.internalAppStorageDefault)
-                    },
-                onClick = { folderLauncher.launch(null) },
-            )
-
-            SettingsSwitchItem(
-                title = stringResource(R.string.wifiOnly),
-                subtitle = stringResource(R.string.downloadOnlyViaWifi),
-                checked = protoSettings.wifiOnlyDownload,
-                onCheckedChange = { enabled -> viewModel.updateWifiOnly(enabled) },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            SettingsSwitchItem(
-                title = stringResource(R.string.autoLoadCoversOnCellular),
-                subtitle = stringResource(R.string.autoLoadCoversOnCellularDesc),
-                checked = protoSettings.autoLoadCoversOnCellular,
-                onCheckedChange = viewModel::updateAutoLoadCoversOnCellular,
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            SettingsSwitchItem(
-                title = stringResource(R.string.limitDownloadSpeed),
-                subtitle = stringResource(R.string.setMaximumDownloadSpeed),
-                checked = protoSettings.limitDownloadSpeed,
-                onCheckedChange = viewModel::updateLimitDownloadSpeed,
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            if (protoSettings.limitDownloadSpeed) {
-                SettingsSliderItem(
-                    title = stringResource(R.string.maxSpeed),
-                    sliderValue = protoSettings.maxDownloadSpeedKb.toFloat(),
-                    onValueChange = { viewModel.updateMaxDownloadSpeed(it.toInt()) },
-                    valueRange = 100f..10000f,
-                    steps = 98,
-                    valueFormatter = { "${it.toInt()} KB/s" },
-                    contentPadding = contentPadding,
-                    itemSpacing = itemSpacing,
-                    smallSpacing = smallSpacing,
-                )
-            }
-
-            SettingsSliderItem(
-                title = stringResource(R.string.concurrentDownloads),
-                sliderValue = protoSettings.maxConcurrentDownloads.toFloat(),
-                onValueChange = { viewModel.updateMaxConcurrentDownloads(it.toInt()) },
-                valueRange = 1f..5f,
-                steps = 3,
-                valueFormatter = { "${it.toInt()}" },
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            Spacer(modifier = Modifier.height(itemSpacing))
-
-            val torrentStorageSize by viewModel.torrentStorageSize.collectAsStateWithLifecycle()
-            LaunchedEffect(protoSettings.downloadPath) {
-                viewModel.loadTorrentStorageSize()
-            }
-
-            SettingsItem(
-                title = stringResource(R.string.downloadsStorage),
-                subtitle = stringResource(R.string.storageUsedFormat, UiFormatters.formatFileSize(torrentStorageSize)),
-            )
-
-            var showDeleteAllDialog by remember { mutableStateOf(false) }
-
-            SettingsItem(
-                title = stringResource(R.string.deleteAllDownloads),
-                subtitle = stringResource(R.string.deleteAllDownloadsDesc),
-                onClick = { showDeleteAllDialog = true },
-            )
-
-            if (showDeleteAllDialog) {
-                ConfirmDialog(
-                    title = stringResource(R.string.deleteAllDownloads),
-                    text = stringResource(R.string.deleteAllConfirmation),
-                    confirmLabel = stringResource(R.string.deleteButton),
-                    destructive = true,
-                    onConfirm = {
-                        viewModel.deleteAllTorrents(true)
-                        showDeleteAllDialog = false
-                    },
-                    onDismiss = { showDeleteAllDialog = false },
-                )
-            }
-
-            HorizontalDivider()
-
-            // ─── 8. Data Management ────────────────────────────────────────
-            SettingsSection(
-                title = stringResource(R.string.dataManagement),
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-            )
-
-            // Backup & Restore
-            val backupState by viewModel.backupState.collectAsStateWithLifecycle()
-
-            var showImportConfirmation by remember { mutableStateOf(false) }
-            var selectedBackupUri by remember { mutableStateOf<android.net.Uri?>(null) }
-
-            val importFilePicker =
-                androidx.activity.compose.rememberLauncherForActivityResult(
-                    contract =
-                        androidx.activity.result.contract.ActivityResultContracts
-                            .GetContent(),
-                ) { uri: android.net.Uri? ->
-                    uri?.let {
-                        showImportConfirmation = true
-                        selectedBackupUri = it
-                    }
-                }
-
-            SettingsItem(
-                title = stringResource(R.string.exportDataButton),
-                subtitle = stringResource(R.string.saveSettingsAndLibraryToBackupFile),
-                onClick = { viewModel.exportData() },
-            )
-
-            SettingsItem(
-                title = stringResource(R.string.importDataButton),
-                subtitle = stringResource(R.string.restoreSettingsAndLibraryFromBackup),
-                onClick = {
-                    importFilePicker.launch("application/json")
-                },
-            )
-
-            if (showImportConfirmation) {
-                ConfirmDialog(
-                    title = stringResource(R.string.importBackup),
-                    text = stringResource(R.string.thisWillReplaceYourCurrentSettingsAreYouSureYouWan),
-                    confirmLabel = stringResource(R.string.importButton),
-                    destructive = true,
-                    onConfirm = {
-                        selectedBackupUri?.let { viewModel.importData(it) }
-                        showImportConfirmation = false
-                    },
-                    onDismiss = { showImportConfirmation = false },
-                )
-            }
-
-            LaunchedEffect(backupState) {
-                when (val state = backupState) {
-                    is BackupUiState.ExportReady -> {
-                        val intent =
-                            android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                type = "application/json"
-                                putExtra(android.content.Intent.EXTRA_STREAM, state.uri)
-                                putExtra(android.content.Intent.EXTRA_SUBJECT, context.getString(R.string.jabookBackup))
-                                putExtra(
-                                    android.content.Intent.EXTRA_TEXT,
-                                    context.getString(R.string.backupOfJabookSettingsAndData),
-                                )
-                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                        context.startActivity(
-                            android.content.Intent.createChooser(intent, context.getString(R.string.exportBackup)),
-                        )
-                        viewModel.resetBackupState()
-                    }
-                    is BackupUiState.ImportComplete -> {
-                        android.widget.Toast
-                            .makeText(
-                                context,
-                                context.getString(R.string.importSuccessfulStats),
-                                android.widget.Toast.LENGTH_LONG,
-                            ).show()
-                        viewModel.resetBackupState()
-                    }
-                    is BackupUiState.Error -> {
-                        android.widget.Toast
-                            .makeText(context, state.message, android.widget.Toast.LENGTH_LONG)
-                            .show()
-                        viewModel.resetBackupState()
-                    }
-                    else -> {}
-                }
-            }
-
-            // Cache Management
-            val cacheStats by viewModel.cacheStats.collectAsStateWithLifecycle()
-            val cacheOperation by viewModel.cacheOperation.collectAsStateWithLifecycle()
-
-            var showClearCacheDialog by remember { mutableStateOf(false) }
-
-            LaunchedEffect(Unit) {
-                viewModel.loadCacheStatistics()
-            }
-
-            SettingsItem(
-                title = stringResource(R.string.totalCacheSize),
-                subtitle =
-                    cacheStats?.let { UiFormatters.formatFileSize(it.totalSize) }
-                        ?: if (cacheOperation is CacheOperationState.Loading) {
-                            stringResource(R.string.calculating)
-                        } else {
-                            stringResource(R.string.unknown)
-                        },
-            )
-
-            SettingsItem(
-                title = stringResource(R.string.lastCleanup),
-                subtitle =
-                    cacheStats?.let {
-                        if (it.lastCleanup > 0) {
-                            formatTimestamp(it.lastCleanup)
-                        } else {
-                            stringResource(R.string.neverDate)
-                        }
-                    } ?: "-",
-            )
-
-            SettingsItem(
-                title = stringResource(R.string.clearAllCacheButton),
-                subtitle =
-                    cacheStats?.let {
-                        stringResource(
-                            R.string.freeUpCacheSize,
-                            UiFormatters.formatFileSize(it.totalSize),
-                        )
-                    } ?: "",
-                onClick = {
-                    if (cacheOperation != CacheOperationState.Clearing) {
-                        showClearCacheDialog = true
-                    }
-                },
-            )
-
-            if (showClearCacheDialog) {
-                ConfirmDialog(
-                    title = stringResource(R.string.clearCache),
-                    text =
-                        stringResource(
-                            R.string.clearCacheConfirmation,
-                            cacheStats?.let { UiFormatters.formatFileSize(it.totalSize) } ?: stringResource(R.string.unknown),
-                        ),
-                    confirmLabel = stringResource(R.string.clearButton),
-                    onConfirm = {
-                        viewModel.clearCache()
-                        showClearCacheDialog = false
-                    },
-                    onDismiss = { showClearCacheDialog = false },
-                )
-            }
-
-            LaunchedEffect(cacheOperation) {
-                when (cacheOperation) {
-                    is CacheOperationState.Success -> {
-                        android.widget.Toast
-                            .makeText(
-                                context,
-                                context.getString(R.string.cacheClearedSuccessMessage),
-                                android.widget.Toast.LENGTH_SHORT,
-                            ).show()
-                        viewModel.resetCacheOperation()
-                    }
-                    is CacheOperationState.Error -> {
-                        val error = (cacheOperation as CacheOperationState.Error).message
-                        android.widget.Toast
-                            .makeText(context, error, android.widget.Toast.LENGTH_LONG)
-                            .show()
-                        viewModel.resetCacheOperation()
-                    }
-                    else -> {}
-                }
-            }
-
-            // Indexing
-            val indexingProgress by indexingViewModel.indexingProgress.collectAsStateWithLifecycle()
-            val isIndexing by indexingViewModel.isIndexing.collectAsStateWithLifecycle()
-            val indexingStartTime by indexingViewModel.indexingStartTime.collectAsStateWithLifecycle()
-            val clearingInProgress by indexingViewModel.clearingInProgress.collectAsStateWithLifecycle()
-            val forumStatuses by indexingViewModel.forumStatuses.collectAsStateWithLifecycle()
-
-            var showIndexingDialog by remember { mutableStateOf(false) }
-            var indexSize by remember { mutableStateOf(0) }
-            var indexMetadata by remember {
-                mutableStateOf<com.jabook.app.jabook.compose.data.local.dao.IndexMetadata?>(
-                    null,
-                )
-            }
-            var elapsedTimeStr by remember { mutableStateOf("") }
-
-            LaunchedEffect(isIndexing, indexingStartTime) {
-                if (isIndexing && indexingStartTime != null) {
-                    val start = indexingStartTime ?: return@LaunchedEffect
-                    while (true) {
-                        val duration = System.currentTimeMillis() - start
-                        elapsedTimeStr = UiFormatters.formatDuration(duration)
-                        kotlinx.coroutines.delay(1000L)
-                    }
-                } else {
-                    elapsedTimeStr = ""
-                }
-            }
-
-            LaunchedEffect(Unit) {
-                indexSize = indexingViewModel.getIndexSize()
-                indexMetadata = indexingViewModel.getIndexMetadata()
-            }
-
-            LaunchedEffect(indexingProgress) {
-                if (indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Completed) {
-                    indexSize = indexingViewModel.getIndexSize()
-                    indexMetadata = indexingViewModel.getIndexMetadata()
-                }
-            }
-
-            val indexTopicsCount = pluralStringResource(R.plurals.indexTopicsCount, indexSize, indexSize)
-
-            // Forum selection for indexing — explicit checkbox list ("check the
-            // forums we follow"). Same persistence: selected_forum_ids comma
-            // string, blank = all forums (proto field 74).
-            val forumNameLabels by viewModel.forumNameLabels.collectAsStateWithLifecycle()
-            val allForumIds =
-                com.jabook.app.jabook.compose.data.remote.api.RutrackerApi.AUDIOBOOKS_FORUM_IDS
-                    .split(",")
-                    .map(String::trim)
-            val quickPreset = "574,1036" // ponytail: popular child forums
-            var selectedForums by rememberSaveable { mutableStateOf(protoSettings.selectedForumIds) }
-            var forumSelectorExpanded by rememberSaveable { mutableStateOf(false) }
-
-            LaunchedEffect(protoSettings.selectedForumIds) {
-                selectedForums = protoSettings.selectedForumIds
-            }
-
-            val effectiveForums = selectedForums.ifBlank { allForumIds.joinToString(",") }
-            val forumCount = effectiveForums.split(",").size
-
-            SettingsItem(
-                title = stringResource(R.string.forumsToIndex),
-                subtitle =
-                    if (selectedForums.isBlank()) {
-                        stringResource(R.string.allForumsCount, forumCount)
-                    } else {
-                        stringResource(R.string.selectedForumsCount, forumCount)
-                    },
-                onClick = { forumSelectorExpanded = !forumSelectorExpanded },
-            )
-
-            if (forumSelectorExpanded) {
-                Column(modifier = Modifier.padding(horizontal = contentPadding, vertical = 4.dp)) {
-                    // Toggles: All = blank string (index everything); Quick =
-                    // the two most popular child forums. Both preserved from
-                    // the previous chip UI.
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = selectedForums.isBlank(),
-                            onClick = {
-                                selectedForums = ""
-                                viewModel.updateSelectedForumIds("")
-                            },
-                            label = { Text(stringResource(R.string.all)) },
-                        )
-                        FilterChip(
-                            selected = selectedForums == quickPreset,
-                            onClick = {
-                                selectedForums = quickPreset
-                                viewModel.updateSelectedForumIds(quickPreset)
-                            },
-                            label = { Text(stringResource(R.string.quickForumsCount, 2)) },
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    // Checkbox rows — checked set derived from the stored string.
-                    // Labels come from the ForumCatalog cache (real names);
-                    // "Forum {id}" string is the fallback while the cache is cold.
-                    val checkedSet = ForumSelection.checkedIds(selectedForums, allForumIds)
-                    allForumIds.forEach { forumId ->
-                        val checked = forumId in checkedSet
-                        Row(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
-                                    .toggleable(
-                                        value = checked,
-                                        role = Role.Checkbox,
-                                        onValueChange = {
-                                            val newChecked = ForumSelection.toggle(checkedSet, forumId)
-                                            val newIds = ForumSelection.toStored(newChecked, allForumIds)
-                                            selectedForums = newIds
-                                            viewModel.updateSelectedForumIds(newIds)
-                                        },
-                                    ),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Checkbox(checked = checked, onCheckedChange = null)
-                            Text(
-                                text = forumNameLabels[forumId] ?: stringResource(R.string.forumId, forumId),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.affectsOfflineIndexingOnly),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            // Quick indexing depth window: index only what's newer than N days
-            // (0 = legacy full crawl). Keeps the 3-day re-index fast.
-            val daysWindow = protoSettings.indexingDaysWindow
-            val windowOptions = listOf(1, 7, 14, 30, 0)
-            SettingsItemWithContent(
-                title = stringResource(R.string.indexingDepthWindow),
-                subtitle = stringResource(R.string.indexingDepthWindowHint),
-            ) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    windowOptions.forEachIndexed { index, days ->
-                        SegmentedButton(
-                            selected = daysWindow == days,
-                            onClick = { viewModel.updateIndexingDaysWindow(days) },
-                            shape = SegmentedButtonDefaults.itemShape(index = index, count = windowOptions.size),
-                        ) {
-                            Text(
-                                text =
-                                    if (days == 0) {
-                                        stringResource(R.string.all)
-                                    } else {
-                                        stringResource(R.string.indexingWindowDays, days)
-                                    },
-                                style = MaterialTheme.typography.labelMedium,
-                            )
-                        }
-                    }
-                }
-            }
-
-            SettingsItem(
-                title =
-                    if (indexSize == 0) {
-                        stringResource(R.string.indexNotCreatedTitle)
-                    } else {
-                        stringResource(R.string.indexStatusWithTopics, indexTopicsCount)
-                    },
-                subtitle =
-                    if (indexSize == 0) {
-                        stringResource(R.string.indexTapToCreate)
-                    } else {
-                        stringResource(R.string.indexTapToUpdate)
-                    },
-                onClick = {
-                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                        if (context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
-                            android.content.pm.PackageManager.PERMISSION_GRANTED
-                        ) {
-                            notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                    }
-                    showIndexingDialog = true
-                    indexingViewModel.startIndexing(context)
-                },
-            )
-
-            if (isIndexing || indexSize > 0 || clearingInProgress) {
-                val statusOnlyProgress =
-                    (indexingProgress as? com.jabook.app.jabook.compose.data.indexing.IndexingProgress.InProgress)
-                        ?.detail
-                        ?.takeUnless { it.hasDetailedProgress }
-                SettingsItemWithContent(
-                    title =
-                        if (clearingInProgress) {
-                            stringResource(R.string.indexClearingTitle)
-                        } else {
-                            stringResource(R.string.indexingStatusTitle)
-                        },
-                    subtitle =
-                        when {
-                            clearingInProgress -> stringResource(R.string.pleaseWait)
-                            indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.InProgress -> {
-                                val progress = indexingProgress as com.jabook.app.jabook.compose.data.indexing.IndexingProgress.InProgress
-                                val timeText = if (elapsedTimeStr.isNotEmpty()) " • $elapsedTimeStr" else ""
-                                if (progress.detail.hasDetailedProgress) {
-                                    stringResource(
-                                        R.string.indexingCompactStatus,
-                                        progress.detail.currentForumName,
-                                        progress.detail.totalForumsCompleted + 1,
-                                        progress.detail.totalForums,
-                                        timeText,
-                                    )
-                                } else {
-                                    progress.detail.currentForumName
-                                        .ifBlank { stringResource(R.string.indexingPreparing) }
-                                }
-                            }
-                            indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Completed -> {
-                                val completed =
-                                    indexingProgress as com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Completed
-                                val displayCount =
-                                    if (indexSize > 0) {
-                                        indexSize
-                                    } else {
-                                        completed.totalTopics
-                                    }
-                                val durationMs =
-                                    (indexingProgress as com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Completed)
-                                        .durationMs
-                                val durationText =
-                                    if (durationMs > 0) {
-                                        stringResource(R.string.indexDurationSeconds, durationMs / 1000)
-                                    } else {
-                                        ""
-                                    }
-                                val completedTopicsCount =
-                                    pluralStringResource(
-                                        R.plurals.indexTopicsCount,
-                                        displayCount,
-                                        displayCount,
-                                    )
-                                stringResource(R.string.indexCompletedCompactStatus, completedTopicsCount, durationText)
-                            }
-                            indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Error ->
-                                stringResource(
-                                    R.string.errorWithMessage,
-                                    (indexingProgress as com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Error)
-                                        .message
-                                        .ifBlank { stringResource(R.string.unknownError) },
-                                )
-                            else -> stringResource(R.string.indexReadyToStart)
-                        },
-                    subtitleModifier =
-                        if (statusOnlyProgress != null) {
-                            Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                        } else {
-                            Modifier
-                        },
-                ) {
-                    if (isIndexing &&
-                        indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.InProgress
-                    ) {
-                        val progress = indexingProgress as com.jabook.app.jabook.compose.data.indexing.IndexingProgress.InProgress
-
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            if (progress.detail.hasDetailedProgress) {
-                                val progressValue = progress.detail.percentComplete
-                                androidx.compose.material3.LinearProgressIndicator(
-                                    progress = { progressValue },
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = 8.dp),
-                                )
-                                val indexedTopics =
-                                    pluralStringResource(
-                                        R.plurals.indexTopicsCount,
-                                        progress.detail.topicsFound,
-                                        progress.detail.topicsFound,
-                                    )
-                                Text(
-                                    text =
-                                        stringResource(
-                                            R.string.indexProgressWithTopics,
-                                            (progressValue * 100).toInt(),
-                                            indexedTopics,
-                                        ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                )
-                            } else {
-                                androidx.compose.material3.LinearProgressIndicator(
-                                    modifier =
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .padding(top = 8.dp),
-                                )
-                            }
-                        }
-                    } else if (clearingInProgress) {
-                        androidx.compose.material3.LinearProgressIndicator(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 8.dp),
-                        )
-                    }
-                }
-
-                if (indexSize > 0 && !isIndexing && !clearingInProgress) {
-                    var showClearConfirmDialog by remember { mutableStateOf(false) }
-
-                    SettingsItem(
-                        title = stringResource(R.string.resetIndexTitle),
-                        subtitle = stringResource(R.string.resetIndexSubtitle, indexTopicsCount),
-                        onClick = {
-                            showClearConfirmDialog = true
-                        },
-                    )
-
-                    if (showClearConfirmDialog) {
-                        ConfirmDialog(
-                            title = stringResource(R.string.resetIndexDialogTitle),
-                            text = stringResource(R.string.resetIndexDialogMessage, indexTopicsCount),
-                            confirmLabel = stringResource(R.string.reset),
-                            destructive = true,
-                            onConfirm = {
-                                showClearConfirmDialog = false
-                                coroutineScope.launch {
-                                    val success = indexingViewModel.clearIndex()
-                                    if (success) {
-                                        indexSize = indexingViewModel.getIndexSize()
-                                        indexMetadata = indexingViewModel.getIndexMetadata()
-                                    }
-                                }
-                            },
-                            onDismiss = { showClearConfirmDialog = false },
-                        )
-                    }
-                }
-
-                indexMetadata?.let { metadata ->
-                    if (indexSize > 0) {
-                        val oldestDate =
-                            metadata.oldest?.let { timestamp ->
-                                java.time.Instant
-                                    .ofEpochMilli(timestamp)
-                                    .atZone(java.time.ZoneId.systemDefault())
-                                    .format(
-                                        java.time.format.DateTimeFormatter
-                                            .ofPattern("dd.MM.yyyy"),
-                                    )
-                            } ?: stringResource(R.string.unknown)
-                        val newestDate =
-                            metadata.newest?.let { timestamp ->
-                                java.time.Instant
-                                    .ofEpochMilli(timestamp)
-                                    .atZone(java.time.ZoneId.systemDefault())
-                                    .format(
-                                        java.time.format.DateTimeFormatter
-                                            .ofPattern("dd.MM.yyyy"),
-                                    )
-                            } ?: stringResource(R.string.unknown)
-
-                        SettingsItem(
-                            title = stringResource(R.string.indexCheckTitle),
-                            subtitle = stringResource(R.string.indexCheckSubtitle, indexTopicsCount, oldestDate, newestDate),
-                        )
-                    }
-                }
-            }
-
-            if (showIndexingDialog &&
-                indexingProgress !is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Idle
-            ) {
-                com.jabook.app.jabook.compose.feature.indexing.IndexingProgressDialog(
-                    progress = indexingProgress,
-                    indexSize = indexSize,
-                    forumStatuses = forumStatuses,
-                    indexingStartTime = indexingStartTime ?: 0L,
-                    onDismiss = {
-                        if (indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Completed ||
-                            indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Error ||
-                            indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Paused
-                        ) {
-                            showIndexingDialog = false
-                            coroutineScope.launch {
-                                indexSize = indexingViewModel.getIndexSize()
-                            }
-                        }
-                    },
-                    onHide = {
-                        showIndexingDialog = false
-                        indexingViewModel.startIndexingInBackground(context)
-                    },
-                    onNavigateToAuth = safeNavigateToAuth,
-                    onPauseIndexing = indexingViewModel::pauseIndexing,
-                    onResumeIndexing = {
-                        showIndexingDialog = false
-                        // Re-enqueues the worker; backfill resumes from persisted cursors
-                        indexingViewModel.startIndexing(context)
-                    },
-                )
-            }
-
-            HorizontalDivider()
-
-            // ─── 9. Network ────────────────────────────────────────────────
-            val currentMirror by viewModel.currentMirror.collectAsStateWithLifecycle()
-            val availableMirrors by viewModel.availableMirrors.collectAsStateWithLifecycle()
-
-            var showAddMirrorDialog by remember { mutableStateOf(false) }
-            var customMirrorUrl by rememberSaveable { mutableStateOf("") }
-            var healthCheckInProgress by remember { mutableStateOf<String?>(null) }
-            val healthStatus = remember { mutableStateOf<Map<String, MirrorHealth?>>(emptyMap()) }
-
-            SettingsSection(
-                title = stringResource(R.string.networkAndMirrors),
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-            )
-
-            SettingsItem(
-                title = stringResource(R.string.currentMirror),
-                subtitle = currentMirror,
-            )
-
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = contentPadding),
-            ) {
-                availableMirrors.forEach { mirror ->
-                    MirrorOption(
-                        domain = mirror,
-                        selected = mirror == currentMirror,
-                        healthStatus = healthStatus.value[mirror],
-                        isChecking = healthCheckInProgress == mirror,
-                        onSelected = { viewModel.updateMirror(mirror) },
-                        onCheckHealth = {
-                            healthCheckInProgress = mirror
-                            viewModel.checkMirrorHealth(mirror) { health ->
-                                healthCheckInProgress = null
-                                healthStatus.value = healthStatus.value + (mirror to health)
-                            }
-                        },
-                        onRemove =
-                            if (mirror !in com.jabook.app.jabook.compose.data.network.MirrorManager.DEFAULT_MIRRORS) {
-                                { viewModel.removeCustomMirror(mirror) }
-                            } else {
-                                null
-                            },
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(itemSpacing))
-
-            SettingsSwitchItem(
-                title = stringResource(R.string.autoSwitching),
-                subtitle = stringResource(R.string.autoSwitchToWorkingMirrorOnError),
-                checked = protoSettings.autoSwitchMirror,
-                onCheckedChange = viewModel::updateAutoSwitch,
-                contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-                smallSpacing = smallSpacing,
-            )
-
-            SettingsItem(
-                title = stringResource(R.string.addCustomMirror),
-                subtitle = stringResource(R.string.enterMirrorUrl),
-                onClick = {
-                    customMirrorUrl = ""
-                    showAddMirrorDialog = true
-                },
-            )
-
-            if (showAddMirrorDialog) {
-                AddMirrorDialog(
-                    currentValue = customMirrorUrl,
-                    onValueChange = { customMirrorUrl = it },
-                    onDismiss = { showAddMirrorDialog = false },
-                    onConfirm = {
-                        val domain = extractDomain(customMirrorUrl)
-                        if (domain != null && domain !in availableMirrors) {
-                            viewModel.addCustomMirror(domain)
-                            showAddMirrorDialog = false
-                            android.widget.Toast
-                                .makeText(
-                                    context,
-                                    context.getString(R.string.mirrorAddedFormat),
-                                    android.widget.Toast.LENGTH_SHORT,
-                                ).show()
-                        } else if (domain in availableMirrors) {
-                            android.widget.Toast
-                                .makeText(
-                                    context,
-                                    context.getString(R.string.mirrorAlreadyAddedError),
-                                    android.widget.Toast.LENGTH_SHORT,
-                                ).show()
-                        } else {
-                            android.widget.Toast
-                                .makeText(
-                                    context,
-                                    context.getString(R.string.invalidUrlFormatError),
-                                    android.widget.Toast.LENGTH_SHORT,
-                                ).show()
-                        }
-                    },
-                    itemSpacing = itemSpacing,
-                    smallSpacing = smallSpacing,
-                )
-            }
-
-            HorizontalDivider()
-
             // ─── 10. About ─────────────────────────────────────────────────
-            SettingsSection(
+            CollapsibleSettingsSection(
                 title = stringResource(R.string.aboutTitle),
+                icon = Icons.Filled.Info,
+                summary = stringResource(R.string.settingsSummaryAbout),
+                expanded = "about" in expandedSections,
+                onToggle = { expandedSections = expandedSections.toggled("about") },
                 contentPadding = contentPadding,
-                itemSpacing = itemSpacing,
-            )
-
-            SettingsItem(
-                title = stringResource(R.string.version),
-                subtitle = getVersionName(context),
-                onClick = {
-                    val url = GitHubUrls.releaseTag(getVersionName(context))
-                    val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
-                    context.startActivity(intent)
-                },
-            )
-
-            SettingsItem(
-                title = stringResource(R.string.openSourceLicenses),
-                subtitle = stringResource(R.string.viewLicenses),
-                onClick = {
-                    val intent =
-                        android.content.Intent(
-                            android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse(GitHubUrls.LICENSE),
-                        )
-                    context.startActivity(intent)
-                },
-            )
-
-            SettingsItem(
-                title = stringResource(R.string.changelog),
-                subtitle = stringResource(R.string.changelogDescription),
-                onClick = {
-                    val intent =
-                        android.content.Intent(
-                            android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse(GitHubUrls.CHANGELOG),
-                        )
-                    context.startActivity(intent)
-                },
-            )
-
-            SettingsItem(
-                title = stringResource(R.string.github),
-                subtitle = stringResource(R.string.githubRepositoryDescription),
-                onClick = {
-                    val intent =
-                        android.content.Intent(
-                            android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse(GitHubUrls.REPOSITORY),
-                        )
-                    context.startActivity(intent)
-                },
-            )
-
-            SettingsItem(
-                title = stringResource(R.string.privacyPolicy),
-                subtitle = stringResource(R.string.apache20OpenSourceLicense),
-                onClick = {
-                    val intent =
-                        android.content.Intent(
-                            android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse(GitHubUrls.APACHE_LICENSE),
-                        )
-                    context.startActivity(intent)
-                },
-            )
-
-            if (BuildConfig.DEBUG || BuildConfig.FLAVOR != "prod") {
-                SettingsSection(
-                    title = stringResource(R.string.developer),
-                    contentPadding = contentPadding,
-                    itemSpacing = itemSpacing,
+            ) {
+                SettingsItem(
+                    title = stringResource(R.string.version),
+                    subtitle = getVersionName(context),
+                    onClick = {
+                        val url = GitHubUrls.releaseTag(getVersionName(context))
+                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                        context.startActivity(intent)
+                    },
                 )
 
                 SettingsItem(
-                    title = stringResource(R.string.debugToolsTitle),
-                    subtitle = stringResource(R.string.viewLogsTestMirrorsCheckCache),
-                    onClick = { safeNavigateToDebug() },
+                    title = stringResource(R.string.openSourceLicenses),
+                    subtitle = stringResource(R.string.viewLicenses),
+                    onClick = {
+                        val intent =
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(GitHubUrls.LICENSE),
+                            )
+                        context.startActivity(intent)
+                    },
                 )
-            }
 
+                SettingsItem(
+                    title = stringResource(R.string.changelog),
+                    subtitle = stringResource(R.string.changelogDescription),
+                    onClick = {
+                        val intent =
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(GitHubUrls.CHANGELOG),
+                            )
+                        context.startActivity(intent)
+                    },
+                )
+
+                SettingsItem(
+                    title = stringResource(R.string.github),
+                    subtitle = stringResource(R.string.githubRepositoryDescription),
+                    onClick = {
+                        val intent =
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(GitHubUrls.REPOSITORY),
+                            )
+                        context.startActivity(intent)
+                    },
+                )
+
+                SettingsItem(
+                    title = stringResource(R.string.privacyPolicy),
+                    subtitle = stringResource(R.string.apache20OpenSourceLicense),
+                    onClick = {
+                        val intent =
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(GitHubUrls.APACHE_LICENSE),
+                            )
+                        context.startActivity(intent)
+                    },
+                )
+
+                if (BuildConfig.DEBUG || BuildConfig.FLAVOR != "prod") {
+                    SettingsSection(
+                        title = stringResource(R.string.developer),
+                        contentPadding = contentPadding,
+                        itemSpacing = itemSpacing,
+                    )
+
+                    SettingsItem(
+                        title = stringResource(R.string.debugToolsTitle),
+                        subtitle = stringResource(R.string.viewLogsTestMirrorsCheckCache),
+                        onClick = { safeNavigateToDebug() },
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(itemSpacing))
         }
+    }
+}
+
+/** Live download status under the profile; hidden when nothing is downloading. */
+@Composable
+private fun ActiveDownloadsRow(
+    viewModel: SettingsViewModel,
+    onClick: () -> Unit,
+) {
+    val activeDownloads by viewModel.activeDownloads.collectAsStateWithLifecycle()
+
+    if (activeDownloads.isNotEmpty()) {
+        val totalSpeed = activeDownloads.sumOf { it.downloadSpeed }
+        val downloadCount =
+            activeDownloads.count {
+                it.state == com.jabook.app.jabook.compose.data.torrent.TorrentState.DOWNLOADING
+            }
+
+        SettingsItemWithContent(
+            title = stringResource(R.string.active_downloads),
+            subtitle =
+                if (downloadCount > 0) {
+                    stringResource(
+                        R.string.downloading_count_speed,
+                        downloadCount,
+                        UiFormatters.formatSpeedBytes(totalSpeed.toLong()),
+                    )
+                } else {
+                    pluralStringResource(
+                        R.plurals.downloads_active_plural,
+                        activeDownloads.size,
+                        activeDownloads.size,
+                    )
+                },
+            onClick = onClick,
+        ) {
+            androidx.compose.material3.LinearWavyProgressIndicator(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+            )
+        }
+
+        HorizontalDivider()
     }
 }
 
@@ -1913,6 +1920,7 @@ internal fun SettingsItem(
     onClick: (() -> Unit)? = null,
 ) {
     ListItem(
+        colors = transparentListItemColors(),
         headlineContent = {
             Text(
                 text = title,
@@ -1961,6 +1969,7 @@ internal fun SettingsItemWithContent(
     content: @Composable () -> Unit,
 ) {
     ListItem(
+        colors = transparentListItemColors(),
         headlineContent = {
             Text(
                 text = title,
@@ -2005,6 +2014,7 @@ internal fun SettingsSwitchItem(
     modifier: Modifier = Modifier,
 ) {
     ListItem(
+        colors = transparentListItemColors(),
         headlineContent = {
             Text(
                 text = title,
@@ -2033,8 +2043,8 @@ internal fun SettingsSwitchItem(
                     value = checked,
                     onValueChange = onCheckedChange,
                     role = Role.Switch,
-                // ListItem already insets its content by 16dp; adding the full contentPadding pushed
-                // switch rows 16dp right of every other row
+                    // ListItem already insets its content by 16dp; adding the full contentPadding pushed
+                    // switch rows 16dp right of every other row
                 ).padding(horizontal = (contentPadding - 16.dp).coerceAtLeast(0.dp), vertical = itemSpacing / 2),
     )
 }
@@ -2101,7 +2111,7 @@ internal fun SettingsSliderItem(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
-            Slider(
+            WavySlider(
                 value = currentValue,
                 onValueChange = { currentValue = it },
                 onValueChangeFinished = { onValueChange(currentValue) },
@@ -2124,3 +2134,72 @@ internal fun SettingsSliderItem(
         }
     }
 }
+
+private fun List<String>.toggled(key: String): List<String> = if (key in this) this - key else this + key
+
+/** A settings category: a tappable row (icon, title, chevron) whose rows unfold below it. */
+@Composable
+private fun CollapsibleSettingsSection(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    summary: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    contentPadding: androidx.compose.ui.unit.Dp,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val chevronRotation by androidx.compose.animation.core
+        .animateFloatAsState(if (expanded) 180f else 0f, label = "chevron")
+    val state = stringResource(if (expanded) R.string.sectionExpanded else R.string.sectionCollapsed)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 64.dp)
+                    .clickable(onClick = onToggle)
+                    .semantics {
+                        heading()
+                        stateDescription = state
+                    }.padding(horizontal = contentPadding, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(modifier = Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = title, style = MaterialTheme.typography.titleMedium)
+                // What lives inside, so people find a setting without opening every category.
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                Icons.Filled.ExpandMore,
+                contentDescription = null,
+                modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
+            )
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = expanded,
+            enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+            exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut(),
+        ) {
+            // A tonal card shows where the category's rows end; flush rows read as one endless list.
+            androidx.compose.material3.Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), content = content)
+            }
+        }
+    }
+}
+
+/** Rows sit on the category card (or the screen); an opaque surface fill would stripe the card. */
+@Composable
+private fun transparentListItemColors() =
+    androidx.compose.material3.ListItemDefaults
+        .colors(containerColor = androidx.compose.ui.graphics.Color.Transparent)

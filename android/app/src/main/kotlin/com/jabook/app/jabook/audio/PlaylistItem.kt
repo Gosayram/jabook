@@ -24,6 +24,8 @@ public data class PlaylistItem(
     @SerialName("mediaId") val mediaId: String = path,
     @SerialName("clipStartPositionMs") val clipStartPositionMs: Long? = null,
     @SerialName("clipEndPositionMs") val clipEndPositionMs: Long? = null,
+    /** Chapter title as scanned (tags or file name); rendered via ChapterUtils.displayTitle. */
+    @SerialName("title") val title: String? = null,
 ) {
     init {
         require(path.isNotBlank()) { "path must not be blank" }

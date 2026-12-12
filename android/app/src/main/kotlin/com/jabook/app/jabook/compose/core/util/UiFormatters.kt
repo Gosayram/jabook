@@ -46,6 +46,19 @@ public object UiFormatters {
             }
         }
 
+    /** Localized [formatDurationCompact] for UI ("1ч 30м", "25м", "<1м"); the plain one stays for logs. */
+    public fun formatDurationCompact(
+        ms: Long,
+        resources: Resources,
+    ): String =
+        ms.coerceAtLeast(0).milliseconds.toComponents { hours, minutes, _, _ ->
+            when {
+                hours > 0 -> resources.getString(R.string.duration_hm, hours, minutes)
+                minutes > 0 -> resources.getString(R.string.duration_m, minutes)
+                else -> resources.getString(R.string.duration_less_minute)
+            }
+        }
+
     public fun formatTimeRemaining(ms: Long): String {
         if (ms <= 0) return ""
         return ms.coerceAtLeast(0).milliseconds.toComponents { hours, minutes, seconds, _ ->
@@ -105,6 +118,22 @@ public object UiFormatters {
         }
         return String.format(Locale.getDefault(), "%.0f MB", mb)
     }
+
+    /** Epoch seconds as a medium localized date ("12 мар. 2026 г." / "Mar 12, 2026"); null for unknown (<= 0). */
+    public fun formatDate(
+        epochSec: Long?,
+        locale: Locale,
+    ): String? =
+        epochSec?.takeIf { it > 0 }?.let {
+            java.time.Instant
+                .ofEpochSecond(it)
+                .atZone(java.time.ZoneId.systemDefault())
+                .format(
+                    java.time.format.DateTimeFormatter
+                        .ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)
+                        .withLocale(locale),
+                )
+        }
 
     public fun formatPercent(fraction: Float): String = "${(fraction.coerceIn(0f, 1f) * 100).toInt()}%"
 

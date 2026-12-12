@@ -12,16 +12,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package com.jabook.app.jabook.audio
+package com.jabook.app.jabook.compose.feature.search
 
-internal object NotificationChapterSubtitlePolicy {
-    fun resolveSubtitle(
-        path: String,
-        index: Int,
-        metadata: Map<String, String>?,
-        totalChapters: Int,
-    ): String {
-        val chapterNum = index + 1
-        return "Chapter $chapterNum of $totalChapters"
+import com.jabook.app.jabook.compose.domain.model.SearchSortOrder
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** The search sort menu shows a translated label, not the enum name, for every order. */
+class SearchSortLabelTest {
+    @Test
+    fun `every sort order has its own label`() {
+        val labels = SearchSortOrder.entries.map { it.labelRes() }
+        assertEquals(SearchSortOrder.entries.size, labels.toSet().size)
     }
 }

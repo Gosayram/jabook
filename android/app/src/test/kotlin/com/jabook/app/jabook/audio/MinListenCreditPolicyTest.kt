@@ -22,58 +22,30 @@ import org.junit.Test
 class MinListenCreditPolicyTest {
     @Test
     fun `floor is half of duration when below cap`() {
-        assertEquals(150_000L, MinListenCreditPolicy.floorMs(300_000L))
+        assertEquals(20_000L, MinListenCreditPolicy.floorMs(40_000L))
     }
 
     @Test
-    fun `floor is capped at 240 seconds`() {
-        assertEquals(240_000L, MinListenCreditPolicy.floorMs(600_000L))
-        assertEquals(240_000L, MinListenCreditPolicy.floorMs(Long.MAX_VALUE))
+    fun `floor is capped at 30 seconds`() {
+        assertEquals(30_000L, MinListenCreditPolicy.floorMs(600_000L))
+        assertEquals(30_000L, MinListenCreditPolicy.floorMs(Long.MAX_VALUE))
     }
 
     @Test
-    fun `floor is 240 seconds when duration is unknown or non positive`() {
-        assertEquals(240_000L, MinListenCreditPolicy.floorMs(0L))
-        assertEquals(240_000L, MinListenCreditPolicy.floorMs(-1L))
+    fun `floor is the cap when duration is unknown or non positive`() {
+        assertEquals(30_000L, MinListenCreditPolicy.floorMs(0L))
+        assertEquals(30_000L, MinListenCreditPolicy.floorMs(-1L))
     }
 
     @Test
-    fun `credits when listened meets or exceeds floor`() {
-        assertTrue(
-            MinListenCreditPolicy.shouldCredit(
-                listenedMs = 240_000L,
-                durationMs = 600_000L,
-                alreadyCredited = false,
-            ),
-        )
-        assertTrue(
-            MinListenCreditPolicy.shouldCredit(
-                listenedMs = 300_000L,
-                durationMs = 600_000L,
-                alreadyCredited = false,
-            ),
-        )
+    fun `a few minutes of a long chapter count`() {
+        // Regression: a 4-minute floor dropped short sittings of long audiobook chapters (stats showed 0 minutes).
+        assertTrue(MinListenCreditPolicy.shouldCredit(listenedMs = 120_000L, durationMs = 7_200_000L))
+        assertTrue(MinListenCreditPolicy.shouldCredit(listenedMs = 30_000L, durationMs = 600_000L))
     }
 
     @Test
-    fun `does not credit below floor`() {
-        assertFalse(
-            MinListenCreditPolicy.shouldCredit(
-                listenedMs = 239_999L,
-                durationMs = 600_000L,
-                alreadyCredited = false,
-            ),
-        )
-    }
-
-    @Test
-    fun `does not credit when already credited`() {
-        assertFalse(
-            MinListenCreditPolicy.shouldCredit(
-                listenedMs = 600_000L,
-                durationMs = 600_000L,
-                alreadyCredited = true,
-            ),
-        )
+    fun `accidental plays below floor do not count`() {
+        assertFalse(MinListenCreditPolicy.shouldCredit(listenedMs = 29_999L, durationMs = 600_000L))
     }
 }

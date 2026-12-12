@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.feature.library
 
 import androidx.compose.animation.AnimatedVisibility
@@ -53,7 +55,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
@@ -268,10 +270,14 @@ private fun BookDetailPaneContent(
                     // Book cover
                     item {
                         val context = LocalContext.current
+                        val coverModel =
+                            com.jabook.app.jabook.compose.core.util
+                                .rememberCoverModel(book)
                         val imageRequest =
                             CoverUtils
                                 .createCoverImageRequest(
                                     book = book,
+                                    coverModel = coverModel,
                                     context = context,
                                     placeholderColor = MaterialTheme.colorScheme.surfaceVariant,
                                     errorColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -510,6 +516,7 @@ private fun BookDetailPaneContent(
                                     text =
                                         UiFormatters.formatDurationCompact(
                                             book.totalDuration.inWholeMilliseconds,
+                                            androidx.compose.ui.platform.LocalContext.current.resources,
                                         ),
                                     contentDescription = stringResource(R.string.totalDuration),
                                 )
@@ -538,6 +545,7 @@ private fun BookDetailPaneContent(
                                                 R.string.timeRemaining,
                                                 UiFormatters.formatDurationCompact(
                                                     book.remainingDuration.inWholeMilliseconds,
+                                                    androidx.compose.ui.platform.LocalContext.current.resources,
                                                 ),
                                             ),
                                     )
@@ -708,7 +716,13 @@ private fun ChapterProgressRow(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "${chapter.displayNumber}. ${UiFormatters.stripLeadingNumericPrefix(chapter.title)}",
+                    text =
+                        "${chapter.displayNumber}. " +
+                            com.jabook.app.jabook.compose.core.util.ChapterUtils.displayTitle(
+                                chapter.title,
+                                chapter.displayNumber - 1,
+                                stringResource(R.string.chapter_prefix),
+                            ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -732,7 +746,7 @@ private fun ChapterProgressRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        LinearProgressIndicator(
+        LinearWavyProgressIndicator(
             progress = { chapter.progress },
             modifier = Modifier.fillMaxWidth(),
         )

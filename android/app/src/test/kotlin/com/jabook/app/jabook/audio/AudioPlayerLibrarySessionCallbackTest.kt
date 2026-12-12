@@ -563,6 +563,7 @@ class AudioPlayerLibrarySessionCallbackTest {
     fun `onGetItem returns every browsable library root for MediaBrowser subscriptions`() {
         listOf(
             AudioPlayerLibrarySessionCallback.ROOT_ID,
+            AudioPlayerLibrarySessionCallback.ROOT_ID_LIBRARY,
             AudioPlayerLibrarySessionCallback.ROOT_ID_RECENT,
             AudioPlayerLibrarySessionCallback.ROOT_ID_OFFLINE,
             AudioPlayerLibrarySessionCallback.ROOT_ID_SUGGESTED,
@@ -573,6 +574,20 @@ class AudioPlayerLibrarySessionCallbackTest {
             assertEquals(rootId, result.value?.mediaId)
             assertTrue(result.value?.mediaMetadata?.isBrowsable == true)
         }
+    }
+
+    @Test
+    fun `main root lists browsable tabs, not books (car hosts show root children as max 4 tabs)`() {
+        val result =
+            callback
+                .onGetChildren(librarySession, controller, AudioPlayerLibrarySessionCallback.ROOT_ID, 0, 10, null)
+                .get(1, TimeUnit.SECONDS)
+
+        assertEquals(
+            listOf(AudioPlayerLibrarySessionCallback.ROOT_ID_RECENT, AudioPlayerLibrarySessionCallback.ROOT_ID_LIBRARY),
+            result.value?.map { it.mediaId },
+        )
+        assertTrue(result.value!!.all { it.mediaMetadata.isBrowsable == true && it.mediaMetadata.isPlayable == false })
     }
 
     @Test
@@ -664,7 +679,7 @@ class AudioPlayerLibrarySessionCallbackTest {
                     .onGetChildren(
                         librarySession,
                         controller,
-                        AudioPlayerLibrarySessionCallback.ROOT_ID,
+                        AudioPlayerLibrarySessionCallback.ROOT_ID_LIBRARY,
                         page = Int.MAX_VALUE,
                         pageSize = Int.MAX_VALUE,
                         params = null,
@@ -733,7 +748,7 @@ class AudioPlayerLibrarySessionCallbackTest {
                     .onGetChildren(
                         librarySession,
                         controller,
-                        AudioPlayerLibrarySessionCallback.ROOT_ID,
+                        AudioPlayerLibrarySessionCallback.ROOT_ID_LIBRARY,
                         page = 0,
                         pageSize = 10,
                         params = null,

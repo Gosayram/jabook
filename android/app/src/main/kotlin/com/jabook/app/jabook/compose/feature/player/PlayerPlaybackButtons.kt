@@ -26,8 +26,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
@@ -101,7 +101,14 @@ internal fun PlayerPlaybackButtons(
         ) {
             Icon(Icons.Filled.SkipPrevious, stringResource(R.string.previousChapter), Modifier.size(28.dp))
         }
-        PillButton(onClick = onSeekBackward, modifier = Modifier.weight(1f), width = pillWidth, height = pillHeight, containerColor = pillColor, contentColor = contentColor) {
+        PillButton(
+            onClick = onSeekBackward,
+            modifier = Modifier.weight(1f),
+            width = pillWidth,
+            height = pillHeight,
+            containerColor = pillColor,
+            contentColor = contentColor,
+        ) {
             SeekIntervalIcon(rewindInterval, forward = false, stringResource(R.string.seekBackwardDescription, rewindInterval))
         }
         PlayPauseButton(
@@ -115,7 +122,14 @@ internal fun PlayerPlaybackButtons(
             modifier = Modifier.weight(1.4f),
             iconScale = playPauseIconScale,
         )
-        PillButton(onClick = onSeekForward, modifier = Modifier.weight(1f), width = pillWidth, height = pillHeight, containerColor = pillColor, contentColor = contentColor) {
+        PillButton(
+            onClick = onSeekForward,
+            modifier = Modifier.weight(1f),
+            width = pillWidth,
+            height = pillHeight,
+            containerColor = pillColor,
+            contentColor = contentColor,
+        ) {
             SeekIntervalIcon(forwardInterval, forward = true, stringResource(R.string.seekForwardDescription, forwardInterval))
         }
         PillButton(

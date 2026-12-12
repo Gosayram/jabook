@@ -16,20 +16,21 @@ package com.jabook.app.jabook.compose.core.util
 
 import com.jabook.app.jabook.compose.domain.model.Chapter
 
-// Matches generic prefixes (Chapter, Track, etc) followed by a number
-// Matches: "Chapter 1", "Ch. 1", "Track 01", "Глава 1"
-// Group 1: Prefix
-// Group 2: Number
-// Group 3: Remainder (suffix)
+// "Chapter 1", "Ch. 1", "Track 01", "Глава 1", "Гл.3 Начало": group 1 = number, group 2 = remainder.
 private val GENERIC_CHAPTER_TITLE_PATTERN =
-    Regex("""^(?:Chapter|Глава|Ch|Гл|Track|File|Audio)[ ._-]*(\d+)(.*)$""", RegexOption.IGNORE_CASE)
+    Regex("""^(?:Chapter|Глава|Ch|Гл|Track|Трек|File|Audio)[ ._-]*(\d+)(.*)$""", RegexOption.IGNORE_CASE)
 
-// Matches titles that are just a number (e.g. "01", "1")
-private val NUMERIC_TITLE_PATTERN = Regex("""^\d+$""")
+private val AUDIO_EXTENSION = Regex("""\.(mp3|m4a|m4b|aac|ogg|opus|flac|wav|wma)$""", RegexOption.IGNORE_CASE)
 
-/**
- * Utilities for parsing and formatting chapter information.
- */
+// "01 - ", "001. ", "3) " in front of a real title.
+private val LEADING_NUMBER = Regex("""^\d+\s*[-.):]*\s*""")
+
+private val WORD = Regex("""\p{L}{3,}""")
+
+// File-naming codes that are not a title on their own ("Track 05", "CD1 03", "disc2").
+private val TECHNICAL_WORDS =
+    setOf("track", "trk", "file", "audio", "disc", "disk", "side", "mp3", "трек", "диск", "cd")
+
 public object ChapterUtils {
     // Regex patterns for extracting chapter numbers
     private val CHAPTER_NUMBER_PATTERNS =
@@ -63,56 +64,40 @@ public object ChapterUtils {
     }
 
     /**
-     * Format chapter name for display.
-     * Uses localization to show "Глава N" or "Chapter N" when normalization is enabled.
-     * Shows original filename when normalization is disabled.
-     *
-     * @param chapter The chapter object
-     * @param index Chapter index (0-based)
-     * @param localizedPrefix Localized chapter prefix ("Chapter", "Глава")
-     * @param normalizeEnabled Whether to normalize chapter names (default: true)
-     * @return Formatted chapter name or original title
+     * Human chapter title for every surface (player, lists, notification, Android Auto).
+     * Real titles ("Пролог", "Глава 1. Начало", "Epilogue") are kept; numbering noise around them
+     * ("01 - Пролог", "03_Epilogue.mp3") is dropped; file-name codes with no words
+     * ("gl01-01", "Track 05", "CD1_03", "01") become "<prefix> <index + 1>".
      */
+    public fun displayTitle(
+        rawTitle: String?,
+        index: Int,
+        localizedPrefix: String,
+        normalizeEnabled: Boolean = true,
+    ): String {
+        val raw = rawTitle?.trim().orEmpty()
+        // The setting only controls rewriting of titles that carry words; a bare file code
+        // ("gl01-01") is never useful, so it becomes "<prefix> N" either way.
+        if (!normalizeEnabled && raw.hasWords()) return raw
+        val cleaned = raw.replace(AUDIO_EXTENSION, "").replace('_', ' ').trim()
+        GENERIC_CHAPTER_TITLE_PATTERN.find(cleaned)?.let { match ->
+            val suffix = match.groupValues[2].trim().trimStart('.', '-', ':', ' ')
+            val numbered = "$localizedPrefix ${match.groupValues[1].toInt()}"
+            return if (suffix.hasWords()) "$numbered. $suffix" else numbered
+        }
+        val withoutNumber = cleaned.replace(LEADING_NUMBER, "").trim()
+        return if (withoutNumber.hasWords()) withoutNumber else "$localizedPrefix ${index + 1}"
+    }
+
+    // A "word": 3+ letters in a row that isn't a file-naming code (track, cd, disc, part…).
+    private fun String.hasWords(): Boolean = WORD.findAll(this).any { it.value.lowercase() !in TECHNICAL_WORDS }
+
     public fun formatChapterName(
         chapter: Chapter,
         index: Int,
         localizedPrefix: String,
         normalizeEnabled: Boolean = true,
-    ): String {
-        // If normalization is disabled, return original filename
-        if (!normalizeEnabled) {
-            return chapter.title
-        }
-
-        val match = GENERIC_CHAPTER_TITLE_PATTERN.find(chapter.title)
-
-        if (match != null) {
-            val matchedNumber = match.groupValues[1]
-            val suffix = match.groupValues[2]
-            // If we found a match, reconstruction using localized prefix
-            return "$localizedPrefix $matchedNumber$suffix"
-        }
-
-        // If the title is just a number (e.g. "01", "1"); guard against Int overflow
-        if (NUMERIC_TITLE_PATTERN.matches(chapter.title)) {
-            val number = chapter.title.toIntOrNull() ?: return chapter.title
-            return "$localizedPrefix $number"
-        }
-
-        // If the title contains the number but isn't a direct generic match,
-        // we generally default to returning the original title to avoid destroying
-        // custom titles like "01 - Intro".
-        // However, if we want to ensure "01 - Intro" becomes "Глава 1 - Intro",
-        // we would need more aggressive logic.
-        // For now, let's stick to the safe path: generic names get localized.
-
-        // Fallback: if extracting number failed (returned index+1) and title doesn't look like a chapter,
-        // we keep the title.
-        // If we want to force "Chapter N" even for "Prologue", we would return "$localizedPrefix $number".
-        // But that deletes "Prologue".
-
-        return chapter.title
-    }
+    ): String = displayTitle(chapter.title, index, localizedPrefix, normalizeEnabled)
 
     /**
      * Format chapter name with duration.

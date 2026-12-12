@@ -29,8 +29,9 @@ import java.io.ByteArrayOutputStream
 import java.net.URLEncoder
 
 /**
- * Silent remote cover lookup against public sources (Author.Today, then
- * OpenLibrary, then Google Books).
+ * Silent remote cover lookup against public sources (Author.Today, OpenLibrary,
+ * Google Books, iTunes audiobooks). Only documented public APIs: scraping a search
+ * engine (e.g. DuckDuckGo images) hits its anti-bot challenge and its terms.
  *
  * Three metadata GETs max per lookup (one search page per source); candidates
  * from all sources are scored by [CoverMatchPolicy], ranked, and the top ones
@@ -45,12 +46,18 @@ public class RemoteCoverProvider(
     googleBaseUrl: String = GOOGLE_BOOKS_BASE,
     olCoverBaseUrl: String = OPENLIBRARY_COVER_BASE,
     authorTodayBaseUrl: String = AuthorTodayCoverSource.SEARCH_URL_BASE,
+    /** iTunes Search (audiobooks: narrated editions, square art); null disables the source. */
+    itunesBaseUrl: String? = ITUNES_BASE,
+    /** knigavuhe.org (Russian audiobooks); null disables the source. */
+    knigavuheBaseUrl: String? = KNIGAVUHE_BASE,
 ) {
+    private val knigavuheSearchUrl = knigavuheBaseUrl?.trimEnd('/')?.plus("/search/?q=")
     private val logger = loggerFactory.get(TAG)
     private val json = Json { ignoreUnknownKeys = true }
     private val openLibraryUrl = olBaseUrl.trimEnd('/') + "/search.json"
     private val googleBooksUrl = googleBaseUrl.trimEnd('/') + "/books/v1/volumes"
     private val openLibraryCoverUrl = olCoverBaseUrl.trimEnd('/')
+    private val itunesSearchUrl = itunesBaseUrl?.trimEnd('/')?.plus("/search")
     private val authorToday =
         AuthorTodayCoverSource(client, loggerFactory, searchUrlBase = authorTodayBaseUrl)
 
@@ -64,19 +71,53 @@ public class RemoteCoverProvider(
         author: String,
     ): String? =
         withContext(Dispatchers.IO) {
+            // An audiobook edition from knigavuhe is the best match and one GET: skip the other four sources when it has one.
+            firstPlausible(collectKnigavuhe(title, author))?.let { return@withContext it }
             val candidates =
                 buildList {
                     addAll(collectAuthorToday(title, author))
                     addAll(collectOpenLibrary(title, author))
                     addAll(collectGoogleBooks(title, author))
-                }.sortedByDescending { it.second }
-
-            for ((index, candidate) in candidates.withIndex()) {
-                if (index >= MAX_IMAGE_DOWNLOADS) break
-                val bytes = fetchImageBytes(candidate.first) ?: continue
-                if (CoverImageValidator.isPlausibleCover(bytes)) return@withContext candidate.first
+                    addAll(collectItunesAudiobooks(title, author))
+                }
+            firstPlausible(candidates) ?: run {
+                logger.d { "No plausible cover for \"$title\"" }
+                null
             }
-            logger.d { "No plausible cover for \"$title\"" }
+        }
+
+    private fun firstPlausible(candidates: List<Pair<String, Float>>): String? =
+        candidates
+            .sortedByDescending { it.second }
+            .take(MAX_IMAGE_DOWNLOADS)
+            .firstOrNull { (url, _) -> fetchImageBytes(url)?.let(CoverImageValidator::isPlausibleCover) == true }
+            ?.first
+
+    /**
+     * knigavuhe.org search (robots allow /search/): Russian audiobook editions with their own covers,
+     * the best source for RuTracker titles. Audiobook art gets a small bonus over print editions.
+     */
+    private fun collectKnigavuhe(
+        title: String,
+        author: String,
+    ): List<Pair<String, Float>> {
+        val searchUrl = knigavuheSearchUrl ?: return emptyList()
+        val url = searchUrl + URLEncoder.encode("$title $author".trim(), "UTF-8")
+        val html = fetchText(url) ?: return emptyList()
+        return parseKnigavuhe(html, url).mapNotNull { (cover, resultTitle, resultAuthor) ->
+            val score = CoverMatchPolicy.score(resultTitle, listOfNotNull(resultAuthor.takeIf(String::isNotBlank)), title, author)
+            if (score > 0f) cover to score + AUDIOBOOK_SOURCE_BONUS else null
+        }
+    }
+
+    private fun fetchText(url: String): String? =
+        try {
+            client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                if (response.isSuccessful) response.body.string() else null
+            }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            logger.w({ "Cover lookup request failed: $url" }, e)
             null
         }
 
@@ -121,6 +162,34 @@ public class RemoteCoverProvider(
             if (match > 0f) candidates.add("$openLibraryCoverUrl/b/id/$coverId-L.jpg" to match)
         }
         return candidates
+    }
+
+    /**
+     * iTunes Search for audiobooks: the audio edition's square art, often the exact cover of
+     * the narrated release. `artworkUrl100` is resized to 600px by its path segment.
+     */
+    private fun collectItunesAudiobooks(
+        title: String,
+        author: String,
+    ): List<Pair<String, Float>> {
+        val searchUrl = itunesSearchUrl ?: return emptyList()
+        val url =
+            "$searchUrl?term=${URLEncoder.encode("$title $author", "UTF-8")}" +
+                "&media=audiobook&limit=5&country=US"
+        val root = fetchJson(url) ?: return emptyList()
+        val results = root.jsonObject["results"]?.jsonArray ?: return emptyList()
+        return results.mapNotNull { item ->
+            val obj = item.jsonObject
+            val artwork = obj["artworkUrl100"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val match =
+                CoverMatchPolicy.score(
+                    obj["collectionName"]?.jsonPrimitive?.content,
+                    listOfNotNull(obj["artistName"]?.jsonPrimitive?.content),
+                    title,
+                    author,
+                )
+            if (match > 0f) itunesArtworkAt600(artwork) to match else null
+        }
     }
 
     private fun collectGoogleBooks(
@@ -216,7 +285,46 @@ public class RemoteCoverProvider(
         const val OPENLIBRARY_BASE = "https://openlibrary.org"
         const val OPENLIBRARY_COVER_BASE = "https://covers.openlibrary.org"
         const val GOOGLE_BOOKS_BASE = "https://www.googleapis.com"
+        const val ITUNES_BASE = "https://itunes.apple.com"
+        const val KNIGAVUHE_BASE = "https://knigavuhe.org"
+        const val AUDIOBOOK_SOURCE_BONUS = 0.05f
         const val MAX_IMAGE_DOWNLOADS = 3
         const val MAX_IMAGE_BYTES = 2 * 1024 * 1024
     }
 }
+
+private val KNIGAVUHE_THUMB = Regex("""-\d+\.jpg""")
+
+/** (cover url, title, author) of each `.bookitem` on a knigavuhe.org search page. */
+internal fun parseKnigavuhe(
+    html: String,
+    baseUri: String,
+): List<Triple<String, String, String>> =
+    org.jsoup.Jsoup
+        .parse(html, baseUri)
+        .select(".bookitem")
+        .mapNotNull { item ->
+            val img = item.selectFirst("img.bookitem_cover_img") ?: return@mapNotNull null
+            // "<id>-1.jpg" is a 154px thumbnail; "<id>.jpg" is the full cover (380x550).
+            val cover = img.absUrl("src").ifBlank { return@mapNotNull null }.replace(KNIGAVUHE_THUMB, ".jpg")
+            // Desktop and mobile (m.knigavuhe.org, served to phone UAs) share these links; the mobile img alt is just "img".
+            val title =
+                item
+                    .selectFirst("a.bookitem_name")
+                    ?.text()
+                    ?.trim()
+                    .orEmpty()
+                    .ifBlank { img.attr("alt").trim() }
+            Triple(
+                cover,
+                title,
+                item
+                    .selectFirst("a[href^=/author/]")
+                    ?.text()
+                    .orEmpty()
+                    .trim(),
+            )
+        }
+
+/** iTunes art URLs carry their size as a path segment ("100x100bb"): ask for 600px instead. */
+internal fun itunesArtworkAt600(url: String): String = url.replace(Regex("/\\d+x\\d+bb\\."), "/600x600bb.")

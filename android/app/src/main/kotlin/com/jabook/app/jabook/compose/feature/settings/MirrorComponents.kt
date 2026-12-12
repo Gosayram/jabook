@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.feature.settings
 
 import androidx.compose.foundation.layout.Column
@@ -29,7 +31,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -82,12 +84,17 @@ internal fun MirrorOption(
 
         when {
             isChecking -> {
-                CircularProgressIndicator(
+                CircularWavyProgressIndicator(
                     modifier =
                         Modifier
                             .padding(start = 8.dp)
                             .size(16.dp),
-                    strokeWidth = 2.dp,
+                    stroke =
+                        com.jabook.app.jabook.compose.designsystem.component
+                            .wavyStroke(2.dp),
+                    trackStroke =
+                        com.jabook.app.jabook.compose.designsystem.component
+                            .wavyStroke(2.dp),
                 )
             }
             healthStatus is MirrorHealth.Healthy -> {

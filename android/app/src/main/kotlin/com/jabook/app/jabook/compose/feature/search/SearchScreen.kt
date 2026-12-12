@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
 package com.jabook.app.jabook.compose.feature.search
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -34,6 +36,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -41,10 +44,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
@@ -58,7 +61,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -71,8 +73,8 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.AdaptStrategy
+import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldDefaults
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldRole
@@ -83,6 +85,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -103,10 +106,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.dropUnlessResumed
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.logger.LoggerFactoryImpl
-import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.data.model.DownloadStatus
@@ -164,10 +165,7 @@ public fun SearchScreen(
     val sortOrder by viewModel.sortOrder.collectAsStateWithLifecycle()
     val favoriteIds by viewModel.favoriteIds.collectAsStateWithLifecycle()
 
-    val navigationClickGuard = remember { NavigationClickGuard() }
-    val safeNavigateBack = dropUnlessResumed { navigationClickGuard.run(onNavigateBack) }
-
-    var showSortMenu by remember { mutableStateOf(false) }
+    var showSortMenu by rememberSaveable { mutableStateOf(false) }
 
     // Navigator for SupportingPaneScaffold — canonical supporting pane per foundations/layout.
     // scaffoldNavigator.scaffoldDirective is the library default: 24dp spacer, 360/412 pane widths.
@@ -189,6 +187,14 @@ public fun SearchScreen(
     val context = LocalContext.current
     val isIndexing by indexingViewModel.isIndexing.collectAsStateWithLifecycle()
     val indexSize by indexingViewModel.indexSize.collectAsStateWithLifecycle()
+    val popularTopics by viewModel.popularTopics.collectAsStateWithLifecycle()
+    // A guest's first sync fills the index after this screen opened: fill the shelf then.
+    LaunchedEffect(indexSize > 0) {
+        if (indexSize > 0 && popularTopics.isEmpty()) viewModel.loadPopularTopics()
+    }
+    val indexingProgress by indexingViewModel.indexingProgress.collectAsStateWithLifecycle()
+    // Empty index: fetch the shared snapshot in the background, no button press needed.
+    androidx.compose.runtime.LaunchedEffect(Unit) { indexingViewModel.refreshSnapshotIfEmpty() }
 
     // Removed filter sheet - using adaptive pane instead
     val imagePickerLauncher =
@@ -262,10 +268,13 @@ public fun SearchScreen(
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                         keyboardActions = KeyboardActions(onSearch = { defaultKeyboardAction(ImeAction.Done) }),
+                                        // Pill like the library search bar, so the tab reads as search at a glance.
+                                        shape = CircleShape,
+                                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                                         colors =
                                             TextFieldDefaults.colors(
-                                                focusedContainerColor = Color.Transparent,
-                                                unfocusedContainerColor = Color.Transparent,
+                                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                                 focusedIndicatorColor = Color.Transparent,
                                                 unfocusedIndicatorColor = Color.Transparent,
                                             ),
@@ -291,14 +300,7 @@ public fun SearchScreen(
                                         },
                                     )
                                 },
-                                navigationIcon = {
-                                    IconButton(onClick = safeNavigateBack) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = stringResource(R.string.back),
-                                        )
-                                    }
-                                },
+                                // Top-level tab: no up arrow (Material 3); system back still works.
                                 actions = {
                                     IconButton(
                                         onClick = {
@@ -331,12 +333,13 @@ public fun SearchScreen(
                                         ) {
                                             SearchSortOrder.entries.forEach { order ->
                                                 DropdownMenuItem(
-                                                    text = { Text(order.name.replace("_", " ")) },
+                                                    text = { Text(stringResource(order.labelRes())) },
                                                     onClick = {
                                                         viewModel.updateSortOrder(order)
                                                         showSortMenu = false
                                                     },
-                                                    leadingIcon =
+                                                    // Trailing check keeps every label on the same start edge.
+                                                    trailingIcon =
                                                         if (order == sortOrder) {
                                                             { Icon(Icons.Filled.Check, contentDescription = null) }
                                                         } else {
@@ -412,6 +415,16 @@ public fun SearchScreen(
                                             style = MaterialTheme.typography.bodySmall,
                                             textAlign = TextAlign.Center,
                                         )
+                                        // The last attempt failed: say why instead of silently showing the same card again.
+                                        if (indexingProgress is com.jabook.app.jabook.compose.data.indexing.IndexingProgress.Error) {
+                                            Spacer(modifier = Modifier.height(8.dp))
+                                            Text(
+                                                text = stringResource(R.string.indexingFailedRetry),
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.error,
+                                                textAlign = TextAlign.Center,
+                                            )
+                                        }
                                         Spacer(modifier = Modifier.height(12.dp))
                                         Button(
                                             onClick = {
@@ -420,6 +433,35 @@ public fun SearchScreen(
                                         ) {
                                             Text(stringResource(R.string.startIndexing))
                                         }
+                                    }
+                                }
+                                Spacer(Modifier.height(16.dp))
+                            } else if (indexSize == 0) {
+                                // Indexing queued or running: the start banner hid, so show progress instead of nothing
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors =
+                                        CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        ),
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(16.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.indexingInProgressTitle),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = stringResource(R.string.indexingInProgressDescription),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                        Spacer(modifier = Modifier.height(12.dp))
+                                        androidx.compose.material3.LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
                                     }
                                 }
                                 Spacer(Modifier.height(16.dp))
@@ -437,33 +479,6 @@ public fun SearchScreen(
                                         Text(stringResource(R.string.searchOnlineRutracker))
                                     }
                                     Spacer(Modifier.height(16.dp))
-                                } else if (isIndexing) {
-                                    // Not-created state already has the banner above; only report progress here
-                                    Card(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors =
-                                            CardDefaults.cardColors(
-                                                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                            ),
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(16.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.indexingInProgressTitle),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                textAlign = TextAlign.Center,
-                                            )
-                                            Spacer(modifier = Modifier.height(4.dp))
-                                            Text(
-                                                text = stringResource(R.string.indexingInProgressDescription),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                textAlign = TextAlign.Center,
-                                            )
-                                        }
-                                    }
-                                    Spacer(Modifier.height(16.dp))
                                 }
                             }
 
@@ -479,21 +494,47 @@ public fun SearchScreen(
 
                             // Content based on UI state
                             when (val state = uiState) {
-                                is SearchUiState.Idle -> {
-                                    // Show local results only
-                                    LocalSearchResults(
-                                        query = searchQuery,
-                                        results = localResults,
-                                        searchHistory = searchHistory,
-                                        onBookClick = onBookClick,
-                                        onHistoryItemClick = { query ->
-                                            viewModel.onSearchQueryChanged(query)
-                                            // Optionally trigger online search automatically or just set query
-                                        },
-                                        onHistoryItemDelete = { id -> viewModel.deleteSearchHistoryItem(id) },
-                                        onClearHistory = viewModel::clearSearchHistory,
-                                    )
-                                }
+                                is SearchUiState.Idle ->
+                                    if (searchQuery.isEmpty() && popularTopics.isNotEmpty()) {
+                                        Column(modifier = Modifier.fillMaxSize()) {
+                                            if (searchHistory.isNotEmpty()) {
+                                                SearchHistoryList(
+                                                    history = searchHistory,
+                                                    onItemClick = viewModel::onSearchQueryChanged,
+                                                    onItemDelete = { id -> viewModel.deleteSearchHistoryItem(id) },
+                                                    onClearHistory = viewModel::clearSearchHistory,
+                                                    modifier = Modifier.heightIn(max = 220.dp),
+                                                )
+                                            }
+                                            Text(
+                                                text = stringResource(R.string.searchPopularTitle),
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(vertical = 8.dp).semantics { heading() },
+                                            )
+                                            OnlineSearchResults(
+                                                results = popularTopics,
+                                                favoriteIds = favoriteIds,
+                                                onBookClick = onOnlineBookClick,
+                                                onToggleFavorite = { result -> viewModel.toggleFavorite(result) },
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                    } else {
+                                        // Show local results only
+                                        LocalSearchResults(
+                                            query = searchQuery,
+                                            results = localResults,
+                                            searchHistory = searchHistory,
+                                            onBookClick = onBookClick,
+                                            onHistoryItemClick = { query ->
+                                                viewModel.onSearchQueryChanged(query)
+                                                // Optionally trigger online search automatically or just set query
+                                            },
+                                            onHistoryItemDelete = { id -> viewModel.deleteSearchHistoryItem(id) },
+                                            onClearHistory = viewModel::clearSearchHistory,
+                                        )
+                                    }
 
                                 is SearchUiState.Loading -> {
                                     LoadingScreen()
@@ -575,11 +616,8 @@ private fun LocalSearchResults(
                     onClearHistory = onClearHistory,
                     modifier = modifier,
                 )
-            } else {
-                EmptyState(
-                    message = stringResource(R.string.enterSearchTerm),
-                )
             }
+            // No history: the genre chips above already invite a first search, a second prompt is noise.
         }
 
         results.isEmpty() -> {
@@ -672,7 +710,7 @@ private fun SearchHistoryList(
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier =
                 Modifier
@@ -693,7 +731,7 @@ private fun SearchHistoryList(
         }
 
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f, fill = false),
             contentPadding = PaddingValues(bottom = 16.dp),
         ) {
             items(
@@ -865,14 +903,14 @@ private fun SearchDiscoverySection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
+        // The parent already pads 16dp: extra content padding pushed chips off the title's edge.
         LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(genres.size, key = { it }, contentType = { "genre_chip" }) { index ->
                 val (_, label) = genres[index]
-                FilterChip(
-                    selected = false,
+                // A one-shot query shortcut, not a toggle: suggestion chip, not filter chip.
+                androidx.compose.material3.SuggestionChip(
                     onClick = { onGenreClick(label) },
                     label = { Text(label) },
                 )
@@ -880,3 +918,14 @@ private fun SearchDiscoverySection(
         }
     }
 }
+
+internal fun SearchSortOrder.labelRes(): Int =
+    when (this) {
+        SearchSortOrder.RELEVANCE -> R.string.sort_relevance
+        SearchSortOrder.DATE_DESC -> R.string.sortByDateDesc
+        SearchSortOrder.DATE_ASC -> R.string.sortByDateAsc
+        SearchSortOrder.SIZE_DESC -> R.string.sort_size_desc
+        SearchSortOrder.SIZE_ASC -> R.string.sort_size_asc
+        SearchSortOrder.SEEDERS_DESC -> R.string.sort_seeders_desc
+        SearchSortOrder.TITLE_ASC -> R.string.sort_title_asc
+    }

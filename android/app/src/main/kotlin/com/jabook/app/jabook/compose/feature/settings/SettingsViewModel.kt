@@ -48,6 +48,7 @@ import com.jabook.app.jabook.compose.domain.usecase.library.GetLibraryUseCase
 import com.jabook.app.jabook.compose.feature.library.ProductivePeriod
 import com.jabook.app.jabook.compose.feature.library.WeeklyRecapState
 import com.jabook.app.jabook.compose.feature.library.YearRecapState
+import com.jabook.app.jabook.compose.feature.library.recapMinutes
 import com.jabook.app.jabook.util.FileUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -190,7 +191,7 @@ public class SettingsViewModel
                                         (it.lastPlayedDate ?: 0L) >= System.currentTimeMillis() - TimeUnit.DAYS.toMillis(7)
                                 }
                             WeeklyRecapState(
-                                minutesListened = (summary.totalContentTimeMs / 1000L / 60L).toInt(),
+                                minutesListened = recapMinutes(summary.totalContentTimeMs),
                                 booksCompleted = weeklyCompletedBooks,
                                 productivePeriod = resolveProductivePeriodFromHour(peakHour),
                                 streakDays = summary.activeDays.coerceAtLeast(0),

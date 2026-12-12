@@ -52,6 +52,8 @@ public class MediaSessionManager(
     private var player: ExoPlayer,
     private var playCallback: (() -> Unit)? = null,
     private var pauseCallback: (() -> Unit)? = null,
+    /** Speed changed from any source (app, car, notification); keeps the car speed label in sync. */
+    private val speedChangedCallback: (() -> Unit)? = null,
 ) {
     private var rewindCallback: (() -> Unit)? = null
     private var forwardCallback: (() -> Unit)? = null
@@ -102,6 +104,10 @@ public class MediaSessionManager(
                     }
                 }
                 lastPlayWhenReady = playWhenReady
+            }
+
+            override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
+                speedChangedCallback?.invoke()
             }
         }
 

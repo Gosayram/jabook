@@ -40,6 +40,7 @@ class RutrackerRepositoryTest {
     private val parser: RutrackerParser = mock()
     private val offlineSearchDao: OfflineSearchDao = mock()
     private val connectivityScheduler: ConnectivityAwareRequestScheduler = mock()
+    private val remoteCoverProvider: com.jabook.app.jabook.compose.data.remote.cover.RemoteCoverProvider = mock()
 
     private lateinit var repository: RutrackerRepositoryImpl
 
@@ -52,6 +53,7 @@ class RutrackerRepositoryTest {
                 offlineSearchDao,
                 connectivityScheduler,
                 NoOpLoggerFactory,
+                remoteCoverProvider,
             )
         runTest {
             whenever(connectivityScheduler.awaitOnline(any(), any())).thenReturn(true)
@@ -118,5 +120,31 @@ class RutrackerRepositoryTest {
             assertTrue(result is Result.Error)
             assertTrue((result as Result.Error).error is AppError.NetworkError.NoConnection)
             verify(api, never()).getTopicDetailsAtPage(any(), any())
+        }
+
+    @Test
+    fun `cover falls back to public lookup when the topic page is blocked`() =
+        runTest {
+            whenever(api.getTopicDetails("7")).thenReturn(
+                retrofit2.Response.error(403, "Just a moment...".toResponseBody(null)),
+            )
+            whenever(offlineSearchDao.getTopicById("7")).thenReturn(
+                com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity(
+                    topicId = "7",
+                    title = "Атаманов Михаил - Стратег из ниоткуда [Иван Чабан, 2026, MP3]",
+                    author = "Атаманов Михаил",
+                    category = "Аудиокниги",
+                    size = "1 MB",
+                    seeders = 1,
+                    leechers = 0,
+                    timestamp = 0L,
+                ),
+            )
+            whenever(remoteCoverProvider.lookup("Стратег из ниоткуда", "Атаманов Михаил")).thenReturn("https://c/1.jpg")
+
+            val result = repository.fetchAndSaveCover("7")
+
+            assertEquals("https://c/1.jpg", (result as Result.Success).data)
+            verify(offlineSearchDao).updateCoverUrl("7", "https://c/1.jpg")
         }
 }

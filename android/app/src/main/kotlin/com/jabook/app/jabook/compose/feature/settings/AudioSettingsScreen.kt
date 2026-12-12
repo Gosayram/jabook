@@ -42,7 +42,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -85,6 +84,7 @@ import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.theme.LocalJabookMotionScheme
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
+import com.jabook.app.jabook.compose.designsystem.component.WavySlider
 import java.util.Locale
 import kotlin.math.ln
 
@@ -439,7 +439,7 @@ private fun CustomEqBandsSliders(
     // ponytail: Rhythm legacy 5→10 pad (CSV levels.split migration)
     val customBands = remember(rawBands) { if (rawBands.size == 5) List(10) { i -> if (i < 5) rawBands[i] else 0 } else rawBands }
     val bandFrequencies = remember { listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k") }
-    var showSaveDialog by remember { mutableStateOf(false) }
+    var showSaveDialog by rememberSaveable { mutableStateOf(false) }
 
     Text(
         text = stringResource(R.string.equalizer_custom_bands_title),
@@ -536,7 +536,7 @@ private fun CustomEqSliderRow(
             modifier = Modifier.width(56.dp),
             style = MaterialTheme.typography.bodySmall,
         )
-        Slider(
+        WavySlider(
             value = currentDb.floatValue,
             onValueChange = { newValue ->
                 val rounded =
@@ -551,6 +551,8 @@ private fun CustomEqSliderRow(
             valueRange = -12f..12f,
             steps = 23,
             modifier = Modifier.weight(1f),
+            // EQ gain is bipolar: the wave grows from 0 dB in the middle.
+            waveOrigin = 0f,
         )
         Text(
             text = String.format(Locale.getDefault(), "%.1f dB", currentDb.floatValue),

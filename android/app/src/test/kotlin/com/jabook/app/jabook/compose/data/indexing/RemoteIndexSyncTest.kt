@@ -64,5 +64,77 @@ class RemoteIndexSyncTest {
         assertThat(plan.toUpdate.map { it.topicId }).containsExactly("1")
     }
 
+    @Test
+    fun `meta line gives the poster and description`() {
+        val meta = parseMetaLine("16095\tМастер и Маргарита\thttps://i.fastpic.org/big/p.jpg\tРоман о дьяволе.")!!
+
+        assertThat(meta.topicId).isEqualTo("16095")
+        assertThat(meta.posterUrl).isEqualTo("https://i.fastpic.org/big/p.jpg")
+        assertThat(meta.description).isEqualTo("Роман о дьяволе.")
+    }
+
+    @Test
+    fun `meta line drops a non-http poster but keeps the description`() {
+        val meta = parseMetaLine("1\tT\tjavascript:alert(1)\tТекст")!!
+
+        assertThat(meta.posterUrl).isNull()
+        assertThat(meta.description).isEqualTo("Текст")
+    }
+
+    @Test
+    fun `malformed or empty meta lines are skipped`() {
+        assertThat(parseMetaLine("abc\tT\thttps://h.org/c.jpg\tx")).isNull()
+        assertThat(parseMetaLine("1\tT\thttps://h.org/c.jpg")).isNull()
+        assertThat(parseMetaLine("1\tT\t\t ")).isNull()
+    }
+
+    @Test
+    fun `details line gives validated fields and drops malformed values`() {
+        val details =
+            parseDetailsLine(
+                "7\tАннотация книги.\tКлюквин Александр\t16:53:32\t2005\tРоман, проза\thttps://c/1\thttps://c/1.jpg\t1",
+            )!!
+
+        assertThat(details.description).isEqualTo("Аннотация книги.")
+        assertThat(details.narrator).isEqualTo("Клюквин Александр")
+        assertThat(details.duration).isEqualTo("16:53:32")
+        assertThat(details.year).isEqualTo("2005")
+        assertThat(details.genre).isEqualTo("Роман, проза")
+        assertThat(parseDetailsLine("7\t\t\t16 часов\t20x5\t\t\t\t0")).isNull()
+        assertThat(parseDetailsLine("7\tтекст")).isNull()
+    }
+
+    @Test
+    fun `cover line gives the verified link, empty or unsafe ones are skipped`() {
+        assertThat(parseCoverLine("4351\thttps://fantlab.ru/images/editions/big/14161\tfantlab\t1796995442"))
+            .isEqualTo("4351" to "https://fantlab.ru/images/editions/big/14161")
+        assertThat(parseCoverLine("4351\t\t\t1796995442")).isNull()
+        assertThat(parseCoverLine("4351\tfile:///etc/passwd\tx\t1")).isNull()
+        assertThat(parseCoverLine("x\thttps://h.org/c.jpg\tx\t1")).isNull()
+    }
+
+    @Test
+    fun `gzip lines are read and the whole payload is hashed without closing the stream early`() {
+        val payload =
+            java.io
+                .ByteArrayOutputStream()
+                .also { out ->
+                    java.util.zip
+                        .GZIPOutputStream(out)
+                        .use { it.write("1\ta\n2\tb\n".toByteArray()) }
+                }.toByteArray()
+        val expected =
+            java.security.MessageDigest
+                .getInstance("SHA-256")
+                .digest(payload)
+                .joinToString("") { "%02x".format(it) }
+        val lines = mutableListOf<String>()
+
+        val sha = readGzipLinesHashed(java.io.ByteArrayInputStream(payload)) { lines += it }
+
+        assertThat(lines).containsExactly("1\ta", "2\tb").inOrder()
+        assertThat(sha).isEqualTo(expected)
+    }
+
     private fun topic(id: String) = parseSnapshotLine("$id\t2387\t1\t0\t0\t0\t$hash\t")!!
 }

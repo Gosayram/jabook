@@ -463,6 +463,9 @@ public class AudioPlayerServiceInitializer(
                     service.torrentDownloadRepository,
                     service.mediaButtonHandler,
                     { filePath -> service.durationManager.getDurationForFile(filePath) },
+                    loadLibraryBooks = { service.booksDao.getAllBooks() },
+                    loadBook = { bookId -> service.booksDao.getBookById(bookId) },
+                    loadBookChapters = { bookId -> service.booksDao.getChaptersForScan(bookId) },
                 )
             val notificationProvider = AudioPlayerNotificationProvider(service)
 
@@ -541,6 +544,7 @@ public class AudioPlayerServiceInitializer(
                     service.getActivePlayer(),
                     playCallback = service::onMediaSessionPlaybackStarted,
                     pauseCallback = service::onMediaSessionPlaybackPaused,
+                    speedChangedCallback = { service.mediaSessionLayoutHelper.refresh() },
                 )
 
             // The session is ready as soon as it is built. Media3 applies button preferences

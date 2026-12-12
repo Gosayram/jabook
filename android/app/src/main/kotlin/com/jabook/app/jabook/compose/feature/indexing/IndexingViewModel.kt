@@ -202,6 +202,25 @@ public class IndexingViewModel
 
         private suspend fun refreshIndexSize(): Int = retryingIndexSizeRead()
 
+        private var snapshotSyncJob: kotlinx.coroutines.Job? = null
+
+        /**
+         * With an empty index, quietly pulls the shared daily snapshot (no login, no crawl) and refreshes the
+         * index size when it lands, so search works without pressing "Start indexing".
+         */
+        public fun refreshSnapshotIfEmpty() {
+            if (snapshotSyncJob?.isActive == true) return
+            snapshotSyncJob =
+                viewModelScope.launch {
+                    if (refreshIndexSize() > 0 || _isIndexing.value) return@launch
+                    indexingWorkScheduler.enqueueSnapshotSync()
+                    indexingWorkScheduler
+                        .observeSnapshotSync()
+                        .first { infos -> infos.isNotEmpty() && infos.all { it.state.isFinished } }
+                    refreshIndexSize()
+                }
+        }
+
         private suspend fun resolveIndexSizeAfterServiceCompletion(): Int {
             var size = refreshIndexSize()
             if (size > 0) return size
@@ -398,7 +417,10 @@ public class IndexingViewModel
                                     }
                                     latestTerminal?.state == WorkInfo.State.FAILED -> {
                                         val errorMsg = latestTerminal.outputData.getString("error_message").orEmpty()
-                                        IndexingProgress.Error(errorMsg)
+                                        IndexingProgress.Error(
+                                            errorMsg,
+                                            errorReason = latestTerminal.outputData.getString(IndexingWorker.KEY_ERROR_REASON),
+                                        )
                                     }
                                     else -> {
                                         IndexingProgress.Error("")

@@ -49,7 +49,7 @@ private val mapperLogger: com.jabook.app.jabook.compose.core.logger.Logger =
 public fun SearchResult.toDomain(): RutrackerSearchResult =
     RutrackerSearchResult(
         topicId = topicId.trim(),
-        title = title.trim(),
+        title = stripAuthorPrefix(title.trim(), author.trim()),
         author = author.trim(),
         category = category.trim(),
         size = size.trim(),
@@ -61,6 +61,22 @@ public fun SearchResult.toDomain(): RutrackerSearchResult =
         uploader = uploader?.takeIf { it.isNotBlank() }?.trim(),
         registeredAtEpochSec = registeredAtEpochSec,
     )
+
+private val AUTHOR_SEPARATOR = Regex("""^\s*[-–—:]\s*""")
+
+/**
+ * RuTracker titles start with "Author - Title"; cards already show the author on its own line,
+ * so the leading author is dropped. Titles that do not start with the author stay as they are.
+ */
+internal fun stripAuthorPrefix(
+    title: String,
+    author: String,
+): String {
+    if (author.isEmpty() || !title.startsWith(author, ignoreCase = true)) return title
+    val rest = title.substring(author.length)
+    val separator = AUTHOR_SEPARATOR.find(rest) ?: return title
+    return rest.substring(separator.range.last + 1).ifBlank { title }
+}
 
 /**
  * Maps list of SearchResult DTOs to list of RutrackerSearchResult domain models.
@@ -174,6 +190,12 @@ public fun TopicDetails.toDomain(): RutrackerTopicDetails =
         series = series?.takeIf { it.isNotBlank() }?.trim(),
         comments = comments.mapNotNull { it.toDomain() },
         registeredDate = registeredDate,
+        // "21-Май-19 15:42" from the topic page's "Зарегистрирован" cell.
+        registeredAtEpochSec =
+            registeredDate?.let {
+                com.jabook.app.jabook.compose.data.remote.parser.RutrackerParser
+                    .parseRuForumTimestamp(it, System.currentTimeMillis())
+            },
         downloadsCount = downloadsCount,
         currentPage = currentPage,
         totalPages = totalPages,

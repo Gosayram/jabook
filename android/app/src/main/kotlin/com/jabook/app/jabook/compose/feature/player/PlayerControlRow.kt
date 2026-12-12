@@ -105,15 +105,17 @@ internal fun PlayerControlRow(
             modifier = Modifier.weight(1f),
             showLabel = showLabels,
         )
-        if (showChapters) PlayerActionItem(
-            icon = Icons.AutoMirrored.Filled.List,
-            label = stringResource(R.string.chaptersLabel),
-            color = contentColor,
-            iconSize = iconSize,
-            onClick = onChaptersClick,
-            modifier = Modifier.weight(1f),
-            showLabel = showLabels,
-        )
+        if (showChapters) {
+            PlayerActionItem(
+                icon = Icons.AutoMirrored.Filled.List,
+                label = stringResource(R.string.chaptersLabel),
+                color = contentColor,
+                iconSize = iconSize,
+                onClick = onChaptersClick,
+                modifier = Modifier.weight(1f),
+                showLabel = showLabels,
+            )
+        }
         PlayerActionItem(
             icon = if (bookmarkCount > 0) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
             label = stringResource(R.string.bookmarks),
@@ -156,13 +158,15 @@ private fun PlayerActionItem(
     ) {
         // Without a visible label the icon itself carries the name for TalkBack.
         Icon(imageVector = icon, contentDescription = if (showLabel) null else label, tint = color, modifier = Modifier.size(iconSize))
-        if (showLabel) Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-            color = color,
-            maxLines = 1,
-            autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp),
-            modifier = Modifier.padding(top = 4.dp),
-        )
+        if (showLabel) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = color,
+                maxLines = 1,
+                autoSize = TextAutoSize.StepBased(minFontSize = 9.sp, maxFontSize = 12.sp),
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
 }

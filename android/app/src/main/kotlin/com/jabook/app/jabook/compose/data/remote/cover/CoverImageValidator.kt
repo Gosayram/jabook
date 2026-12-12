@@ -44,5 +44,7 @@ public object CoverImageValidator {
     private const val MIN_BYTES = 3000
     private const val MIN_DIMENSION = 200
     private const val MIN_ASPECT = 0.45f
-    private const val MAX_ASPECT = 0.95f
+
+    // Audiobook art (iTunes, knigavuhe, Storytel-style) is square; banners and logos are wider.
+    private const val MAX_ASPECT = 1.05f
 }
