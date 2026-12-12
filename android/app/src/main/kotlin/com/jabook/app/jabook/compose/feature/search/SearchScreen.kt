@@ -685,7 +685,6 @@ private fun SearchHistorySuggestions(
         )
         suggestions.forEach { item ->
             ListItem(
-                headlineContent = { Text(item.query) },
                 leadingContent = {
                     Icon(
                         imageVector = Icons.Filled.History,
@@ -697,7 +696,9 @@ private fun SearchHistorySuggestions(
                     Modifier
                         .fillMaxWidth()
                         .clickable(role = Role.Button) { onItemClick(item.query) },
-            )
+            ) {
+                Text(item.query)
+            }
         }
     }
 }
@@ -740,7 +741,6 @@ private fun SearchHistoryList(
                 contentType = { "history_item" },
             ) { item ->
                 ListItem(
-                    headlineContent = { Text(item.query) },
                     leadingContent = {
                         Icon(
                             imageVector = Icons.Filled.History,
@@ -761,7 +761,9 @@ private fun SearchHistoryList(
                         Modifier
                             .fillMaxWidth()
                             .clickable(role = Role.Button) { onItemClick(item.query) },
-                )
+                ) {
+                    Text(item.query)
+                }
             }
         }
     }

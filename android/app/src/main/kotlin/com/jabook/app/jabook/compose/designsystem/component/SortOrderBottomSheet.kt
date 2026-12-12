@@ -84,9 +84,6 @@ public fun SortOrderBottomSheet(
                     modifier = Modifier.fillMaxWidth().clip(shape),
                 ) {
                     ListItem(
-                        headlineContent = {
-                            Text(text = stringResource(order.displayStringRes()))
-                        },
                         leadingContent = {
                             if (order == currentSortOrder) {
                                 Icon(imageVector = Icons.Default.Check, contentDescription = null)
@@ -100,7 +97,9 @@ public fun SortOrderBottomSheet(
                                 role = Role.RadioButton,
                                 onClick = { onSortOrderChanged(order) },
                             ),
-                    )
+                    ) {
+                        Text(text = stringResource(order.displayStringRes()))
+                    }
                 }
             }
         }

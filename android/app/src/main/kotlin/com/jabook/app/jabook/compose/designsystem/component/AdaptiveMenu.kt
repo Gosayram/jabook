@@ -101,7 +101,6 @@ public fun AdaptiveMenu(
                             { Text(text = subtitle) }
                         }
                     ListItem(
-                        headlineContent = { Text(text = item.title) },
                         supportingContent = supporting,
                         leadingContent = {
                             when {
@@ -127,7 +126,9 @@ public fun AdaptiveMenu(
                                 .alpha(if (item.enabled) 1f else 0.38f)
                                 .clickable(enabled = item.enabled) { item.onClick() }
                                 .semantics { if (item.isSelected) selected = true },
-                    )
+                    ) {
+                        Text(text = item.title)
+                    }
                 }
             }
         }

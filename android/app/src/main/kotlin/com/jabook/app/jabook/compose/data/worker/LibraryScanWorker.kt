@@ -219,7 +219,7 @@ public class LibraryScanWorker
                                         if (
                                             com.jabook.app.jabook.compose.data.local.scanner.ScanPathValidator
                                                 .isDiscDirectory(bookDir.name) &&
-                                            bookDir.parent in scannedDirs
+                                            bookDir.parent?.let { it in scannedDirs } == true
                                         ) {
                                             logger.i { "Removing per-disc duplicate superseded by its book folder: ${book.localPath}" }
                                             booksDao.deleteById(book.id)

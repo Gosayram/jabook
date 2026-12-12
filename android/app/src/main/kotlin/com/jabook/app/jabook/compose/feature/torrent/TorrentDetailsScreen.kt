@@ -239,7 +239,6 @@ private fun FileItem(
         }
 
     ListItem(
-        headlineContent = { Text(fileName) },
         supportingContent = {
             Column {
                 Text(UiFormatters.formatFileSize(file.size))
@@ -256,5 +255,7 @@ private fun FileItem(
                 }
             }
         },
-    )
+    ) {
+        Text(fileName)
+    }
 }
