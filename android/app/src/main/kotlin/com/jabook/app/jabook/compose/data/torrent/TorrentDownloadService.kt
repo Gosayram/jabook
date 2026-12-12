@@ -141,6 +141,7 @@ public class TorrentDownloadService : Service() {
 
         serviceScope.cancel()
         releaseWakeLock()
+        cancelPostedNotifications()
 
         // Run shutdown on a detached scope so it can complete even as the service
         // tears down — torrentManager.shutdown() saves resume data. Capture the
@@ -263,7 +264,11 @@ public class TorrentDownloadService : Service() {
     }
 
     private fun updateNotifications(downloads: Map<String, TorrentDownload>) {
-        if (downloads.isEmpty()) return
+        // The last download removed: its ongoing (undismissable) notification and the group summary must go too.
+        if (downloads.isEmpty()) {
+            cancelPostedNotifications()
+            return
+        }
 
         updateForegroundServiceTypeIfNeeded(downloads)
 
@@ -291,6 +296,12 @@ public class TorrentDownloadService : Service() {
         staleIds.forEach { nm.cancel(it) }
         postedNotificationIds.clear()
         postedNotificationIds.addAll(currentIds)
+    }
+
+    private fun cancelPostedNotifications() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        postedNotificationIds.forEach { nm.cancel(it) }
+        postedNotificationIds.clear()
     }
 
     private fun updateForegroundServiceTypeIfNeeded(downloads: Map<String, TorrentDownload>) {
