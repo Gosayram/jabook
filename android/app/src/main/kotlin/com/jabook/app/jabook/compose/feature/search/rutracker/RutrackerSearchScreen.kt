@@ -72,6 +72,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -90,6 +91,7 @@ import com.jabook.app.jabook.compose.core.theme.SurfaceElevationTokens
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.CoverWaterfallPolicy
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
+import com.jabook.app.jabook.compose.core.util.UiFormatters
 import com.jabook.app.jabook.compose.designsystem.component.ErrorScreen
 import com.jabook.app.jabook.compose.designsystem.component.JabookModalBottomSheet
 import com.jabook.app.jabook.compose.designsystem.component.LoadingScreen
@@ -799,7 +801,9 @@ private fun SearchResultCard(
                         com.jabook.app.jabook.compose.core.util.UiFormatters
                             .formatDate(result.registeredAtEpochSec, locale)
                     Text(
-                        if (added != null) "${result.size} · ${stringResource(R.string.addedToRutracker, added)}" else result.size,
+                        UiFormatters.localizeSizeText(result.size, LocalContext.current.resources).let { size ->
+                            if (added != null) "$size · ${stringResource(R.string.addedToRutracker, added)}" else size
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f, fill = false),

@@ -1136,7 +1136,15 @@ private fun TopicFacts(details: RutrackerTopicDetails) {
         if (quality.isNotEmpty()) {
             FactTile(Icons.Default.GraphicEq, quality.joinToString(" · "), stringResource(R.string.topicQualityLabel), tile)
         }
-        if (details.size.isNotBlank()) FactTile(Icons.Default.Storage, details.size, stringResource(R.string.sizeLabel), tile)
+        if (details.size.isNotBlank()) {
+            FactTile(
+                Icons.Default.Storage,
+                com.jabook.app.jabook.compose.core.util.UiFormatters
+                    .localizeSizeText(details.size, LocalContext.current.resources),
+                stringResource(R.string.sizeLabel),
+                tile,
+            )
+        }
         Surface(
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,

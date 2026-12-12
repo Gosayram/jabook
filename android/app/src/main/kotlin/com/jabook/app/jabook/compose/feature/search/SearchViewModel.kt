@@ -348,19 +348,9 @@ public class SearchViewModel
             return processing
         }
 
-        private fun parseSize(sizeStr: String): Long {
-            // Expected format: "1.23 GB" or "500 MB"
-            val parts = sizeStr.trim().split("\\s+".toRegex())
-            if (parts.size < 2) return 0L
-            val value = parts[0].toDoubleOrNull() ?: 0.0
-            val unit = parts[1].uppercase()
-            return when {
-                unit.contains("GB") -> (value * 1024 * 1024 * 1024).toLong()
-                unit.contains("MB") -> (value * 1024 * 1024).toLong()
-                unit.contains("KB") -> (value * 1024).toLong()
-                else -> value.toLong()
-            }
-        }
+        private fun parseSize(sizeStr: String): Long =
+            com.jabook.app.jabook.compose.core.util.UiFormatters
+                .parseSizeBytes(sizeStr) ?: 0L
 
         /**
          * Extracts bitrate in kbit/s from a search result for quality filtering.

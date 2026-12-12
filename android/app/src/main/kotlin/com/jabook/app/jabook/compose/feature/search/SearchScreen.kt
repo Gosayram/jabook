@@ -464,9 +464,8 @@ public fun SearchScreen(
                             // Genre discovery chips (shown when query is empty)
                             if (searchQuery.isEmpty()) {
                                 SearchDiscoverySection(
-                                    onGenreClick = { genre ->
-                                        viewModel.onSearchQueryChanged(genre)
-                                    },
+                                    // A collection is a catalogue browse: searching the local library for "Классика" only said nothing was found.
+                                    onGenreClick = { genre -> onSearchOnline(genre) },
                                 )
                                 Spacer(Modifier.height(16.dp))
                             }

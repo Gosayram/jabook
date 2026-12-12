@@ -386,20 +386,11 @@ public class RutrackerSearchViewModel
          * Parse size string to MB for filtering/sorting.
          * Handles formats like "1.5 GB", "500 MB", etc.
          */
-        private fun parseSizeToMb(sizeStr: String): Double {
-            val pattern = """([\d.]+)\s*(GB|MB|KB)""".toRegex(RegexOption.IGNORE_CASE)
-            val match = pattern.find(sizeStr) ?: return 0.0
-
-            val value = match.groupValues[1].toDoubleOrNull() ?: return 0.0
-            val unit = match.groupValues[2].uppercase()
-
-            return when (unit) {
-                "GB" -> value * 1024
-                "MB" -> value
-                "KB" -> value / 1024
-                else -> 0.0
-            }
-        }
+        private fun parseSizeToMb(sizeStr: String): Double =
+            (
+                com.jabook.app.jabook.compose.core.util.UiFormatters
+                    .parseSizeBytes(sizeStr) ?: 0L
+            ) / (1024.0 * 1024.0)
     }
 
 /**
