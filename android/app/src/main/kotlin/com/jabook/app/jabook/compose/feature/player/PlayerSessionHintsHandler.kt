@@ -51,15 +51,16 @@ internal class PlayerSessionHintsHandler(
         viewModelScope.launch {
             uiState.collect { state ->
                 val activeState = state as? PlayerState.Active ?: return@collect
-                val wasLastStopBySleepTimer = wasLastStoppedBySleepTimerFlagSet()
+                val prefs = context.getSharedPreferences(SleepTimerPersistence.PREFS_NAME, Context.MODE_PRIVATE)
                 if (
                     SleepTimerResumeHintPolicy.shouldShowHint(
-                        wasLastStopBySleepTimer = wasLastStopBySleepTimer,
+                        wasLastStopBySleepTimer = SleepTimerPersistence.isResumeHintPending(prefs),
                         isPlaying = activeState.isPlaying,
                         hasAlreadyShownInSession = hasShownSleepTimerResumeHint,
                     )
                 ) {
                     hasShownSleepTimerResumeHint = true
+                    SleepTimerPersistence.markResumeHintShown(prefs)
                     emitEffect(PlayerEffect.ShowSnackbar(context.getString(R.string.sleepTimerResumeHint)))
                 }
             }
@@ -108,10 +109,5 @@ internal class PlayerSessionHintsHandler(
                 }
             }
         }
-    }
-
-    private fun wasLastStoppedBySleepTimerFlagSet(): Boolean {
-        val prefs = context.getSharedPreferences(SleepTimerPersistence.PREFS_NAME, Context.MODE_PRIVATE)
-        return prefs.getBoolean(SleepTimerPersistence.KEY_LAST_STOPPED_BY_SLEEP_TIMER, false)
     }
 }

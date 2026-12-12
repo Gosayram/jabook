@@ -50,11 +50,27 @@ internal object SleepTimerPersistence {
     internal const val KEY_PAUSED: String = "sleepTimerPaused"
     internal const val KEY_PAUSED_REMAINING_MILLIS: String = "sleepTimerPausedRemainingMillis"
     internal const val KEY_LAST_STOPPED_BY_SLEEP_TIMER: String = "sleepTimerLastStoppedPlayback"
+    internal const val KEY_RESUME_HINT_SHOWN: String = "sleepTimerResumeHintShown"
     internal const val NO_REMAINING_MILLIS: Long = -1L
 
     /** Marks that playback was stopped by the sleep timer. */
     internal fun markStoppedBySleepTimer(prefs: android.content.SharedPreferences) {
-        prefs.edit().putBoolean(KEY_LAST_STOPPED_BY_SLEEP_TIMER, true).apply()
+        prefs
+            .edit()
+            .putBoolean(KEY_LAST_STOPPED_BY_SLEEP_TIMER, true)
+            .putBoolean(KEY_RESUME_HINT_SHOWN, false)
+            .apply()
+    }
+
+    /**
+     * True once per sleep-timer stop: the "stopped by the timer" hint is for the first return to the player, not for
+     * every opening until the next play (the stop flag itself lives until playback resumes).
+     */
+    internal fun isResumeHintPending(prefs: android.content.SharedPreferences): Boolean =
+        prefs.getBoolean(KEY_LAST_STOPPED_BY_SLEEP_TIMER, false) && !prefs.getBoolean(KEY_RESUME_HINT_SHOWN, false)
+
+    internal fun markResumeHintShown(prefs: android.content.SharedPreferences) {
+        prefs.edit().putBoolean(KEY_RESUME_HINT_SHOWN, true).apply()
     }
 
     /** Consumes and clears the "stopped by sleep timer" flag. Returns true if it was set. */
