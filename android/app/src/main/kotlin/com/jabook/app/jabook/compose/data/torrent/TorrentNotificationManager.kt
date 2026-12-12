@@ -47,7 +47,7 @@ public class TorrentNotificationManager
         public fun createProgressNotification(download: TorrentDownload): Notification {
             val builder =
                 NotificationCompat
-                    .Builder(context, TorrentDownloadService.CHANNEL_ID_DOWNLOADS)
+                    .Builder(context, TorrentNotificationPoster.CHANNEL_ID_DOWNLOADS)
                     .setSmallIcon(R.drawable.ic_download)
                     .setContentTitle(download.name)
                     .setContentText(getProgressText(download))
@@ -127,7 +127,7 @@ public class TorrentNotificationManager
             val totalSpeed = downloads.sumOf { it.downloadSpeed.toLong() }
 
             return NotificationCompat
-                .Builder(context, TorrentDownloadService.CHANNEL_ID_DOWNLOADS)
+                .Builder(context, TorrentNotificationPoster.CHANNEL_ID_DOWNLOADS)
                 .setSmallIcon(R.drawable.ic_download)
                 .setContentTitle(
                     context.getString(R.string.downloading_n_torrents, activeCount),

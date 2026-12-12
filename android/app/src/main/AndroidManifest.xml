@@ -69,6 +69,9 @@
     <!-- This is for download/upload tasks in foreground service -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
+    <!-- Android 14+: torrent downloads run as a user-initiated data transfer job (TorrentTransferJobService) -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+
     <!-- Required for Android 15+ (API 35+) when using media processing foreground services -->
     <!-- This is for audio conversion/transcoding tasks in foreground service -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
@@ -250,10 +253,16 @@
             android:exported="false"
             android:foregroundServiceType="dataSync|mediaPlayback" />
 
-        <!-- WorkManager uses this service while IndexingWorker runs in the foreground. -->
+        <!-- Android 14+ host for torrent downloads (user-initiated data transfer job) -->
+        <service
+            android:name=".compose.data.torrent.TorrentTransferJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- WorkManager's FGS for IndexingWorker/LibraryScanWorker (dataSync) and LufsAnalysisWorker (mediaProcessing). -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="dataSync"
+            android:foregroundServiceType="dataSync|mediaProcessing"
             tools:node="merge" />
 
         <!-- Torrent notification action receiver -->

@@ -14,20 +14,13 @@
 
 package com.jabook.app.jabook.compose.data.torrent
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import android.os.PowerManager
-import androidx.core.app.NotificationCompat
-import com.jabook.app.jabook.R
 import com.jabook.app.jabook.audio.ForegroundServiceStartPolicy
 import com.jabook.app.jabook.audio.ForegroundStartOutcome
-import com.jabook.app.jabook.compose.ComposeMainActivity
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.utils.loggingCoroutineExceptionHandler
 import dagger.hilt.android.AndroidEntryPoint
@@ -62,7 +55,7 @@ public class TorrentDownloadService : Service() {
         )
     private var wakeLock: PowerManager.WakeLock? = null
     private var hasObservedActiveDownload: Boolean = false
-    private val postedNotificationIds = mutableSetOf<Int>()
+    private val notifications by lazy { TorrentNotificationPoster(this, notificationManager) }
     private var shutdownScope: CoroutineScope? = null
     private var shutdownJob: Job? = null
 
@@ -75,6 +68,7 @@ public class TorrentDownloadService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         logger.i { "Service created" }
         startForeground()
 
@@ -137,11 +131,12 @@ public class TorrentDownloadService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        isRunning = false
         logger.i { "Service destroyed" }
 
         serviceScope.cancel()
         releaseWakeLock()
-        cancelPostedNotifications()
+        notifications.cancelAll()
 
         // Run shutdown on a detached scope so it can complete even as the service
         // tears down — torrentManager.shutdown() saves resume data. Capture the
@@ -165,9 +160,7 @@ public class TorrentDownloadService : Service() {
     }
 
     private fun startForeground() {
-        createNotificationChannel()
-
-        val notification = createForegroundNotification()
+        val notification = notifications.hostNotification()
         val hasStreamingWork =
             torrentManager.downloadsFlow.value.values
                 .any { it.state == TorrentState.STREAMING }
@@ -177,7 +170,7 @@ public class TorrentDownloadService : Service() {
         val outcome =
             foregroundStartPolicy.startForeground(
                 this,
-                NOTIFICATION_ID_FOREGROUND,
+                TorrentNotificationPoster.NOTIFICATION_ID_HOST,
                 notification,
                 serviceType,
                 "torrent-onCreate",
@@ -200,51 +193,11 @@ public class TorrentDownloadService : Service() {
         stopSelf()
     }
 
-    private fun createNotificationChannel() {
-        val channel =
-            NotificationChannel(
-                CHANNEL_ID_DOWNLOADS,
-                getString(R.string.torrent_downloads),
-                NotificationManager.IMPORTANCE_LOW,
-            ).apply {
-                description = getString(R.string.torrent_downloads_channel_description)
-                setShowBadge(false)
-            }
-
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(channel)
-    }
-
-    private fun createForegroundNotification(): Notification {
-        val intent =
-            Intent(this, ComposeMainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-
-        val pendingIntent =
-            PendingIntent.getActivity(
-                this,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-
-        return NotificationCompat
-            .Builder(this, CHANNEL_ID_DOWNLOADS)
-            .setSmallIcon(R.drawable.ic_download)
-            .setContentTitle(getString(R.string.torrent_service_running))
-            .setContentText(getString(R.string.tap_to_manage_downloads))
-            .setContentIntent(pendingIntent)
-            .setOngoing(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .build()
-    }
-
     private fun observeDownloads() {
         torrentManager.downloadsFlow
             .onEach { downloads ->
-                updateNotifications(downloads)
+                if (downloads.isNotEmpty()) updateForegroundServiceTypeIfNeeded(downloads)
+                notifications.update(downloads)
 
                 // Completed and paused entries stay in the manager for history.
                 val hasActiveDownloads = downloads.values.any(TorrentDownload::isActive)
@@ -253,6 +206,9 @@ public class TorrentDownloadService : Service() {
                     // Renew the 10-minute wake lock window while work remains
                     // (Doze would otherwise stall long downloads mid-FGS).
                     acquireWakeLock()
+                } else {
+                    // Paused, done or waiting for Wi-Fi: nothing needs the CPU awake.
+                    releaseWakeLock()
                 }
                 // Network-paused downloads still need us: stopping cancels the network
                 // observer, and nothing would resume them when Wi-Fi returns.
@@ -261,47 +217,6 @@ public class TorrentDownloadService : Service() {
                     stopSelf()
                 }
             }.launchIn(serviceScope)
-    }
-
-    private fun updateNotifications(downloads: Map<String, TorrentDownload>) {
-        // The last download removed: its ongoing (undismissable) notification and the group summary must go too.
-        if (downloads.isEmpty()) {
-            cancelPostedNotifications()
-            return
-        }
-
-        updateForegroundServiceTypeIfNeeded(downloads)
-
-        // Update summary notification
-        val summaryNotification =
-            notificationManager.createSummaryNotification(
-                downloads.values.toList(),
-            )
-
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIFICATION_ID_SUMMARY, summaryNotification)
-
-        val currentIds = mutableSetOf(NOTIFICATION_ID_SUMMARY)
-
-        // Update individual notifications
-        downloads.forEach { (hash, download) ->
-            val notification = notificationManager.createProgressNotification(download)
-            val id = TorrentNotificationIds.forHash(hash)
-            nm.notify(id, notification)
-            currentIds.add(id)
-        }
-
-        // Cancel notifications for removed/completed torrents
-        val staleIds = postedNotificationIds - currentIds
-        staleIds.forEach { nm.cancel(it) }
-        postedNotificationIds.clear()
-        postedNotificationIds.addAll(currentIds)
-    }
-
-    private fun cancelPostedNotifications() {
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        postedNotificationIds.forEach { nm.cancel(it) }
-        postedNotificationIds.clear()
     }
 
     private fun updateForegroundServiceTypeIfNeeded(downloads: Map<String, TorrentDownload>) {
@@ -313,8 +228,8 @@ public class TorrentDownloadService : Service() {
         val outcome =
             foregroundStartPolicy.startForeground(
                 this,
-                NOTIFICATION_ID_FOREGROUND,
-                createForegroundNotification(),
+                TorrentNotificationPoster.NOTIFICATION_ID_HOST,
+                notifications.hostNotification(),
                 serviceType,
                 "torrent-updateForegroundType",
             )
@@ -347,8 +262,10 @@ public class TorrentDownloadService : Service() {
     public companion object {
         public const val ACTION_START: String = "org.jabook.ACTION_START_DOWNLOAD_SERVICE"
         public const val ACTION_STOP: String = "org.jabook.ACTION_STOP_DOWNLOAD_SERVICE"
-        public const val CHANNEL_ID_DOWNLOADS: String = "torrent_downloads"
-        private const val NOTIFICATION_ID_FOREGROUND = 1000
-        private const val NOTIFICATION_ID_SUMMARY = 1001
+
+        /** True between onCreate and onDestroy; the UIDT job is not scheduled while the FGS hosts downloads. */
+        @Volatile
+        public var isRunning: Boolean = false
+            private set
     }
 }

@@ -16,6 +16,7 @@ package com.jabook.app.jabook.compose.data.torrent
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.widget.Toast
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -165,6 +166,7 @@ public class TorrentManager
             // Stop service if no active downloads
             if (downloadsFlow.value.isEmpty()) {
                 stopDownloadService()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) TorrentTransferJobService.cancel(context)
             }
         }
 
@@ -360,6 +362,10 @@ public class TorrentManager
         }
 
         private fun startDownloadService() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && TorrentTransferJobService.schedule(context)) {
+                logger.i { "Downloads hosted by the user-initiated transfer job" }
+                return
+            }
             try {
                 val intent =
                     Intent(context, TorrentDownloadService::class.java).apply {
