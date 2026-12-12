@@ -92,6 +92,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -193,6 +194,14 @@ public fun SearchScreen(
     val indexingProgress by indexingViewModel.indexingProgress.collectAsStateWithLifecycle()
     // Empty index: fetch the shared snapshot in the background, no button press needed.
     androidx.compose.runtime.LaunchedEffect(Unit) { indexingViewModel.refreshSnapshotIfEmpty() }
+
+    // The adaptive pane moves focus into itself when it appears, and the first focusable is the query field: the
+    // keyboard opened every time the Search tab was picked. Typing starts on a tap; a d-pad still reaches the field.
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        focusManager.clearFocus()
+    }
 
     // Removed filter sheet - using adaptive pane instead
     // Premium Background Gradient
@@ -883,9 +892,18 @@ private fun SearchDiscoverySection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
-        // The parent already pads 16dp: extra content padding pushed chips off the title's edge.
+        // Edge to edge like the library's filter chips: the row bleeds through the parent's 16 dp padding and pads
+        // its content instead, so the first chip lines up with the title and the row scrolls out at the screen edge
+        // (clipped 16 dp short of it, "Исто|" looked cut off).
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            modifier =
+                Modifier.layout { measurable, constraints ->
+                    val bleed = 16.dp.roundToPx()
+                    val row = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + 2 * bleed))
+                    layout(constraints.maxWidth, row.height) { row.place(-bleed, 0) }
+                },
         ) {
             items(genres.size, key = { it }, contentType = { "genre_chip" }) { index ->
                 val (_, label) = genres[index]
