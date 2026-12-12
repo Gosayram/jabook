@@ -46,9 +46,11 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -187,6 +189,11 @@ public fun SearchScreen(
     val indexSize by indexingViewModel.indexSize.collectAsStateWithLifecycle()
     val indexSizeKnown by indexingViewModel.indexSizeKnown.collectAsStateWithLifecycle()
     val popularTopics by viewModel.popularTopics.collectAsStateWithLifecycle()
+    // Results as cards (2 columns, full captions) or a dense list (small covers, small type, more per screen).
+    val searchPrefs =
+        androidx.compose.ui.platform.LocalContext.current
+            .getSharedPreferences(SEARCH_UI_PREFS, android.content.Context.MODE_PRIVATE)
+    var resultsAsList by rememberSaveable { mutableStateOf(searchPrefs.getBoolean(KEY_RESULTS_AS_LIST, false)) }
     // A guest's first sync fills the index after this screen opened: fill the shelf then.
     LaunchedEffect(indexSize > 0) {
         if (indexSize > 0 && popularTopics.isEmpty()) viewModel.loadPopularTopics()
@@ -306,6 +313,18 @@ public fun SearchScreen(
                                     },
                                     // Top-level tab: no up arrow (Material 3); system back still works.
                                     actions = {
+                                        IconButton(
+                                            onClick = {
+                                                resultsAsList = !resultsAsList
+                                                searchPrefs.edit().putBoolean(KEY_RESULTS_AS_LIST, resultsAsList).apply()
+                                            },
+                                        ) {
+                                            Icon(
+                                                if (resultsAsList) Icons.Filled.GridView else Icons.AutoMirrored.Filled.ViewList,
+                                                contentDescription =
+                                                    stringResource(if (resultsAsList) R.string.viewModeGrid else R.string.viewModeList),
+                                            )
+                                        }
                                         // Sort Button
                                         Box {
                                             IconButton(onClick = { showSortMenu = true }) {
@@ -504,6 +523,7 @@ public fun SearchScreen(
                                                 favoriteIds = favoriteIds,
                                                 onBookClick = onOnlineBookClick,
                                                 onToggleFavorite = { result -> viewModel.toggleFavorite(result) },
+                                                asList = resultsAsList,
                                                 modifier = Modifier.weight(1f),
                                             )
                                         }
@@ -520,6 +540,7 @@ public fun SearchScreen(
                                             },
                                             onHistoryItemDelete = { id -> viewModel.deleteSearchHistoryItem(id) },
                                             onClearHistory = viewModel::clearSearchHistory,
+                                            asList = resultsAsList,
                                         )
                                     }
 
@@ -533,6 +554,7 @@ public fun SearchScreen(
                                         favoriteIds = favoriteIds,
                                         onBookClick = onOnlineBookClick,
                                         onToggleFavorite = { result -> viewModel.toggleFavorite(result) },
+                                        asList = resultsAsList,
                                     )
                                 }
 
@@ -584,6 +606,7 @@ private fun LocalSearchResults(
     onHistoryItemDelete: (Int) -> Unit,
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier,
+    asList: Boolean = false,
 ) {
     // While typing, past searches containing the query act as live suggestions
     val matchingHistory =
@@ -632,7 +655,7 @@ private fun LocalSearchResults(
                 // Use UnifiedBooksView for local results
                 UnifiedBooksView(
                     books = results,
-                    displayMode = BookDisplayMode.GRID_COMPACT,
+                    displayMode = if (asList) BookDisplayMode.LIST_COMPACT else BookDisplayMode.GRID_COMFORTABLE,
                     actionsProvider =
                         BookActionsProvider(
                             onBookClick = onBookClick,
@@ -641,6 +664,7 @@ private fun LocalSearchResults(
                             favoriteIds = emptySet(),
                             showProgress = false,
                             showFavoriteButton = false,
+                            showFullText = true,
                         ),
                     modifier =
                         Modifier
@@ -766,6 +790,7 @@ private fun OnlineSearchResults(
     onBookClick: (RutrackerSearchResult) -> Unit,
     onToggleFavorite: (RutrackerSearchResult) -> Unit,
     modifier: Modifier = Modifier,
+    asList: Boolean = false,
 ) {
     // Log results for debugging
     LaunchedEffect(results.size) {
@@ -850,7 +875,7 @@ private fun OnlineSearchResults(
 
         UnifiedBooksView(
             books = booksFromResults,
-            displayMode = BookDisplayMode.GRID_COMPACT,
+            displayMode = if (asList) BookDisplayMode.LIST_COMPACT else BookDisplayMode.GRID_COMFORTABLE,
             actionsProvider =
                 BookActionsProvider(
                     onBookClick = { bookId ->
@@ -865,6 +890,7 @@ private fun OnlineSearchResults(
                     favoriteIds = favoriteIds,
                     showProgress = false,
                     showFavoriteButton = true,
+                    showFullText = true,
                 ),
             modifier = modifier.fillMaxSize(),
         )
@@ -933,3 +959,6 @@ internal fun SearchSortOrder.labelRes(): Int =
         SearchSortOrder.SEEDERS_DESC -> R.string.sort_seeders_desc
         SearchSortOrder.TITLE_ASC -> R.string.sort_title_asc
     }
+
+private const val SEARCH_UI_PREFS = "search_ui"
+private const val KEY_RESULTS_AS_LIST = "results_as_list"

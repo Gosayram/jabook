@@ -156,7 +156,7 @@ public fun UnifiedBookCard(
             GridBookCard(
                 book = book,
                 actionsProvider = actionsProvider,
-                captionBelow = displayMode == BookDisplayMode.GRID_COMPACT,
+                captionBelow = displayMode == BookDisplayMode.GRID_COMPACT || actionsProvider.showFullText,
                 imageModifier = imageModifier,
                 isSelectionMode = isSelectionMode,
                 isSelected = isSelected,
@@ -494,28 +494,23 @@ private fun GridCardCaption(
     book: Book,
     actionsProvider: BookActionsProvider,
 ) {
+    val full = actionsProvider.showFullText
     Column(
         verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
     ) {
         TruncatedTooltipText(
             text = book.title,
-            // A ~110 dp caption fits 10-12 Cyrillic letters: long words broke anywhere ("Возвращени|е").
-            // Hyphenation (Android has Russian patterns) breaks them at a syllable with a hyphen instead.
-            style =
-                MaterialTheme.typography.labelLarge.copy(
-                    hyphens = androidx.compose.ui.text.style.Hyphens.Auto,
-                    lineBreak = androidx.compose.ui.text.style.LineBreak.Paragraph,
-                ),
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 2,
+            maxLines = if (full) Int.MAX_VALUE else 2,
         )
         if (book.author.isNotBlank()) {
             TruncatedTooltipText(
                 text = book.author,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = if (full) Int.MAX_VALUE else 1,
             )
         }
         if (!book.narrator.isNullOrBlank()) {
@@ -523,7 +518,7 @@ private fun GridCardCaption(
                 text = book.narrator,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = if (full) Int.MAX_VALUE else 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -685,18 +680,25 @@ private fun ListBookCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
+                // Search lists show the whole title and author in a smaller type: more results per screen, nothing cut.
+                val full = actionsProvider.showFullText
                 Text(
                     text = book.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = if (displayMode == BookDisplayMode.LIST_COMPACT) 1 else 2,
+                    style = if (full) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
+                    maxLines =
+                        when {
+                            full -> Int.MAX_VALUE
+                            displayMode == BookDisplayMode.LIST_COMPACT -> 1
+                            else -> 2
+                        },
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (book.author.isNotBlank()) {
                     Text(
                         text = book.author,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = if (full) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
+                        maxLines = if (full) Int.MAX_VALUE else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -713,9 +715,14 @@ private fun ListBookCard(
                         )
                         Text(
                             text = book.narrator,
-                            style = MaterialTheme.typography.bodySmall,
+                            style =
+                                if (actionsProvider.showFullText) {
+                                    MaterialTheme.typography.labelSmall
+                                } else {
+                                    MaterialTheme.typography.bodySmall
+                                },
                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                            maxLines = 1,
+                            maxLines = if (actionsProvider.showFullText) Int.MAX_VALUE else 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
