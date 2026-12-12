@@ -143,7 +143,7 @@ public class OfflineCacheDownloader
             chapterCount: Int,
         ) {
             require(validBookId(bookId) && chapterCount > 0) { "bookId must be non-blank; chapterCount > 0" }
-            (0 until chapterCount).forEach { manager.removeDownload(downloadId(bookId, it)) }
+            for (chapter in 0 until chapterCount) manager.removeDownload(downloadId(bookId, chapter))
         }
 
         /**

@@ -227,10 +227,10 @@ class RutrackerAuthServiceTest {
                 )
 
             assertEquals(
-                RutrackerAuthService.AuthResult.Error(RuTrackerError.NoConnection.message),
+                RutrackerAuthService.AuthResult.Error(RuTrackerError.NoConnection().message),
                 result,
             )
-            assertEquals(RuTrackerError.NoConnection.message, authService.lastAuthError)
+            assertEquals(RuTrackerError.NoConnection().message, authService.lastAuthError)
             assertEquals(2, mockWebServer.requestCount)
         }
 

@@ -3,11 +3,6 @@ config:
   warningsAsErrors: false
   excludes: []
 
-processors:
-  active: true
-  exclude:
-    - 'DetektProgressListener'
-
 console-reports:
   active: true
   exclude:
@@ -67,6 +62,11 @@ performance:
   active: false
 
 style:
+  active: false
+
+# detekt 2.0 moved the idiomatic stdlib rules (UseOrEmpty, UseCheckOrError, UseRequire, ...) out of
+# `style` into their own rule set; it stays off like `style` did.
+standard-library:
   active: false
 
 # We already use ktlint directly via Gradle, so detekt stays focused on

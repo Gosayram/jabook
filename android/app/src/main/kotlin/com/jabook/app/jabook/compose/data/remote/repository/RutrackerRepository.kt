@@ -61,10 +61,10 @@ import retrofit2.Response as RetrofitResponse
 /** Map HTTP status code to a domain-specific error. */
 private fun <T> RetrofitResponse<T>.toRuTrackerError(): RuTrackerError =
     when (code()) {
-        401 -> RuTrackerError.Unauthorized
-        403 -> RuTrackerError.Forbidden
-        404 -> RuTrackerError.NotFound
-        400 -> RuTrackerError.BadRequest
+        401 -> RuTrackerError.Unauthorized()
+        403 -> RuTrackerError.Forbidden()
+        404 -> RuTrackerError.NotFound()
+        400 -> RuTrackerError.BadRequest()
         else -> RuTrackerError.Unknown("HTTP ${code()}: ${message()}")
     }
 
@@ -624,10 +624,10 @@ public class RutrackerRepository
                         }
                     } catch (e: java.net.UnknownHostException) {
                         logger.logError(operationId, "Network error - unknown host", e)
-                        Result.failure(RuTrackerError.NoConnection)
+                        Result.failure(RuTrackerError.NoConnection())
                     } catch (e: java.io.IOException) {
                         logger.logError(operationId, "Network I/O error", e)
-                        Result.failure(RuTrackerError.NoConnection)
+                        Result.failure(RuTrackerError.NoConnection())
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
