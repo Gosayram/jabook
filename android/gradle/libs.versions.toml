@@ -7,7 +7,7 @@ targetSdk = "36"
 
 # Kotlin
 kotlin = "2.4.10"
-ksp = "2.3.11"
+ksp = "2.3.15"
 kotlinxCoroutines = "1.11.0"
 kotlinxCollectionsImmutable = "0.5.2"
 kotlinxSerialization = "1.11.0"
