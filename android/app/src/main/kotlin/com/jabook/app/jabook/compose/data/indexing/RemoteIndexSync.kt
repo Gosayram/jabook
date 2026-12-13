@@ -243,6 +243,9 @@ public class RemoteIndexSync
         private val json = Json { ignoreUnknownKeys = true }
         private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
+        /** Epoch seconds when the snapshot applied last was built; 0 when none was applied yet. */
+        public fun appliedSnapshotGeneratedSec(): Long = prefs.getLong(KEY_GENERATED, 0L)
+
         /** Returns the number of local topics changed, or null when nothing was applied. */
         public suspend fun sync(): Int? =
             withContext(dispatchers.io) {
@@ -251,7 +254,25 @@ public class RemoteIndexSync
                 if (v2?.v == FORMAT_VERSION_V2) syncV2(v2) else syncV1()
             }
 
+        /**
+         * Marks [files] as applied right after their kind is in the database: a first sync downloads ~70 MB and can
+         * outlive WorkManager's 10-minute job limit, so a stopped run resumes where it was instead of starting over.
+         */
+        private fun markApplied(files: List<RemoteShardFile>) {
+            if (files.isEmpty()) return
+            prefs.edit().apply { files.forEach { putString(KEY_SHA + it.file, it.sha256) } }.apply()
+        }
+
+        /** Temp shards left by a run that was killed mid-download (process death skips the finally block). */
+        private fun deleteStaleShards() {
+            val cutoff = System.currentTimeMillis() - STALE_SHARD_MS
+            context.cacheDir
+                .listFiles { file -> file.name.startsWith(SHARD_PREFIX) && file.lastModified() < cutoff }
+                ?.forEach { it.delete() }
+        }
+
         private suspend fun syncV2(manifest: RemoteIndexManifestV2): Int? {
+            deleteStaleShards()
             if (manifest.generated <= prefs.getLong(KEY_GENERATED, 0L)) return null
             val shards =
                 manifest.shards.filter { shard ->
@@ -279,6 +300,7 @@ public class RemoteIndexSync
                     }
                 }
             if (statsApplied == null) return null
+            markApplied(statsToFetch.map { it.stats })
 
             // New rows need their poster/description even when the metadata file itself did not change.
             fun needs(
@@ -310,6 +332,7 @@ public class RemoteIndexSync
                     }
                 }
             } ?: return null
+            markApplied(metaToFetch)
             withVerifiedShards(coversToFetch) { files ->
                 files.values.forEach { file ->
                     readShardLines(file) { lines ->
@@ -324,6 +347,7 @@ public class RemoteIndexSync
                     }
                 }
             } ?: return null
+            markApplied(coversToFetch)
             withVerifiedShards(detailsToFetch) { files ->
                 files.values.forEach { file ->
                     readShardLines(file) { lines ->
@@ -335,14 +359,8 @@ public class RemoteIndexSync
                 }
             } ?: return null
 
-            prefs
-                .edit()
-                .apply {
-                    (statsToFetch.map { it.stats } + metaToFetch + coversToFetch + detailsToFetch).forEach {
-                        putString(KEY_SHA + it.file, it.sha256)
-                    }
-                    putLong(KEY_GENERATED, manifest.generated)
-                }.apply()
+            markApplied(detailsToFetch)
+            prefs.edit().putLong(KEY_GENERATED, manifest.generated).apply()
             logger.i {
                 "Snapshot v2 applied: ${statsToFetch.size}/${shards.size} stats, ${metaToFetch.size} meta, " +
                     "${coversToFetch.size} covers shards; " +
@@ -369,7 +387,7 @@ public class RemoteIndexSync
                             .map { file ->
                                 async {
                                     gate.withPermit {
-                                        val tmp = File.createTempFile("index-shard", ".gz", context.cacheDir)
+                                        val tmp = File.createTempFile(SHARD_PREFIX, ".gz", context.cacheDir)
                                         downloaded[file.file] = tmp
                                         file.file to downloadVerified(file.file, file.sha256, tmp)
                                     }
@@ -526,6 +544,10 @@ public class RemoteIndexSync
             const val PREFS = "remote_index_sync"
             const val KEY_GENERATED = "applied_generated"
             const val CHUNK = 500
+            const val SHARD_PREFIX = "index-shard"
+
+            // Older than any live run's download (runs are capped at 10 minutes): safe to delete.
+            const val STALE_SHARD_MS = 60 * 60 * 1000L
             val FILE_NAME = Regex("[a-z0-9.]+")
             val SHARD_FILE = Regex("[smcd]/r?[0-9]+\\.tsv\\.gz")
         }
