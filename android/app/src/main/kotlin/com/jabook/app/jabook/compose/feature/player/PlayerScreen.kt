@@ -127,6 +127,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -1526,6 +1527,9 @@ private fun PlayerContent(
             val density = LocalDensity.current
             val navBarBottomDp = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
             val minBottomPadding = if (isCompact) 56.dp else 96.dp
+            // Set once the single column cannot fit even a small cover: spacing tightens so the controls fit.
+            // Sticky for this window height, so tightening (which frees space) cannot flip it back and forth.
+            var tightColumn by remember(maxHeight) { mutableStateOf(false) }
             val coverItem: @Composable () -> Unit = {
                 val imageModifier =
                     if (sharedTransitionScope != null && animatedVisibilityScope != null) {
@@ -1574,7 +1578,8 @@ private fun PlayerContent(
                                 scaleX = coverScale
                                 scaleY = coverScale
                             },
-                    coverWidth = if (twoColumn) 1f else coverWidth,
+                    // Single column: the caller sizes the box to fit, the cover fills it.
+                    coverWidth = 1f,
                     showingLyrics = effectiveShowingLyrics,
                     showLyrics = { wantsShow -> if (wantsShow != effectiveShowingLyrics) onToggleLyrics() },
                     isVinylMode = isVinylMode,
@@ -1585,10 +1590,11 @@ private fun PlayerContent(
                     currentPositionMs = currentPositionMs(),
                 )
             }
-            val controlItems: androidx.compose.foundation.lazy.LazyListScope.() -> Unit = {
+            // Plain composables (not lazy items): the column below measures them to size the cover.
+            val controlItems: @Composable () -> Unit = {
                 // Book info — title maxLines 2 with ellipsis; full text exposed via semantics for TalkBack.
                 // ponytail: TooltipBox on truncated detection via TextLayoutResult.hasVisualOverflow/isLineEllipsized — add when overflow heuristic needed; contentDescription already covers a11y.
-                item {
+                run {
                     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
                         // ponytail: TooltipBox on truncated title (writing/page.md)
                         PlayerTruncatedTitle(
@@ -1665,7 +1671,7 @@ private fun PlayerContent(
                 }
 
                 // Progress section
-                item {
+                run {
                     Column(
                         modifier =
                             Modifier
@@ -1846,7 +1852,7 @@ private fun PlayerContent(
 
                 // Audio visualizer on wider screens once enabled (the enable entry lives in the overflow menu)
                 if (!isCompact && hasRecordAudioPermission) {
-                    item {
+                    run {
                         PlayerVisualizerSection(
                             hasRecordAudioPermission = hasRecordAudioPermission,
                             isPlaying = state.isPlaying,
@@ -1861,11 +1867,11 @@ private fun PlayerContent(
                 }
 
                 // Spacer before playback controls
-                item {
+                run {
                     Spacer(
                         modifier =
                             Modifier.height(
-                                if (isShortPane) {
+                                if (isShortPane || tightColumn) {
                                     0.dp
                                 } else if (isCompact) {
                                     12.dp
@@ -1877,7 +1883,7 @@ private fun PlayerContent(
                 }
 
                 // Playback controls
-                item {
+                run {
                     PlayerPlaybackButtons(
                         isPlaying = state.isPlaying,
                         rewindInterval = state.rewindInterval,
@@ -1903,11 +1909,11 @@ private fun PlayerContent(
                 }
 
                 // Spacer before control buttons
-                item {
+                run {
                     Spacer(
                         modifier =
                             Modifier.height(
-                                if (isShortPane) {
+                                if (isShortPane || tightColumn) {
                                     0.dp
                                 } else if (isCompact) {
                                     12.dp
@@ -1919,7 +1925,7 @@ private fun PlayerContent(
                 }
 
                 // Control Buttons — Level 2: Speed | Sleep Timer | Chapters | Bookmarks
-                item {
+                run {
                     PlayerControlRow(
                         isCompact = isCompact,
                         playbackSpeedLabel = playbackSpeedLabel,
@@ -1961,24 +1967,51 @@ private fun PlayerContent(
                         contentPadding =
                             androidx.compose.foundation.layout
                                 .PaddingValues(top = 8.dp, bottom = navBarBottomDp + 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (isShortPane) 4.dp else itemSpacing, Alignment.CenterVertically),
-                    ) { controlItems() }
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        item {
+                            Column(verticalArrangement = Arrangement.spacedBy(if (isShortPane) 4.dp else itemSpacing)) {
+                                controlItems()
+                            }
+                        }
+                    }
                 }
             } else {
+                // The cover takes what the controls leave: a fixed share of the width pushed the bottom row off
+                // shorter or denser screens (Samsung S23 FE, large font or display size). The controls are measured
+                // once and the cover's side becomes min(70% of the width, the height left); only when even a small
+                // cover does not fit does the column scroll.
+                val topPadding = if (isCompact) 0.dp else 8.dp
+                val bottomPadding = if (tightColumn) navBarBottomDp + 12.dp else maxOf(minBottomPadding, navBarBottomDp + 16.dp)
+                val columnSpacing = if (tightColumn) 8.dp else itemSpacing
+                var controlsHeight by remember { mutableStateOf(0.dp) }
+                val widthShare = (maxWidth - contentPadding * 2) * coverWidth
+                val heightLeft = paneMaxHeight - topPadding - bottomPadding - controlsHeight - columnSpacing
+                if (!tightColumn && controlsHeight > 0.dp && heightLeft < MIN_PLAYER_COVER * TIGHT_COVER_FACTOR) tightColumn = true
+                val coverSide =
+                    if (controlsHeight == 0.dp) widthShare else minOf(widthShare, heightLeft).coerceAtLeast(MIN_PLAYER_COVER)
                 androidx.compose.foundation.lazy.LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding =
                         androidx.compose.foundation.layout.PaddingValues(
                             start = contentPadding,
                             end = contentPadding,
-                            top = if (isCompact) 0.dp else 8.dp,
-                            bottom = maxOf(minBottomPadding, navBarBottomDp + 16.dp),
+                            top = topPadding,
+                            bottom = bottomPadding,
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(itemSpacing),
+                    verticalArrangement = Arrangement.spacedBy(columnSpacing),
                 ) {
-                    item { coverItem() }
-                    controlItems()
+                    item { Box(Modifier.width(coverSide)) { coverItem() } }
+                    item {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(columnSpacing),
+                            modifier =
+                                Modifier.onSizeChanged { size ->
+                                    controlsHeight = with(density) { size.height.toDp() }
+                                },
+                        ) { controlItems() }
+                    }
                 }
             }
         }
@@ -2175,3 +2208,9 @@ private fun PlayerTruncatedTitle(
         )
     }
 }
+
+/** Below this the cover stops shrinking and the player column scrolls instead. */
+private val MIN_PLAYER_COVER = 140.dp
+
+/** A cover smaller than this many minimum sizes switches the column to tight spacing. */
+private const val TIGHT_COVER_FACTOR = 1.6f
