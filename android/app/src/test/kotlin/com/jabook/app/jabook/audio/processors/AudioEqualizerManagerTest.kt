@@ -14,6 +14,7 @@
 
 package com.jabook.app.jabook.audio.processors
 
+import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.os.Looper
 import androidx.media3.common.C
@@ -59,6 +60,8 @@ class AudioEqualizerManagerTest {
                 settingsRepository = settingsRepository,
             ) {
                 override fun createEqualizer(sessionId: Int): android.media.audiofx.Equalizer = equalizer
+
+                override fun createDynamicsProcessing(sessionId: Int): DynamicsProcessing? = null
             }
 
         manager.initialize()
@@ -90,6 +93,11 @@ class AudioEqualizerManagerTest {
                 override fun createEqualizer(sessionId: Int): android.media.audiofx.Equalizer {
                     factoryCalls += 1
                     return mock()
+                }
+
+                override fun createDynamicsProcessing(sessionId: Int): DynamicsProcessing? {
+                    factoryCalls += 1
+                    return null
                 }
             }
 
@@ -193,6 +201,49 @@ class AudioEqualizerManagerTest {
         assertEquals(expectedLevels(customBands, preamp = -500, min = -300, max = 300), lastLevelsPerBand(equalizer))
     }
 
+    @Test
+    fun `DynamicsProcessing is preferred and gets exactly the preset bands and preamp`() {
+        val dp = mock<DynamicsProcessing>()
+        val equalizer = mock<Equalizer>()
+        val manager = createManager(presetName = "NIGHT", customBands = emptyList(), equalizer = equalizer, dynamics = dp)
+        manager.initialize()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val bands = argumentCaptor<Int>()
+        val eqBands = argumentCaptor<DynamicsProcessing.EqBand>()
+        verify(dp, atLeastOnce()).setPreEqBandAllChannelsTo(bands.capture(), eqBands.capture())
+        val lastGainPerBand = mutableMapOf<Int, Float>()
+        bands.allValues.forEachIndexed { i, band -> lastGainPerBand[band] = eqBands.allValues[i].gain }
+        assertEquals(EqualizerPreset.NIGHT.bandGainsMb.map { it / 100f }, (0 until 10).map { lastGainPerBand[it] })
+        verify(dp, atLeastOnce()).setInputGainAllChannelsTo(EqualizerPreset.NIGHT.effectivePreamp() / 100f)
+        verify(dp, atLeastOnce()).enabled = true
+        verify(equalizer, never()).setBandLevel(any(), any())
+        manager.release()
+        verify(dp).release()
+    }
+
+    @Test
+    fun `DynamicsProcessing stays off on the flat preset`() {
+        val dp = mock<DynamicsProcessing>()
+        val manager = createManager(presetName = "FLAT", customBands = emptyList(), equalizer = mock(), dynamics = dp)
+        manager.initialize()
+        shadowOf(Looper.getMainLooper()).idle()
+        manager.release()
+
+        verify(dp, never()).enabled = true
+        verify(dp, never()).setPreEqBandAllChannelsTo(any(), any())
+    }
+
+    @Test
+    fun `band edges sit between neighbouring centers and the last one covers the top`() {
+        val centers = EqualizerPreset.BAND_CENTER_FREQS_HZ
+        for (band in 0 until centers.lastIndex) {
+            val edge = AudioEqualizerManager.bandUpperEdgeHz(band)
+            assertTrue("band $band edge $edge", edge > centers[band] && edge < centers[band + 1])
+        }
+        assertEquals(20_000f, AudioEqualizerManager.bandUpperEdgeHz(centers.lastIndex))
+    }
+
     // ---- Helpers ----
 
     private val customBands = listOf(200, 400, 100, 300, 500, 0, 200, 100, 300, 400)
@@ -201,6 +252,7 @@ class AudioEqualizerManagerTest {
         presetName: String,
         customBands: List<Int>,
         equalizer: Equalizer,
+        dynamics: DynamicsProcessing? = null,
     ): AudioEqualizerManager {
         val player: ExoPlayer = mock()
         whenever(player.audioSessionId).thenReturn(42)
@@ -216,6 +268,9 @@ class AudioEqualizerManagerTest {
             settingsRepository = settingsRepository,
         ) {
             override fun createEqualizer(sessionId: Int): Equalizer = equalizer
+
+            // These tests cover the Equalizer fallback; DynamicsProcessing has its own tests below.
+            override fun createDynamicsProcessing(sessionId: Int): DynamicsProcessing? = dynamics
         }
     }
 
