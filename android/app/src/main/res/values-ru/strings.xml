@@ -3025,7 +3025,7 @@
     <string name="limitedModeActiveDescription">Вы используете ограниченный режим. USB/OTG-накопители, просмотр внешних папок и пользовательские расположения загрузок недоступны.</string>
     <string name="indexNotCreatedTitle">Индекс не создан</string>
     <string name="indexNotCreatedDescriptionShort">Поиск работает по индексу форумов. Создайте его один раз, он строится в фоне</string>
-    <string name="indexNotCreatedDescriptionLong">Поиск работает по общему индексу, он обновляется раз в день. После входа в RuTracker приложение докачает самые свежие раздачи.</string>
+    <string name="indexNotCreatedDescriptionLong">Поиск работает по общему индексу RuTracker и Rutor, он обновляется каждые 2 часа. После входа в RuTracker приложение докачает самые свежие раздачи.</string>
     <string name="startIndexing">Начать индексацию</string>
     <string name="indexStatusWithTopics">Индекс: %1$s</string>
     <string name="searchWorksOffline">Поиск работает офлайн</string>

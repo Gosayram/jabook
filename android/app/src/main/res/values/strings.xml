@@ -2983,7 +2983,7 @@
     <string name="limitedModeActiveDescription">You are using limited mode. USB/OTG storage, external folder browsing, and custom download locations are not available.</string>
     <string name="indexNotCreatedTitle">Index is not created</string>
     <string name="indexNotCreatedDescriptionShort">Search works on a forum index. Build it once, it runs in the background</string>
-    <string name="indexNotCreatedDescriptionLong">Search uses the shared index, updated daily. Signing in to RuTracker lets the app add the newest releases on top of it.</string>
+    <string name="indexNotCreatedDescriptionLong">Search uses the shared RuTracker and Rutor index, updated every 2 hours. Signing in to RuTracker lets the app add the newest releases on top of it.</string>
     <string name="startIndexing">Start indexing</string>
     <string name="indexStatusWithTopics">Index: %1$s</string>
     <string name="searchWorksOffline">Search works offline</string>

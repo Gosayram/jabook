@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -281,7 +282,14 @@ public fun SearchScreen(
                                                             false
                                                         }
                                                     },
-                                            placeholder = { Text(stringResource(R.string.searchPlaceholder)) },
+                                            // One line: on a 360 dp phone the field beside three icons wrapped "Введите запрос" onto two lines.
+                                            placeholder = {
+                                                Text(
+                                                    stringResource(R.string.searchPlaceholder),
+                                                    maxLines = 1,
+                                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                                )
+                                            },
                                             singleLine = true,
                                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                                             // Local results filter as you type; the keyboard's Search key goes on to RuTracker.
@@ -1053,7 +1061,11 @@ private fun IndexCategoriesSection(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
-            androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            // Clear of the navigation bar: with 3-button navigation the last categories sat under its buttons.
+            androidx.compose.foundation.lazy.LazyColumn(
+                modifier = Modifier.navigationBarsPadding(),
+                contentPadding = PaddingValues(bottom = 24.dp),
+            ) {
                 items(categories, key = { it.name }) { category ->
                     androidx.compose.material3.ListItem(
                         headlineContent = { Text(category.name) },
