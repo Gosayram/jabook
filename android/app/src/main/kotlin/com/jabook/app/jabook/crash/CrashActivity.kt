@@ -66,13 +66,20 @@ public class CrashActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val stackTrace = intent.getStringExtra(EXTRA_STACK_TRACE) ?: getString(R.string.crashNoStackTrace)
-        clearPendingCrashReport()
+        val isAnr = intent.getBooleanExtra(EXTRA_IS_ANR, false)
+        if (isAnr) {
+            java.io.File(applicationContext.filesDir, ExitReasonReporter.ANR_REPORT_FILE).delete()
+        } else {
+            clearPendingCrashReport()
+        }
 
         setContent {
             JabookTheme(darkTheme = true) {
                 // Force dark theme for crash screen usually looks better/safer
                 CrashScreen(
                     stackTrace = stackTrace,
+                    title = stringResource(if (isAnr) R.string.anrTitle else R.string.crashTitle),
+                    subtitle = stringResource(if (isAnr) R.string.anrSubtitle else R.string.crashSubtitle),
                     onRestartClick = {
                         restartApp()
                     },
@@ -124,12 +131,15 @@ public class CrashActivity : ComponentActivity() {
 
     public companion object {
         public const val EXTRA_STACK_TRACE: String = "extra_stack_trace"
+        public const val EXTRA_IS_ANR: String = "extra_is_anr"
     }
 }
 
 @Composable
 public fun CrashScreen(
     stackTrace: String,
+    title: String,
+    subtitle: String,
     onRestartClick: () -> Unit,
     onCopyClick: () -> Unit,
     onShareClick: () -> Unit,
@@ -158,13 +168,13 @@ public fun CrashScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = stringResource(R.string.crashTitle),
+                text = title,
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
 
             Text(
-                text = stringResource(R.string.crashSubtitle),
+                text = subtitle,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f),
             )

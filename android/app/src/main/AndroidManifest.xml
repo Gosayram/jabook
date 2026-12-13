@@ -69,6 +69,9 @@
     <!-- This is for download/upload tasks in foreground service -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 
+    <!-- Android 14+: torrent downloads run as a user-initiated data transfer job (TorrentTransferJobService) -->
+    <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+
     <!-- Required for Android 15+ (API 35+) when using media processing foreground services -->
     <!-- This is for audio conversion/transcoding tasks in foreground service -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
@@ -85,6 +88,18 @@
     <uses-feature
         android:name="android.hardware.wifi"
         android:required="false" />
+    <!-- RECORD_AUDIO (voice notes) and READ_PHONE_STATE (pause on calls) imply microphone and telephony as
+         REQUIRED: Google Play then hid the app from Wi-Fi tablets, Chromebooks and TVs. Both are optional extras. -->
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.telephony"
+        android:required="false" />
+    <!-- Shake to extend the sleep timer; devices without an accelerometer just lack that gesture -->
+    <uses-feature
+        android:name="android.hardware.sensor.accelerometer"
+        android:required="false" />
     <!-- Leanback for Android TV - optional so app works on phones too -->
     <uses-feature
         android:name="android.software.leanback"
@@ -94,6 +109,7 @@
         android:name=".JabookApplication"
         android:label="jabook"
         android:icon="@mipmap/ic_launcher"
+        android:appCategory="audio"
         android:networkSecurityConfig="@xml/network_security_config"
         android:allowBackup="true"
         android:hasFragileUserData="true"
@@ -196,7 +212,7 @@
         <activity
             android:name=".crash.CrashActivity"
             android:process=":crash"
-            android:theme="@style/Theme.App.Starting"
+            android:theme="@style/AppWindowTheme"
             android:launchMode="singleInstance"
             android:excludeFromRecents="true" />
 
@@ -250,10 +266,16 @@
             android:exported="false"
             android:foregroundServiceType="dataSync|mediaPlayback" />
 
-        <!-- WorkManager uses this service while IndexingWorker runs in the foreground. -->
+        <!-- Android 14+ host for torrent downloads (user-initiated data transfer job) -->
+        <service
+            android:name=".compose.data.torrent.TorrentTransferJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- WorkManager's FGS for IndexingWorker/LibraryScanWorker (dataSync) and LufsAnalysisWorker (mediaProcessing). -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="dataSync"
+            android:foregroundServiceType="dataSync|mediaProcessing"
             tools:node="merge" />
 
         <!-- Torrent notification action receiver -->
@@ -368,6 +390,10 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.OPEN_DOCUMENT" />
+        </intent>
+        <!-- "System effects" button: is there a Dolby / device equalizer panel to open? -->
+        <intent>
+            <action android:name="android.media.action.DISPLAY_AUDIO_EFFECT_CONTROL_PANEL" />
         </intent>
     </queries>
 

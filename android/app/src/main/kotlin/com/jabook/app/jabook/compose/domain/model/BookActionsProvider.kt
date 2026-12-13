@@ -39,6 +39,8 @@ public data class BookActionsProvider(
     val showProgress: Boolean = true,
     val showFavoriteButton: Boolean = true,
     val showDownloadStatus: Boolean = false,
+    /** Search results: every word of title, author and narrator is shown (no 1-2 line clipping), smaller type in lists. */
+    val showFullText: Boolean = false,
     // Optional contextual actions
     /** Share book details/link */
     val onShareBook: ((String) -> Unit)? = null,

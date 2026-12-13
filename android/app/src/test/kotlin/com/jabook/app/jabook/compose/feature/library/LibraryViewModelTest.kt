@@ -185,6 +185,12 @@ class LibraryViewModelTest {
             playbackPositionDao,
             application,
             listeningStatsUseCase,
+            object : com.jabook.app.jabook.compose.core.di.AppDispatchers {
+                override val io = testDispatcher
+                override val default = testDispatcher
+                override val main = testDispatcher
+                override val unconfined = testDispatcher
+            },
         )
     }
 

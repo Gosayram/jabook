@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
@@ -55,10 +56,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
@@ -89,10 +88,14 @@ import com.jabook.app.jabook.compose.core.util.UiFormatters
 import com.jabook.app.jabook.compose.data.permissions.PersistedTreeUriPermissionGuard
 import com.jabook.app.jabook.compose.data.torrent.TorrentDownload
 import com.jabook.app.jabook.compose.designsystem.component.ConfirmDialog
+import com.jabook.app.jabook.compose.designsystem.component.DialogConfirmButton
+import com.jabook.app.jabook.compose.designsystem.component.DialogDismissButton
 import com.jabook.app.jabook.compose.designsystem.component.EmptyState
 import com.jabook.app.jabook.compose.designsystem.component.ErrorScreen
+import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
 import com.jabook.app.jabook.compose.designsystem.component.LoadingScreen
 import com.jabook.app.jabook.compose.domain.model.DownloadHistoryItem
+import com.jabook.app.jabook.compose.feature.festive.snowy
 
 /**
  * Screen for managing torrent downloads
@@ -166,14 +169,26 @@ public fun TorrentDownloadsScreen(
             title = { Text(stringResource(R.string.add_torrent_title)) },
             text = {
                 Column {
+                    val link = pendingMagnetLink.orEmpty()
+                    // The release name (dn=) says what is being added; the raw link is noise, so it shrinks to one line.
+                    magnetDisplayName(link)?.let { name ->
+                        Text(
+                            text = name,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                    }
                     Text(
                         text = stringResource(R.string.magnet_link_label),
                         style = MaterialTheme.typography.labelMedium,
                     )
                     Text(
-                        text = pendingMagnetLink!!,
+                        text = link,
                         style = MaterialTheme.typography.bodySmall,
-                        maxLines = 3,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(bottom = 16.dp),
                     )
@@ -203,17 +218,9 @@ public fun TorrentDownloadsScreen(
                 }
             },
             confirmButton = {
-                TextButton(
-                    onClick = { viewModel.confirmAddTorrent() },
-                ) {
-                    Text(stringResource(R.string.add_button))
-                }
+                DialogConfirmButton(text = stringResource(R.string.add_button), onClick = { viewModel.confirmAddTorrent() })
             },
-            dismissButton = {
-                TextButton(onClick = { viewModel.cancelAddTorrent() }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
+            dismissButton = { DialogDismissButton(onClick = { viewModel.cancelAddTorrent() }) },
         )
     }
 
@@ -221,8 +228,8 @@ public fun TorrentDownloadsScreen(
         var deleteFiles by remember { mutableStateOf(true) }
         AlertDialog(
             onDismissRequest = { downloadToDelete = null },
-            icon = { Icon(Icons.Default.Delete, contentDescription = null) },
-            title = { Text(stringResource(R.string.delete_download)) },
+            icon = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+            title = { Text(stringResource(R.string.deleteDownloadTitle)) },
             text = {
                 Column {
                     Text(
@@ -248,25 +255,22 @@ public fun TorrentDownloadsScreen(
                             checked = deleteFiles,
                             onCheckedChange = null,
                         )
+                        Spacer(Modifier.width(12.dp))
                         Text(stringResource(R.string.deleteDownloadWithFiles))
                     }
                 }
             },
             confirmButton = {
-                TextButton(
+                DialogConfirmButton(
+                    text = stringResource(R.string.delete_download),
+                    destructive = true,
                     onClick = {
-                        viewModel.deleteDownload(downloadToDelete!!.hash, deleteFiles)
+                        downloadToDelete?.let { viewModel.deleteDownload(it.hash, deleteFiles) }
                         downloadToDelete = null
                     },
-                ) {
-                    Text(stringResource(R.string.delete_download), color = MaterialTheme.colorScheme.error)
-                }
+                )
             },
-            dismissButton = {
-                TextButton(onClick = { downloadToDelete = null }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
+            dismissButton = { DialogDismissButton(onClick = { downloadToDelete = null }) },
         )
     }
 
@@ -290,68 +294,74 @@ public fun TorrentDownloadsScreen(
     Scaffold(
         // TopAppBar applies statusBars insets itself; zeroed to avoid double inset under NavigationSuiteScaffold.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { JabookSnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.downloads)) },
-                // Top-level tab: no up arrow (Material 3); system back still works.
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    // Bulk actions only make sense once there is something to act on.
-                    if (uiState !is TorrentDownloadsUiState.Success) return@TopAppBar
-                    Box {
-                        var menuExpanded by remember { mutableStateOf(false) }
+            com.jabook.app.jabook.compose.feature.festive.FestiveTopBar {
+                TopAppBar(
+                    windowInsets =
+                        com.jabook.app.jabook.compose.feature.festive.festiveTopBarInsets(
+                            androidx.compose.material3.TopAppBarDefaults.windowInsets,
+                        ),
+                    title = { Text(stringResource(R.string.downloads)) },
+                    // Top-level tab: no up arrow (Material 3); system back still works.
+                    scrollBehavior = scrollBehavior,
+                    actions = {
+                        // Bulk actions only make sense once there is something to act on.
+                        if (uiState !is TorrentDownloadsUiState.Success) return@TopAppBar
+                        Box {
+                            var menuExpanded by remember { mutableStateOf(false) }
 
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.more_options),
-                            )
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.more_options),
+                                )
+                            }
+
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false },
+                            ) {
+                                // Pause All
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.pauseAll)) },
+                                    onClick = {
+                                        viewModel.pauseAll()
+                                        menuExpanded = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Pause, null)
+                                    },
+                                )
+
+                                // Resume All
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.resumeAll)) },
+                                    onClick = {
+                                        viewModel.resumeAll()
+                                        menuExpanded = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.PlayArrow, null)
+                                    },
+                                )
+
+                                // Delete Completed
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.deleteAllCompleted)) },
+                                    onClick = {
+                                        showDeleteCompletedDialog = true
+                                        menuExpanded = false
+                                    },
+                                    leadingIcon = {
+                                        Icon(Icons.Default.Delete, null)
+                                    },
+                                )
+                            }
                         }
-
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false },
-                        ) {
-                            // Pause All
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.pauseAll)) },
-                                onClick = {
-                                    viewModel.pauseAll()
-                                    menuExpanded = false
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Pause, null)
-                                },
-                            )
-
-                            // Resume All
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.resumeAll)) },
-                                onClick = {
-                                    viewModel.resumeAll()
-                                    menuExpanded = false
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.PlayArrow, null)
-                                },
-                            )
-
-                            // Delete Completed
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.deleteAllCompleted)) },
-                                onClick = {
-                                    showDeleteCompletedDialog = true
-                                    menuExpanded = false
-                                },
-                                leadingIcon = {
-                                    Icon(Icons.Default.Delete, null)
-                                },
-                            )
-                        }
-                    }
-                },
-            )
+                    },
+                )
+            }
         },
         modifier = modifier.fillMaxSize(),
     ) { padding ->
@@ -561,7 +571,7 @@ private fun ActiveDownloadsSummaryCard(
     modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = modifier,
+        modifier = modifier.snowy("downloads_active", 12.dp),
         colors =
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -582,7 +592,7 @@ private fun ActiveDownloadsSummaryCard(
                         stringResource(
                             R.string.downloadsActiveStats,
                             downloadingCount,
-                            UiFormatters.formatSpeedBytes(downloadSpeed),
+                            UiFormatters.formatSpeedBytes(downloadSpeed, LocalContext.current.resources),
                             queuedCount,
                         )
                     } else if (downloadingCount > 0 || queuedCount > 0) {
@@ -611,7 +621,7 @@ private fun StorageSummaryCard(
     val usageFraction = if (totalStorage > 0) audiobookStorageUsed.toFloat() / totalStorage.toFloat() else 0f
 
     Card(
-        modifier = modifier,
+        modifier = modifier.snowy("downloads_storage", 12.dp),
         colors =
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -630,8 +640,8 @@ private fun StorageSummaryCard(
                 text =
                     stringResource(
                         R.string.storageUsedLabel,
-                        UiFormatters.formatFileSize(audiobookStorageUsed),
-                        UiFormatters.formatFileSize(availableStorage),
+                        UiFormatters.formatFileSize(audiobookStorageUsed, LocalContext.current.resources),
+                        UiFormatters.formatFileSize(availableStorage, LocalContext.current.resources),
                     ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -695,3 +705,14 @@ private fun SectionHeader(
                 .semantics { heading() },
     )
 }
+
+/** The release name from a magnet link's dn= parameter, decoded; null when absent. */
+internal fun magnetDisplayName(magnet: String): String? =
+    magnet
+        .substringAfter('?', "")
+        .split('&')
+        .firstOrNull { it.startsWith("dn=") }
+        ?.removePrefix("dn=")
+        ?.let { runCatching { java.net.URLDecoder.decode(it, Charsets.UTF_8.name()) }.getOrNull() }
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }

@@ -63,6 +63,22 @@ public object AudioProcessorFactory {
         var loudnessNormalizer: LoudnessNormalizer? = null
 
         try {
+            // 0. Neural noise reduction on the source signal, before any gain: RNNoise runs at 48 kHz only, so a
+            // resampler goes in front (inactive when the source already is 48 kHz).
+            if (settings.noiseReductionLevel != NoiseReductionLevel.Off && RnnoiseNative.isAvailable) {
+                try {
+                    processors.add(
+                        androidx.media3.common.audio
+                            .SonicAudioProcessor()
+                            .apply { setOutputSampleRateHz(RnnoiseAudioProcessor.SAMPLE_RATE_HZ) },
+                    )
+                    processors.add(RnnoiseAudioProcessor(settings.noiseReductionLevel))
+                    LogUtils.d("AudioProcessorFactory", "Added RnnoiseAudioProcessor (${settings.noiseReductionLevel}) to chain")
+                } catch (e: Exception) {
+                    LogUtils.e("AudioProcessorFactory", "Failed to create RnnoiseAudioProcessor", e)
+                }
+            }
+
             // 1. Loudness Normalization (applied first for baseline volume)
             if (settings.normalizeVolume) {
                 try {
@@ -137,6 +153,12 @@ public object AudioProcessorFactory {
                 } catch (e: Exception) {
                     LogUtils.e("AudioProcessorFactory", "Failed to create AutoVolumeLeveler", e)
                 }
+            }
+
+            // 6b. Headphone crossfeed: after all level processing, it only blends the channels.
+            if (settings.crossfeed) {
+                processors.add(CrossfeedAudioProcessor())
+                LogUtils.d("AudioProcessorFactory", "Added CrossfeedAudioProcessor to chain")
             }
 
             // 7. Skip Silence (applied at the very end to remove silent parts)
@@ -227,6 +249,8 @@ public data class AudioProcessingSettings(
     /** Crossfade duration between different books (0 = instant). */
     val crossfadeBetweenBooksMs: Long = 0L,
     val noiseGateLevel: NoiseGateLevel = NoiseGateLevel.Off,
+    val noiseReductionLevel: NoiseReductionLevel = NoiseReductionLevel.Off,
+    val crossfeed: Boolean = false,
     val preferredLanguageCode: String = "ru",
 ) {
     public companion object {
@@ -268,7 +292,9 @@ public data class AudioProcessingSettings(
                 settings.speechEnhancer ||
                 settings.autoVolumeLeveling ||
                 settings.skipSilence ||
-                settings.noiseGateLevel != NoiseGateLevel.Off
+                settings.noiseGateLevel != NoiseGateLevel.Off ||
+                settings.noiseReductionLevel != NoiseReductionLevel.Off ||
+                settings.crossfeed
 
         /**
          * Copy of [settings] with every custom processor disabled.
@@ -287,6 +313,8 @@ public data class AudioProcessingSettings(
                 autoVolumeLeveling = false,
                 skipSilence = false,
                 noiseGateLevel = NoiseGateLevel.Off,
+                noiseReductionLevel = NoiseReductionLevel.Off,
+                crossfeed = false,
             )
     }
 }

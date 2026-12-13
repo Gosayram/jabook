@@ -31,6 +31,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -55,7 +56,7 @@ class CoverEnrichmentWorkerTest {
         runTest {
             whenever(booksDao.getBooksWithoutCovers()).thenReturn(listOf(CoverLookupCandidate("b1", "Война и мир", "Лев Толстой")))
             whenever(userPreferencesRepository.getAttemptedCoverLookupIds()).thenReturn(emptySet())
-            whenever(coverProvider.lookup(any(), any())).thenReturn("https://covers.openlibrary.org/b/id/1-L.jpg")
+            whenever(coverProvider.lookup(any(), any(), anyOrNull())).thenReturn("https://covers.openlibrary.org/b/id/1-L.jpg")
 
             val result = buildWorker().doWork()
 
@@ -69,7 +70,7 @@ class CoverEnrichmentWorkerTest {
         runTest {
             whenever(booksDao.getBooksWithoutCovers()).thenReturn(listOf(CoverLookupCandidate("b2", "Нет обложки", "Никто")))
             whenever(userPreferencesRepository.getAttemptedCoverLookupIds()).thenReturn(emptySet())
-            whenever(coverProvider.lookup(any(), any())).thenReturn(null)
+            whenever(coverProvider.lookup(any(), any(), anyOrNull())).thenReturn(null)
 
             val result = buildWorker().doWork()
 
@@ -102,7 +103,7 @@ class CoverEnrichmentWorkerTest {
                     ),
                 )
             whenever(userPreferencesRepository.getAttemptedCoverLookupIds()).thenReturn(setOf("done"))
-            whenever(coverProvider.lookup(any(), any())).thenReturn("https://example.com/cover.jpg")
+            whenever(coverProvider.lookup(any(), any(), anyOrNull())).thenReturn("https://example.com/cover.jpg")
 
             buildWorker().doWork()
 

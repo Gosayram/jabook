@@ -14,27 +14,22 @@
 
 package com.jabook.app.jabook.compose.data.torrent
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.os.IBinder
 import android.os.PowerManager
-import androidx.core.app.NotificationCompat
-import com.jabook.app.jabook.R
 import com.jabook.app.jabook.audio.ForegroundServiceStartPolicy
 import com.jabook.app.jabook.audio.ForegroundStartOutcome
-import com.jabook.app.jabook.compose.ComposeMainActivity
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.utils.loggingCoroutineExceptionHandler
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -62,9 +57,10 @@ public class TorrentDownloadService : Service() {
         )
     private var wakeLock: PowerManager.WakeLock? = null
     private var hasObservedActiveDownload: Boolean = false
-    private val postedNotificationIds = mutableSetOf<Int>()
+    private val notifications by lazy { TorrentNotificationPoster(this, notificationManager) }
     private var shutdownScope: CoroutineScope? = null
     private var shutdownJob: Job? = null
+    private var initGeneration: Deferred<Long?>? = null
 
     private val foregroundStartPolicy =
         ForegroundServiceStartPolicy(
@@ -75,6 +71,7 @@ public class TorrentDownloadService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         logger.i { "Service created" }
         startForeground()
 
@@ -84,27 +81,39 @@ public class TorrentDownloadService : Service() {
         shutdownJob?.cancel()
         shutdownJob = null
 
-        // Initialize torrent manager with error handling
-        // Wrap in try-catch to prevent crashes from libtorrent4j initialization errors
-        try {
-            torrentManager.initialize()
-        } catch (e: NoSuchMethodError) {
-            logger.e({ "libtorrent4j version mismatch - native library incompatible" }, e)
-            // Don't crash - allow service to continue without torrent functionality
-            // User will see error when trying to download
-        } catch (e: NoClassDefFoundError) {
-            logger.e({ "libtorrent4j classes not available - version mismatch" }, e)
-            // Don't crash - allow service to continue
-        } catch (e: UnsatisfiedLinkError) {
-            logger.e({ "Failed to load libtorrent4j native library" }, e)
-            // Don't crash - allow service to continue
-        } catch (e: LinkageError) {
-            logger.e({ "libtorrent4j linkage error - version mismatch" }, e)
-            // Don't crash - allow service to continue
-        } catch (e: Exception) {
-            logger.e({ "Failed to initialize TorrentManager" }, e)
-            // Don't crash - allow service to continue
-        }
+        // Off the main thread: initialize() is @Synchronized with a shutdown that can hold the lock for seconds
+        // (resume data, alert thread), and starts the native session itself - onCreate blocked input (ANR).
+        // Detached from serviceScope: onDestroy waits for this lifecycle's generation. Captured before the init
+        // ran, a stop during initialization shut down a stale generation and left the session running.
+        initGeneration =
+            CoroutineScope(Dispatchers.IO + loggingCoroutineExceptionHandler("TorrentServiceInit")).async {
+                // Initialize torrent manager with error handling
+                // Wrap in try-catch to prevent crashes from libtorrent4j initialization errors
+                try {
+                    torrentManager.initialize()
+                } catch (e: NoSuchMethodError) {
+                    logger.e({ "libtorrent4j version mismatch - native library incompatible" }, e)
+                    // Don't crash - allow service to continue without torrent functionality
+                    // User will see error when trying to download
+                    null
+                } catch (e: NoClassDefFoundError) {
+                    logger.e({ "libtorrent4j classes not available - version mismatch" }, e)
+                    // Don't crash - allow service to continue
+                    null
+                } catch (e: UnsatisfiedLinkError) {
+                    logger.e({ "Failed to load libtorrent4j native library" }, e)
+                    // Don't crash - allow service to continue
+                    null
+                } catch (e: LinkageError) {
+                    logger.e({ "libtorrent4j linkage error - version mismatch" }, e)
+                    // Don't crash - allow service to continue
+                    null
+                } catch (e: Exception) {
+                    logger.e({ "Failed to initialize TorrentManager" }, e)
+                    // Don't crash - allow service to continue
+                    null
+                }
+            }
 
         // Observe downloads for notification updates
         observeDownloads()
@@ -133,10 +142,12 @@ public class TorrentDownloadService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        isRunning = false
         logger.i { "Service destroyed" }
 
         serviceScope.cancel()
         releaseWakeLock()
+        notifications.cancelAll()
 
         // Run shutdown on a detached scope so it can complete even as the service
         // tears down — torrentManager.shutdown() saves resume data. Capture the
@@ -145,14 +156,15 @@ public class TorrentDownloadService : Service() {
         // manager, so capturing inside the coroutine could falsely match the NEW
         // lifecycle and tear down the fresh session. A generation mismatch makes
         // the stale shutdown skip teardown instead.
-        val generation = torrentManager.currentGeneration
+        val init = initGeneration
+        val fallbackGeneration = torrentManager.currentGeneration
         shutdownScope?.cancel()
         shutdownScope =
             CoroutineScope(Dispatchers.IO + loggingCoroutineExceptionHandler("TorrentServiceShutdown"))
         shutdownJob =
             shutdownScope?.launch {
                 try {
-                    torrentManager.shutdown(generation)
+                    torrentManager.shutdown(init?.await() ?: fallbackGeneration)
                 } catch (e: Exception) {
                     logger.e({ "Torrent shutdown failed" }, e)
                 }
@@ -160,9 +172,7 @@ public class TorrentDownloadService : Service() {
     }
 
     private fun startForeground() {
-        createNotificationChannel()
-
-        val notification = createForegroundNotification()
+        val notification = notifications.hostNotification()
         val hasStreamingWork =
             torrentManager.downloadsFlow.value.values
                 .any { it.state == TorrentState.STREAMING }
@@ -172,7 +182,7 @@ public class TorrentDownloadService : Service() {
         val outcome =
             foregroundStartPolicy.startForeground(
                 this,
-                NOTIFICATION_ID_FOREGROUND,
+                TorrentNotificationPoster.NOTIFICATION_ID_HOST,
                 notification,
                 serviceType,
                 "torrent-onCreate",
@@ -195,51 +205,11 @@ public class TorrentDownloadService : Service() {
         stopSelf()
     }
 
-    private fun createNotificationChannel() {
-        val channel =
-            NotificationChannel(
-                CHANNEL_ID_DOWNLOADS,
-                getString(R.string.torrent_downloads),
-                NotificationManager.IMPORTANCE_LOW,
-            ).apply {
-                description = getString(R.string.torrent_downloads_channel_description)
-                setShowBadge(false)
-            }
-
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(channel)
-    }
-
-    private fun createForegroundNotification(): Notification {
-        val intent =
-            Intent(this, ComposeMainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-
-        val pendingIntent =
-            PendingIntent.getActivity(
-                this,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-
-        return NotificationCompat
-            .Builder(this, CHANNEL_ID_DOWNLOADS)
-            .setSmallIcon(R.drawable.ic_download)
-            .setContentTitle(getString(R.string.torrent_service_running))
-            .setContentText(getString(R.string.tap_to_manage_downloads))
-            .setContentIntent(pendingIntent)
-            .setOngoing(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .build()
-    }
-
     private fun observeDownloads() {
         torrentManager.downloadsFlow
             .onEach { downloads ->
-                updateNotifications(downloads)
+                if (downloads.isNotEmpty()) updateForegroundServiceTypeIfNeeded(downloads)
+                notifications.update(downloads)
 
                 // Completed and paused entries stay in the manager for history.
                 val hasActiveDownloads = downloads.values.any(TorrentDownload::isActive)
@@ -248,6 +218,9 @@ public class TorrentDownloadService : Service() {
                     // Renew the 10-minute wake lock window while work remains
                     // (Doze would otherwise stall long downloads mid-FGS).
                     acquireWakeLock()
+                } else {
+                    // Paused, done or waiting for Wi-Fi: nothing needs the CPU awake.
+                    releaseWakeLock()
                 }
                 // Network-paused downloads still need us: stopping cancels the network
                 // observer, and nothing would resume them when Wi-Fi returns.
@@ -256,37 +229,6 @@ public class TorrentDownloadService : Service() {
                     stopSelf()
                 }
             }.launchIn(serviceScope)
-    }
-
-    private fun updateNotifications(downloads: Map<String, TorrentDownload>) {
-        if (downloads.isEmpty()) return
-
-        updateForegroundServiceTypeIfNeeded(downloads)
-
-        // Update summary notification
-        val summaryNotification =
-            notificationManager.createSummaryNotification(
-                downloads.values.toList(),
-            )
-
-        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        nm.notify(NOTIFICATION_ID_SUMMARY, summaryNotification)
-
-        val currentIds = mutableSetOf(NOTIFICATION_ID_SUMMARY)
-
-        // Update individual notifications
-        downloads.forEach { (hash, download) ->
-            val notification = notificationManager.createProgressNotification(download)
-            val id = TorrentNotificationIds.forHash(hash)
-            nm.notify(id, notification)
-            currentIds.add(id)
-        }
-
-        // Cancel notifications for removed/completed torrents
-        val staleIds = postedNotificationIds - currentIds
-        staleIds.forEach { nm.cancel(it) }
-        postedNotificationIds.clear()
-        postedNotificationIds.addAll(currentIds)
     }
 
     private fun updateForegroundServiceTypeIfNeeded(downloads: Map<String, TorrentDownload>) {
@@ -298,8 +240,8 @@ public class TorrentDownloadService : Service() {
         val outcome =
             foregroundStartPolicy.startForeground(
                 this,
-                NOTIFICATION_ID_FOREGROUND,
-                createForegroundNotification(),
+                TorrentNotificationPoster.NOTIFICATION_ID_HOST,
+                notifications.hostNotification(),
                 serviceType,
                 "torrent-updateForegroundType",
             )
@@ -332,8 +274,10 @@ public class TorrentDownloadService : Service() {
     public companion object {
         public const val ACTION_START: String = "org.jabook.ACTION_START_DOWNLOAD_SERVICE"
         public const val ACTION_STOP: String = "org.jabook.ACTION_STOP_DOWNLOAD_SERVICE"
-        public const val CHANNEL_ID_DOWNLOADS: String = "torrent_downloads"
-        private const val NOTIFICATION_ID_FOREGROUND = 1000
-        private const val NOTIFICATION_ID_SUMMARY = 1001
+
+        /** True between onCreate and onDestroy; the UIDT job is not scheduled while the FGS hosts downloads. */
+        @Volatile
+        public var isRunning: Boolean = false
+            private set
     }
 }

@@ -232,11 +232,11 @@ public class AutoVolumeLeveler : AudioProcessor {
                 rms
             }
 
-        // Convert RMS to approximate LUFS (simplified)
-        // RMS of 0.35 ≈ -23 LUFS for speech
-        val targetRms = 0.35f
-        val quietThresholdRms = 0.15f // ≈ -23 LUFS
-        val loudThresholdRms = 0.5f // ≈ -16 LUFS
+        // Same scale as LoudnessNormalizer, which runs first and delivers ~0.1 RMS (-20 dBFS speech). The old
+        // 0.35 target treated that as "too quiet", added up to +9.5 dB and hard-clipped every loud syllable.
+        val targetRms = 0.1f
+        val quietThresholdRms = 0.05f // ~ -26 dBFS
+        val loudThresholdRms = 0.2f // ~ -14 dBFS
 
         // Calculate target gain
         if (avgRms > 0.001f) { // Avoid division by zero
@@ -277,23 +277,13 @@ public class AutoVolumeLeveler : AudioProcessor {
         input.position(originalPosition)
         val invMaxValue = 1.0f / Short.MAX_VALUE
         val maxValue = Short.MAX_VALUE.toFloat()
-        val limiterThreshold = 0.95f
-        val limiterRatio = 0.5f
 
         for (i in 0 until samples) {
             for (ch in 0 until channels) {
                 val sample = input.short
                 val normalized = sample * invMaxValue
-                var amplified = normalized * currentGain
-
-                // Apply soft limiter if too loud (optimized conditionals)
-                if (amplified > limiterThreshold) {
-                    amplified = limiterThreshold + (amplified - limiterThreshold) * limiterRatio
-                } else if (amplified < -limiterThreshold) {
-                    amplified = -limiterThreshold + (amplified + limiterThreshold) * limiterRatio
-                }
-
-                amplified = amplified.coerceIn(-1.0f, 1.0f)
+                // Shared soft limiter: the old knee (0.95, ratio 0.5) still left peaks above 1 for the hard clip.
+                val amplified = softLimit(normalized * currentGain).coerceIn(-1.0f, 1.0f)
                 val outputSample = (amplified * maxValue).toInt().toShort()
                 output.putShort(outputSample)
             }

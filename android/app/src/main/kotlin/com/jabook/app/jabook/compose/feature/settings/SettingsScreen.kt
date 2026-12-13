@@ -102,8 +102,10 @@ import com.jabook.app.jabook.compose.data.model.ScanProgress
 import com.jabook.app.jabook.compose.data.network.MirrorHealth
 import com.jabook.app.jabook.compose.data.permissions.PersistedTreeUriPermissionGuard
 import com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode
+import com.jabook.app.jabook.compose.data.preferences.autoSleepMinutes
 import com.jabook.app.jabook.compose.designsystem.component.ConfirmDialog
 import com.jabook.app.jabook.compose.designsystem.component.WavySlider
+import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.compose.feature.indexing.ForumSelection
 import com.jabook.app.jabook.compose.feature.library.ListeningHeatmap
 import com.jabook.app.jabook.compose.feature.library.shareYearRecap
@@ -115,6 +117,7 @@ private object GitHubUrls {
     public const val LICENSE = "$REPOSITORY/blob/main/LICENSE"
     public const val CHANGELOG = "$REPOSITORY/blob/main/CHANGELOG.md"
     public const val APACHE_LICENSE = "https://www.apache.org/licenses/LICENSE-2.0"
+    public const val TELEGRAM_CHANNEL = "https://t.me/jabook_audiobook"
 
     public fun releaseTag(version: String): String {
         val cleanVersion = version.replace("-dev", "").replace("-beta", "").replace("-prod", "")
@@ -208,10 +211,16 @@ public fun SettingsScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.navSettingsText)) },
-                scrollBehavior = scrollBehavior,
-            )
+            com.jabook.app.jabook.compose.feature.festive.FestiveTopBar {
+                TopAppBar(
+                    windowInsets =
+                        com.jabook.app.jabook.compose.feature.festive.festiveTopBarInsets(
+                            androidx.compose.material3.TopAppBarDefaults.windowInsets,
+                        ),
+                    title = { Text(stringResource(R.string.navSettingsText)) },
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
         modifier = modifier,
     ) { padding ->
@@ -316,6 +325,13 @@ public fun SettingsScreen(
                         )
                     }
                 }
+
+                FestiveSettingsSection(
+                    viewModel = hiltViewModel(),
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
 
                 SettingsItemWithContent(
                     title = stringResource(R.string.fontTitle),
@@ -527,10 +543,13 @@ public fun SettingsScreen(
                         title = stringResource(R.string.auto_sleep_timer_duration),
                         subtitle = stringResource(R.string.auto_sleep_timer_desc),
                     ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.foundation.layout.FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             listOf(15, 30, 45, 60, 90).forEach { minutes ->
                                 FilterChip(
-                                    selected = protoSettings.autoSleepTimerMinutes == minutes,
+                                    selected = protoSettings.autoSleepMinutes == minutes,
                                     onClick = { viewModel.updateAudioSettings(autoSleepTimerMinutes = minutes) },
                                     label = {
                                         Text(
@@ -545,7 +564,7 @@ public fun SettingsScreen(
                                         Modifier.semantics {
                                             role = Role.Checkbox
                                             selected =
-                                                protoSettings.autoSleepTimerMinutes == minutes
+                                                protoSettings.autoSleepMinutes == minutes
                                         },
                                 )
                             }
@@ -1816,6 +1835,22 @@ public fun SettingsScreen(
                 )
 
                 SettingsItem(
+                    title = stringResource(R.string.telegramChannel),
+                    subtitle = stringResource(R.string.telegramChannelDescription),
+                    onClick = {
+                        // t.me links open in the Telegram app when it is installed, otherwise in the browser.
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(GitHubUrls.TELEGRAM_CHANNEL),
+                                ),
+                            )
+                        }
+                    },
+                )
+
+                SettingsItem(
                     title = stringResource(R.string.privacyPolicy),
                     subtitle = stringResource(R.string.apache20OpenSourceLicense),
                     onClick = {
@@ -1843,6 +1878,9 @@ public fun SettingsScreen(
                 }
             }
             Spacer(modifier = Modifier.height(itemSpacing))
+            // Winter look: the list ends on snowy hills.
+            com.jabook.app.jabook.compose.feature.festive
+                .FestiveHills()
         }
     }
 }
@@ -2187,7 +2225,7 @@ private fun CollapsibleSettingsSection(
             androidx.compose.material3.Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 shape = MaterialTheme.shapes.large,
-                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp).snowy("settings_$title", 16.dp),
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), content = content)
             }

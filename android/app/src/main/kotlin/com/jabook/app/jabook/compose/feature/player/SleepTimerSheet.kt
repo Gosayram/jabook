@@ -42,6 +42,7 @@ import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -58,6 +59,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.util.HapticManager
@@ -112,10 +114,6 @@ public fun SleepTimerSheet(
                     lastUsedDurationMinutes?.let { minutes ->
                         ListItem(
                             colors = itemColors,
-                            headlineContent = {
-                                // The duration is the supporting line; the last use may have been today.
-                                Text(stringResource(R.string.sleepTimerRepeatYesterday))
-                            },
                             supportingContent = {
                                 Text(
                                     pluralStringResource(
@@ -140,15 +138,15 @@ public fun SleepTimerSheet(
                                     onStartTimer(minutes)
                                     onDismiss()
                                 },
-                        )
+                        ) {
+                            // The duration is the supporting line; the last use may have been today.
+                            Text(stringResource(R.string.sleepTimerRepeatYesterday))
+                        }
                     }
 
                     // End of Chapter option
                     ListItem(
                         colors = itemColors,
-                        headlineContent = {
-                            Text(stringResource(R.string.endOfChapterLabel))
-                        },
                         leadingContent = {
                             Icon(
                                 Icons.AutoMirrored.Filled.MenuBook,
@@ -164,13 +162,12 @@ public fun SleepTimerSheet(
                                 onStartTimerEndOfChapter()
                                 onDismiss()
                             },
-                    )
+                    ) {
+                        Text(stringResource(R.string.endOfChapterLabel))
+                    }
 
                     ListItem(
                         colors = itemColors,
-                        headlineContent = {
-                            Text(stringResource(R.string.endOfTrackLabel))
-                        },
                         leadingContent = {
                             Icon(
                                 Icons.Filled.Audiotrack,
@@ -186,13 +183,12 @@ public fun SleepTimerSheet(
                                 onStartTimerEndOfTrack()
                                 onDismiss()
                             },
-                    )
+                    ) {
+                        Text(stringResource(R.string.endOfTrackLabel))
+                    }
 
                     ListItem(
                         colors = itemColors,
-                        headlineContent = {
-                            Text(stringResource(R.string.stopAtSpecificTime))
-                        },
                         supportingContent = {
                             Text(stringResource(R.string.stopAtSpecificTimeDesc))
                         },
@@ -226,7 +222,9 @@ public fun SleepTimerSheet(
                                     DateFormat.is24HourFormat(context),
                                 ).show()
                             },
-                    )
+                    ) {
+                        Text(stringResource(R.string.stopAtSpecificTime))
+                    }
 
                     // Timer options
                     SleepTimerPresetChips(
@@ -278,33 +276,32 @@ public fun SleepTimerSheet(
                     }
 
                     if (autoSleepEnabled) {
-                        FlowRow(
+                        // Rows of three equal chips like the presets above; empty cells keep the last row aligned.
+                        Column(
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            listOf(15, 30, 45, 60, 90).forEach { minutes ->
-                                AssistChip(
-                                    onClick = {
-                                        HapticManager.performTap(hapticFeedback)
-                                        onAutoSleepMinutesChange(minutes)
-                                    },
-                                    label = {
-                                        Text(
-                                            pluralStringResource(
-                                                R.plurals.durationMinutesFull,
-                                                minutes,
-                                                minutes,
-                                            ),
+                            listOf(15, 30, 45, 60, 90).chunked(3).forEach { row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    row.forEach { minutes ->
+                                        FilterChip(
+                                            selected = minutes == autoSleepMinutes,
+                                            onClick = {
+                                                HapticManager.performTap(hapticFeedback)
+                                                onAutoSleepMinutesChange(minutes)
+                                            },
+                                            label = {
+                                                Text(
+                                                    pluralStringResource(R.plurals.durationMinutesFull, minutes, minutes),
+                                                    textAlign = TextAlign.Center,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
+                                            },
+                                            modifier = Modifier.weight(1f),
                                         )
-                                    },
-                                    modifier =
-                                        if (minutes == autoSleepMinutes) {
-                                            Modifier
-                                        } else {
-                                            Modifier
-                                        },
-                                )
+                                    }
+                                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                                }
                             }
                         }
                         Spacer(Modifier.height(8.dp))
@@ -391,6 +388,7 @@ private fun SleepTimerPresetChips(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = 3,
     ) {
         durations.forEach { minutes ->
             AssistChip(
@@ -402,8 +400,11 @@ private fun SleepTimerPresetChips(
                             minutes,
                             minutes,
                         ),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 },
+                modifier = Modifier.weight(1f),
             )
         }
     }

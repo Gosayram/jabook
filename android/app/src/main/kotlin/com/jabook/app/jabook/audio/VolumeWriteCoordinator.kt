@@ -26,16 +26,14 @@ import javax.inject.Singleton
 public enum class VolumeOwner {
     SLEEP_FADE,
     CROSSFADE,
-    CHAPTER_LOUDNESS,
-    BOOK_COMPENSATION,
     DEBUG_FOCUS,
 }
 
 /**
- * Coordinates exclusive volume writes across the five subsystems that move
- * [Player.setVolume]: sleep-timer fade ([AudioFader]), [CrossFadePlayer],
- * chapter loudness transitions, book loudness compensation, and the debug
- * focus simulator.
+ * Coordinates exclusive volume writes across the subsystems that move
+ * [Player.setVolume]: sleep-timer fade ([AudioFader]), [CrossFadePlayer] and the debug
+ * focus simulator. Loudness normalization is not one of them: it is a constant gain in
+ * the audio processor chain ([com.jabook.app.jabook.audio.processors.LoudnessNormalizer]).
  *
  * Semantics: a writer acquires a per-player claim for the whole animation and
  * releases it at the end (completion or cancellation). Claims are keyed by
@@ -99,9 +97,8 @@ public class VolumeWriteCoordinator
  * Process-wide bridge that publishes the service's active player getter.
  *
  * The service resolves the real player (custom processor player or crossfade
- * player) via its internal facade; non-service owners such as
- * ChapterLoudnessTransitionPolicy need the same target for their volume
- * writes. [AudioPlayerServiceInitializer] publishes the getter once on service
+ * player) via its internal facade; non-service callers (the player controller's
+ * scrubbing mode) need the same target. [AudioPlayerServiceInitializer] publishes the getter once on service
  * startup; before that (or if the service is not running) [get] returns null
  * and callers fall back to the idle Hilt singleton player.
  */

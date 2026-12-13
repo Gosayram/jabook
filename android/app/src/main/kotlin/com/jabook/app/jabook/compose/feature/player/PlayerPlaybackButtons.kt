@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jabook.app.jabook.R
+import com.jabook.app.jabook.compose.feature.festive.snowy
 
 /**
  * Primary transport: previous chapter, seek back, play/pause, seek forward, next chapter.
@@ -85,12 +86,14 @@ internal fun PlayerPlaybackButtons(
     val pillWidth = if (isCompact) 60.dp else 68.dp
     val pillHeight = if (isCompact) 52.dp else 56.dp
     val pillColor = contentColor.copy(alpha = 0.10f)
+    val festiveColors = com.jabook.app.jabook.compose.feature.festive.LocalFestive.current.showColors
     Row(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PillButton(
+            snowKey = "player_prev",
             onClick = onSkipPrevious,
             enabled = hasPreviousChapter,
             width = pillWidth,
@@ -102,6 +105,7 @@ internal fun PlayerPlaybackButtons(
             Icon(Icons.Filled.SkipPrevious, stringResource(R.string.previousChapter), Modifier.size(28.dp))
         }
         PillButton(
+            snowKey = "player_rewind",
             onClick = onSeekBackward,
             modifier = Modifier.weight(1f),
             width = pillWidth,
@@ -116,13 +120,15 @@ internal fun PlayerPlaybackButtons(
             onClick = onPlayPause,
             width = if (isCompact) 88.dp else 96.dp,
             height = if (isCompact) 70.dp else 76.dp,
-            containerColor = primaryColor,
-            contentColor = onPrimaryColor,
+            // Winter look: the gold bauble of the mini player, not the cover-tinted accent.
+            containerColor = if (festiveColors) MaterialTheme.colorScheme.tertiary else primaryColor,
+            contentColor = if (festiveColors) MaterialTheme.colorScheme.onTertiary else onPrimaryColor,
             externalScale = playPauseButtonScale,
             modifier = Modifier.weight(1.4f),
             iconScale = playPauseIconScale,
         )
         PillButton(
+            snowKey = "player_forward",
             onClick = onSeekForward,
             modifier = Modifier.weight(1f),
             width = pillWidth,
@@ -133,6 +139,7 @@ internal fun PlayerPlaybackButtons(
             SeekIntervalIcon(forwardInterval, forward = true, stringResource(R.string.seekForwardDescription, forwardInterval))
         }
         PillButton(
+            snowKey = "player_next",
             onClick = onSkipNext,
             enabled = hasNextChapter,
             width = pillWidth,
@@ -148,6 +155,7 @@ internal fun PlayerPlaybackButtons(
 
 @Composable
 private fun PillButton(
+    snowKey: String,
     onClick: () -> Unit,
     width: Dp,
     height: Dp,
@@ -162,7 +170,7 @@ private fun PillButton(
     val bouncy = spring<Dp>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
     val widthFraction by animateFloatAsState(if (pressed) 0.85f else 1f, label = "pillWidth")
     val corner by animateDpAsState(if (pressed) height / 3 else height / 2, bouncy, label = "pillCorner")
-    Box(modifier.widthIn(max = width).height(height), contentAlignment = Alignment.Center) {
+    Box(modifier.widthIn(max = width).height(height).snowy(snowKey, height / 2), contentAlignment = Alignment.Center) {
         Surface(
             onClick = onClick,
             enabled = enabled,
@@ -217,7 +225,8 @@ private fun PlayPauseButton(
                     val s = externalScale * pressScale
                     scaleX = s
                     scaleY = s
-                }.semantics { stateDescription = stateLabel },
+                }.snowy("player_play", height / 2)
+                .semantics { stateDescription = stateLabel },
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(

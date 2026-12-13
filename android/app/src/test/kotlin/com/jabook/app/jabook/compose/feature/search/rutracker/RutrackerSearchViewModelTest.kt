@@ -124,7 +124,7 @@ class RutrackerSearchViewModelTest {
         }
 
     @Test
-    fun `empty first result shows Empty instead of an endless spinner`() =
+    fun `empty first result shows NoResults instead of an endless spinner`() =
         runTest(testDispatcher.scheduler) {
             whenever(repository.searchAudiobooksFlow(any(), any())).thenReturn(
                 MutableSharedFlow<Result<List<RutrackerSearchResult>, AppError>>(replay = 1).apply {
@@ -135,7 +135,7 @@ class RutrackerSearchViewModelTest {
             viewModel.search("query")
             runCurrent()
 
-            assertTrue(viewModel.searchState.value is SearchState.Empty)
+            assertEquals(SearchState.NoResults("query", filteredOut = false), viewModel.searchState.value)
         }
 
     @Test
@@ -157,6 +157,37 @@ class RutrackerSearchViewModelTest {
                     .result.topicId,
             )
         }
+
+    @Test
+    fun `a category opens as an index browse and pages on until a short page`() =
+        runTest(testDispatcher.scheduler) {
+            val fullPage = (1..100).map { searchResult("a$it") }
+            val lastPage = (1..7).map { searchResult("b$it") }
+            whenever(repository.browseIndexCategory(eq("Русская литература"), eq(""), eq(100), eq(0))).thenReturn(fullPage)
+            whenever(repository.browseIndexCategory(eq("Русская литература"), eq(""), eq(100), eq(100))).thenReturn(lastPage)
+
+            viewModel.openCategory("Русская литература")
+            advanceUntilIdle()
+            assertEquals(100, (viewModel.searchState.value as SearchState.Success).results.size)
+
+            viewModel.loadMoreCategory()
+            advanceUntilIdle()
+            assertEquals(107, (viewModel.searchState.value as SearchState.Success).results.size)
+
+            // A short page was the last one: no further request.
+            viewModel.loadMoreCategory()
+            advanceUntilIdle()
+            org.mockito.kotlin
+                .verify(repository, org.mockito.kotlin.times(2))
+                .browseIndexCategory(eq("Русская литература"), eq(""), eq(100), any())
+        }
+
+    @Test
+    fun `category names shorten to the part before the first comma`() {
+        assertEquals("Российская фантастика", shortCategoryName("Российская фантастика, фэнтези, мистика, ужасы, фанфики"))
+        assertEquals("Русская литература", shortCategoryName("Русская литература"))
+        assertEquals(", странное", shortCategoryName(", странное"))
+    }
 
     private fun searchResult(
         topicId: String,

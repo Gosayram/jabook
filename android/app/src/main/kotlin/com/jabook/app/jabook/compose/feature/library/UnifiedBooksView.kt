@@ -149,6 +149,9 @@ private fun BooksGridLayout(
         remember(displayMode, windowSizeClass, configuration.screenWidthDp) {
             if (isVeryNarrow) {
                 GridCells.Fixed(1)
+            } else if (displayMode == BookDisplayMode.GRID_COMPACT) {
+                // Dense grid: 3 covers across a phone, more on wider screens (the mode promised 3, got 2 huge ones).
+                GridCells.Adaptive(minSize = DENSE_GRID_MIN_CELL)
             } else if (isWide) {
                 GridCells.Adaptive(minSize = SpacingTokens.GridMinCellExpanded)
             } else {
@@ -351,3 +354,6 @@ private fun SwipeableBookCard(
 }
 
 // Removed isTabletDevice() - now using WindowSizeClass for better adaptive behavior
+
+/** Three dense-grid cells across a 360-412 dp phone after padding and gaps. */
+private val DENSE_GRID_MIN_CELL = 104.dp

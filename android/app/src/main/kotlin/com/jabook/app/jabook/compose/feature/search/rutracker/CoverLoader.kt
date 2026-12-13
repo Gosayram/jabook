@@ -97,6 +97,7 @@ public class CoverLoader
             private const val MAX_QUEUE_CAPACITY = 256
             private const val MAX_LOADED_CACHE_ENTRIES = 2_000
             private const val MAX_RETRY_TRACKED = 1_000
+            private const val HTTP_FORBIDDEN = 403
         }
 
         init {
@@ -161,7 +162,11 @@ public class CoverLoader
                             loadedCache.add(topicId)
                         }
                     }
-                    is Result.Error -> scheduleRetry(topicId)
+                    // 403: RuTracker refuses topic pages right now (the repository pauses them for a few minutes).
+                    // Quick retries would land inside that pause; the topic stays unmarked, so the next request
+                    // for it (scroll, new search) tries again.
+                    is Result.Error ->
+                        if ((result.error as? AppError.NetworkError.HttpError)?.code != HTTP_FORBIDDEN) scheduleRetry(topicId)
                     is Result.Loading -> {}
                 }
             } catch (e: CancellationException) {

@@ -16,9 +16,6 @@
 
 package com.jabook.app.jabook.compose.feature.search
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -48,12 +45,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -96,6 +95,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -121,6 +121,7 @@ import com.jabook.app.jabook.compose.domain.model.RutrackerSearchResult
 import com.jabook.app.jabook.compose.domain.model.SearchFilters
 import com.jabook.app.jabook.compose.domain.model.SearchHistoryItem
 import com.jabook.app.jabook.compose.domain.model.SearchSortOrder
+import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel
 import com.jabook.app.jabook.compose.feature.library.UnifiedBooksView
 import kotlinx.coroutines.launch
@@ -155,6 +156,7 @@ public fun SearchScreen(
     onOnlineBookClick: (RutrackerSearchResult) -> Unit,
     onSearchOnline: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCategory: (String) -> Unit = {},
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -187,35 +189,44 @@ public fun SearchScreen(
     val context = LocalContext.current
     val isIndexing by indexingViewModel.isIndexing.collectAsStateWithLifecycle()
     val indexSize by indexingViewModel.indexSize.collectAsStateWithLifecycle()
+    val indexSizeKnown by indexingViewModel.indexSizeKnown.collectAsStateWithLifecycle()
     val popularTopics by viewModel.popularTopics.collectAsStateWithLifecycle()
+    // Results as cards (2 columns, full captions) or a dense list (small covers, small type, more per screen).
+    // Read off the main thread: getSharedPreferences stats the prefs dir on every call (StrictMode: 65-180 ms per tab entry).
+    var savedAsList by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) {
+        if (savedAsList == null) {
+            savedAsList =
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    context
+                        .getSharedPreferences(
+                            SEARCH_UI_PREFS,
+                            android.content.Context.MODE_PRIVATE,
+                        ).getBoolean(KEY_RESULTS_AS_LIST, false)
+                }
+        }
+    }
+    val resultsAsList = savedAsList ?: false
     // A guest's first sync fills the index after this screen opened: fill the shelf then.
     LaunchedEffect(indexSize > 0) {
         if (indexSize > 0 && popularTopics.isEmpty()) viewModel.loadPopularTopics()
     }
+    val indexCategories by viewModel.indexCategories.collectAsStateWithLifecycle()
+    // Categories follow the index: read when it has topics and again when its size changes (an update).
+    LaunchedEffect(indexSize) { if (indexSize > 0) viewModel.loadIndexCategories() }
     val indexingProgress by indexingViewModel.indexingProgress.collectAsStateWithLifecycle()
     // Empty index: fetch the shared snapshot in the background, no button press needed.
     androidx.compose.runtime.LaunchedEffect(Unit) { indexingViewModel.refreshSnapshotIfEmpty() }
 
-    // Removed filter sheet - using adaptive pane instead
-    val imagePickerLauncher =
-        rememberLauncherForActivityResult(
-            contract =
-                ActivityResultContracts
-                    .PickVisualMedia(),
-        ) { uri ->
-            val candidate =
-                uri
-                    ?.lastPathSegment
-                    ?.substringAfterLast('/')
-                    ?.substringBeforeLast('.')
-                    ?.replace(Regex("[_\\-]+"), " ")
-                    ?.trim()
-                    .orEmpty()
-            if (candidate.isNotBlank()) {
-                viewModel.onSearchQueryChanged(candidate)
-            }
-        }
+    // The adaptive pane moves focus into itself when it appears, and the first focusable is the query field: the
+    // keyboard opened every time the Search tab was picked. Typing starts on a tap; a d-pad still reaches the field.
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        focusManager.clearFocus()
+    }
 
+    // Removed filter sheet - using adaptive pane instead
     // Premium Background Gradient
     val backgroundGradient =
         Brush.verticalGradient(
@@ -243,137 +254,156 @@ public fun SearchScreen(
                         contentWindowInsets = WindowInsets(0, 0, 0, 0),
                         containerColor = Color.Transparent, // Transparent to show gradient
                         topBar = {
-                            TopAppBar(
-                                title = {
-                                    TextField(
-                                        value = searchQuery,
-                                        onValueChange = { viewModel.onSearchQueryChanged(it) },
-                                        modifier =
-                                            Modifier
-                                                .fillMaxWidth()
-                                                .onPreviewKeyEvent { event ->
-                                                    // Escape clears the query while the field holds focus (TV/keyboard)
-                                                    if (
-                                                        event.type == KeyEventType.KeyUp &&
-                                                        event.key == Key.Escape &&
-                                                        searchQuery.isNotEmpty()
-                                                    ) {
-                                                        viewModel.clearSearch()
-                                                        true
-                                                    } else {
-                                                        false
-                                                    }
-                                                },
-                                        placeholder = { Text(stringResource(R.string.searchPlaceholder)) },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                        keyboardActions = KeyboardActions(onSearch = { defaultKeyboardAction(ImeAction.Done) }),
-                                        // Pill like the library search bar, so the tab reads as search at a glance.
-                                        shape = CircleShape,
-                                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                                        colors =
-                                            TextFieldDefaults.colors(
-                                                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                                focusedIndicatorColor = Color.Transparent,
-                                                unfocusedIndicatorColor = Color.Transparent,
-                                            ),
-                                        trailingIcon = {
-                                            // Fixed-size slot so the field doesn't shift when the icon appears
-                                            Box(
-                                                modifier = Modifier.size(28.dp),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                AnimatedVisibility(
-                                                    visible = searchQuery.isNotBlank(),
-                                                    enter = fadeIn() + scaleIn(),
-                                                    exit = fadeOut() + scaleOut(),
-                                                ) {
-                                                    IconButton(onClick = viewModel::clearSearch) {
-                                                        Icon(
-                                                            imageVector = Icons.Filled.Clear,
-                                                            contentDescription = stringResource(R.string.clearSearch),
+                            com.jabook.app.jabook.compose.feature.festive.FestiveTopBar {
+                                TopAppBar(
+                                    windowInsets =
+                                        com.jabook.app.jabook.compose.feature.festive.festiveTopBarInsets(
+                                            androidx.compose.material3.TopAppBarDefaults.windowInsets,
+                                        ),
+                                    title = {
+                                        TextField(
+                                            value = searchQuery,
+                                            onValueChange = { viewModel.onSearchQueryChanged(it) },
+                                            modifier =
+                                                Modifier
+                                                    .fillMaxWidth()
+                                                    .snowy("search_field", 28.dp)
+                                                    .onPreviewKeyEvent { event ->
+                                                        // Escape clears the query while the field holds focus (TV/keyboard)
+                                                        if (
+                                                            event.type == KeyEventType.KeyUp &&
+                                                            event.key == Key.Escape &&
+                                                            searchQuery.isNotEmpty()
+                                                        ) {
+                                                            viewModel.clearSearch()
+                                                            true
+                                                        } else {
+                                                            false
+                                                        }
+                                                    },
+                                            placeholder = { Text(stringResource(R.string.searchPlaceholder)) },
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                            // Local results filter as you type; the keyboard's Search key goes on to RuTracker.
+                                            keyboardActions =
+                                                KeyboardActions(onSearch = {
+                                                    if (searchQuery.isNotBlank()) {
+                                                        onSearchOnline(
+                                                            searchQuery,
                                                         )
+                                                    } else {
+                                                        defaultKeyboardAction(ImeAction.Done)
+                                                    }
+                                                }),
+                                            // Pill like the library search bar, so the tab reads as search at a glance.
+                                            shape = CircleShape,
+                                            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                                            colors =
+                                                TextFieldDefaults.colors(
+                                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                    focusedIndicatorColor = Color.Transparent,
+                                                    unfocusedIndicatorColor = Color.Transparent,
+                                                ),
+                                            trailingIcon = {
+                                                // Fixed-size slot so the field doesn't shift when the icon appears
+                                                Box(
+                                                    modifier = Modifier.size(28.dp),
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    AnimatedVisibility(
+                                                        visible = searchQuery.isNotBlank(),
+                                                        enter = fadeIn() + scaleIn(),
+                                                        exit = fadeOut() + scaleOut(),
+                                                    ) {
+                                                        IconButton(onClick = viewModel::clearSearch) {
+                                                            Icon(
+                                                                imageVector = Icons.Filled.Clear,
+                                                                contentDescription = stringResource(R.string.clearSearch),
+                                                            )
+                                                        }
                                                     }
                                                 }
-                                            }
-                                        },
-                                    )
-                                },
-                                // Top-level tab: no up arrow (Material 3); system back still works.
-                                actions = {
-                                    IconButton(
-                                        onClick = {
-                                            imagePickerLauncher.launch(
-                                                PickVisualMediaRequest(
-                                                    mediaType =
-                                                        ActivityResultContracts
-                                                            .PickVisualMedia.ImageOnly,
-                                                ),
-                                            )
-                                        },
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.PhotoCamera,
-                                            contentDescription = stringResource(R.string.cameraCapability),
+                                            },
                                         )
-                                    }
-
-                                    // Sort Button
-                                    Box {
-                                        IconButton(onClick = { showSortMenu = true }) {
+                                    },
+                                    // Top-level tab: no up arrow (Material 3); system back still works.
+                                    actions = {
+                                        IconButton(
+                                            onClick = {
+                                                val asList = !resultsAsList
+                                                savedAsList = asList
+                                                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                                    context
+                                                        .getSharedPreferences(SEARCH_UI_PREFS, android.content.Context.MODE_PRIVATE)
+                                                        .edit()
+                                                        .putBoolean(KEY_RESULTS_AS_LIST, asList)
+                                                        .apply()
+                                                }
+                                            },
+                                        ) {
                                             Icon(
-                                                Icons.AutoMirrored.Filled.Sort,
-                                                contentDescription = stringResource(R.string.sort),
+                                                if (resultsAsList) Icons.Filled.GridView else Icons.AutoMirrored.Filled.ViewList,
+                                                contentDescription =
+                                                    stringResource(if (resultsAsList) R.string.viewModeGrid else R.string.viewModeList),
                                             )
                                         }
-                                        DropdownMenu(
-                                            expanded = showSortMenu,
-                                            onDismissRequest = { showSortMenu = false },
-                                        ) {
-                                            SearchSortOrder.entries.forEach { order ->
-                                                DropdownMenuItem(
-                                                    text = { Text(stringResource(order.labelRes())) },
-                                                    onClick = {
-                                                        viewModel.updateSortOrder(order)
-                                                        showSortMenu = false
-                                                    },
-                                                    // Trailing check keeps every label on the same start edge.
-                                                    trailingIcon =
-                                                        if (order == sortOrder) {
-                                                            { Icon(Icons.Filled.Check, contentDescription = null) }
-                                                        } else {
-                                                            null
-                                                        },
+                                        // Sort Button
+                                        Box {
+                                            IconButton(onClick = { showSortMenu = true }) {
+                                                Icon(
+                                                    Icons.AutoMirrored.Filled.Sort,
+                                                    contentDescription = stringResource(R.string.sort),
                                                 )
                                             }
-                                        }
-                                    }
-
-                                    // Filter Button - toggles supporting pane
-                                    IconButton(
-                                        onClick = {
-                                            scope.launch {
-                                                if (scaffoldNavigator.canNavigateBack()) {
-                                                    scaffoldNavigator.navigateBack()
-                                                } else {
-                                                    scaffoldNavigator.navigateTo(SupportingPaneScaffoldRole.Supporting)
+                                            DropdownMenu(
+                                                expanded = showSortMenu,
+                                                onDismissRequest = { showSortMenu = false },
+                                            ) {
+                                                SearchSortOrder.entries.forEach { order ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(stringResource(order.labelRes())) },
+                                                        onClick = {
+                                                            viewModel.updateSortOrder(order)
+                                                            showSortMenu = false
+                                                        },
+                                                        // Trailing check keeps every label on the same start edge.
+                                                        trailingIcon =
+                                                            if (order == sortOrder) {
+                                                                { Icon(Icons.Filled.Check, contentDescription = null) }
+                                                            } else {
+                                                                null
+                                                            },
+                                                    )
                                                 }
                                             }
-                                        },
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.FilterList,
-                                            contentDescription = stringResource(R.string.filters),
-                                        )
-                                    }
-                                },
-                                colors =
-                                    TopAppBarDefaults.topAppBarColors(
-                                        containerColor = Color.Transparent,
-                                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                    ),
-                            )
+                                        }
+
+                                        // Filter Button - toggles supporting pane
+                                        IconButton(
+                                            onClick = {
+                                                scope.launch {
+                                                    if (scaffoldNavigator.canNavigateBack()) {
+                                                        scaffoldNavigator.navigateBack()
+                                                    } else {
+                                                        scaffoldNavigator.navigateTo(SupportingPaneScaffoldRole.Supporting)
+                                                    }
+                                                }
+                                            },
+                                        ) {
+                                            Icon(
+                                                Icons.Filled.FilterList,
+                                                contentDescription = stringResource(R.string.filters),
+                                            )
+                                        }
+                                    },
+                                    colors =
+                                        TopAppBarDefaults.topAppBarColors(
+                                            containerColor = Color.Transparent,
+                                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                        ),
+                                )
+                            }
                         },
                         modifier = Modifier.fillMaxSize(),
                     ) { padding ->
@@ -392,7 +422,7 @@ public fun SearchScreen(
                                     ),
                         ) {
                             // Show indexing message if index is empty
-                            if (indexSize == 0 && !isIndexing) {
+                            if (indexSizeKnown && indexSize == 0 && !isIndexing) {
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
                                     colors =
@@ -436,7 +466,7 @@ public fun SearchScreen(
                                     }
                                 }
                                 Spacer(Modifier.height(16.dp))
-                            } else if (indexSize == 0) {
+                            } else if (indexSizeKnown && indexSize == 0) {
                                 // Indexing queued or running: the start banner hid, so show progress instead of nothing
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
@@ -485,9 +515,10 @@ public fun SearchScreen(
                             // Genre discovery chips (shown when query is empty)
                             if (searchQuery.isEmpty()) {
                                 SearchDiscoverySection(
-                                    onGenreClick = { genre ->
-                                        viewModel.onSearchQueryChanged(genre)
-                                    },
+                                    categories = indexCategories,
+                                    onCategoryClick = onOpenCategory,
+                                    // No index yet: the old genre shortcuts search the word instead.
+                                    onGenreClick = { genre -> onSearchOnline(genre) },
                                 )
                                 Spacer(Modifier.height(16.dp))
                             }
@@ -517,6 +548,7 @@ public fun SearchScreen(
                                                 favoriteIds = favoriteIds,
                                                 onBookClick = onOnlineBookClick,
                                                 onToggleFavorite = { result -> viewModel.toggleFavorite(result) },
+                                                asList = resultsAsList,
                                                 modifier = Modifier.weight(1f),
                                             )
                                         }
@@ -533,6 +565,7 @@ public fun SearchScreen(
                                             },
                                             onHistoryItemDelete = { id -> viewModel.deleteSearchHistoryItem(id) },
                                             onClearHistory = viewModel::clearSearchHistory,
+                                            asList = resultsAsList,
                                         )
                                     }
 
@@ -546,6 +579,7 @@ public fun SearchScreen(
                                         favoriteIds = favoriteIds,
                                         onBookClick = onOnlineBookClick,
                                         onToggleFavorite = { result -> viewModel.toggleFavorite(result) },
+                                        asList = resultsAsList,
                                     )
                                 }
 
@@ -597,6 +631,7 @@ private fun LocalSearchResults(
     onHistoryItemDelete: (Int) -> Unit,
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier,
+    asList: Boolean = false,
 ) {
     // While typing, past searches containing the query act as live suggestions
     val matchingHistory =
@@ -645,7 +680,7 @@ private fun LocalSearchResults(
                 // Use UnifiedBooksView for local results
                 UnifiedBooksView(
                     books = results,
-                    displayMode = BookDisplayMode.GRID_COMPACT,
+                    displayMode = if (asList) BookDisplayMode.LIST_COMPACT else BookDisplayMode.GRID_COMFORTABLE,
                     actionsProvider =
                         BookActionsProvider(
                             onBookClick = onBookClick,
@@ -654,6 +689,7 @@ private fun LocalSearchResults(
                             favoriteIds = emptySet(),
                             showProgress = false,
                             showFavoriteButton = false,
+                            showFullText = true,
                         ),
                     modifier =
                         Modifier
@@ -685,7 +721,6 @@ private fun SearchHistorySuggestions(
         )
         suggestions.forEach { item ->
             ListItem(
-                headlineContent = { Text(item.query) },
                 leadingContent = {
                     Icon(
                         imageVector = Icons.Filled.History,
@@ -697,7 +732,9 @@ private fun SearchHistorySuggestions(
                     Modifier
                         .fillMaxWidth()
                         .clickable(role = Role.Button) { onItemClick(item.query) },
-            )
+            ) {
+                Text(item.query)
+            }
         }
     }
 }
@@ -740,7 +777,6 @@ private fun SearchHistoryList(
                 contentType = { "history_item" },
             ) { item ->
                 ListItem(
-                    headlineContent = { Text(item.query) },
                     leadingContent = {
                         Icon(
                             imageVector = Icons.Filled.History,
@@ -761,7 +797,9 @@ private fun SearchHistoryList(
                         Modifier
                             .fillMaxWidth()
                             .clickable(role = Role.Button) { onItemClick(item.query) },
-                )
+                ) {
+                    Text(item.query)
+                }
             }
         }
     }
@@ -777,6 +815,7 @@ private fun OnlineSearchResults(
     onBookClick: (RutrackerSearchResult) -> Unit,
     onToggleFavorite: (RutrackerSearchResult) -> Unit,
     modifier: Modifier = Modifier,
+    asList: Boolean = false,
 ) {
     // Log results for debugging
     LaunchedEffect(results.size) {
@@ -820,10 +859,15 @@ private fun OnlineSearchResults(
         val booksFromResults =
             remember(results) {
                 results.mapIndexed { index, result ->
+                    // "Author - Title [Narrator, 2024, MP3]": the card shows the title and narrator, not the whole line.
+                    val parts =
+                        com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
+                            .parse(result.title)
                     val book =
                         Book(
                             id = result.topicId,
-                            title = result.title,
+                            title = parts.title.ifBlank { result.title },
+                            narrator = parts.details.firstOrNull()?.takeIf { detail -> detail.none(Char::isDigit) },
                             author = result.uploader ?: result.author,
                             coverUrl = result.coverUrl,
                             description = null,
@@ -856,7 +900,7 @@ private fun OnlineSearchResults(
 
         UnifiedBooksView(
             books = booksFromResults,
-            displayMode = BookDisplayMode.GRID_COMPACT,
+            displayMode = if (asList) BookDisplayMode.LIST_COMPACT else BookDisplayMode.GRID_COMFORTABLE,
             actionsProvider =
                 BookActionsProvider(
                     onBookClick = { bookId ->
@@ -871,6 +915,7 @@ private fun OnlineSearchResults(
                     favoriteIds = favoriteIds,
                     showProgress = false,
                     showFavoriteButton = true,
+                    showFullText = true,
                 ),
             modifier = modifier.fillMaxSize(),
         )
@@ -883,9 +928,15 @@ private fun OnlineSearchResults(
  */
 @Composable
 private fun SearchDiscoverySection(
+    categories: List<com.jabook.app.jabook.compose.data.local.dao.IndexCategoryCount>,
+    onCategoryClick: (String) -> Unit,
     onGenreClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (categories.isNotEmpty()) {
+        IndexCategoriesSection(categories, onCategoryClick, modifier)
+        return
+    }
     val genres =
         listOf(
             R.string.genreClassics to stringResource(R.string.genreClassics),
@@ -903,9 +954,18 @@ private fun SearchDiscoverySection(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(8.dp))
-        // The parent already pads 16dp: extra content padding pushed chips off the title's edge.
+        // Edge to edge like the library's filter chips: the row bleeds through the parent's 16 dp padding and pads
+        // its content instead, so the first chip lines up with the title and the row scrolls out at the screen edge
+        // (clipped 16 dp short of it, "Исто|" looked cut off).
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            modifier =
+                Modifier.layout { measurable, constraints ->
+                    val bleed = 16.dp.roundToPx()
+                    val row = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + 2 * bleed))
+                    layout(constraints.maxWidth, row.height) { row.place(-bleed, 0) }
+                },
         ) {
             items(genres.size, key = { it }, contentType = { "genre_chip" }) { index ->
                 val (_, label) = genres[index]
@@ -913,6 +973,7 @@ private fun SearchDiscoverySection(
                 androidx.compose.material3.SuggestionChip(
                     onClick = { onGenreClick(label) },
                     label = { Text(label) },
+                    modifier = Modifier.snowy("genre_$label", 8.dp, topInset = 8.dp),
                 )
             }
         }
@@ -929,3 +990,95 @@ internal fun SearchSortOrder.labelRes(): Int =
         SearchSortOrder.SEEDERS_DESC -> R.string.sort_seeders_desc
         SearchSortOrder.TITLE_ASC -> R.string.sort_title_asc
     }
+
+private const val SEARCH_UI_PREFS = "search_ui"
+private const val KEY_RESULTS_AS_LIST = "results_as_list"
+
+/**
+ * The offline index's categories (RuTracker subforums) as the Search tab's way to browse: the largest ones as chips,
+ * and "Все категории" with every category and its release count. A category opens as a browse of the index (most
+ * seeded first), not as a text search for its name.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun IndexCategoriesSection(
+    categories: List<com.jabook.app.jabook.compose.data.local.dao.IndexCategoryCount>,
+    onCategoryClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    Column(modifier = modifier.fillMaxWidth()) {
+        // "All" sits by the title (the usual "see all" spot): at the end of a row of long names it was off screen.
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(R.string.searchCategoriesTitle),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            androidx.compose.material3.TextButton(onClick = { showAll = true }) {
+                Text(stringResource(R.string.searchAllCategories, categories.size))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            }
+        }
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            modifier =
+                Modifier.layout { measurable, constraints ->
+                    val bleed = 16.dp.roundToPx()
+                    val row = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + 2 * bleed))
+                    layout(constraints.maxWidth, row.height) { row.place(-bleed, 0) }
+                },
+        ) {
+            val top = categories.take(TOP_CATEGORY_CHIPS)
+            items(top, key = { it.name }, contentType = { "category_chip" }) { category ->
+                androidx.compose.material3.SuggestionChip(
+                    onClick = { onCategoryClick(category.name) },
+                    label = {
+                        Text(
+                            com.jabook.app.jabook.compose.feature.search.rutracker
+                                .shortCategoryName(category.name),
+                        )
+                    },
+                    modifier = Modifier.snowy("category_${category.name}", 8.dp, topInset = 8.dp),
+                )
+            }
+        }
+    }
+    if (showAll) {
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showAll = false }) {
+            Text(
+                text = stringResource(R.string.searchCategoriesTitle),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                items(categories, key = { it.name }) { category ->
+                    androidx.compose.material3.ListItem(
+                        headlineContent = { Text(category.name) },
+                        trailingContent = {
+                            Text(
+                                text = category.count.toString(),
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        colors =
+                            androidx.compose.material3.ListItemDefaults.colors(
+                                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                            ),
+                        modifier =
+                            Modifier.clickable {
+                                showAll = false
+                                onCategoryClick(category.name)
+                            },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Categories shown as chips before "all categories". */
+private const val TOP_CATEGORY_CHIPS = 8

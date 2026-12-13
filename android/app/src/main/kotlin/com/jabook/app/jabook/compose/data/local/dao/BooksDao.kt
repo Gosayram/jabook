@@ -640,6 +640,10 @@ public interface BooksDao {
     @Query("SELECT id, title, author FROM books WHERE cover_url IS NULL OR cover_url = ''")
     public suspend fun getBooksWithoutCovers(): List<CoverLookupCandidate>
 
+    /** Books with no annotation, for the cover catalog's local fill. */
+    @Query("SELECT id, title, author FROM books WHERE description IS NULL OR description = ''")
+    public suspend fun getBooksWithoutDescription(): List<CoverLookupCandidate>
+
     /**
      * Updates cover local path.
      */

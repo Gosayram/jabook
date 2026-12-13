@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.jabook.app.jabook.compose.feature.festive.snowy
 
 /**
  * Standard empty state screen with icon and message.
@@ -99,7 +100,7 @@ public fun EmptyState(
 
         if (!ctaText.isNullOrBlank() && onCta != null) {
             Spacer(modifier = Modifier.height(20.dp))
-            FilledTonalButton(onClick = onCta) {
+            FilledTonalButton(onClick = onCta, modifier = Modifier.snowy("empty_cta_$ctaText", 20.dp, topInset = 4.dp)) {
                 Text(text = ctaText)
             }
         }

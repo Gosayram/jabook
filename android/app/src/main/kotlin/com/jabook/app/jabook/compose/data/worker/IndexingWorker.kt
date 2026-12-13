@@ -158,6 +158,8 @@ public class IndexingWorker
         override suspend fun doWork(): Result =
             withContext(Dispatchers.IO) {
                 logger.i { "Starting indexing worker (attempt=$runAttemptCount)" }
+                com.jabook.app.jabook.crash.CrashBreadcrumbs
+                    .add("WORK indexing start attempt=$runAttemptCount")
 
                 var errorOccurred = false
                 var authExpired = false

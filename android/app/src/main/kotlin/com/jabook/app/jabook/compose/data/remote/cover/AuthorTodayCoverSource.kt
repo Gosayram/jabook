@@ -15,6 +15,7 @@
 package com.jabook.app.jabook.compose.data.remote.cover
 
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.data.remote.parser.RutrackerParser
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
@@ -65,7 +66,7 @@ public class AuthorTodayCoverSource(
                     .execute()
                     .use { response ->
                         if (!response.isSuccessful) return emptyList()
-                        response.body.string()
+                        RutrackerParser.readCappedBody(response.body).decodeToString()
                     }
             parseCandidates(html, url)
         } catch (e: Exception) {

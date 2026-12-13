@@ -50,7 +50,8 @@ public class SpeechEnhancer : AudioProcessor {
 
     // High-pass filter state (simple first-order IIR), per channel
     private var highPassAlpha = 0.0f
-    private var highPassPrev = FloatArray(0)
+    private var highPassPrev = FloatArray(0) // y[n-1]
+    private var highPassPrevIn = FloatArray(0) // x[n-1]
 
     // Peak EQ biquad state (frequency-selective 3kHz boost), per channel
     private var peakEqB0 = 0f
@@ -60,13 +61,11 @@ public class SpeechEnhancer : AudioProcessor {
     private var peakEqA2 = 0f
     private lateinit var peakEqState: Array<BiquadState>
 
-    // DeEsser state (dynamic suppression in 4-8 kHz range)
-    private var deEsserGain = 1.0f
-    private val deEsserThreshold = 0.7f // Threshold for sibilance detection
-
     // Compression state
     private var compressionEnvelope = 0.0f
     private var compressionGainReduction = 1.0f
+    private var compressionAttackCoeff = 0f
+    private var compressionReleaseCoeff = 0f
 
     // Input/output buffers
     private var queuedInputBuffer: ByteBuffer? = null
@@ -82,12 +81,14 @@ public class SpeechEnhancer : AudioProcessor {
         val sampleRate = inputAudioFormat.sampleRate.toFloat()
         val channels = inputAudioFormat.channelCount
 
-        // Calculate high-pass filter coefficient
-        // First-order high-pass: y[n] = x[n] - x[n-1] + a * y[n-1]
-        // Simplified: using alpha = 1 - 2*pi*fc/fs for approximation
-        val hpAlpha = 1.0f - (2.0f * kotlin.math.PI.toFloat() * highPassCutoffHz / sampleRate)
-        highPassAlpha = hpAlpha.coerceIn(0.0f, 1.0f)
+        // First-order RC high-pass: y[n] = a * (y[n-1] + x[n] - x[n-1]), a = RC / (RC + dt)
+        val rc = 1.0f / (2.0f * kotlin.math.PI.toFloat() * highPassCutoffHz)
+        highPassAlpha = rc / (rc + 1.0f / sampleRate)
         highPassPrev = FloatArray(channels)
+        highPassPrevIn = FloatArray(channels)
+        // Envelope in milliseconds, not per sample: a ~2 ms envelope followed the waveform and buzzed on all speech.
+        compressionAttackCoeff = 1.0f - kotlin.math.exp(-1.0f / (COMPRESSION_ATTACK_S * sampleRate))
+        compressionReleaseCoeff = 1.0f - kotlin.math.exp(-1.0f / (COMPRESSION_RELEASE_S * sampleRate))
 
         // Compute peak EQ biquad coefficients (peak/notch filter)
         val w0 = (2.0f * kotlin.math.PI.toFloat() * peakEqFreqHz / sampleRate)
@@ -103,7 +104,6 @@ public class SpeechEnhancer : AudioProcessor {
         peakEqState = Array(channels) { BiquadState() }
 
         // Reset states
-        deEsserGain = 1.0f
         compressionEnvelope = 0.0f
         compressionGainReduction = 1.0f
 
@@ -205,7 +205,7 @@ public class SpeechEnhancer : AudioProcessor {
     }
 
     /**
-     * Applies speech enhancement: high-pass filter, peak EQ, deEsser, compression.
+     * Applies speech enhancement: high-pass filter, peak EQ, compression.
      * Optimized: pre-compute constants and reduce redundant calculations.
      */
     private fun applySpeechEnhancement(
@@ -217,11 +217,8 @@ public class SpeechEnhancer : AudioProcessor {
         // Pre-compute constants
         val invMaxValue = 1.0f / Short.MAX_VALUE
         val maxValue = Short.MAX_VALUE.toFloat()
-        val deEsserAttack = 0.85f
-        val deEsserRecovery = 0.9f
-        val deEsserRecoveryTarget = 0.1f
-        val compressionAttack = 0.1f
-        val compressionRelease = 0.01f
+        val compressionAttack = compressionAttackCoeff
+        val compressionRelease = compressionReleaseCoeff
         val invCompressionRatio = 1.0f / compressionRatio
 
         for (i in 0 until samples) {
@@ -229,25 +226,16 @@ public class SpeechEnhancer : AudioProcessor {
                 val sample = input.short
                 var normalized = sample * invMaxValue // Faster than division
 
-                // 1. High-pass filter (<120 Hz)
-                val prev = highPassPrev[ch]
-                normalized = normalized - prev + highPassAlpha * prev
+                // 1. High-pass filter (<120 Hz); the old y = x - (1 - a) * y1 was flat from DC to Nyquist
+                val x = normalized
+                normalized = highPassAlpha * (highPassPrev[ch] + x - highPassPrevIn[ch])
+                highPassPrevIn[ch] = x
                 highPassPrev[ch] = normalized
 
                 // 2. Peak EQ (3 kHz boost via biquad — frequency-selective, not broadband)
                 normalized = processPeakEqBiquad(normalized, ch)
 
-                // 3. DeEsser (4-8 kHz dynamic suppression)
-                // Simplified: detect high frequencies and reduce if too loud
-                val absValue = if (normalized >= 0) normalized else -normalized // Faster than abs()
-                if (absValue > deEsserThreshold) {
-                    // Likely sibilance - reduce gain
-                    deEsserGain = deEsserAttack
-                } else {
-                    // Smooth recovery
-                    deEsserGain = deEsserGain * deEsserRecovery + deEsserRecoveryTarget
-                }
-                normalized *= deEsserGain
+                // (No de-esser: the old one snapped gain on any loud sample in the full band - audible distortion.)
 
                 // 4. Gentle compression (threshold -28 dB, ratio 2:1)
                 val absLevel = if (normalized >= 0) normalized else -normalized
@@ -281,6 +269,7 @@ public class SpeechEnhancer : AudioProcessor {
     override fun flush(streamMetadata: StreamMetadata) {
         // Reset filter states
         highPassPrev.fill(0f)
+        highPassPrevIn.fill(0f)
         if (this::peakEqState.isInitialized) {
             for (state in peakEqState) {
                 state.x1 = 0f
@@ -289,7 +278,6 @@ public class SpeechEnhancer : AudioProcessor {
                 state.y2 = 0f
             }
         }
-        deEsserGain = 1.0f
         compressionEnvelope = 0.0f
         compressionGainReduction = 1.0f
         queuedInputBuffer?.clear()
@@ -302,6 +290,7 @@ public class SpeechEnhancer : AudioProcessor {
         flush(StreamMetadata.DEFAULT)
         highPassAlpha = 0.0f
         highPassPrev = FloatArray(0)
+        highPassPrevIn = FloatArray(0)
         inputAudioFormat = null
         outputAudioFormat = null
         isActive = false
@@ -330,6 +319,8 @@ public class SpeechEnhancer : AudioProcessor {
 
     public companion object {
         private val EMPTY_BUFFER = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
+        private const val COMPRESSION_ATTACK_S = 0.010f
+        private const val COMPRESSION_RELEASE_S = 0.100f
 
         private class BiquadState {
             var x1 = 0f

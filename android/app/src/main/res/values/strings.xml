@@ -375,8 +375,14 @@
     <string name="drc_level_desc">Compress dynamic range: quiet parts stay audible, loud parts stay comfortable</string>
     <string name="speech_compressor_title">Speech Compression</string>
     <string name="speech_compressor_desc">Evens out speech volume for clearer narration</string>
-    <string name="noise_gate_title">Noise Reduction</string>
+    <string name="noise_gate_title">Noise Gate</string>
     <string name="noise_gate_desc">Reduces background noise between phrases</string>
+    <string name="crossfeed_title">Headphone Crossfeed</string>
+    <string name="crossfeed_desc">Blends a little of each channel into the other ear, like speakers in a room: less fatigue on old stereo recordings with the voice in one ear</string>
+    <string name="system_audio_effects_title">System Audio Effects</string>
+    <string name="system_audio_effects_desc">Dolby, Dolby Atmos or the device equalizer, if your phone has them</string>
+    <string name="noise_reduction_ai_title">Voice Noise Reduction (neural)</string>
+    <string name="noise_reduction_ai_desc">Removes hiss, hum and room noise from the recording, also under speech. Strong removes background music too. Uses more battery</string>
     <string name="audio_level_off">Off</string>
     <string name="audio_level_gentle">Gentle</string>
     <string name="audio_level_light">Light</string>
@@ -1194,6 +1200,7 @@
     <!-- Filter option by date added -->
     <string name="filterByDate">Date Added</string>
     <!-- Close button text -->
+    <string name="openCoverFullscreen">Open the cover full screen</string>
     <string name="close">Close</string>
     <!-- Button to open torrent in external client -->
     <string name="openInExternalClient">Open in External Client</string>
@@ -1677,7 +1684,6 @@
     <!-- Name for image access capability -->
     <string name="imageAccessCapability">Image Access</string>
     <!-- Name for camera capability -->
-    <string name="cameraCapability">Camera</string>
     <!-- Message when photo is taken -->
     <string name="photoTaken">Photo taken: %1$s</string>
     <!-- Message when photo is not taken -->
@@ -1950,6 +1956,7 @@
     <string name="githubRepository">GitHub</string>
     <!-- Subtitle for GitHub repository -->
     <string name="githubRepositoryDescription">Source code and changelog</string>
+    <string name="telegramChannelDescription">News and releases · @jabook_audiobook</string>
     <!-- Menu item for changelog -->
     <string name="changelog">Changelog</string>
     <!-- Subtitle for changelog -->
@@ -2181,6 +2188,7 @@
     <!-- Repeat entire playlist mode -->
     <string name="repeatPlaylist">Repeat playlist</string>
     <!-- A-B repeat menu item title -->
+    <string name="abRepeatPointBBeforeA">Point B must be after point A</string>
     <string name="abRepeatTitle">A-B Repeat</string>
     <!-- A-B repeat is inactive -->
     <string name="abRepeatInactive">Tap to set point A</string>
@@ -2260,7 +2268,9 @@
     <string name="back">Back</string>
     <string name="sort">Sort</string>
     <string name="filters">Filters</string>
-    <string name="searchOnlineRutracker">Search Online on Rutracker</string>
+    <string name="searchNothingFound">Nothing found for “%1$s”</string>
+    <string name="searchNothingFoundHint">Check the spelling or try fewer words. Titles in the index are mostly in Russian.</string>
+    <string name="searchOnlineRutracker">Search on RuTracker</string>
     <string name="noLocalBooksFound">No local books found for "%1$s"</string>
     <string name="clearAll">Clear All</string>
     <string name="delete">Delete</string>
@@ -2875,6 +2885,7 @@
     <!-- Torrent Actions -->
     <string name="pause_download">Pause</string>
     <string name="resume_download">Resume</string>
+    <string name="deleteDownloadTitle">Delete download?</string>
     <string name="delete_download">Delete</string>
 
     <!-- Torrent States -->
@@ -2892,6 +2903,8 @@
     <string name="seeding_paused_state">Seeding (Paused)</string>
     
     <!-- Torrent Stats -->
+    <string name="speed_per_second">%1$s/s</string>
+    <string name="torrentNotificationFiles">Files: %1$d/%2$d</string>
     <string name="size_gb">%.1f GB</string>
     <string name="size_mb">%.1f MB</string>
     <string name="size_kb">%.0f KB</string>
@@ -3126,6 +3139,9 @@
     <string name="searchSortRelevance">Relevance</string>
     <string name="localResultsCount">Found %1$d book</string>
     <string name="localResultsCountPlural">Found %1$d books</string>
+    <string name="searchCategoriesTitle">Categories</string>
+    <string name="searchAllCategories">All (%1$d)</string>
+    <string name="searchInCategory">Search in this category</string>
     <string name="searchDiscoveryTitle">Discover</string>
     <string name="searchGenreChipsTitle">Genres</string>
     <string name="searchQualityChipsTitle">Quality</string>
@@ -3262,4 +3278,31 @@
     <string name="topicAddedLabel">On RuTracker since</string>
     <string name="addedToRutracker">added %1$s</string>
     <string name="searchPopularTitle">Popular on RuTracker</string>
+    <!-- Winter holiday look -->
+    <plurals name="festiveDaysToNewYear">
+        <item quantity="one">%d day to New Year</item>
+        <item quantity="other">%d days to New Year</item>
+    </plurals>
+    <string name="festiveTitle">Winter holiday look</string>
+    <string name="festiveModeAuto">Auto</string>
+    <string name="festiveModeOn">On</string>
+    <string name="festiveModeOff">Off</string>
+    <string name="festiveHelpAuto">On from %1$s to %2$s · now %3$s</string>
+    <string name="festiveNowOn">on</string>
+    <string name="festiveNowOff">off</string>
+    <string name="festiveHelpAlways">On all year</string>
+    <string name="festiveHelpOff">Off</string>
+    <string name="festiveSeason">Holiday season</string>
+    <string name="festiveSeasonDetect">Detect automatically (%1$s)</string>
+    <string name="festiveSeasonCis">CIS and Orthodox countries</string>
+    <string name="festiveSeasonWorld">Worldwide</string>
+    <string name="festiveSeasonChristmas">Until Christmas</string>
+    <string name="festiveSnow">Snow</string>
+    <string name="festiveSnowDesc">Off in battery saver and on low-end devices</string>
+    <string name="festiveLights">Garland</string>
+    <string name="festiveLightsDesc">Progress bars become strings of lights</string>
+    <string name="festiveColors">Festive colors</string>
+    <string name="festiveColorsDesc">Ice-blue accent with gold details</string>
+    <string name="anrTitle">Jabook stopped responding</string>
+    <string name="anrSubtitle">Last time the app froze and Android closed it. The report below shows where it was stuck.</string>
 </resources>

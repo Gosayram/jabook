@@ -79,6 +79,11 @@ public class IndexingViewModel
         private val _indexSize = MutableStateFlow(0)
         public val indexSize: StateFlow<Int> = _indexSize.asStateFlow()
 
+        // False until the first count arrives: a 0 before that is "unknown", not "empty" (the empty-index
+        // banner used to flash on every visit to Search).
+        private val _indexSizeKnown = MutableStateFlow(false)
+        public val indexSizeKnown: StateFlow<Boolean> = _indexSizeKnown.asStateFlow()
+
         // Per-forum statuses — collected by UI
         public val forumStatuses: StateFlow<List<com.jabook.app.jabook.compose.data.indexing.ForumStatus>>
             get() = forumIndexer.forumStatuses
@@ -244,6 +249,7 @@ public class IndexingViewModel
                 try {
                     val size = forumIndexer.getIndexSize()
                     _indexSize.value = size
+                    _indexSizeKnown.value = true
                     return size
                 } catch (e: CancellationException) {
                     throw e

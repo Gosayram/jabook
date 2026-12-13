@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.domain.model.SleepTimerState
+import com.jabook.app.jabook.compose.feature.festive.snowy
 
 /**
  * Secondary player actions — Speed | Sleep Timer | Chapters | Bookmarks — as one quiet row of
@@ -91,6 +92,7 @@ internal fun PlayerControlRow(
             active = playbackSpeedLabel != "1x",
             iconSize = iconSize,
             onClick = onSpeedButtonClick,
+            snowKey = "player_speed",
             interactionSource = speedButtonInteractionSource,
             modifier = Modifier.weight(1f),
             showLabel = showLabels,
@@ -102,6 +104,7 @@ internal fun PlayerControlRow(
             active = sleepTimerState !is SleepTimerState.Idle,
             iconSize = iconSize,
             onClick = onSleepTimerClick,
+            snowKey = "player_timer",
             modifier = Modifier.weight(1f),
             showLabel = showLabels,
         )
@@ -112,6 +115,7 @@ internal fun PlayerControlRow(
                 color = contentColor,
                 iconSize = iconSize,
                 onClick = onChaptersClick,
+                snowKey = "player_chapters",
                 modifier = Modifier.weight(1f),
                 showLabel = showLabels,
             )
@@ -122,6 +126,7 @@ internal fun PlayerControlRow(
             color = contentColor,
             iconSize = iconSize,
             onClick = onBookmarksClick,
+            snowKey = "player_bookmarks",
             modifier = Modifier.weight(1f),
             showLabel = showLabels,
         )
@@ -130,6 +135,7 @@ internal fun PlayerControlRow(
 
 @Composable
 private fun PlayerActionItem(
+    snowKey: String,
     icon: ImageVector,
     label: String,
     color: Color,
@@ -147,6 +153,7 @@ private fun PlayerActionItem(
         modifier =
             modifier
                 .heightIn(min = if (showLabel) 58.dp else 48.dp)
+                .snowy(snowKey, 20.dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(color.copy(alpha = if (active) 0.18f else 0.08f))
                 .clickable(

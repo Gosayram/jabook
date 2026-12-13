@@ -20,7 +20,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 /**
  * Adds `lufs_value` column to chapters table for per-chapter loudness analysis.
  *
- * This allows [ChapterLoudnessTransitionPolicy] to normalize volume between
+ * This allows per-chapter loudness to normalize volume between
  * chapters of the same book when they have different recorded loudness levels.
  */
 public val MIGRATION_25_26: Migration =

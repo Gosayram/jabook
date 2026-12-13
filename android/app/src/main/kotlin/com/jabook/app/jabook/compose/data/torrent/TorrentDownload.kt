@@ -54,8 +54,6 @@ public data class TorrentDownload(
     val completedTime: Long = 0L,
     /** Current file being downloaded (for streaming) */
     val currentFile: String? = null,
-    /** Number of completed files */
-    val completedFiles: Int = 0,
     /** Pause reason (if paused automatically) */
     var pauseReason: PauseReason? = null,
     /** Topic ID from RuTracker (for sync) */
@@ -83,6 +81,10 @@ public data class TorrentDownload(
     /** Total number of files */
     val totalFiles: Int
         get() = files.size
+
+    /** Files fully downloaded (was a constructor field nothing set: notifications said 0/3 on a finished torrent). */
+    val completedFiles: Int
+        get() = files.count { it.progress >= 1f }
 
     /** Total number of audio files (chapters) */
     val totalAudioFiles: Int

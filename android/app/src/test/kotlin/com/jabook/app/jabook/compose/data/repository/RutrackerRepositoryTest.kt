@@ -30,8 +30,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
+import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
+import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 
@@ -54,6 +57,7 @@ class RutrackerRepositoryTest {
                 connectivityScheduler,
                 NoOpLoggerFactory,
                 remoteCoverProvider,
+                mock<com.jabook.app.jabook.compose.data.remote.cover.CoverCatalog>(),
             )
         runTest {
             whenever(connectivityScheduler.awaitOnline(any(), any())).thenReturn(true)
@@ -140,11 +144,41 @@ class RutrackerRepositoryTest {
                     timestamp = 0L,
                 ),
             )
-            whenever(remoteCoverProvider.lookup("Стратег из ниоткуда", "Атаманов Михаил")).thenReturn("https://c/1.jpg")
+            whenever(
+                remoteCoverProvider.lookup(eq("Стратег из ниоткуда"), eq("Атаманов Михаил"), anyOrNull()),
+            ).thenReturn("https://c/1.jpg")
 
             val result = repository.fetchAndSaveCover("7")
 
             assertEquals("https://c/1.jpg", (result as Result.Success).data)
             verify(offlineSearchDao).updateCoverUrl("7", "https://c/1.jpg")
+        }
+
+    @Test
+    fun `a topic page skipped during the refusal pause is retryable, not no-cover`() =
+        runTest {
+            whenever(api.getTopicDetails("8")).thenReturn(
+                retrofit2.Response.error(403, "Just a moment...".toResponseBody(null)),
+            )
+            whenever(offlineSearchDao.getTopicById("8")).thenReturn(
+                com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity(
+                    topicId = "8",
+                    title = "Автор - Книга [Чтец, 2026, MP3]",
+                    author = "Автор",
+                    category = "Аудиокниги",
+                    size = "1 MB",
+                    seeders = 1,
+                    leechers = 0,
+                    timestamp = 0L,
+                ),
+            )
+
+            // First call: the page answered 403, nothing else had a cover.
+            assertTrue(repository.fetchAndSaveCover("8") is Result.Success)
+            // Within the pause the page is skipped: an error the cover loader retries later, not "no cover".
+            val skipped = repository.fetchAndSaveCover("8")
+            assertTrue(skipped is Result.Error)
+            assertEquals(403, ((skipped as Result.Error).error as AppError.NetworkError.HttpError).code)
+            verify(api, times(1)).getTopicDetails("8")
         }
 }

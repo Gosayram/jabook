@@ -16,8 +16,10 @@ package com.jabook.app.jabook.audio.processors
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -33,7 +35,7 @@ import kotlin.random.Random
 /**
  * Worst-case gain staging across the real [AudioProcessorFactory] chain with all
  * level-manipulating stages at maximum:
- * LoudnessNormalizer (RMS target 0.1, gain clamp 0.1..3) ->
+ * LoudnessNormalizer (constant book gain at its +12 dB maximum) ->
  * VolumeBoostProcessor (+200% = 3x, own soft limiter at -0.3 dBFS) ->
  * AutoVolumeLeveler (LUFS target -16, soft limiter 0.95, slew 0.5 dB/s).
  *
@@ -46,11 +48,21 @@ import kotlin.random.Random
  */
 @RunWith(RobolectricTestRunner::class)
 class WorstCaseGainStagingTest {
+    @Before
+    fun maxBookGain() {
+        BookLoudnessGain.linear = BookLoudnessCompensator.GAIN_RANGE.endInclusive
+    }
+
+    @After
+    fun clearBookGain() {
+        BookLoudnessGain.linear = null
+    }
+
     private val sampleRate = 44_100
 
     @Test
     fun `quiet sine with all gain stages at max does not exceed full scale`() {
-        // RMS ~0.03 drives LoudnessNormalizer to its 3x clamp; the 3x boost stacks on top.
+        // A very quiet book gets the maximum 4x book gain; the 3x boost stacks on top.
         val input = sine(rms = 0.03f, seconds = 3)
         val peak = runChain(input)
         println("WorstCaseGainStaging [quiet sine RMS 0.03]: measured peak=$peak")

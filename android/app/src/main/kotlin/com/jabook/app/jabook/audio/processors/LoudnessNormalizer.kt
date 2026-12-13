@@ -24,18 +24,12 @@ import java.nio.ByteOrder
 import kotlin.math.pow
 
 /**
- * Audio processor for loudness normalization using RMS-based approach.
+ * Loudness normalization with one constant gain per book (album gain, as ReplayGain / EBU R128 players do).
  *
- * This processor normalizes audio to a target RMS level to ensure
- * consistent volume across different audio files.
- *
- * Supports:
- * - ReplayGain metadata (if present in file) - preferred method
- * - RMS-based normalization (fallback if no metadata)
- *
- * Note: Full EBU R128 LUFS implementation is complex and requires
- * psychoacoustic filtering. This implementation uses RMS as a simpler
- * but effective alternative for speech content.
+ * The gain comes from the book's measured loudness ([BookLoudnessGain], set when the book changes); a file's own
+ * ReplayGain tag is used while the book is not measured yet; otherwise audio passes at unity. The gain never rides
+ * the signal: the old real-time leveller (400 ms window, up to +9.5 dB) pumped, lifted breaths and room noise in
+ * pauses and flattened the narrator's dynamics. Peaks above the knee go through the shared soft limiter.
  */
 @UnstableApi
 public class LoudnessNormalizer(
@@ -45,26 +39,7 @@ public class LoudnessNormalizer(
     private var outputAudioFormat: AudioProcessor.AudioFormat? = null
     private var isActive = false
 
-    // Target RMS ~-20 dBFS, the usual level of mastered speech. The old 0.35 (-9 dBFS) gave
-    // normal recordings ~3.5x gain and pushed every speech peak into the soft limiter (muddy sound).
-    private val targetRms = 0.1f
-
-    // RMS measurement window: 400ms
-    private val windowSizeMs = 400
-    private var windowSizeSamples = 0
-
-    // Keep weighted RMS entries by frame-count, so 400ms window is stable across varying buffer sizes.
-    private data class RmsWindowEntry(
-        val rms: Float,
-        val frames: Int,
-    )
-
-    private val rmsBuffer = ArrayDeque<RmsWindowEntry>()
-    private var rmsWeightedSum = 0.0f
-    private var rmsWindowFrames = 0
-
-    // Gain adjustment (in linear scale)
-    @Volatile
+    // Gain applied to the last buffer; a change ramps across the next buffer (no zipper/click).
     private var gainMultiplier = 1.0f
 
     // ReplayGain from metadata (if available)
@@ -82,14 +57,6 @@ public class LoudnessNormalizer(
         this.inputAudioFormat = inputAudioFormat
         this.outputAudioFormat = inputAudioFormat
 
-        // Calculate window size in samples
-        val sampleRate = inputAudioFormat.sampleRate
-        windowSizeSamples = (sampleRate * windowSizeMs / 1000).coerceAtLeast(1)
-
-        // Initialize RMS buffer
-        rmsBuffer.clear()
-        rmsWeightedSum = 0.0f
-        rmsWindowFrames = 0
         queuedInputBuffer?.clear()
         queuedInputBytes = 0
         outputBuffer = null
@@ -203,7 +170,7 @@ public class LoudnessNormalizer(
     }
 
     /**
-     * Processes audio buffer with RMS-based normalization.
+     * Applies the book gain (or the ReplayGain tag, or unity).
      */
     private fun processBuffer(
         input: ByteBuffer,
@@ -221,90 +188,12 @@ public class LoudnessNormalizer(
         val channels = format.channelCount
         val samples = input.remaining() / (2 * channels) // 16-bit = 2 bytes per sample
 
-        // Calculate current RMS if not using ReplayGain
-        if (replayGainDb == null) {
-            calculateAndApplyRmsGain(input, output, samples, channels)
-        } else {
-            // Use ReplayGain if available
-            applyReplayGain(input, output, samples, channels)
-        }
+        val targetGain = BookLoudnessGain.linear ?: replayGainLinear() ?: 1.0f
+        applyGain(input, output, samples, channels, gainMultiplier, targetGain)
+        gainMultiplier = targetGain
     }
 
-    /**
-     * Calculates RMS and applies gain adjustment.
-     */
-    private fun calculateAndApplyRmsGain(
-        input: ByteBuffer,
-        output: ByteBuffer,
-        samples: Int,
-        channels: Int,
-    ) {
-        // Calculate RMS of current buffer
-        var sumSquares = 0.0
-        val originalPosition = input.position()
-
-        // Read samples and calculate RMS
-        for (i in 0 until samples) {
-            for (ch in 0 until channels) {
-                val sample = input.short.toFloat() / Short.MAX_VALUE
-                sumSquares += sample * sample
-            }
-        }
-
-        val rms =
-            if (samples > 0) {
-                kotlin.math.sqrt(sumSquares / (samples * channels)).toFloat()
-            } else {
-                0.0f
-            }
-
-        // Update RMS sliding window using frame-weighted running average.
-        // This keeps the intended 400ms horizon independent from varying input buffer sizes.
-        val entryFrames = samples.coerceAtLeast(1)
-        rmsBuffer.addLast(RmsWindowEntry(rms = rms, frames = entryFrames))
-        rmsWeightedSum += rms * entryFrames
-        rmsWindowFrames += entryFrames
-
-        while (rmsWindowFrames > windowSizeSamples && rmsBuffer.isNotEmpty()) {
-            val oldest = rmsBuffer.removeFirst()
-            rmsWeightedSum -= oldest.rms * oldest.frames
-            rmsWindowFrames -= oldest.frames
-        }
-
-        // Average RMS over the current window in O(1)
-        val avgRms =
-            if (rmsWindowFrames > 0) {
-                rmsWeightedSum / rmsWindowFrames
-            } else {
-                rms
-            }
-
-        val previousGain = gainMultiplier
-        // Pauses/breaths (buffer RMS below -40 dBFS) keep the gain: otherwise it climbs
-        // in every pause and the next word starts too loud.
-        if (rms > SPEECH_GATE_RMS && avgRms > 0.001f) {
-            val targetGain = targetRms / avgRms
-            // Smooth gain changes to avoid artifacts
-            gainMultiplier = gainMultiplier * 0.9f + targetGain * 0.1f
-            gainMultiplier = gainMultiplier.coerceIn(0.1f, MAX_GAIN)
-        }
-
-        // Reset input position and apply gain
-        input.position(originalPosition)
-        applyGain(input, output, samples, channels, previousGain, gainMultiplier)
-    }
-
-    /**
-     * Applies ReplayGain adjustment.
-     */
-    private fun applyReplayGain(
-        input: ByteBuffer,
-        output: ByteBuffer,
-        samples: Int,
-        channels: Int,
-    ) {
-        applyGain(input, output, samples, channels, gainMultiplier, gainMultiplier)
-    }
+    private fun replayGainLinear(): Float? = replayGainDb?.let { 10.0.pow(it / 20.0).toFloat().coerceIn(REPLAY_GAIN_MIN, REPLAY_GAIN_MAX) }
 
     /**
      * Applies gain to audio samples, ramping linearly from [startGain] to [endGain]
@@ -341,17 +230,14 @@ public class LoudnessNormalizer(
     override fun isEnded(): Boolean = inputEnded && queuedInputBytes == 0
 
     override fun flush(streamMetadata: StreamMetadata) {
-        rmsBuffer.clear()
-        rmsWeightedSum = 0.0f
-        rmsWindowFrames = 0
         queuedInputBuffer?.clear()
         queuedInputBytes = 0
         outputBuffer = null
         inputEnded = false
         // Clear per-stream state so the metadata handler re-arms for each new stream;
-        // otherwise ReplayGain from the previous track poisons untagged ones.
+        // otherwise ReplayGain from the previous track poisons untagged ones. The applied gain stays:
+        // it is the book's, and restarting from 1x would swell the volume after every seek.
         replayGainDb = null
-        gainMultiplier = 1.0f
     }
 
     override fun reset() {
@@ -370,17 +256,12 @@ public class LoudnessNormalizer(
      */
     public fun setReplayGain(replayGainDb: Float) {
         this.replayGainDb = replayGainDb
-        // Convert dB to linear gain
-        gainMultiplier = 10.0.pow((replayGainDb.toDouble() / 20.0)).toFloat()
-        // Limit gain to reasonable range
-        gainMultiplier = gainMultiplier.coerceIn(0.1f, 10.0f)
-        LogUtils.d("LoudnessNormalizer", "ReplayGain set: ${replayGainDb}dB -> ${gainMultiplier}x")
+        LogUtils.d("LoudnessNormalizer", "ReplayGain set: ${replayGainDb}dB")
     }
 
     public companion object {
-        // Quiet recordings get at most ~+10 dB; more amplifies hiss and breaths.
-        private const val MAX_GAIN = 3.0f
-        private const val SPEECH_GATE_RMS = 0.01f
+        private const val REPLAY_GAIN_MIN = 0.1f
+        private const val REPLAY_GAIN_MAX = 4.0f // +12 dB, as for measured books
         private val EMPTY_BUFFER = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
     }
 }

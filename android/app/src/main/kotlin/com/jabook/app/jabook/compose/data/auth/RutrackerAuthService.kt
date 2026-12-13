@@ -161,10 +161,10 @@ public class RutrackerAuthService
                     if (!response.isSuccessful && statusCode !in 300..399) {
                         val rutrackerError =
                             when (statusCode) {
-                                401 -> RuTrackerError.Unauthorized
-                                403 -> RuTrackerError.Forbidden
-                                404 -> RuTrackerError.NotFound
-                                400 -> RuTrackerError.BadRequest
+                                401 -> RuTrackerError.Unauthorized()
+                                403 -> RuTrackerError.Forbidden()
+                                404 -> RuTrackerError.NotFound()
+                                400 -> RuTrackerError.BadRequest()
                                 else -> RuTrackerError.Unknown("HTTP Error: $statusCode")
                             }
                         val errorMsg = rutrackerError.message ?: "Unknown error"
@@ -206,26 +206,26 @@ public class RutrackerAuthService
                     val duration = System.currentTimeMillis() - startTime
                     logger.logError(operationId, "Request timeout", e)
                     logger.logWithDuration(operationId, "Request timeout", duration)
-                    _lastAuthError = RuTrackerError.NoConnection.message
-                    return@withContext AuthResult.Error(RuTrackerError.NoConnection.message)
+                    _lastAuthError = RuTrackerError.NoConnection().message
+                    return@withContext AuthResult.Error(RuTrackerError.NoConnection().message)
                 } catch (e: java.net.UnknownHostException) {
                     val duration = System.currentTimeMillis() - startTime
                     logger.logError(operationId, "Network error - unknown host", e)
                     logger.logWithDuration(operationId, "Network error - unknown host", duration)
-                    _lastAuthError = RuTrackerError.NoConnection.message
-                    return@withContext AuthResult.Error(RuTrackerError.NoConnection.message)
+                    _lastAuthError = RuTrackerError.NoConnection().message
+                    return@withContext AuthResult.Error(RuTrackerError.NoConnection().message)
                 } catch (e: java.io.IOException) {
                     val duration = System.currentTimeMillis() - startTime
                     logger.logError(operationId, "Network I/O error", e)
                     logger.logWithDuration(operationId, "Network I/O error", duration)
-                    _lastAuthError = RuTrackerError.NoConnection.message
-                    return@withContext AuthResult.Error(RuTrackerError.NoConnection.message)
+                    _lastAuthError = RuTrackerError.NoConnection().message
+                    return@withContext AuthResult.Error(RuTrackerError.NoConnection().message)
                 } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
                     val duration = System.currentTimeMillis() - startTime
                     logger.logError(operationId, "Coroutine timeout", e)
                     logger.logWithDuration(operationId, "Coroutine timeout", duration)
-                    _lastAuthError = RuTrackerError.NoConnection.message
-                    return@withContext AuthResult.Error(RuTrackerError.NoConnection.message)
+                    _lastAuthError = RuTrackerError.NoConnection().message
+                    return@withContext AuthResult.Error(RuTrackerError.NoConnection().message)
                 } catch (e: Exception) {
                     val duration = System.currentTimeMillis() - startTime
                     val error = RuTrackerError.Unknown(e.message)

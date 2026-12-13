@@ -141,7 +141,7 @@ public fun FileSelectionDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            androidx.compose.material3.Button(
                 onClick = {
                     val selectedIndices =
                         files

@@ -16,6 +16,7 @@ package com.jabook.app.jabook.compose.data.torrent
 
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.widget.Toast
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -94,17 +95,18 @@ public class TorrentManager
         private var networkConstraintJob: Job? = null
 
         /**
-         * Initialize torrent system
+         * Initialize torrent system. Returns this lifecycle's generation: the owner passes it to [shutdown], so a
+         * stop that races the (off-Main) initialization still shuts down exactly what it started.
          */
         @Synchronized
-        public fun initialize() {
+        public fun initialize(): Long {
             // Bump first: any in-flight shutdown for an older generation becomes
             // stale the moment a new lifecycle starts — even if this call is
             // idempotent (session already alive).
-            lifecycleGeneration.incrementAndGet()
+            val generation = lifecycleGeneration.incrementAndGet()
             if (isInitialized) {
                 logger.w { "Already initialized" }
-                return
+                return generation
             }
 
             try {
@@ -130,6 +132,7 @@ public class TorrentManager
                 // Don't throw - allow app to continue
                 isInitialized = false
             }
+            return generation
         }
 
         /**
@@ -165,6 +168,7 @@ public class TorrentManager
             // Stop service if no active downloads
             if (downloadsFlow.value.isEmpty()) {
                 stopDownloadService()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) TorrentTransferJobService.cancel(context)
             }
         }
 
@@ -360,6 +364,10 @@ public class TorrentManager
         }
 
         private fun startDownloadService() {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && TorrentTransferJobService.schedule(context)) {
+                logger.i { "Downloads hosted by the user-initiated transfer job" }
+                return
+            }
             try {
                 val intent =
                     Intent(context, TorrentDownloadService::class.java).apply {

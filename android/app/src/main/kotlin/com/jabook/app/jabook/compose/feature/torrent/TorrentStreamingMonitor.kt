@@ -38,7 +38,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -181,28 +180,26 @@ public class TorrentStreamingMonitor
                         ComponentName(context, AudioPlayerService::class.java),
                     )
 
-                mediaControllerFuture =
+                // The listener reads its own future: a restart replaces the field, and get() on a still-pending
+                // future from this main-thread callback would block the main looper that has to complete it.
+                val future =
                     MediaController
                         .Builder(context, sessionToken)
                         .setApplicationLooper(context.mainLooper)
                         .buildAsync()
+                mediaControllerFuture = future
 
-                mediaControllerFuture?.addListener(
+                future.addListener(
                     {
+                        if (future !== mediaControllerFuture || future.isCancelled) return@addListener
                         try {
-                            val controller =
-                                mediaControllerFuture?.get(
-                                    com.jabook.app.jabook.audio.MediaControllerConstants.DEFAULT_TIMEOUT_SECONDS
-                                        .toLong(),
-                                    TimeUnit.SECONDS,
-                                )
-                            mediaController = controller
+                            mediaController = future.get()
                             logger.d { "MediaController initialized" }
                         } catch (e: Exception) {
                             logger.e({ "Failed to initialize MediaController" }, e)
                             // Clear the failed future so the next poll tick retries
                             // instead of waking forever with a null controller.
-                            mediaControllerFuture?.let { MediaController.releaseFuture(it) }
+                            MediaController.releaseFuture(future)
                             mediaControllerFuture = null
                         }
                     },

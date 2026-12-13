@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.jabook.app.jabook.compose.feature.festive.snowy
 
 /**
  * Standardized chips component with selected/unselected states.
@@ -57,8 +58,18 @@ public fun LibraryFilterChip(
                 style = MaterialTheme.typography.labelMedium,
             )
         },
-        modifier = modifier,
+        modifier = modifier.snowy("chip_$label", 8.dp, topInset = 8.dp),
         enabled = enabled,
+        // Winter look: the selected chip is one of the gold details.
+        colors =
+            com.jabook.app.jabook.compose.feature.festive.festiveGold()?.let { (container, content) ->
+                androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = container,
+                    selectedLabelColor = content,
+                    selectedLeadingIconColor = content,
+                )
+            } ?: androidx.compose.material3.FilterChipDefaults
+                .filterChipColors(),
         leadingIcon =
             leadingIcon?.let { icon ->
                 @Composable {

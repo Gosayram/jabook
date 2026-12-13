@@ -88,6 +88,8 @@ internal class SleepTimerManager(
                 isShakeListenerRegistered = false
                 LogUtils.d("AudioPlayerService", "Shake listener unregistered (automotive active)")
             }
+            // Car gone: a running fixed timer gets shake-to-extend back (setup re-checks its own conditions).
+            if (!value) setupShakeListener()
         }
 
     // Injectable clock so tests can drive the detector deterministically.
@@ -144,6 +146,9 @@ internal class SleepTimerManager(
                 onFinished = {
                     expireFixedTimer(callbackGeneration, "Sleep timer expired, pausing playback")
                 },
+                // Main: expiry saves the position and fades/pauses the player, which must run on the player's
+                // thread. On the default (Default) dispatcher every fixed timer crashed the app when it ran out.
+                dispatcher = Dispatchers.Main,
             )
 
         // Start timer only if player is playing
@@ -713,6 +718,9 @@ internal class SleepTimerManager(
                 onFinished = {
                     expireFixedTimer(callbackGeneration, "Restored sleep timer expired, pausing playback")
                 },
+                // Main: expiry saves the position and fades/pauses the player, which must run on the player's
+                // thread. On the default (Default) dispatcher every fixed timer crashed the app when it ran out.
+                dispatcher = Dispatchers.Main,
             )
 
         val player = getActivePlayer()

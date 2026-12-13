@@ -17,7 +17,6 @@ package com.jabook.app.jabook.compose.feature.player
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.LaunchedEffect
@@ -25,8 +24,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -49,7 +50,7 @@ class SnackbarUndoTest {
         composeTestRule.setContent {
             MaterialTheme {
                 Scaffold(
-                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                    snackbarHost = { JabookSnackbarHost(hostState = snackbarHostState) },
                 ) {
                     LaunchedEffect(Unit) {
                         snackbarHostState.showSnackbar(
@@ -80,7 +81,7 @@ class SnackbarUndoTest {
             val hostState = remember { snackbarHostState }
             MaterialTheme {
                 Scaffold(
-                    snackbarHost = { SnackbarHost(hostState = hostState) },
+                    snackbarHost = { JabookSnackbarHost(hostState = hostState) },
                 ) {
                     LaunchedEffect(Unit) {
                         result =
@@ -107,13 +108,52 @@ class SnackbarUndoTest {
     }
 
     @Test
+    fun `close button dismisses the snackbar`() {
+        val snackbarHostState = SnackbarHostState()
+        var result: SnackbarResult? = null
+        val closeLabel =
+            androidx.test.core.app.ApplicationProvider
+                .getApplicationContext<android.content.Context>()
+                .getString(com.jabook.app.jabook.R.string.close)
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                Scaffold(
+                    snackbarHost = { JabookSnackbarHost(hostState = snackbarHostState) },
+                ) {
+                    LaunchedEffect(Unit) {
+                        result =
+                            snackbarHostState.showSnackbar(
+                                message = "Mini player hidden",
+                                actionLabel = "Resume",
+                                withDismissAction = true,
+                                duration = SnackbarDuration.Indefinite,
+                            )
+                    }
+                }
+            }
+        }
+
+        composeTestRule.waitUntil(5000L) {
+            composeTestRule
+                .onAllNodesWithText("Mini player hidden")
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
+        composeTestRule.onNodeWithContentDescription(closeLabel).performClick()
+
+        composeTestRule.waitUntil(5000L) { result != null }
+        assertEquals(SnackbarResult.Dismissed, result)
+    }
+
+    @Test
     fun `snackbar without action label shows only message`() {
         val snackbarHostState = SnackbarHostState()
 
         composeTestRule.setContent {
             MaterialTheme {
                 Scaffold(
-                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                    snackbarHost = { JabookSnackbarHost(hostState = snackbarHostState) },
                 ) {
                     LaunchedEffect(Unit) {
                         snackbarHostState.showSnackbar(

@@ -96,6 +96,7 @@ public class LibraryViewModel
         private val playbackPositionDao: com.jabook.app.jabook.audio.data.local.dao.PlaybackPositionDao,
         private val application: android.app.Application,
         private val listeningStatsUseCase: ListeningStatsUseCase,
+        private val dispatchers: com.jabook.app.jabook.compose.core.di.AppDispatchers,
     ) : ViewModel() {
         // Search query state
         private val _searchQuery = MutableStateFlow("")
@@ -381,9 +382,12 @@ public class LibraryViewModel
                 favoritesRepository.removeFromFavorites(bookId)
                 runCatching { playbackPositionDao.deletePosition(bookId) }
                 // ponytail: covers are named "$bookId.$ext" with unknown ext — glob by prefix
-                File(application.filesDir, "covers")
-                    .listFiles { file -> file.nameWithoutExtension == bookId }
-                    ?.forEach { it.delete() }
+                // A scan of every cover file: off the main thread.
+                withContext(dispatchers.io) {
+                    File(application.filesDir, "covers")
+                        .listFiles { file -> file.nameWithoutExtension == bookId }
+                        ?.forEach { it.delete() }
+                }
                 com.jabook.app.jabook.compose.core.util.CoverUtils
                     .invalidateCover(bookId)
             }

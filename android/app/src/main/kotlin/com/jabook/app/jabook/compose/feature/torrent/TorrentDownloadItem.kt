@@ -54,6 +54,7 @@ import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.data.torrent.TorrentDownload
 import com.jabook.app.jabook.compose.data.torrent.TorrentState
 import com.jabook.app.jabook.compose.designsystem.component.ThinProgressBar
+import com.jabook.app.jabook.compose.feature.festive.snowy
 
 /**
  * Download item component with progress and actions
@@ -72,7 +73,8 @@ public fun TorrentDownloadItem(
         onClick = onItemClick,
         modifier =
             modifier
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .snowy("download_${download.hash}", 12.dp),
         colors =
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
@@ -204,7 +206,7 @@ public fun TorrentDownloadItem(
                     // Download speed
                     if (download.state == TorrentState.DOWNLOADING) {
                         Text(
-                            text = "↓ ${formatSpeed(download.downloadSpeed.toLong())}/s",
+                            text = "↓ ${formatSpeed(download.downloadSpeed.toLong())}",
                             style =
                                 MaterialTheme.typography.bodyMedium.copy(
                                     fontFeatureSettings = "tnum",
@@ -216,7 +218,7 @@ public fun TorrentDownloadItem(
                     // Upload speed
                     if (download.uploadSpeed > 0) {
                         Text(
-                            text = "↑ ${formatSpeed(download.uploadSpeed.toLong())}/s",
+                            text = "↑ ${formatSpeed(download.uploadSpeed.toLong())}",
                             style =
                                 MaterialTheme.typography.bodyMedium.copy(
                                     fontFeatureSettings = "tnum",
@@ -367,7 +369,8 @@ private fun StateBadge(
                 Triple(
                     stringResource(R.string.paused_state),
                     MaterialTheme.colorScheme.onSurfaceVariant,
-                    Icons.Filled.Close,
+                    // Pause, not the error's ✕: a paused download is fine, not failed.
+                    Icons.Filled.Pause,
                 )
 
             TorrentState.COMPLETED,
@@ -463,7 +466,7 @@ internal fun formatSpeed(
     resources: Resources,
 ): String =
     com.jabook.app.jabook.compose.core.util.UiFormatters
-        .formatFileSize(bytesPerSecond, resources)
+        .formatSpeedBytes(bytesPerSecond, resources)
 
 /**
  * Format ETA in human-readable format
@@ -474,19 +477,6 @@ private fun formatEta(seconds: Long): String = formatEta(seconds, LocalContext.c
 internal fun formatEta(
     seconds: Long,
     resources: Resources,
-): String {
-    // Handle invalid ETA values
-    if (seconds < 0) {
-        return "--" // Unknown ETA
-    }
-
-    val safeSeconds = seconds.coerceAtLeast(0L)
-    val hours = safeSeconds / 3600
-    val minutes = (safeSeconds % 3600) / 60
-
-    return when {
-        hours > 0 -> resources.getString(R.string.duration_hm, hours, minutes)
-        minutes > 0 -> resources.getString(R.string.eta_approx_min, minutes)
-        else -> resources.getString(R.string.duration_less_minute)
-    }
-}
+): String =
+    com.jabook.app.jabook.compose.core.util.UiFormatters
+        .formatEta(seconds, resources)

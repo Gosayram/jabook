@@ -21,6 +21,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CacheBitmapLoader // verify: androidx.media3.session.CacheBitmapLoader
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import com.jabook.app.jabook.compose.data.preferences.UserPreferences
+import com.jabook.app.jabook.compose.data.preferences.autoSleepMinutes
 import com.jabook.app.jabook.util.LogUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -164,7 +165,7 @@ public class AudioPlayerServiceInitializer(
             )
         // Load initial settings
         val autoSleepEnabled = cachedUserPreferences?.autoSleepTimerEnabled == true
-        val autoSleepMinutes = (cachedUserPreferences?.autoSleepTimerMinutes ?: 30).coerceIn(5, 240)
+        val autoSleepMinutes = cachedUserPreferences?.autoSleepMinutes ?: 30
         service.autoSleepTimerManager?.updateSettings(autoSleepEnabled, autoSleepMinutes)
         // Observe preference changes
         service.playerServiceScope.launch {
@@ -172,7 +173,7 @@ public class AudioPlayerServiceInitializer(
                 service.settingsRepository.userPreferences.collect { prefs ->
                     service.autoSleepTimerManager?.updateSettings(
                         enabled = prefs.autoSleepTimerEnabled,
-                        minutes = prefs.autoSleepTimerMinutes.coerceIn(5, 240),
+                        minutes = prefs.autoSleepMinutes,
                     )
                 }
             } catch (e: CancellationException) {

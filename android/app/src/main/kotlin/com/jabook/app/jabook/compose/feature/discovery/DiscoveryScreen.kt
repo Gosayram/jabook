@@ -60,7 +60,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.invisibleToUser
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -369,7 +369,7 @@ private fun GenreTiltedCovers(
                     style = MaterialTheme.typography.titleSmall,
                     color = Color.Black,
                     fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.semantics { invisibleToUser() },
+                    modifier = Modifier.semantics { hideFromAccessibility() },
                 )
             }
         }

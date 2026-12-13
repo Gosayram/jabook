@@ -57,6 +57,17 @@ class CoverMatchPolicyTest {
     }
 
     @Test
+    fun `names match in any word order, initials ignored, a shared first name alone does not`() {
+        assertTrue(CoverMatchPolicy.isAcceptable("Скандальный", listOf("Шэн Л. Дж."), "Скандальный", "Шэн Л. Дж."))
+        assertTrue(
+            CoverMatchPolicy.isAcceptable("Стратег из ниоткуда", listOf("Михаил Атаманов"), "Стратег из ниоткуда", "Атаманов Михаил"),
+        )
+        assertFalse(
+            CoverMatchPolicy.isAcceptable("Стратег из ниоткуда", listOf("Михаил Булгаков"), "Стратег из ниоткуда", "Атаманов Михаил"),
+        )
+    }
+
+    @Test
     fun `wrong author surname is rejected`() {
         assertFalse(
             CoverMatchPolicy.isAcceptable(
@@ -167,8 +178,8 @@ class CoverMatchPolicyTest {
                 queryTitle = "Война и мир",
                 queryAuthor = "Лев Толстой",
             )
-        // title 11/17 = 0.647, surname partial 0.5 -> 0.5*0.647 + 0.5*0.5
-        assertEquals(0.573f, score, 0.02f)
+        // title 11/17 = 0.647, names agree word for word (any order) 1.0 -> 0.5*0.647 + 0.5*1.0
+        assertEquals(0.82f, score, 0.02f)
     }
 
     @Test

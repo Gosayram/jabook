@@ -131,10 +131,7 @@ public class AudioPlayerService : MediaLibraryService() {
     @Inject
     public lateinit var okHttpClient: OkHttpClient
 
-    // Lazy: reads the injected coordinator, which Hilt assigns after construction.
-    internal val bookLoudnessCompensator: BookLoudnessCompensator by lazy {
-        BookLoudnessCompensator(volumeWriteCoordinator = volumeWriteCoordinator)
-    }
+    internal val bookLoudnessCompensator: BookLoudnessCompensator = BookLoudnessCompensator()
 
     @Volatile
     internal var mediaLibrarySession: MediaLibrarySession? = null
@@ -678,6 +675,17 @@ public class AudioPlayerService : MediaLibraryService() {
 
     private fun resetBookCompletionIfNeeded(actionLabel: String) = playbackContextHelper.resetBookCompletionIfNeeded(actionLabel)
 
+    /**
+     * Points the loudness gain at [groupPath]'s book: unity until the background analysis stores its loudness, then
+     * its gain at once. Every path that makes a book current calls it (app playlist, playback resumption, Auto) -
+     * a later setPlaylist of the same book skips the switch and would never bind it.
+     */
+    internal fun bindBookLoudness(groupPath: String) {
+        val bookId = groupPath.substringAfterLast("/").takeIf { it.isNotBlank() } ?: groupPath
+        bookLoudnessCompensator.applyCompensation(bookId, booksDao, playerServiceScope)
+        maybeScheduleLufsAnalysis(bookId)
+    }
+
     /** Delegates playlist setup to [PlaylistManager] with loudness compensation. */
     public fun setPlaylist(
         filePaths: List<String>,
@@ -692,11 +700,7 @@ public class AudioPlayerService : MediaLibraryService() {
         if (groupPath != null && groupPath != currentGroupPath) {
             // Book switch: stop chapter subtitle loop and clear its override.
             stopChapterNotificationUpdates()
-            val bookId = groupPath.substringAfterLast("/").takeIf { it.isNotBlank() } ?: groupPath
-            // ponytail: first play of an unanalyzed book gets no gain (lufsValue null);
-            // compensation kicks in on the next play after the background worker runs.
-            bookLoudnessCompensator.applyCompensation(bookId, booksDao, playerServiceScope) { getActivePlayer() }
-            maybeScheduleLufsAnalysis(bookId)
+            bindBookLoudness(groupPath)
         }
 
         // Crossfade to a different book if crossfade is enabled and currently playing
@@ -747,7 +751,13 @@ public class AudioPlayerService : MediaLibraryService() {
                 val request =
                     OneTimeWorkRequestBuilder<LufsAnalysisWorker>()
                         .setInputData(workDataOf(LufsAnalysisWorker.KEY_BOOK_ID to bookId))
-                        .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                        // Minutes of decoding: not on a nearly flat battery (the file's ReplayGain covers until then).
+                        .setConstraints(
+                            androidx.work.Constraints
+                                .Builder()
+                                .setRequiresBatteryNotLow(true)
+                                .build(),
+                        ).setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                         .build()
                 workManager.enqueueUniqueWork(
                     "lufs_analysis_$bookId",
@@ -1186,6 +1196,8 @@ public class AudioPlayerService : MediaLibraryService() {
 
     override fun onDestroy() {
         instance = null
+        // The @Singleton ref would otherwise hold this dead service (and its released players) until the next start.
+        if (::activePlayerRef.isInitialized) activePlayerRef.set(null)
         // Guard: onDestroy can run before Hilt injects (teardown tests, early death).
         if (::audioEqualizerManager.isInitialized) {
             audioEqualizerManager.release()

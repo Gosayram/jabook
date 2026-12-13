@@ -16,6 +16,8 @@ package com.jabook.app.jabook.compose.designsystem.component
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,23 +55,42 @@ public fun ConfirmDialog(
                 extraContent?.invoke()
             }
         },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(
-                    text = confirmLabel,
-                    color =
-                        if (destructive) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.cancel))
-            }
-        },
+        confirmButton = { DialogConfirmButton(text = confirmLabel, onClick = onConfirm, destructive = destructive) },
+        dismissButton = { DialogDismissButton(onClick = onDismiss) },
     )
+}
+
+/**
+ * A dialog's main action as a filled button - primary, or error for destructive actions - so the choice stands out
+ * and the dialog reads as the app's own rather than a system prompt with two equal text links.
+ */
+@Composable
+public fun DialogConfirmButton(
+    text: String,
+    onClick: () -> Unit,
+    destructive: Boolean = false,
+    enabled: Boolean = true,
+) {
+    val colors = MaterialTheme.colorScheme
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        colors =
+            if (destructive) {
+                ButtonDefaults.buttonColors(containerColor = colors.error, contentColor = colors.onError)
+            } else {
+                ButtonDefaults.buttonColors()
+            },
+    ) {
+        Text(text)
+    }
+}
+
+/** A dialog's cancel action (text button, so the main action keeps the weight). */
+@Composable
+public fun DialogDismissButton(
+    onClick: () -> Unit,
+    text: String = stringResource(R.string.cancel),
+) {
+    TextButton(onClick = onClick) { Text(text) }
 }

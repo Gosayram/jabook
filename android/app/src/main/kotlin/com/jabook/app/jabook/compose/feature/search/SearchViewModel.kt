@@ -170,6 +170,20 @@ public class SearchViewModel
                 )
 
         /** Reloads the shelf; called again once an index sync has filled an empty index. */
+        private val _indexCategories =
+            MutableStateFlow<List<com.jabook.app.jabook.compose.data.local.dao.IndexCategoryCount>>(emptyList())
+
+        /** Categories of the offline index, largest first: the Search tab's entry into browsing. */
+        public val indexCategories: StateFlow<List<com.jabook.app.jabook.compose.data.local.dao.IndexCategoryCount>> =
+            _indexCategories.asStateFlow()
+
+        /** Reads the index's categories (once it has topics); cheap enough to repeat after an index update. */
+        public fun loadIndexCategories() {
+            viewModelScope.launch {
+                _indexCategories.value = runCatching { rutrackerRepository.getIndexCategories() }.getOrNull().orEmpty()
+            }
+        }
+
         public fun loadPopularTopics() {
             viewModelScope.launch {
                 val topics = (rutrackerRepository.getPopularTopics(POPULAR_LIMIT) as? Result.Success)?.data ?: return@launch
@@ -348,19 +362,9 @@ public class SearchViewModel
             return processing
         }
 
-        private fun parseSize(sizeStr: String): Long {
-            // Expected format: "1.23 GB" or "500 MB"
-            val parts = sizeStr.trim().split("\\s+".toRegex())
-            if (parts.size < 2) return 0L
-            val value = parts[0].toDoubleOrNull() ?: 0.0
-            val unit = parts[1].uppercase()
-            return when {
-                unit.contains("GB") -> (value * 1024 * 1024 * 1024).toLong()
-                unit.contains("MB") -> (value * 1024 * 1024).toLong()
-                unit.contains("KB") -> (value * 1024).toLong()
-                else -> value.toLong()
-            }
-        }
+        private fun parseSize(sizeStr: String): Long =
+            com.jabook.app.jabook.compose.core.util.UiFormatters
+                .parseSizeBytes(sizeStr) ?: 0L
 
         /**
          * Extracts bitrate in kbit/s from a search result for quality filtering.

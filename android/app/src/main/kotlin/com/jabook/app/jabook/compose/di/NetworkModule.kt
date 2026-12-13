@@ -197,6 +197,7 @@ public object NetworkModule {
             .addInterceptor(dynamicBaseUrlInterceptor) // Dynamic base URL for mirrors
             .addInterceptor(dynamicTimeoutInterceptor) // Per-endpoint timeout override via @RequestTimeout
             .addInterceptor(loggingInterceptor) // Logging last for complete request/response
+            .addInterceptor(com.jabook.app.jabook.crash.CrashBreadcrumbInterceptor) // Crash-report trail (no query strings)
             // Improved timeouts with better defaults
             .callTimeout(NetworkRuntimePolicy.API_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .connectTimeout(NetworkRuntimePolicy.API_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -227,6 +228,7 @@ public object NetworkModule {
             // Deliberately NO cookies/auth/mirror rewriting (untrusted URLs).
             .addInterceptor(BrotliInterceptor)
             .addInterceptor(rutrackerHeadersInterceptor)
+            .addInterceptor(com.jabook.app.jabook.crash.CrashBreadcrumbInterceptor)
             .callTimeout(NetworkRuntimePolicy.API_CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .connectTimeout(NetworkRuntimePolicy.API_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .readTimeout(NetworkRuntimePolicy.API_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
@@ -238,9 +240,10 @@ public object NetworkModule {
     public fun provideRemoteCoverProvider(
         @Named("coverDownload") okHttpClient: OkHttpClient,
         loggerFactory: com.jabook.app.jabook.compose.core.logger.LoggerFactory,
+        coverCatalog: com.jabook.app.jabook.compose.data.remote.cover.CoverCatalog,
     ): com.jabook.app.jabook.compose.data.remote.cover.RemoteCoverProvider =
         com.jabook.app.jabook.compose.data.remote.cover
-            .RemoteCoverProvider(okHttpClient, loggerFactory)
+            .RemoteCoverProvider(okHttpClient, loggerFactory, catalogLookup = coverCatalog::lookup)
 
     private const val HTTP_CACHE_SIZE_BYTES: Long = 10L * 1024L * 1024L
 

@@ -215,4 +215,14 @@ class UiFormattersTest {
     fun stripPrefix_numberWithSpaces() {
         assertEquals("Title Here", UiFormatters.stripLeadingNumericPrefix("5  Title Here"))
     }
+
+    @Test
+    fun parseSizeBytes_readsDotCommaAndRussianUnits() {
+        assertEquals(1610612736L, UiFormatters.parseSizeBytes("1.5 GB"))
+        // The index stores the device locale's decimal comma; a dot-only parser read 0 or "0 MB".
+        assertEquals((610.0 * 1048576).toLong(), UiFormatters.parseSizeBytes("610,0 MB"))
+        assertEquals((263.6 * 1048576).toLong(), UiFormatters.parseSizeBytes("263,6 МБ"))
+        assertEquals(500L * 1024, UiFormatters.parseSizeBytes("500 KB"))
+        assertEquals(null, UiFormatters.parseSizeBytes("unknown"))
+    }
 }

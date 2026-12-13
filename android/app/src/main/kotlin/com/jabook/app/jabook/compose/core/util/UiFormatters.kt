@@ -112,6 +112,53 @@ public object UiFormatters {
 
     public fun formatSpeedBytes(bytesPerSecond: Long): String = formatFileSize(bytesPerSecond) + "/s"
 
+    private val SIZE_TEXT = Regex("""(\d+(?:[.,]\d+)?)\s*(TB|GB|MB|KB|ТБ|ГБ|МБ|КБ|B|Б)""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Bytes in a size text such as "1.5 GB", "610,0 MB" (the index stores the device locale's decimal comma) or
+     * "263,6 МБ"; null when there is none. Callers that read only a dot turned "610,0 MB" into 0 or "0 MB".
+     */
+    public fun parseSizeBytes(text: String): Long? {
+        val match = SIZE_TEXT.find(text) ?: return null
+        val value = match.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
+        val unit =
+            when (match.groupValues[2].uppercase()) {
+                "TB", "ТБ" -> 1L shl 40
+                "GB", "ГБ" -> 1L shl 30
+                "MB", "МБ" -> 1L shl 20
+                "KB", "КБ" -> 1L shl 10
+                else -> 1L
+            }
+        return (value * unit).toLong()
+    }
+
+    /** A stored size text in the UI's units ("610.0 MB" -> "610,0 МБ"); unparsable text is shown as is. */
+    public fun localizeSizeText(
+        text: String,
+        resources: Resources,
+    ): String = parseSizeBytes(text)?.let { formatFileSize(it, resources) } ?: text
+
+    /** Localized speed ("2,4 МБ/с"); the plain variant above mixes Latin units into Russian UI. */
+    public fun formatSpeedBytes(
+        bytesPerSecond: Long,
+        resources: Resources,
+    ): String = resources.getString(R.string.speed_per_second, formatFileSize(bytesPerSecond, resources))
+
+    /** Localized time left: "1ч 5м", "≈ 12 мин", "<1м"; "--" when unknown (negative). */
+    public fun formatEta(
+        seconds: Long,
+        resources: Resources,
+    ): String {
+        if (seconds < 0) return "--"
+        val hours = seconds / 3600
+        val minutes = (seconds % 3600) / 60
+        return when {
+            hours > 0 -> resources.getString(R.string.duration_hm, hours, minutes)
+            minutes > 0 -> resources.getString(R.string.eta_approx_min, minutes)
+            else -> resources.getString(R.string.duration_less_minute)
+        }
+    }
+
     public fun formatMegaBytes(mb: Float): String {
         if (mb >= 1024) {
             return String.format(Locale.getDefault(), "%.1f GB", mb / 1024)

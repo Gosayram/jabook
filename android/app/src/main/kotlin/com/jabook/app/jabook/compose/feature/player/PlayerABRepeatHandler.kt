@@ -14,6 +14,7 @@
 
 package com.jabook.app.jabook.compose.feature.player
 
+import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.feature.player.controller.AudioPlayerController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,6 +36,7 @@ internal class PlayerABRepeatHandler(
     private val uiState: StateFlow<PlayerState>,
     private val viewModelScope: CoroutineScope,
     private val emitEffect: (PlayerEffect) -> Unit,
+    private val getString: (Int) -> String,
 ) {
     private val _abRepeatState = MutableStateFlow(ABRepeatState())
 
@@ -59,7 +61,7 @@ internal class PlayerABRepeatHandler(
                             ABRepeatState(pointA = position, chapterIndex = chapterIndex, phase = ABRepeatPhase.A_SET)
                     }
                     !isValidABRepeatRange(currentABState.pointA, position) -> {
-                        emitEffect(PlayerEffect.ShowSnackbar("Point B must be after point A"))
+                        emitEffect(PlayerEffect.ShowSnackbar(getString(R.string.abRepeatPointBBeforeA)))
                     }
                     else -> {
                         _abRepeatState.value =

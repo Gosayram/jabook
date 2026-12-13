@@ -51,7 +51,7 @@ public class WithAuthorisedCheckUseCase
             if (verifyAuthorisedUseCase(html)) {
                 mapper(html)
             } else {
-                throw RuTrackerError.Unauthorized
+                throw RuTrackerError.Unauthorized()
             }
 
         /**
@@ -72,6 +72,6 @@ public class WithAuthorisedCheckUseCase
             if (verifyAuthorisedUseCase.verifyViaRepository(operationId)) {
                 block()
             } else {
-                throw RuTrackerError.Unauthorized
+                throw RuTrackerError.Unauthorized()
             }
     }

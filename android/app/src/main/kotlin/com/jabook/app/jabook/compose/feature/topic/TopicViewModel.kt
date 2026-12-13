@@ -130,7 +130,11 @@ public class TopicViewModel
 
         private fun loadTopicDetails() {
             viewModelScope.launch {
-                _uiState.value = TopicUiState.Loading
+                // The index already knows the release (title, author, cover, size, seeds): show it at once
+                // instead of a bare spinner while the topic page loads (it can take seconds through a mirror).
+                val preview = rutrackerRepository.getIndexedTopicDetails(topicId)
+                _uiState.value = preview?.let { TopicUiState.Success(it) } ?: TopicUiState.Loading
+                _isRefreshing.value = preview != null
                 // Reset pagination state on initial load
                 loadedComments.clear()
                 currentLoadedPage = 1
@@ -167,13 +171,14 @@ public class TopicViewModel
                                         )
                                 }
                                 is com.jabook.app.jabook.compose.domain.model.Result.Error -> {
-                                    // Fallback to page 1 if last page fails
+                                    // Fallback to page 1 if last page fails. A silent refresh may have filled the list
+                                    // meanwhile: skip ids already there (duplicate LazyColumn keys crash), as loadMore does.
                                     avatarPreloader.preloadAvatars(context, details.comments)
-                                    val reversedComments = details.comments.reversed()
-                                    loadedComments.addAll(reversedComments)
+                                    val seenIds = loadedComments.mapTo(mutableSetOf()) { it.id }
+                                    loadedComments.addAll(details.comments.reversed().filterNot { it.id in seenIds })
                                     _uiState.value =
                                         TopicUiState.Success(
-                                            details.copy(comments = reversedComments),
+                                            details.copy(comments = loadedComments.toList()),
                                         )
                                 }
                                 is com.jabook.app.jabook.compose.domain.model.Result.Loading -> {
@@ -202,6 +207,7 @@ public class TopicViewModel
                         _uiState.value = TopicUiState.Loading
                     }
                 }
+                _isRefreshing.value = false
                 fillMissingCover()
             }
         }

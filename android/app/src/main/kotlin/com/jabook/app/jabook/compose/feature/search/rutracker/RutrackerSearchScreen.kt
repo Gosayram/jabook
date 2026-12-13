@@ -72,6 +72,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -90,11 +91,13 @@ import com.jabook.app.jabook.compose.core.theme.SurfaceElevationTokens
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.CoverWaterfallPolicy
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
+import com.jabook.app.jabook.compose.core.util.UiFormatters
 import com.jabook.app.jabook.compose.designsystem.component.ErrorScreen
 import com.jabook.app.jabook.compose.designsystem.component.JabookModalBottomSheet
 import com.jabook.app.jabook.compose.designsystem.component.LoadingScreen
 import com.jabook.app.jabook.compose.designsystem.component.RemoteImage
 import com.jabook.app.jabook.compose.domain.model.RutrackerSearchResult
+import com.jabook.app.jabook.compose.feature.festive.snowy
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -116,6 +119,7 @@ public fun RutrackerSearchScreen(
     onNavigateToAuth: () -> Unit = {},
     modifier: Modifier = Modifier,
     initialQuery: String? = null,
+    category: String? = null,
     viewModel: RutrackerSearchViewModel = hiltViewModel(),
     indexingViewModel: com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel = hiltViewModel(),
 ) {
@@ -126,6 +130,9 @@ public fun RutrackerSearchScreen(
     val itemSpacing = AdaptiveUtils.getItemSpacingOrDefault(windowSizeClass)
 
     var searchQuery by rememberSaveable { mutableStateOf(initialQuery.orEmpty()) }
+    val submit: () -> Unit = {
+        if (category != null) viewModel.openCategory(category, searchQuery) else viewModel.search(searchQuery)
+    }
     val searchState by viewModel.searchState.collectAsStateWithLifecycle()
     val recentTopics by viewModel.recentTopics.collectAsStateWithLifecycle()
     val filters by viewModel.filters.collectAsStateWithLifecycle()
@@ -154,7 +161,12 @@ public fun RutrackerSearchScreen(
 
     // ponytail: one-shot init — re-fire after process recreation is harmless (cached results)
     LaunchedEffect(Unit) {
-        initialQuery?.takeIf { it.isNotBlank() }?.let(viewModel::search)
+        // A category opens as an offline browse of the index (the query, if any, searches inside it).
+        if (category != null) {
+            viewModel.openCategory(category, initialQuery.orEmpty())
+        } else {
+            initialQuery?.takeIf { it.isNotBlank() }?.let(viewModel::search)
+        }
     }
 
     LaunchedEffect(indexSize) {
@@ -198,7 +210,13 @@ public fun RutrackerSearchScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.search_rutracker)) },
+                title = {
+                    Text(
+                        text = category?.let(::shortCategoryName) ?: stringResource(R.string.search_rutracker),
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = safeNavigateBack) {
                         Icon(
@@ -286,21 +304,21 @@ public fun RutrackerSearchScreen(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.search_query)) },
+                label = { Text(stringResource(if (category != null) R.string.searchInCategory else R.string.search_query)) },
                 trailingIcon = {
-                    IconButton(onClick = { viewModel.search(searchQuery) }) {
+                    IconButton(onClick = { submit() }) {
                         Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search))
                     }
                 },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { viewModel.search(searchQuery) }),
+                keyboardActions = KeyboardActions(onSearch = { submit() }),
             )
 
             Spacer(modifier = Modifier.height(itemSpacing))
 
-            // Index status card (render only after initial index check completes)
-            if (indexCheckCompleted) {
+            // Index status card (render only after initial index check completes); a category is already the index.
+            if (indexCheckCompleted && category == null) {
                 when {
                     indexCheckCompleted &&
                         indexSize == 0 &&
@@ -473,6 +491,18 @@ public fun RutrackerSearchScreen(
                     LoadingScreen()
                 }
 
+                // Not the recent list: unrelated topics under a query read as wrong results.
+                is SearchState.NoResults -> {
+                    com.jabook.app.jabook.compose.designsystem.component.EmptyState(
+                        message = stringResource(R.string.searchNothingFound, state.query),
+                        subtitle =
+                            stringResource(
+                                if (state.filteredOut) R.string.noResultsForFilters else R.string.searchNothingFoundHint,
+                            ),
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+
                 is SearchState.Success -> {
                     val resultsListState = rememberLazyListState()
                     LaunchedEffect(state.results) {
@@ -489,6 +519,18 @@ public fun RutrackerSearchScreen(
                             .collect(viewModel::requestCoverLoads)
                     }
 
+                    if (category != null) {
+                        LaunchedEffect(resultsListState, state.results.size) {
+                            snapshotFlow {
+                                val last =
+                                    resultsListState.layoutInfo.visibleItemsInfo
+                                        .lastOrNull()
+                                        ?.index ?: 0
+                                last >= state.results.size - CATEGORY_PREFETCH
+                            }.distinctUntilChanged()
+                                .collect { nearEnd -> if (nearEnd) viewModel.loadMoreCategory() }
+                        }
+                    }
                     LazyColumn(
                         state = resultsListState,
                         modifier = Modifier.fillMaxSize(),
@@ -514,7 +556,7 @@ public fun RutrackerSearchScreen(
                 is SearchState.Error -> {
                     ErrorScreen(
                         message = state.message ?: stringResource(R.string.unknownError),
-                        onRetry = { viewModel.search(searchQuery) },
+                        onRetry = { submit() },
                     )
                 }
             }
@@ -659,6 +701,7 @@ private fun SearchResultCard(
         modifier =
             modifier
                 .fillMaxWidth()
+                .snowy("rt_${result.topicId}", 12.dp)
                 .clip(CardDefaults.shape) // keep the ripple inside the rounded card
                 .clickable(onClickLabel = stringResource(R.string.open_book), role = Role.Button, onClick = onClick),
         elevation = CardDefaults.cardElevation(defaultElevation = SurfaceElevationTokens.Level2),
@@ -785,7 +828,9 @@ private fun SearchResultCard(
                         com.jabook.app.jabook.compose.core.util.UiFormatters
                             .formatDate(result.registeredAtEpochSec, locale)
                     Text(
-                        if (added != null) "${result.size} · ${stringResource(R.string.addedToRutracker, added)}" else result.size,
+                        UiFormatters.localizeSizeText(result.size, LocalContext.current.resources).let { size ->
+                            if (added != null) "$size · ${stringResource(R.string.addedToRutracker, added)}" else size
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.weight(1f, fill = false),
@@ -865,3 +910,12 @@ private fun OfflineIndicator(modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** Start loading the next category page this many items before the end. */
+private const val CATEGORY_PREFETCH = 15
+
+/**
+ * A RuTracker subforum name shortened for titles and chips: the part before the first comma
+ * ("Российская фантастика, фэнтези, мистика, ужасы, фанфики" -> "Российская фантастика").
+ */
+internal fun shortCategoryName(category: String): String = category.substringBefore(',').trim().ifEmpty { category }

@@ -43,13 +43,14 @@ public enum class EqualizerPreset(
     ),
 
     /**
-     * Flat — neutral EQ with -3dB headroom to prevent clipping
-     * when LUFS normalizer adds gain. All bands at 0 dB.
+     * Flat — neutral: all bands and preamp at 0 dB, so the system Equalizer stays off.
+     * No -3 dB "headroom": this effect runs after AudioTrack, behind the in-app chain whose normalizer has its
+     * own limiter, so it could never prevent clipping there - it only made every book 3 dB quieter.
      */
     FLAT(
         displayName = "Flat",
         bandGainsMb = intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
-        preampMillibels = -300,
+        preampMillibels = 0,
     ),
 
     /**

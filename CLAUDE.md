@@ -85,7 +85,20 @@ make build-dev | build-beta | build-prod
 - Flavors: `dev`, `stage`, `beta`, `prod`; `applicationIdSuffix` `.dev`, `.stage`, `.beta`, none for prod.
 - Flavor resources in `android/app/src/{flavor}/res/`; test resource/manifest changes across flavors.
 - SDK: minSdk 30 (Android 11), targetSdk 36, compileSdk 37.
-- App version: `.release-version` (`x.y.z+build`); `make version`, `make increment-build`, `make update-version`.
+- App version: `.release-version` (`x.y.z+build`); `make version`, `make increment-build`. `make update-version` still edits the Flutter-era `pubspec.yaml` and fails: set `x.y.z` in `.release-version` by hand.
+- Signed beta for testers: `make build-beta-and-copy` (bumps the build number, commits and pushes it, copies the APKs to `~/Downloads/Jabook/`).
+
+## Release Notes for 4PDA ("описание для 4pda")
+
+Asked for "описание X.Y.Z по сравнению с A.B.C": a changelog post in Russian, 4PDA BBCode, in one copyable code block.
+- Range: `git log <previous tag>..<commit of the new version bump>`; only user-visible changes, never commit hashes, file names or internal class names.
+- Skeleton, in this order, empty sections dropped:
+  - `[center][size=4][b]JaBook X.Y.Z[/b][/size]` + `[i]что нового по сравнению с A.B.C[/i][/center]`
+  - `[b]Главное[/b]`: 3-5 headline changes, one line each.
+  - `[b]Новое[/b]`, `[b]Улучшения[/b]`, `[b]Исправления[/b]`: each a `[list][*]...[/list]`, one change per item, user words (what got better, not how).
+  - `[spoiler=Для любопытных]`: performance, battery, library/engine updates in plain words.
+  - `[b]Какой файл ставить[/b]`: arm64-v8a (most phones), armeabi-v7a (old phones / TV boxes), universal (unsure); a note when it installs over the previous version.
+- Lists only via `[list][*]` (4PDA merges "•"/"—" lines); no colours; facts must match the commits.
 
 ## Critical Gotchas (digest — details in `.claude/rules/`)
 

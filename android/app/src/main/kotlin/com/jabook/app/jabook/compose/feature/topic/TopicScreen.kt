@@ -71,8 +71,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -114,6 +112,7 @@ import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.HtmlToAnnotatedString
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.designsystem.component.ErrorScreen
+import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
 import com.jabook.app.jabook.compose.designsystem.component.LoadingScreen
 import com.jabook.app.jabook.compose.designsystem.component.RemoteImage
 import com.jabook.app.jabook.compose.domain.model.RutrackerTopicDetails
@@ -226,9 +225,7 @@ public fun TopicScreen(
             }
         },
         snackbarHost = {
-            SnackbarHost(hostState = snackbarHostState) { snackbarData ->
-                Snackbar(snackbarData = snackbarData)
-            }
+            JabookSnackbarHost(hostState = snackbarHostState)
         },
     ) { padding ->
         when (val state = uiState) {
@@ -330,7 +327,7 @@ private fun TopicDetailsContent(
                             contentDescription = null,
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.downloadLabel))
+                        Text(stringResource(R.string.download))
                     }
 
                     DropdownMenu(
@@ -1072,13 +1069,25 @@ private fun TopicHeader(
                 }
             }
         } else {
+            var showFullCover by remember { mutableStateOf(false) }
+            val coverDescription = stringResource(R.string.topicCoverDescription, parts.title)
             RemoteImage(
                 src = coverUrl,
-                contentDescription = stringResource(R.string.topicCoverDescription, parts.title),
-                modifier = coverModifier,
+                contentDescription = coverDescription,
+                modifier =
+                    coverModifier
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable(onClickLabel = stringResource(R.string.openCoverFullscreen)) { showFullCover = true },
                 contentScale = ContentScale.Crop,
                 cornerRadius = 12f,
             )
+            if (showFullCover) {
+                com.jabook.app.jabook.compose.designsystem.component.ZoomableImageViewer(
+                    src = coverUrl,
+                    contentDescription = coverDescription,
+                    onDismiss = { showFullCover = false },
+                )
+            }
         }
         Column(
             modifier = Modifier.weight(1f),
@@ -1116,27 +1125,39 @@ private fun TopicHeader(
 @Composable
 private fun TopicFacts(details: RutrackerTopicDetails) {
     val quality = listOfNotNull(details.bitrate?.takeIf(String::isNotBlank), details.audioCodec?.takeIf(String::isNotBlank))
+    // Two equal columns: tiles of their own width wrapped into a ragged right edge.
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = 2,
         modifier = Modifier.fillMaxWidth(),
     ) {
+        val tile = Modifier.weight(1f)
         details.duration?.takeIf(String::isNotBlank)?.let {
-            FactTile(Icons.Default.Schedule, formatRunningTime(it), stringResource(R.string.durationLabel))
+            FactTile(Icons.Default.Schedule, formatRunningTime(it), stringResource(R.string.durationLabel), tile)
         }
         // Two different dates, labelled so they are not confused: the book's edition year and the RuTracker upload date.
-        details.year?.let { FactTile(Icons.Default.CalendarMonth, it, stringResource(R.string.topicYearLabel)) }
+        details.year?.let { FactTile(Icons.Default.CalendarMonth, it, stringResource(R.string.topicYearLabel), tile) }
         val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
         com.jabook.app.jabook.compose.core.util.UiFormatters
             .formatDate(details.registeredAtEpochSec, locale)
-            ?.let { FactTile(Icons.Default.Publish, it, stringResource(R.string.topicAddedLabel)) }
+            ?.let { FactTile(Icons.Default.Publish, it, stringResource(R.string.topicAddedLabel), tile) }
         if (quality.isNotEmpty()) {
-            FactTile(Icons.Default.GraphicEq, quality.joinToString(" · "), stringResource(R.string.topicQualityLabel))
+            FactTile(Icons.Default.GraphicEq, quality.joinToString(" · "), stringResource(R.string.topicQualityLabel), tile)
         }
-        if (details.size.isNotBlank()) FactTile(Icons.Default.Storage, details.size, stringResource(R.string.sizeLabel))
+        if (details.size.isNotBlank()) {
+            FactTile(
+                Icons.Default.Storage,
+                com.jabook.app.jabook.compose.core.util.UiFormatters
+                    .localizeSizeText(details.size, LocalContext.current.resources),
+                stringResource(R.string.sizeLabel),
+                tile,
+            )
+        }
         Surface(
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = tile,
         ) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1168,11 +1189,12 @@ private fun FactTile(
     icon: ImageVector,
     value: String,
     label: String,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "$label: $value" },
+        modifier = modifier.semantics(mergeDescendants = true) { contentDescription = "$label: $value" },
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

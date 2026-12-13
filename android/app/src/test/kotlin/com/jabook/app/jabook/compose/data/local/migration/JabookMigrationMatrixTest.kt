@@ -36,10 +36,10 @@ import java.io.File
 /**
  * Exhaustive pairwise migration matrix (spotube-style): for every exported
  * schema version N (30..37), build a real DB at vN, run all migrations up to
- * v40, and validate the result against the exported 40.json schema.
+ * v43, and validate the result against the exported 43.json schema.
  *
  * Coverage is bounded by exported schemas: android/app/schemas/ only contains
- * JabookDatabase 30-40.json. Add 29.json (and older) to extend the matrix.
+ * JabookDatabase 30-43.json. Add 29.json (and older) to extend the matrix.
  *
  * The v34→v35 and v35→v36 hops additionally run the data-integrity invariants
  * (dedup of duplicate normalized search queries, preservation of distinct
@@ -64,19 +64,22 @@ class JabookMigrationMatrixTest {
             37 to MIGRATION_37_38,
             38 to MIGRATION_38_39,
             39 to MIGRATION_39_40,
+            40 to MIGRATION_40_41,
+            41 to MIGRATION_41_42,
+            42 to MIGRATION_42_43,
         )
 
     @Test
-    fun `migrate from v30 to v40`() = matrix(30)
+    fun `migrate from v30 to v43`() = matrix(30)
 
     @Test
-    fun `migrate from v31 to v40`() = matrix(31)
+    fun `migrate from v31 to v43`() = matrix(31)
 
     @Test
-    fun `migrate from v32 to v40`() = matrix(32)
+    fun `migrate from v32 to v43`() = matrix(32)
 
     @Test
-    fun `migrate from v33 to v40`() = matrix(33)
+    fun `migrate from v33 to v43`() = matrix(33)
 
     @Test
     fun `migrate from v34 to v40 preserves and dedupes search history`() = matrix(34, seedSearchHistory = true)
@@ -264,6 +267,55 @@ class JabookMigrationMatrixTest {
         }
     }
 
+    @Test
+    fun `migrate from v40 to v41 adds the empty cover catalog and keeps rows`() {
+        val db = createSchemaAt(40)
+        try {
+            seedCachedTopic(db, topicId = "300", timestamp = 7_000L)
+            MIGRATION_40_41.migrate(db)
+            db.version = 41
+            validateAgainst(db, version = 41)
+            assertEquals(1, count(db, "SELECT COUNT(*) FROM cached_topics WHERE topic_id = '300'"))
+            assertEquals(0, count(db, "SELECT COUNT(*) FROM cover_catalog"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `migrate from v41 to v42 adds an empty narrator key to catalog rows`() {
+        val db = createSchemaAt(41)
+        try {
+            db.execSQL(
+                "INSERT INTO cover_catalog (kind, title, author, title_key, author_key, cover_url) " +
+                    "VALUES ('audiobook', 'Т', 'А', 'т', 'а', 'https://c/1.jpg')",
+            )
+            MIGRATION_41_42.migrate(db)
+            db.version = 42
+            validateAgainst(db, version = 42)
+            assertEquals(1, count(db, "SELECT COUNT(*) FROM cover_catalog WHERE narrator_key = ''"))
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `migrate from v42 to v43 adds empty description and genre to catalog rows`() {
+        val db = createSchemaAt(42)
+        try {
+            db.execSQL(
+                "INSERT INTO cover_catalog (kind, title, author, title_key, author_key, cover_url, narrator_key) " +
+                    "VALUES ('audiobook', 'Т', 'А', 'т', 'а', 'https://c/1.jpg', '')",
+            )
+            MIGRATION_42_43.migrate(db)
+            db.version = 43
+            validateAgainst(db, version = 43)
+            assertEquals(1, count(db, "SELECT COUNT(*) FROM cover_catalog WHERE description = '' AND genre = ''"))
+        } finally {
+            db.close()
+        }
+    }
+
     private fun matrix(
         startVersion: Int,
         seedSearchHistory: Boolean = false,
@@ -275,8 +327,8 @@ class JabookMigrationMatrixTest {
                 .filter { (from, _) -> from >= startVersion }
                 .sortedBy { (from, _) -> from }
                 .forEach { (_, migration) -> migration.migrate(db) }
-            db.version = 40
-            validateAgainst(db, version = 40)
+            db.version = 43
+            validateAgainst(db, version = 43)
             if (seedSearchHistory) assertSearchHistoryInvariants(db)
         } finally {
             db.close()

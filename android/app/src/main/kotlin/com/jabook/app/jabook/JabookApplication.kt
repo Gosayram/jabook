@@ -74,8 +74,27 @@ public class JabookApplication :
     @Inject
     public lateinit var listeningSessionRepository: ListeningSessionRepository
 
+    /**
+     * Singletons the first screen's ViewModels need (TLS context, cookie store, media cache dir, player prefs):
+     * built on a background thread at start so the main thread finds them ready instead of building them during
+     * the first composition (StrictMode: ~0.5 s of disk reads and SSLContext setup on Main).
+     */
+    @Inject
+    public lateinit var okHttpClientWarmup: dagger.Lazy<OkHttpClient>
+
+    @Inject
+    public lateinit var mediaCacheWarmup: dagger.Lazy<androidx.media3.datasource.cache.Cache>
+
+    @Inject
+    public lateinit var playerPersistenceWarmup: dagger.Lazy<com.jabook.app.jabook.audio.PlayerPersistenceManager>
+
     /** ANR watchdog — active only in debug/beta builds via LogUtils gating. */
-    private val anrWatchdog: AnrWatchdog = AnrWatchdog()
+    private val anrWatchdog: AnrWatchdog by lazy {
+        val reporter =
+            com.jabook.app.jabook.crash
+                .MainThreadStallReporter(this)
+        AnrWatchdog(onStall = reporter::onStall)
+    }
 
     private val criticalMemoryTrimHandler =
         CriticalMemoryTrimHandler {
@@ -130,6 +149,45 @@ public class JabookApplication :
             }
         }
 
+        // Activity start/stop feeds the crash report's foreground state and breadcrumb trail.
+        registerActivityLifecycleCallbacks(
+            object : ActivityLifecycleCallbacks {
+                override fun onActivityStarted(activity: android.app.Activity) {
+                    com.jabook.app.jabook.crash.CrashBreadcrumbs
+                        .activityStarted(activity.javaClass.simpleName)
+                }
+
+                override fun onActivityStopped(activity: android.app.Activity) {
+                    com.jabook.app.jabook.crash.CrashBreadcrumbs
+                        .activityStopped(activity.javaClass.simpleName)
+                }
+
+                override fun onActivityCreated(
+                    activity: android.app.Activity,
+                    savedInstanceState: android.os.Bundle?,
+                ) = Unit
+
+                override fun onActivityResumed(activity: android.app.Activity) {
+                    resumedActivity = java.lang.ref.WeakReference(activity)
+                    pendingReportScreen?.let {
+                        pendingReportScreen = null
+                        activity.startActivity(it)
+                    }
+                }
+
+                override fun onActivityPaused(activity: android.app.Activity) {
+                    if (resumedActivity?.get() === activity) resumedActivity = null
+                }
+
+                override fun onActivitySaveInstanceState(
+                    activity: android.app.Activity,
+                    outState: android.os.Bundle,
+                ) = Unit
+
+                override fun onActivityDestroyed(activity: android.app.Activity) = Unit
+            },
+        )
+
         // Initialize Global Exception Handler (writes crash report to disk)
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler(
@@ -139,6 +197,7 @@ public class JabookApplication :
 
         // Check for crash report from previous session and show CrashActivity if found
         checkAndShowCrashReport()
+        checkPreviousExitReason()
 
         // Check if previous session crashed (no clean shutdown)
         if (!com.jabook.app.jabook.crash.GlobalExceptionHandler
@@ -154,6 +213,7 @@ public class JabookApplication :
             .markCleanShutdown(this)
 
         recoverOpenListeningSessions()
+        warmUpStartupSingletons()
 
         // Audio offload remains disabled after a crash loop until app data is reset.
         val safeModePrefs = getSharedPreferences("jabook_crash_handler", MODE_PRIVATE)
@@ -169,6 +229,8 @@ public class JabookApplication :
 
         // Schedule periodic indexing via WorkManager (daily incremental, Wi-Fi only)
         schedulePeriodicIndexing()
+        com.jabook.app.jabook.compose.data.worker.CoverCatalogWorker
+            .schedule(this)
 
         // One-shot silent cover enrichment for books still missing covers
         runCatching { coverEnrichmentScheduler.enqueue() }
@@ -195,6 +257,7 @@ public class JabookApplication :
                     )
                     // Decodes artwork embedded in local audio files (audio-artwork://<abs-path>).
                     add(EmbeddedArtworkFetcher.Factory)
+                    add(EmbeddedArtworkFetcher.UriFactory)
                 }.memoryCache {
                     MemoryCache
                         .Builder()
@@ -226,6 +289,8 @@ public class JabookApplication :
 
     public override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        com.jabook.app.jabook.crash.CrashBreadcrumbs
+            .trimMemory(level)
 
         try {
             criticalMemoryTrimHandler.onTrimMemory(level)
@@ -241,6 +306,19 @@ public class JabookApplication :
         }
     }
 
+    private fun warmUpStartupSingletons() {
+        Thread({
+            // Dagger singletons are double-checked: if Main asks first it simply waits for this build, never twice.
+            runCatching {
+                playerPersistenceWarmup.get()
+                okHttpClientWarmup.get()
+                mediaCacheWarmup.get()
+                com.jabook.app.jabook.audio
+                    .deleteLegacyArtworkCopies(cacheDir)
+            }.onFailure { LogUtils.w("JabookApplication", "Startup warm-up failed, built on first use instead", it) }
+        }, "startup-warmup").start()
+    }
+
     private fun recoverOpenListeningSessions() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching {
@@ -252,6 +330,46 @@ public class JabookApplication :
             }.onFailure { error ->
                 LogUtils.e("JabookApplication", "Failed to recover stale listening sessions", error)
             }
+        }
+    }
+
+    /**
+     * Why the previous process ended (ANR, memory kill, native crash): goes to the event trail and Crashlytics;
+     * an ANR additionally gets its own report screen, unless a crash report is already being shown.
+     */
+    private fun checkPreviousExitReason() {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                val anrReport =
+                    com.jabook.app.jabook.crash.ExitReasonReporter
+                        .checkPreviousExit(this@JabookApplication) ?: return@launch
+                val crashPending =
+                    getSharedPreferences("jabook_crash_handler", MODE_PRIVATE).getBoolean("has_crash_report", false)
+                if (crashPending) return@launch
+                LogUtils.w("JabookApplication", "Previous session ended with an ANR, showing its report")
+                val intent =
+                    android.content.Intent(this@JabookApplication, com.jabook.app.jabook.crash.CrashActivity::class.java).apply {
+                        addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                        putExtra(com.jabook.app.jabook.crash.CrashActivity.EXTRA_STACK_TRACE, anrReport)
+                        putExtra(com.jabook.app.jabook.crash.CrashActivity.EXTRA_IS_ANR, true)
+                    }
+                showReportScreen(intent)
+            } catch (e: Exception) {
+                LogUtils.e("JabookApplication", "Failed to check the previous exit reason", e)
+            }
+        }
+    }
+
+    // Android 14+ blocks activity starts from the Application while no window of ours is visible
+    // ("Background activity launch blocked"): the crash/ANR screen never appeared. It is started from the
+    // resumed activity instead, right away or as soon as one resumes.
+    private var resumedActivity: java.lang.ref.WeakReference<android.app.Activity>? = null
+    private var pendingReportScreen: android.content.Intent? = null
+
+    private fun showReportScreen(intent: android.content.Intent) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            val activity = resumedActivity?.get()
+            if (activity != null) activity.startActivity(intent) else pendingReportScreen = intent
         }
     }
 
@@ -281,7 +399,7 @@ public class JabookApplication :
                         addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
                         putExtra(com.jabook.app.jabook.crash.CrashActivity.EXTRA_STACK_TRACE, report)
                     }
-                startActivity(intent)
+                showReportScreen(intent)
             } catch (e: Exception) {
                 LogUtils.e("JabookApplication", "Failed to check crash report", e)
             }
@@ -317,7 +435,7 @@ public class JabookApplication :
 
     /**
      * Schedule periodic forum indexing via WorkManager.
-     * Runs daily on Wi-Fi, respects charging/idle constraints.
+     * Runs daily on Wi-Fi while charging.
      */
     private fun schedulePeriodicIndexing() {
         try {
@@ -326,6 +444,8 @@ public class JabookApplication :
                     .Builder()
                     .setRequiredNetworkType(androidx.work.NetworkType.UNMETERED)
                     .setRequiresBatteryNotLow(true)
+                    // Background catalogue refresh: wait for the charger (usually overnight).
+                    .setRequiresCharging(true)
                     .build()
 
             val workRequest =
@@ -347,7 +467,7 @@ public class JabookApplication :
                 androidx.work.ExistingPeriodicWorkPolicy.UPDATE,
                 workRequest,
             )
-            LogUtils.d("JabookApplication", "Periodic indexing scheduled (daily, Wi-Fi only, selected forums)")
+            LogUtils.d("JabookApplication", "Periodic indexing scheduled (daily, Wi-Fi + charging, selected forums)")
         } catch (e: Exception) {
             LogUtils.e("JabookApplication", "Failed to schedule periodic indexing", e)
         }

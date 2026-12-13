@@ -119,6 +119,14 @@ public class PhoneCallListener(
             LogUtils.w("PhoneCallListener", "TelephonyManager not available, cannot listen for phone calls")
             return
         }
+        // Without READ_PHONE_STATE every play threw and logged a SecurityException; calls still pause playback
+        // through audio focus, this listener only adds resume-after-call.
+        if (ContextCompat.checkSelfPermission(context, android.Manifest.permission.READ_PHONE_STATE) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            LogUtils.d("PhoneCallListener", "READ_PHONE_STATE not granted, call state not tracked (audio focus still pauses)")
+            return
+        }
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

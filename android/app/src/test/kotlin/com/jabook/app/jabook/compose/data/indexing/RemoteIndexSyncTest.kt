@@ -82,6 +82,15 @@ class RemoteIndexSyncTest {
     }
 
     @Test
+    fun `an oversized meta description is dropped so a shard cannot flood the heap`() {
+        val long = "x".repeat(2001)
+
+        assertThat(parseMetaLine("1\tT\thttps://h.org/c.jpg\t$long")!!.description).isNull()
+        assertThat(parseMetaLine("1\tT\t\t$long")).isNull()
+        assertThat(parseMetaLine("1\tT\t\t${"x".repeat(2000)}")!!.description).hasLength(2000)
+    }
+
+    @Test
     fun `malformed or empty meta lines are skipped`() {
         assertThat(parseMetaLine("abc\tT\thttps://h.org/c.jpg\tx")).isNull()
         assertThat(parseMetaLine("1\tT\thttps://h.org/c.jpg")).isNull()

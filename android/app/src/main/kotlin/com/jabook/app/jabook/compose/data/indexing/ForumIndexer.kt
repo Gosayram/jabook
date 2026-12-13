@@ -39,6 +39,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -1289,8 +1290,10 @@ public class ForumIndexer
             lastUpdated: Long = 0L,
             errorMessage: String? = null,
         ) {
-            val updated =
-                _forumStatuses.value.map { fs ->
+            // Atomic: up to MAX_CONCURRENT_FORUMS crawls update this list at once; a read-map-write lost updates
+            // (a finished forum went back to IN_PROGRESS and the "X/Y forums" count undercounted).
+            _forumStatuses.update { list ->
+                list.map { fs ->
                     if (fs.forumId == forumId) {
                         fs.copy(
                             state = state,
@@ -1304,10 +1307,9 @@ public class ForumIndexer
                         fs
                     }
                 }
-            _forumStatuses.value = updated
-            // Also keep the IndexProgress forumStatuses in sync
-            val current = _indexProgress.value
-            _indexProgress.value = current.copy(forumStatuses = updated)
+            }
+            // Also keep the IndexProgress forumStatuses in sync (latest list, not this call's snapshot)
+            _indexProgress.update { it.copy(forumStatuses = _forumStatuses.value) }
         }
 
         /**
@@ -1317,15 +1319,15 @@ public class ForumIndexer
             forumId: String,
             page: Int,
         ) {
-            val updated =
-                _forumStatuses.value.map { fs ->
+            _forumStatuses.update { list ->
+                list.map { fs ->
                     if (fs.forumId == forumId) {
                         fs.copy(currentPage = page)
                     } else {
                         fs
                     }
                 }
-            _forumStatuses.value = updated
+            }
         }
 
         /**

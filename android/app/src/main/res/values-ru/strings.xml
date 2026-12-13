@@ -353,8 +353,14 @@
     <string name="drc_level_desc">Сжатие динамического диапазона: тихие фрагменты остаются слышимыми, громкие — комфортными</string>
     <string name="speech_compressor_title">Компрессия речи</string>
     <string name="speech_compressor_desc">Выравнивает громкость речи для более чёткого повествования</string>
-    <string name="noise_gate_title">Шумоподавление</string>
+    <string name="noise_gate_title">Шумовой гейт</string>
     <string name="noise_gate_desc">Уменьшает фоновый шум между фразами</string>
+    <string name="crossfeed_title">Кроссфид для наушников</string>
+    <string name="crossfeed_desc">Немного подмешивает каждый канал в другое ухо, как колонки в комнате: меньше устаёшь от старых стереозаписей с голосом в одном ухе</string>
+    <string name="system_audio_effects_title">Системные эффекты</string>
+    <string name="system_audio_effects_desc">Dolby, Dolby Atmos или эквалайзер телефона, если они есть</string>
+    <string name="noise_reduction_ai_title">Шумоподавление речи (нейросеть)</string>
+    <string name="noise_reduction_ai_desc">Убирает шипение, гул и шум помещения из записи, в том числе под голосом. «Сильная» убирает и фоновую музыку. Расходует больше заряда</string>
     <string name="audio_level_off">Выкл</string>
     <string name="audio_level_gentle">Слабая</string>
     <string name="audio_level_light">Лёгкое</string>
@@ -1151,6 +1157,7 @@
     <!-- Опция фильтрации по дате добавления -->
     <string name="filterByDate">Дата добавления</string>
     <!-- Текст кнопки закрытия -->
+    <string name="openCoverFullscreen">Открыть обложку на весь экран</string>
     <string name="close">Закрыть</string>
     <!-- Кнопка для открытия торрента во внешнем клиенте -->
     <string name="openInExternalClient">Открыть во внешнем клиенте</string>
@@ -1628,7 +1635,6 @@
     <!-- Название возможности доступа к изображениям -->
     <string name="imageAccessCapability">Доступ к изображениям</string>
     <!-- Название возможности камеры -->
-    <string name="cameraCapability">Камера</string>
     <!-- Сообщение когда фото сделано -->
     <string name="photoTaken">Фото сделано: %1$s</string>
     <!-- Сообщение когда фото не сделано -->
@@ -1957,6 +1963,7 @@
     <string name="githubRepository">GitHub</string>
     <!-- Подпись для GitHub репозитория -->
     <string name="githubRepositoryDescription">Исходный код и список изменений</string>
+    <string name="telegramChannelDescription">Новости и релизы · @jabook_audiobook</string>
     <!-- Пункт меню для списка изменений -->
     <string name="changelog">Список изменений</string>
     <!-- Подпись для списка изменений -->
@@ -2188,6 +2195,7 @@
     <!-- Режим повтора всего плейлиста -->
     <string name="repeatPlaylist">Повторять плейлист</string>
     <!-- Пункт меню повтора A-B -->
+    <string name="abRepeatPointBBeforeA">Точка B должна быть после точки A</string>
     <string name="abRepeatTitle">Повтор A-B</string>
     <!-- Повтор A-B не активен -->
     <string name="abRepeatInactive">Нажмите, чтобы задать точку A</string>
@@ -2217,7 +2225,9 @@
     <string name="back">Назад</string>
     <string name="sort">Сортировка</string>
     <string name="filters">Фильтры</string>
-    <string name="searchOnlineRutracker">Поиск онлайн на Rutracker</string>
+    <string name="searchNothingFound">Ничего не найдено по «%1$s»</string>
+    <string name="searchNothingFoundHint">Проверьте написание или сократите запрос. Названия в индексе в основном на русском.</string>
+    <string name="searchOnlineRutracker">Найти на RuTracker</string>
     <string name="noLocalBooksFound">Локальные книги для "%1$s" не найдены</string>
     <string name="clearAll">Очистить всё</string>
     <string name="delete">Удалить</string>
@@ -2885,6 +2895,7 @@
     <!-- Действия -->
     <string name="pause_download">Пауза</string>
     <string name="resume_download">Продолжить</string>
+    <string name="deleteDownloadTitle">Удалить загрузку?</string>
     <string name="delete_download">Удалить</string>
 
     <!-- Статусы торрента -->
@@ -2920,6 +2931,8 @@
     <string name="add_button">Добавить</string>
 
     <!-- Статистика -->
+    <string name="speed_per_second">%1$s/с</string>
+    <string name="torrentNotificationFiles">Файлы: %1$d/%2$d</string>
     <string name="size_gb">%.1f ГБ</string>
     <string name="size_mb">%.1f МБ</string>
     <string name="size_kb">%.0f КБ</string>
@@ -3177,6 +3190,9 @@
     <string name="searchSortRelevance">Релевантность</string>
     <string name="localResultsCount">Найдена %1$d книга</string>
     <string name="localResultsCountPlural">Найдено %1$d книг</string>
+    <string name="searchCategoriesTitle">Категории</string>
+    <string name="searchAllCategories">Все (%1$d)</string>
+    <string name="searchInCategory">Искать в этой категории</string>
     <string name="searchDiscoveryTitle">Подборки</string>
     <string name="searchGenreChipsTitle">Жанры</string>
     <string name="searchQualityChipsTitle">Качество</string>
@@ -3313,4 +3329,33 @@
     <string name="topicAddedLabel">На RuTracker с</string>
     <string name="addedToRutracker">добавлено %1$s</string>
     <string name="searchPopularTitle">Популярное на RuTracker</string>
+    <!-- Новогоднее оформление -->
+    <plurals name="festiveDaysToNewYear">
+        <item quantity="one">до Нового года %d день</item>
+        <item quantity="few">до Нового года %d дня</item>
+        <item quantity="many">до Нового года %d дней</item>
+        <item quantity="other">до Нового года %d дня</item>
+    </plurals>
+    <string name="festiveTitle">Новогоднее оформление</string>
+    <string name="festiveModeAuto">Авто</string>
+    <string name="festiveModeOn">Вкл</string>
+    <string name="festiveModeOff">Выкл</string>
+    <string name="festiveHelpAuto">Включается с %1$s по %2$s · сейчас %3$s</string>
+    <string name="festiveNowOn">включено</string>
+    <string name="festiveNowOff">выключено</string>
+    <string name="festiveHelpAlways">Включено круглый год</string>
+    <string name="festiveHelpOff">Выключено</string>
+    <string name="festiveSeason">Праздничный сезон</string>
+    <string name="festiveSeasonDetect">Определять автоматически (%1$s)</string>
+    <string name="festiveSeasonCis">СНГ и православные страны</string>
+    <string name="festiveSeasonWorld">Весь мир</string>
+    <string name="festiveSeasonChristmas">Только до Рождества</string>
+    <string name="festiveSnow">Снег</string>
+    <string name="festiveSnowDesc">Отключается в режиме энергосбережения и на слабых устройствах</string>
+    <string name="festiveLights">Гирлянда</string>
+    <string name="festiveLightsDesc">Полосы прогресса превращаются в гирлянду</string>
+    <string name="festiveColors">Праздничные цвета</string>
+    <string name="festiveColorsDesc">Ледяной акцент и золотые детали</string>
+    <string name="anrTitle">Jabook перестал отвечать</string>
+    <string name="anrSubtitle">В прошлый раз приложение зависло, и Android его закрыл. Ниже — где именно оно застряло.</string>
 </resources>

@@ -155,31 +155,31 @@ internal object ParsingValidators {
      */
     public fun validateContent(html: String): RuTrackerError? {
         if (!isValidContent(html)) {
-            return RuTrackerError.NoData
+            return RuTrackerError.NoData()
         }
 
         if (isCloudflareChallenge(html)) {
-            return RuTrackerError.CloudflareChallenge
+            return RuTrackerError.CloudflareChallenge()
         }
 
         if (requiresAuthentication(html)) {
-            return RuTrackerError.Unauthorized
+            return RuTrackerError.Unauthorized()
         }
 
         if (isAccessForbidden(html)) {
-            return RuTrackerError.Forbidden
+            return RuTrackerError.Forbidden()
         }
 
         if (isBadRequest(html)) {
-            return RuTrackerError.BadRequest
+            return RuTrackerError.BadRequest()
         }
 
         if (isBlockedForRegion(html)) {
-            return RuTrackerError.Forbidden // Regional block is a form of forbidden access
+            return RuTrackerError.Forbidden() // Regional block is a form of forbidden access
         }
 
         if (!isTopicExists(html)) {
-            return RuTrackerError.NotFound
+            return RuTrackerError.NotFound()
         }
 
         return null // Content is valid
@@ -193,23 +193,23 @@ internal object ParsingValidators {
      */
     public fun validateSearchResults(html: String): RuTrackerError? {
         if (!isValidContent(html)) {
-            return RuTrackerError.NoData
+            return RuTrackerError.NoData()
         }
 
         if (isCloudflareChallenge(html)) {
-            return RuTrackerError.CloudflareChallenge
+            return RuTrackerError.CloudflareChallenge()
         }
 
         if (requiresAuthentication(html)) {
-            return RuTrackerError.Unauthorized
+            return RuTrackerError.Unauthorized()
         }
 
         if (isAccessForbidden(html)) {
-            return RuTrackerError.Forbidden
+            return RuTrackerError.Forbidden()
         }
 
         if (isBadRequest(html)) {
-            return RuTrackerError.BadRequest
+            return RuTrackerError.BadRequest()
         }
 
         return null // Search results are valid
@@ -235,19 +235,19 @@ internal object ParsingValidators {
      */
     public fun validateForumPage(html: String): RuTrackerError? {
         if (!isValidContent(html)) {
-            return RuTrackerError.NoData
+            return RuTrackerError.NoData()
         }
 
         if (isCloudflareChallenge(html)) {
-            return RuTrackerError.CloudflareChallenge
+            return RuTrackerError.CloudflareChallenge()
         }
 
         if (requiresAuthentication(html)) {
-            return RuTrackerError.Unauthorized
+            return RuTrackerError.Unauthorized()
         }
 
         if (isAccessForbidden(html)) {
-            return RuTrackerError.Forbidden
+            return RuTrackerError.Forbidden()
         }
 
         // For forum pages, only check for explicit bad request errors, not general patterns
@@ -260,7 +260,7 @@ internal object ParsingValidators {
                 (lowerHtml.contains("ошибка") && lowerHtml.contains("400") && lowerHtml.contains("запрос"))
 
         if (hasExplicitBadRequest) {
-            return RuTrackerError.BadRequest
+            return RuTrackerError.BadRequest()
         }
 
         return null // Forum page is valid

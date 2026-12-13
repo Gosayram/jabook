@@ -52,6 +52,8 @@ public class AnrWatchdog(
     private val gracePeriodMs: Long = DEFAULT_GRACE_PERIOD_MS,
     private val poster: MainThreadPoster = HandlerMainThreadPoster,
     private val mainThreadStackTrace: () -> String = ::defaultMainThreadStackTrace,
+    /** Called once per stall episode with the blocked duration (on the watchdog thread). */
+    private val onStall: ((Long) -> Unit)? = null,
 ) {
     private var watchdogThread: Thread? = null
 
@@ -104,7 +106,13 @@ public class AnrWatchdog(
             false
         } else {
             stallReported = true
-            LogUtils.e(TAG, "ANR detected: main thread blocked >=${timeoutMs}ms\n${mainThreadStackTrace()}")
+            val stack = mainThreadStackTrace()
+            LogUtils.e(TAG, "ANR detected: main thread blocked >=${timeoutMs}ms\n$stack")
+            // A later crash report then shows the stall and where the main thread was stuck.
+            CrashBreadcrumbs.add(
+                "ANR main thread blocked >=${timeoutMs}ms at ${stack.lineSequence().firstOrNull { it.isNotBlank() }?.trim()}",
+            )
+            onStall?.let { runCatching { it(timeoutMs) } }
             true
         }
     }

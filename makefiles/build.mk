@@ -34,12 +34,25 @@ build-signed-apk-beta: use-existing-android-cert patch-gradle-signing ## Build s
 	@cd android && ./gradlew :app:assembleBetaRelease
 	@echo "✅ Signed beta APKs built at: build/app/outputs/apk/beta/release"
 
+## Gradle Wrapper
+
+.PHONY: gradle-wrapper-update
+gradle-wrapper-update: ## Update the Gradle wrapper (GRADLE_VERSION=x.y.z), pinning the distribution SHA-256
+	@if [ -z "$(GRADLE_VERSION)" ]; then echo "Usage: make gradle-wrapper-update GRADLE_VERSION=x.y.z"; exit 1; fi
+	@SHA=$$(curl -fsSL "https://services.gradle.org/distributions/gradle-$(GRADLE_VERSION)-bin.zip.sha256") && cd android && \
+	for run in 1 2; do ./gradlew wrapper --gradle-version "$(GRADLE_VERSION)" --distribution-type bin --gradle-distribution-sha256-sum "$$SHA" || exit 1; done
+	@echo "✅ Gradle wrapper updated to $(GRADLE_VERSION) (second run refreshes the wrapper jar and scripts)"
+
 ## Dependency Verification
+
+# Tasks whose dependencies get checksums; widen it after plugin bumps, e.g.
+# make update-gradle-verification VERIFY_TASKS="assembleBetaRelease testBetaDebugUnitTest ktlintCheck detekt"
+VERIFY_TASKS ?= :app:generateProtoLite
 
 .PHONY: update-gradle-verification
 update-gradle-verification: ## Update gradle/verification-metadata.xml with new dependency checksums
 	@echo "Updating gradle verification metadata..."
-	@cd android && ./gradlew :app:generateProtoLite -M sha256,pgp --export-keys
+	@cd android && ./gradlew $(VERIFY_TASKS) -M sha256,pgp --export-keys
 	@echo "✅ Verification metadata updated. Review changes before committing."
 
 .PHONY: disable-gradle-verification

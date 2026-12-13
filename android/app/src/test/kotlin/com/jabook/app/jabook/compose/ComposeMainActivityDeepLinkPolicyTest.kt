@@ -33,6 +33,11 @@ class ComposeMainActivityDeepLinkPolicyTest {
         assertFalse(ComposeMainActivity.isAllowedJabookDeepLink(Uri.parse("jabook://debug"), isDebugBuild = false))
         assertFalse(ComposeMainActivity.isAllowedJabookDeepLink(Uri.parse("https://migration")))
         assertFalse(ComposeMainActivity.isAllowedJabookDeepLink(Uri.parse("jabook://unknown")))
+        // Release cards: a numeric topic id only.
+        assertTrue(ComposeMainActivity.isAllowedJabookDeepLink(Uri.parse("jabook://topic/244765")))
+        assertFalse(ComposeMainActivity.isAllowedJabookDeepLink(Uri.parse("jabook://topic/1%3Bdrop")))
+        assertFalse(ComposeMainActivity.isAllowedJabookDeepLink(Uri.parse("jabook://topic/")))
+        assertFalse(ComposeMainActivity.isAllowedJabookDeepLink(Uri.parse("jabook://topic/12/34")))
     }
 
     @Test

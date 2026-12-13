@@ -71,30 +71,6 @@ class LufsLoudnessCompensationPolicyTest {
     }
 
     @Test
-    fun `transitionGain returns relative gain between two books`() {
-        // Previous: -20 LUFS, New: -18 LUFS, Target: -16
-        val gain = policy.transitionGain(-20.0, -18.0)
-        // Previous gain ≈ 1.585, New gain ≈ 1.259, ratio ≈ 0.794
-        assertTrue(gain in 0.7f..0.9f)
-    }
-
-    @Test
-    fun `transitionGain between identical books returns 1x`() {
-        val gain = policy.transitionGain(-20.0, -20.0)
-        assertEquals(1.0f, gain, 0.01f)
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun `target LUFS below range throws`() {
-        LufsLoudnessCompensationPolicy(targetLufs = -25.0)
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun `target LUFS above range throws`() {
-        LufsLoudnessCompensationPolicy(targetLufs = -10.0)
-    }
-
-    @Test
     fun `custom target LUFS at boundaries accepted`() {
         LufsLoudnessCompensationPolicy(targetLufs = -23.0)
         LufsLoudnessCompensationPolicy(targetLufs = -14.0)

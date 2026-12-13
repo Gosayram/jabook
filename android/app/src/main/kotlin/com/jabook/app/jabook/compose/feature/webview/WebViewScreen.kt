@@ -25,7 +25,6 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -95,6 +94,7 @@ public fun WebViewScreen(
     viewModel: WebViewViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val appSnackbar = com.jabook.app.jabook.compose.designsystem.component.LocalAppSnackbar.current
     // Navigation already decoded the argument; only reject malformed URLs.
     val url = remember(route.url) { sanitizeWebViewUrl(route.url) }
 
@@ -122,10 +122,10 @@ public fun WebViewScreen(
         viewModel.completeLogin(currentWebViewUrl) { isLoggedIn ->
             isCapturingSession = false
             if (isLoggedIn) {
-                Toast.makeText(context, R.string.loginSuccessMessage, Toast.LENGTH_SHORT).show()
+                appSnackbar?.show(context.getString(R.string.loginSuccessMessage))
                 safeNavigateBack()
             } else if (!silentOnFailure) {
-                Toast.makeText(context, R.string.webViewLoginFailed, Toast.LENGTH_SHORT).show()
+                appSnackbar?.show(context.getString(R.string.webViewLoginFailed), isError = true)
             }
         }
     }

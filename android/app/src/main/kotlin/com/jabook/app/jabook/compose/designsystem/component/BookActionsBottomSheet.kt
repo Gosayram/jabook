@@ -88,61 +88,66 @@ public fun BookActionsBottomSheet(
             // Share action
             actionsProvider.onShareBook?.let { onShare ->
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.share)) },
                     leadingContent = { Icon(Icons.Default.Share, contentDescription = null) },
                     modifier =
                         Modifier.clickable(role = Role.Button) {
                             onShare(book.id)
                             onDismiss()
                         },
-                )
+                ) {
+                    Text(stringResource(R.string.share))
+                }
             }
 
             // Add to Playlist action
             actionsProvider.onAddToPlaylist?.let { onAdd ->
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.addToPlaylist)) },
                     leadingContent = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null) },
                     modifier =
                         Modifier.clickable(role = Role.Button) {
                             onAdd(book.id)
                             onDismiss()
                         },
-                )
+                ) {
+                    Text(stringResource(R.string.addToPlaylist))
+                }
             }
 
             // Book Info action
             actionsProvider.onShowBookInfo?.let { onInfo ->
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.bookInfo)) },
                     leadingContent = { Icon(Icons.Default.Info, contentDescription = null) },
                     modifier =
                         Modifier.clickable(role = Role.Button) {
                             onInfo(book.id)
                             onDismiss()
                         },
-                )
+                ) {
+                    Text(stringResource(R.string.bookInfo))
+                }
             }
 
             // Progress actions: finish an unfinished book, reset a started one (confirmed: it loses the position)
             actionsProvider.onSetFinished?.let { onSetFinished ->
                 if (!book.isCompleted) {
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.markAsFinished)) },
                         leadingContent = { Icon(Icons.Default.DoneAll, contentDescription = null) },
                         modifier =
                             Modifier.clickable(role = Role.Button) {
                                 onSetFinished(book.id, true)
                                 onDismiss()
                             },
-                    )
+                    ) {
+                        Text(stringResource(R.string.markAsFinished))
+                    }
                 }
                 if (book.isStarted || book.isCompleted) {
                     ListItem(
-                        headlineContent = { Text(stringResource(R.string.resetProgress)) },
                         leadingContent = { Icon(Icons.Default.Replay, contentDescription = null) },
                         modifier = Modifier.clickable(role = Role.Button) { showResetConfirmation = true },
-                    )
+                    ) {
+                        Text(stringResource(R.string.resetProgress))
+                    }
                 }
             }
 
@@ -150,12 +155,6 @@ public fun BookActionsBottomSheet(
             onDeleteBook?.let {
                 HorizontalDivider()
                 ListItem(
-                    headlineContent = {
-                        Text(
-                            stringResource(R.string.delete),
-                            color = MaterialTheme.colorScheme.error,
-                        )
-                    },
                     leadingContent = {
                         Icon(
                             Icons.Default.Delete,
@@ -167,7 +166,12 @@ public fun BookActionsBottomSheet(
                         Modifier.clickable(role = Role.Button) {
                             showDeleteConfirmation = true
                         },
-                )
+                ) {
+                    Text(
+                        stringResource(R.string.delete),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
         }
     }

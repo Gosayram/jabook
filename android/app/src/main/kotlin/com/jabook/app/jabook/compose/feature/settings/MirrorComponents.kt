@@ -197,7 +197,7 @@ internal fun AddMirrorDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm, enabled = extractDomain(currentValue) != null) {
+            androidx.compose.material3.Button(onClick = onConfirm, enabled = extractDomain(currentValue) != null) {
                 Text(stringResource(R.string.add))
             }
         },

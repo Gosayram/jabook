@@ -61,6 +61,7 @@ public class RutrackerSearchViewModel
         private val logger = loggerFactory.get("RutrackerSearchViewModel")
 
         private val _searchState = MutableStateFlow<SearchState>(SearchState.Empty)
+        private var lastQuery: String = ""
         public val searchState: StateFlow<SearchState> = _searchState.asStateFlow()
 
         private val _filters = MutableStateFlow(RutrackerSearchFilters())
@@ -119,6 +120,7 @@ public class RutrackerSearchViewModel
             }
 
             logger.d { "Starting search: query='$query', forumIds=$forumIds" }
+            lastQuery = query
             searchJob?.cancel()
             originalResults = emptyList()
             searchJob =
@@ -175,7 +177,7 @@ public class RutrackerSearchViewModel
                                         // The index-backed flow's first emission is the real answer; waiting for a
                                         // "fresh" one on empty left the spinner running forever (the flow never completes).
                                         if (filtered.isEmpty()) {
-                                            SearchState.Empty
+                                            SearchState.NoResults(query, filteredOut = results.isNotEmpty())
                                         } else {
                                             logger.d { "Setting Success state with ${uiResults.size} results" }
                                             SearchState.Success(uiResults, isCached = isCachedEmission)
@@ -246,6 +248,71 @@ public class RutrackerSearchViewModel
                 .forEach(coverLoader::loadCover)
         }
 
+        // Category browse (offline index): which category and query are shown, how far the pages went.
+        private var categoryCategory: String? = null
+        private var categoryQuery: String = ""
+        private var categoryExhausted = false
+        private var categoryLoadingMore = false
+
+        /**
+         * Opens an index category: its most seeded releases, or those matching [query] inside it. Offline and paged
+         * ([CATEGORY_PAGE] at a time, [loadMoreCategory] for the next page).
+         */
+        public fun openCategory(
+            category: String,
+            query: String = "",
+        ) {
+            categoryCategory = category
+            categoryQuery = query.trim()
+            categoryExhausted = false
+            categoryLoadingMore = false
+            searchJob?.cancel()
+            originalResults = emptyList()
+            searchJob =
+                viewModelScope.launch {
+                    _searchState.value = SearchState.Loading
+                    val page = repository.browseIndexCategory(category, categoryQuery, CATEGORY_PAGE, 0)
+                    categoryExhausted = page.size < CATEGORY_PAGE
+                    showCategoryResults(page, category)
+                }
+        }
+
+        /** Next page of the open category; no-op while one is loading or after the last. */
+        public fun loadMoreCategory() {
+            val category = categoryCategory ?: return
+            if (categoryExhausted || categoryLoadingMore || _searchState.value !is SearchState.Success) return
+            categoryLoadingMore = true
+            viewModelScope.launch {
+                try {
+                    val page = repository.browseIndexCategory(category, categoryQuery, CATEGORY_PAGE, originalResults.size)
+                    categoryExhausted = page.size < CATEGORY_PAGE
+                    val known = originalResults.mapTo(HashSet()) { it.topicId }
+                    showCategoryResults(originalResults + page.filter { it.topicId !in known }, category)
+                } finally {
+                    categoryLoadingMore = false
+                }
+            }
+        }
+
+        private fun showCategoryResults(
+            results: List<RutrackerSearchResult>,
+            category: String,
+        ) {
+            if (categoryCategory != category) return
+            originalResults = results
+            val filtered = applyFiltersAndSort(results)
+            val libraryUrls = librarySourceUrls.value
+            _searchState.value =
+                if (filtered.isEmpty()) {
+                    SearchState.NoResults(categoryQuery.ifEmpty { category }, filteredOut = results.isNotEmpty())
+                } else {
+                    SearchState.Success(
+                        filtered.map { SearchResultUi(it, isInLibrary = libraryUrls.any { url -> url.contains(it.topicId) }) },
+                    )
+                }
+            filtered.take(eagerCoverBatchSize).forEach { if (it.coverUrl.isNullOrBlank()) coverLoader.loadCover(it.topicId) }
+        }
+
         /**
          * Load most recently indexed topics for the "Новые поступления" shelf.
          * No-op when already loaded; call again after indexing completes.
@@ -311,7 +378,7 @@ public class RutrackerSearchViewModel
 
             _searchState.value =
                 if (filtered.isEmpty()) {
-                    SearchState.Empty
+                    SearchState.NoResults(lastQuery, filteredOut = true)
                 } else {
                     SearchState.Success(uiResults, isCached = currentIsCached)
                 }
@@ -384,20 +451,11 @@ public class RutrackerSearchViewModel
          * Parse size string to MB for filtering/sorting.
          * Handles formats like "1.5 GB", "500 MB", etc.
          */
-        private fun parseSizeToMb(sizeStr: String): Double {
-            val pattern = """([\d.]+)\s*(GB|MB|KB)""".toRegex(RegexOption.IGNORE_CASE)
-            val match = pattern.find(sizeStr) ?: return 0.0
-
-            val value = match.groupValues[1].toDoubleOrNull() ?: return 0.0
-            val unit = match.groupValues[2].uppercase()
-
-            return when (unit) {
-                "GB" -> value * 1024
-                "MB" -> value
-                "KB" -> value / 1024
-                else -> 0.0
-            }
-        }
+        private fun parseSizeToMb(sizeStr: String): Double =
+            (
+                com.jabook.app.jabook.compose.core.util.UiFormatters
+                    .parseSizeBytes(sizeStr) ?: 0L
+            ) / (1024.0 * 1024.0)
     }
 
 /**
@@ -410,6 +468,12 @@ public sealed class SearchState {
     /** Search in progress */
     public data object Loading : SearchState()
 
+    /** A search ran and found nothing ([filteredOut]: it found topics, the filters hid them all). */
+    public data class NoResults(
+        val query: String,
+        val filteredOut: Boolean,
+    ) : SearchState()
+
     /** Search completed successfully */
     public data class Success(
         val results: List<SearchResultUi>,
@@ -421,3 +485,6 @@ public sealed class SearchState {
         val message: String?, // Nullable - UI should use stringResource(R.string.unknownError) as fallback
     ) : SearchState()
 }
+
+/** Releases per page of a category browse. */
+private const val CATEGORY_PAGE = 100

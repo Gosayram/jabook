@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.util.CoverUtils
+import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.compose.feature.player.lyrics.LyricsView
 
 /**
@@ -168,7 +169,8 @@ internal fun PlayerCoverSection(
                     .graphicsLayer {
                         scaleX = if (state.isPlaying) coverScale else 1f
                         scaleY = if (state.isPlaying) coverScale else 1f
-                    }.clip(RoundedCornerShape(24.dp))
+                    }.snowy("player_cover", 24.dp)
+                    .clip(RoundedCornerShape(24.dp))
                     .semantics {
                         if (canToggleLyrics) {
                             role = Role.Button

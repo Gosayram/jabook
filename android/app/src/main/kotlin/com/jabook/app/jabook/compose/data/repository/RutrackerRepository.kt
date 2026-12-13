@@ -68,6 +68,9 @@ public interface RutrackerRepository {
      */
     public suspend fun getTopicDetails(topicId: String): Result<RutrackerTopicDetails, AppError>
 
+    /** The release card from the local index (no network), or null when the topic is not indexed. */
+    public suspend fun getIndexedTopicDetails(topicId: String): RutrackerTopicDetails?
+
     /**
      * Get topic details at a specific page.
      *
@@ -104,6 +107,20 @@ public interface RutrackerRepository {
 
     /** Most seeded releases in the local index, for browsing without a query. */
     public suspend fun getPopularTopics(limit: Int = 30): Result<List<RutrackerSearchResult>, AppError>
+
+    /** Categories of the offline index with their release counts, largest first; empty without an index. */
+    public suspend fun getIndexCategories(): List<com.jabook.app.jabook.compose.data.local.dao.IndexCategoryCount>
+
+    /**
+     * One page of an index category, offline: by popularity, or matching [query] within the category (full-text,
+     * the same matching as the index search) when it is not blank.
+     */
+    public suspend fun browseIndexCategory(
+        category: String,
+        query: String,
+        limit: Int,
+        offset: Int,
+    ): List<RutrackerSearchResult>
 }
 
 /**
@@ -119,8 +136,14 @@ public class RutrackerRepositoryImpl
         private val connectivityScheduler: ConnectivityAwareRequestScheduler,
         loggerFactory: LoggerFactory,
         private val remoteCoverProvider: com.jabook.app.jabook.compose.data.remote.cover.RemoteCoverProvider,
+        private val coverCatalog: com.jabook.app.jabook.compose.data.remote.cover.CoverCatalog,
     ) : RutrackerRepository {
         private val logger = loggerFactory.get("RutrackerRepositoryImpl")
+
+        // A 403 on a topic page means RuTracker's challenge blocks this session (guests): the cover queue then
+        // skips topic pages for a while instead of repeating a refused request for every visible card.
+        @Volatile
+        private var topicPagesRefusedUntilMs = 0L
 
         override fun search(query: String): Flow<Result<List<RutrackerSearchResult>, AppError>> =
             flow {
@@ -207,7 +230,17 @@ public class RutrackerRepositoryImpl
             try {
                 // 1) the topic poster (blocked for guests by RuTracker's Cloudflare challenge), 2) the index's cover,
                 // 3) public book APIs by title and author, so an index-only result still gets a cover right away.
-                val live = fetchTopicDetails(topicId)
+                val live =
+                    if (System.currentTimeMillis() < topicPagesRefusedUntilMs) {
+                        null
+                    } else {
+                        fetchTopicDetails(topicId).also { result ->
+                            val error = (result as? Result.Error)?.error
+                            if (error is AppError.NetworkError.HttpError && error.code == HTTP_FORBIDDEN) {
+                                topicPagesRefusedUntilMs = System.currentTimeMillis() + TOPIC_REFUSED_COOLDOWN_MS
+                            }
+                        }
+                    }
                 val cached = offlineSearchDao.getTopicById(topicId)
                 val title = (live as? Result.Success)?.data?.title ?: cached?.title
                 val coverUrl =
@@ -223,21 +256,42 @@ public class RutrackerRepositoryImpl
                                     .replace(TITLE_NOISE, " ")
                                     .trim()
                                     .ifEmpty { parts.title }
-                            remoteCoverProvider.lookup(bookTitle, parts.author ?: cached?.author.orEmpty())
+                            remoteCoverProvider.lookup(
+                                bookTitle,
+                                parts.author ?: cached?.author.orEmpty(),
+                                // The narrator leads the bracket block ("[Иван Чабан, 2026, MP3]").
+                                narrator = cached?.narrator ?: parts.details.firstOrNull()?.takeIf { detail -> detail.none(Char::isDigit) },
+                            )
                         }
-                logger.d { "Cover $topicId: page=${live::class.simpleName}, indexed=${cached != null}, found=${coverUrl != null}" }
+                logger.d {
+                    "Cover $topicId: page=${live?.let {
+                        it::class.simpleName
+                    } ?: "skipped (refused)"}, indexed=${cached != null}, found=${coverUrl != null}"
+                }
                 when {
                     coverUrl != null -> {
                         offlineSearchDao.updateCoverUrl(topicId, coverUrl)
                         Result.Success(coverUrl)
                     }
                     live is Result.Error && cached == null -> Result.Error(live.error)
+                    // The topic page was skipped (refused recently), not answered: retryable once the pause ends,
+                    // indexed or not - Success(null) told the cover loader "no cover anywhere" for the whole session.
+                    live == null -> Result.Error(AppError.NetworkError.HttpError(code = HTTP_FORBIDDEN))
                     else -> Result.Success(null)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Result.Error(e.toAppError())
+            }
+
+        override suspend fun getIndexedTopicDetails(topicId: String): RutrackerTopicDetails? =
+            try {
+                offlineSearchDao.getTopicById(topicId)?.toOfflineTopicDetails()?.withCatalogFallback()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
             }
 
         override suspend fun getTopicDetails(topicId: String): Result<RutrackerTopicDetails, AppError> {
@@ -251,10 +305,31 @@ public class RutrackerRepositoryImpl
                     null
                 }
             // The card shows everything known: the page's fields, gaps filled from the index (catalog data, cover, details).
-            if (live is Result.Success) return Result.Success(live.data.withIndexFallback(cached))
+            if (live is Result.Success) return Result.Success(live.data.withIndexFallback(cached).withCatalogFallback())
             if (live !is Result.Error) return live
             // Offline, logged out or a broken page: the index snapshot still has the release card.
-            return cached?.let { Result.Success(it.toOfflineTopicDetails()) } ?: live
+            return cached?.let { Result.Success(it.toOfflineTopicDetails().withCatalogFallback()) } ?: live
+        }
+
+        /**
+         * Gaps the page and the index left (no annotation, genre or cover) filled from the public cover catalog's
+         * matching edition: local lookup, no request. Guests mostly get the index card without an annotation.
+         */
+        private suspend fun RutrackerTopicDetails.withCatalogFallback(): RutrackerTopicDetails {
+            if (!description.isNullOrBlank() && genres.isNotEmpty() && hasCover()) return this
+            val parts =
+                com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
+                    .parse(title)
+            val bookAuthor = author ?: parts.author.orEmpty()
+            return runCatching {
+                val (catalogDescription, catalogGenre) = coverCatalog.lookupDetails(parts.title, bookAuthor, performer)
+                val cover = if (hasCover()) coverUrl else coverCatalog.lookup(parts.title, bookAuthor, performer)
+                copy(
+                    description = description?.takeIf(String::isNotBlank) ?: catalogDescription,
+                    genres = genres.ifEmpty { listOfNotNull(catalogGenre) },
+                    coverUrl = cover,
+                )
+            }.onFailure { if (it is CancellationException) throw it }.getOrDefault(this)
         }
 
         private suspend fun fetchTopicDetails(topicId: String): Result<RutrackerTopicDetails, AppError> {
@@ -275,9 +350,8 @@ public class RutrackerRepositoryImpl
 
                 // Get raw bytes and decode as Windows-1251
                 val rawBytes =
-                    response.body()?.bytes() ?: return Result.Error(
-                        AppError.NetworkError.Generic("Empty response body"),
-                    )
+                    response.body()?.let(com.jabook.app.jabook.compose.data.remote.parser.RutrackerParser::readCappedBody)
+                        ?: return Result.Error(AppError.NetworkError.Generic("Empty response body"))
                 val html = String(rawBytes, charset("windows-1251"))
 
                 val dtoDetails =
@@ -335,9 +409,8 @@ public class RutrackerRepositoryImpl
                 }
 
                 val rawBytes =
-                    response.body()?.bytes() ?: return Result.Error(
-                        AppError.NetworkError.Generic("Empty response body"),
-                    )
+                    response.body()?.let(com.jabook.app.jabook.compose.data.remote.parser.RutrackerParser::readCappedBody)
+                        ?: return Result.Error(AppError.NetworkError.Generic("Empty response body"))
                 val html = String(rawBytes, charset("windows-1251"))
 
                 val dtoDetails =
@@ -451,7 +524,66 @@ public class RutrackerRepositoryImpl
             } catch (e: Exception) {
                 Result.Error(e.toAppError())
             }
+
+        override suspend fun getIndexCategories(): List<com.jabook.app.jabook.compose.data.local.dao.IndexCategoryCount> =
+            try {
+                offlineSearchDao.getCategoryCounts()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.w { "Index categories unavailable: ${e.message}" }
+                emptyList()
+            }
+
+        override suspend fun browseIndexCategory(
+            category: String,
+            query: String,
+            limit: Int,
+            offset: Int,
+        ): List<RutrackerSearchResult> =
+            try {
+                val entities =
+                    if (query.isBlank()) {
+                        offlineSearchDao.browseCategory(category, limit, offset)
+                    } else {
+                        try {
+                            offlineSearchDao.searchIndexedTopicsFtsRaw(
+                                androidx.sqlite.db.SimpleSQLiteQuery(
+                                    "SELECT t.* FROM cached_topics t " +
+                                        "JOIN topics_fts ON topics_fts.rowid = t.rowid " +
+                                        "WHERE topics_fts MATCH ? AND t.category = ? " +
+                                        "ORDER BY bm25(topics_fts), t.seeders DESC LIMIT ? OFFSET ?",
+                                    arrayOf<Any>(
+                                        com.jabook.app.jabook.compose.data.remote.repository.RutrackerRepository
+                                            .toFtsQuery(query),
+                                        category,
+                                        limit,
+                                        offset,
+                                    ),
+                                ),
+                            )
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // No FTS table (older index): plain substring match on the first page only.
+                            logger.w { "FTS5 category search failed, falling back to LIKE: ${e.message}" }
+                            if (offset > 0) {
+                                emptyList()
+                            } else {
+                                offlineSearchDao.searchIndexedTopics(query, CATEGORY_FALLBACK_LIMIT).filter { it.category == category }
+                            }
+                        }
+                    }
+                entities.map { it.toSearchResult() }.toDomainFromIndex()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.e({ "Index category '$category' failed: ${e.message}" }, e)
+                emptyList()
+            }
     }
+
+private const val CATEGORY_FALLBACK_LIMIT = 500
 
 /** Topic card built from the offline index (no network): the fields the snapshot carries, the rest empty. */
 
@@ -523,3 +655,7 @@ internal fun RutrackerTopicDetails.withIndexFallback(
         registeredAtEpochSec = registeredAtEpochSec ?: index.registeredAtEpochSec,
     )
 }
+
+// A refused topic page (RuTracker challenge for guests) pauses topic-page cover lookups for this long.
+private const val HTTP_FORBIDDEN = 403
+private const val TOPIC_REFUSED_COOLDOWN_MS = 5 * 60_000L

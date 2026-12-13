@@ -38,7 +38,6 @@ import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +66,7 @@ import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.core.util.UiFormatters
 import com.jabook.app.jabook.compose.data.torrent.TorrentFile
+import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
 import com.jabook.app.jabook.compose.designsystem.component.LoadingScreen
 import kotlinx.coroutines.flow.collect
 import java.io.File
@@ -104,7 +105,7 @@ public fun TorrentDetailsScreen(
     Scaffold(
         // TopAppBar applies statusBars insets itself; zeroed to avoid double inset under NavigationSuiteScaffold.
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        snackbarHost = { JabookSnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -179,7 +180,10 @@ public fun TorrentDetailsScreen(
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             Text(
-                                stringResource(R.string.torrentSizeLabel, UiFormatters.formatFileSize(state.totalSize)),
+                                stringResource(
+                                    R.string.torrentSizeLabel,
+                                    UiFormatters.formatFileSize(state.totalSize, LocalContext.current.resources),
+                                ),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
 
@@ -239,10 +243,9 @@ private fun FileItem(
         }
 
     ListItem(
-        headlineContent = { Text(fileName) },
         supportingContent = {
             Column {
-                Text(UiFormatters.formatFileSize(file.size))
+                Text(UiFormatters.formatFileSize(file.size, LocalContext.current.resources))
                 LinearWavyProgressIndicator(
                     progress = { file.progress },
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
@@ -256,5 +259,7 @@ private fun FileItem(
                 }
             }
         },
-    )
+    ) {
+        Text(fileName)
+    }
 }

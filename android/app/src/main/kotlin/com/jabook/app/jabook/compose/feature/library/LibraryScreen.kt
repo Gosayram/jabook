@@ -27,6 +27,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +36,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -44,7 +47,8 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Whatshot
-import androidx.compose.material3.DockedSearchBar
+import androidx.compose.material3.ExpandedDockedSearchBar
+import androidx.compose.material3.ExpandedFullScreenSearchBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,8 +56,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -68,6 +71,7 @@ import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaf
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
@@ -76,8 +80,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -92,6 +98,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -109,6 +116,7 @@ import com.jabook.app.jabook.compose.designsystem.component.BookActionsBottomShe
 import com.jabook.app.jabook.compose.designsystem.component.ChipRow
 import com.jabook.app.jabook.compose.designsystem.component.EmptyState
 import com.jabook.app.jabook.compose.designsystem.component.ErrorScreen
+import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
 import com.jabook.app.jabook.compose.designsystem.component.LibraryFilterChip
 import com.jabook.app.jabook.compose.designsystem.component.LibraryLoadingSkeleton
 import com.jabook.app.jabook.compose.designsystem.component.SortOrderBottomSheet
@@ -120,6 +128,7 @@ import com.jabook.app.jabook.compose.feature.discovery.DiscoveryGenre
 import com.jabook.app.jabook.compose.feature.discovery.DiscoveryScreen
 import com.jabook.app.jabook.compose.feature.discovery.DiscoveryUiState
 import com.jabook.app.jabook.compose.feature.discovery.ListeningMood
+import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.ui.theme.GenreAccentColors
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.collect
@@ -280,6 +289,8 @@ public fun LibraryScreen(
     // Compute WindowSizeClass once at screen level — the shell (JabookApp) already
     // applied the user's layout-mode override before providing it.
     val windowSizeClass = LocalWindowSizeClass.current
+    val compactHeight =
+        windowSizeClass?.heightSizeClass == androidx.compose.material3.windowsizeclass.WindowHeightSizeClass.Compact
     val isCompact =
         windowSizeClass?.widthSizeClass == WindowWidthSizeClass.Compact
 
@@ -333,6 +344,9 @@ public fun LibraryScreen(
                     }
                 },
     ) {
+        // Winter look: snowy hills behind the (transparent) library content, along the bottom edge.
+        com.jabook.app.jabook.compose.feature.festive
+            .FestiveHills(Modifier.align(Alignment.BottomCenter))
         if (isCompact) {
             // Direct Scaffold on compact screens — skip ListDetailPaneScaffold to avoid double insets.
             // NavigationSuiteScaffold does not consume status-bar insets on this branch; the TopAppBar
@@ -344,55 +358,42 @@ public fun LibraryScreen(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
-                    TopAppBar(
-                        title = {
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.libraryTitle),
-                                    style = MaterialTheme.typography.headlineSmall,
-                                )
-                                if (libraryTotalCount != null) {
-                                    Text(
-                                        text =
-                                            pluralStringResource(
-                                                R.plurals.booksCount,
-                                                libraryTotalCount,
-                                                libraryTotalCount,
-                                            ),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    com.jabook.app.jabook.compose.feature.festive.FestiveTopBar {
+                        TopAppBar(
+                            title = {
+                                LibraryTitle(libraryTotalCount)
+                            },
+                            windowInsets =
+                                com.jabook.app.jabook.compose.feature.festive
+                                    .festiveTopBarInsets(WindowInsets.statusBars),
+                            scrollBehavior = compactScrollBehavior,
+                            colors =
+                                TopAppBarDefaults.topAppBarColors(
+                                    containerColor = Color.Transparent,
+                                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                ),
+                            actions = {
+                                Box {
+                                    IconButton(onClick = { showOverflowMenu = true }) {
+                                        Icon(
+                                            imageVector = Icons.Default.MoreVert,
+                                            contentDescription = stringResource(R.string.overflowMenu),
+                                        )
+                                    }
+                                    LibraryOverflowMenu(
+                                        expanded = showOverflowMenu,
+                                        onDismiss = { showOverflowMenu = false },
+                                        sortOrder = sortOrder,
+                                        viewMode = viewMode,
+                                        showDiscovery = showDiscovery,
+                                        onToggleDiscovery = { showDiscovery = !showDiscovery },
+                                        onShowSortSheet = { showSortBottomSheet = true },
+                                        onViewModeChanged = viewModel::onViewModeChanged,
                                     )
                                 }
-                            }
-                        },
-                        windowInsets = WindowInsets.statusBars,
-                        scrollBehavior = compactScrollBehavior,
-                        colors =
-                            TopAppBarDefaults.topAppBarColors(
-                                containerColor = Color.Transparent,
-                                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                            ),
-                        actions = {
-                            Box {
-                                IconButton(onClick = { showOverflowMenu = true }) {
-                                    Icon(
-                                        imageVector = Icons.Default.MoreVert,
-                                        contentDescription = stringResource(R.string.overflowMenu),
-                                    )
-                                }
-                                LibraryOverflowMenu(
-                                    expanded = showOverflowMenu,
-                                    onDismiss = { showOverflowMenu = false },
-                                    sortOrder = sortOrder,
-                                    viewMode = viewMode,
-                                    showDiscovery = showDiscovery,
-                                    onToggleDiscovery = { showDiscovery = !showDiscovery },
-                                    onShowSortSheet = { showSortBottomSheet = true },
-                                    onViewModeChanged = viewModel::onViewModeChanged,
-                                )
-                            }
-                        },
-                    )
+                            },
+                        )
+                    }
                 },
             ) { padding ->
                 val isRefreshing = scanState is ScanState.Scanning
@@ -476,63 +477,6 @@ public fun LibraryScreen(
                                             modifier = Modifier.weight(1f).fillMaxWidth(),
                                         )
                                     } else {
-                                        SearchBar(
-                                            inputField = {
-                                                SearchBarDefaults.InputField(
-                                                    query = searchQuery,
-                                                    onQueryChange = { searchQuery = it },
-                                                    onSearch = { searchBarExpanded = false },
-                                                    expanded = searchBarExpanded,
-                                                    onExpandedChange = { searchBarExpanded = it },
-                                                    placeholder = { Text(text = stringResource(R.string.searchBooks)) },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            imageVector = Icons.Filled.Search,
-                                                            contentDescription = null,
-                                                        )
-                                                    },
-                                                    trailingIcon = {
-                                                        if (searchQuery.isNotEmpty()) {
-                                                            IconButton(onClick = { searchQuery = "" }) {
-                                                                Icon(
-                                                                    imageVector = Icons.Filled.Clear,
-                                                                    contentDescription = stringResource(R.string.clearSearch),
-                                                                )
-                                                            }
-                                                        }
-                                                    },
-                                                )
-                                            },
-                                            expanded = searchBarExpanded,
-                                            onExpandedChange = { searchBarExpanded = it },
-                                            // The top bar already handles the status bar; only the full-screen expanded state needs it.
-                                            windowInsets =
-                                                if (searchBarExpanded) {
-                                                    SearchBarDefaults.windowInsets
-                                                } else {
-                                                    WindowInsets(
-                                                        0,
-                                                        0,
-                                                        0,
-                                                        0,
-                                                    )
-                                                },
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 16.dp)
-                                                    .padding(top = 8.dp, bottom = 8.dp),
-                                        ) {
-                                            if (filteredBooks.isEmpty()) {
-                                                EmptyState(message = stringResource(R.string.noBooksMatchFilter))
-                                            } else {
-                                                UnifiedBooksView(
-                                                    books = filteredBooks,
-                                                    displayMode = viewMode.toBookDisplayMode(),
-                                                    actionsProvider = actionsProvider,
-                                                )
-                                            }
-                                        }
                                         val bookCounts =
                                             remember(books) {
                                                 mapOf(
@@ -546,28 +490,61 @@ public fun LibraryScreen(
                                                         books.filterBy(LibraryQuickFilter.FAVORITES).size,
                                                 )
                                             }
-                                        LibraryQuickFilterChips(
-                                            activeFilter = activeQuickFilter,
-                                            onFilterChanged = { activeQuickFilter = it },
-                                            bookCounts = bookCounts,
-                                            modifier =
-                                                Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(top = 4.dp, bottom = 8.dp),
+                                        // Landscape phone: search and filters slide away while the books scroll (no room for both).
+                                        CollapsingHeaderLayout(
+                                            collapsible = compactHeight,
+                                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                                            header = {
+                                                Column {
+                                                    LibrarySearchBar(
+                                                        query = searchQuery,
+                                                        onQueryChange = { searchQuery = it },
+                                                        expanded = searchBarExpanded,
+                                                        onExpandedChange = { searchBarExpanded = it },
+                                                        docked = false,
+                                                        modifier =
+                                                            Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(horizontal = 16.dp)
+                                                                .padding(top = 8.dp, bottom = 8.dp),
+                                                    ) {
+                                                        if (filteredBooks.isEmpty()) {
+                                                            EmptyState(message = stringResource(R.string.noBooksMatchFilter))
+                                                        } else {
+                                                            UnifiedBooksView(
+                                                                books = filteredBooks,
+                                                                displayMode = viewMode.toBookDisplayMode(),
+                                                                actionsProvider = actionsProvider,
+                                                            )
+                                                        }
+                                                    }
+                                                    LibraryQuickFilterChips(
+                                                        activeFilter = activeQuickFilter,
+                                                        onFilterChanged = { activeQuickFilter = it },
+                                                        bookCounts = bookCounts,
+                                                        modifier =
+                                                            Modifier
+                                                                .fillMaxWidth()
+                                                                .padding(top = 4.dp, bottom = 8.dp),
+                                                    )
+                                                }
+                                            },
+                                            content = {
+                                                if (filteredBooks.isEmpty()) {
+                                                    EmptyState(
+                                                        message = stringResource(R.string.noBooksMatchFilter),
+                                                        modifier = Modifier.fillMaxSize(),
+                                                    )
+                                                } else {
+                                                    UnifiedBooksView(
+                                                        books = filteredBooks,
+                                                        displayMode = viewMode.toBookDisplayMode(),
+                                                        actionsProvider = actionsProvider,
+                                                        modifier = Modifier.fillMaxSize(),
+                                                    )
+                                                }
+                                            },
                                         )
-                                        if (filteredBooks.isEmpty()) {
-                                            EmptyState(
-                                                message = stringResource(R.string.noBooksMatchFilter),
-                                                modifier = Modifier.weight(1f).fillMaxWidth(),
-                                            )
-                                        } else {
-                                            UnifiedBooksView(
-                                                books = filteredBooks,
-                                                displayMode = viewMode.toBookDisplayMode(),
-                                                actionsProvider = actionsProvider,
-                                                modifier = Modifier.weight(1f).fillMaxWidth(),
-                                            )
-                                        }
                                     }
                                 }
                             }
@@ -619,54 +596,43 @@ public fun LibraryScreen(
                             modifier = Modifier.nestedScroll(listPaneScrollBehavior.nestedScrollConnection),
                             containerColor = Color.Transparent,
                             topBar = {
-                                TopAppBar(
-                                    title = {
-                                        Column {
-                                            Text(
-                                                text = stringResource(R.string.libraryTitle),
-                                                style = MaterialTheme.typography.headlineSmall,
-                                            )
-                                            if (libraryTotalCount != null) {
-                                                Text(
-                                                    text =
-                                                        pluralStringResource(
-                                                            R.plurals.booksCount,
-                                                            libraryTotalCount,
-                                                            libraryTotalCount,
-                                                        ),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                com.jabook.app.jabook.compose.feature.festive.FestiveTopBar {
+                                    TopAppBar(
+                                        title = {
+                                            LibraryTitle(libraryTotalCount)
+                                        },
+                                        scrollBehavior = listPaneScrollBehavior,
+                                        windowInsets =
+                                            com.jabook.app.jabook.compose.feature.festive.festiveTopBarInsets(
+                                                TopAppBarDefaults.windowInsets,
+                                            ),
+                                        colors =
+                                            TopAppBarDefaults.topAppBarColors(
+                                                containerColor = Color.Transparent,
+                                                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                            ),
+                                        actions = {
+                                            Box {
+                                                IconButton(onClick = { showOverflowMenu = true }) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.MoreVert,
+                                                        contentDescription = stringResource(R.string.overflowMenu),
+                                                    )
+                                                }
+                                                LibraryOverflowMenu(
+                                                    expanded = showOverflowMenu,
+                                                    onDismiss = { showOverflowMenu = false },
+                                                    sortOrder = sortOrder,
+                                                    viewMode = viewMode,
+                                                    showDiscovery = false,
+                                                    onToggleDiscovery = {},
+                                                    onShowSortSheet = { showSortBottomSheet = true },
+                                                    onViewModeChanged = viewModel::onViewModeChanged,
                                                 )
                                             }
-                                        }
-                                    },
-                                    scrollBehavior = listPaneScrollBehavior,
-                                    colors =
-                                        TopAppBarDefaults.topAppBarColors(
-                                            containerColor = Color.Transparent,
-                                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                        ),
-                                    actions = {
-                                        Box {
-                                            IconButton(onClick = { showOverflowMenu = true }) {
-                                                Icon(
-                                                    imageVector = Icons.Default.MoreVert,
-                                                    contentDescription = stringResource(R.string.overflowMenu),
-                                                )
-                                            }
-                                            LibraryOverflowMenu(
-                                                expanded = showOverflowMenu,
-                                                onDismiss = { showOverflowMenu = false },
-                                                sortOrder = sortOrder,
-                                                viewMode = viewMode,
-                                                showDiscovery = false,
-                                                onToggleDiscovery = {},
-                                                onShowSortSheet = { showSortBottomSheet = true },
-                                                onViewModeChanged = viewModel::onViewModeChanged,
-                                            )
-                                        }
-                                    },
-                                )
+                                        },
+                                    )
+                                }
                             },
                         ) { padding ->
                             val isRefreshing = scanState is ScanState.Scanning
@@ -756,52 +722,6 @@ public fun LibraryScreen(
                                                 )
                                             } else {
                                                 // M3 spec: compact=full-screen SearchBar, expanded=docked 360-720 with scrim over content
-                                                DockedSearchBar(
-                                                    inputField = {
-                                                        SearchBarDefaults.InputField(
-                                                            query = searchQuery,
-                                                            onQueryChange = { searchQuery = it },
-                                                            onSearch = { searchBarExpanded = false },
-                                                            expanded = searchBarExpanded,
-                                                            onExpandedChange = { searchBarExpanded = it },
-                                                            placeholder = { Text(text = stringResource(R.string.searchBooks)) },
-                                                            leadingIcon = {
-                                                                Icon(
-                                                                    imageVector = Icons.Filled.Search,
-                                                                    contentDescription = null,
-                                                                )
-                                                            },
-                                                            trailingIcon = {
-                                                                if (searchQuery.isNotEmpty()) {
-                                                                    IconButton(onClick = { searchQuery = "" }) {
-                                                                        Icon(
-                                                                            imageVector = Icons.Filled.Clear,
-                                                                            contentDescription = stringResource(R.string.clearSearch),
-                                                                        )
-                                                                    }
-                                                                }
-                                                            },
-                                                        )
-                                                    },
-                                                    expanded = searchBarExpanded,
-                                                    onExpandedChange = { searchBarExpanded = it },
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxWidth()
-                                                            .widthIn(min = 360.dp, max = 720.dp)
-                                                            .padding(horizontal = 16.dp)
-                                                            .padding(top = 8.dp, bottom = 8.dp),
-                                                ) {
-                                                    if (filteredBooks.isEmpty()) {
-                                                        EmptyState(message = stringResource(R.string.noBooksMatchFilter))
-                                                    } else {
-                                                        UnifiedBooksView(
-                                                            books = filteredBooks,
-                                                            displayMode = viewMode.toBookDisplayMode(),
-                                                            actionsProvider = actionsProvider,
-                                                        )
-                                                    }
-                                                }
                                                 val bookCounts =
                                                     remember(books) {
                                                         mapOf(
@@ -815,28 +735,62 @@ public fun LibraryScreen(
                                                                 books.filterBy(LibraryQuickFilter.FAVORITES).size,
                                                         )
                                                     }
-                                                LibraryQuickFilterChips(
-                                                    activeFilter = activeQuickFilter,
-                                                    onFilterChanged = { activeQuickFilter = it },
-                                                    bookCounts = bookCounts,
-                                                    modifier =
-                                                        Modifier
-                                                            .fillMaxWidth()
-                                                            .padding(top = 4.dp, bottom = 8.dp),
+                                                // Landscape phone: search and filters slide away while the books scroll (no room for both).
+                                                CollapsingHeaderLayout(
+                                                    collapsible = compactHeight,
+                                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                                    header = {
+                                                        Column {
+                                                            LibrarySearchBar(
+                                                                query = searchQuery,
+                                                                onQueryChange = { searchQuery = it },
+                                                                expanded = searchBarExpanded,
+                                                                onExpandedChange = { searchBarExpanded = it },
+                                                                docked = true,
+                                                                modifier =
+                                                                    Modifier
+                                                                        .fillMaxWidth()
+                                                                        .widthIn(min = 360.dp, max = 720.dp)
+                                                                        .padding(horizontal = 16.dp)
+                                                                        .padding(top = 8.dp, bottom = 8.dp),
+                                                            ) {
+                                                                if (filteredBooks.isEmpty()) {
+                                                                    EmptyState(message = stringResource(R.string.noBooksMatchFilter))
+                                                                } else {
+                                                                    UnifiedBooksView(
+                                                                        books = filteredBooks,
+                                                                        displayMode = viewMode.toBookDisplayMode(),
+                                                                        actionsProvider = actionsProvider,
+                                                                    )
+                                                                }
+                                                            }
+                                                            LibraryQuickFilterChips(
+                                                                activeFilter = activeQuickFilter,
+                                                                onFilterChanged = { activeQuickFilter = it },
+                                                                bookCounts = bookCounts,
+                                                                modifier =
+                                                                    Modifier
+                                                                        .fillMaxWidth()
+                                                                        .padding(top = 4.dp, bottom = 8.dp),
+                                                            )
+                                                        }
+                                                    },
+                                                    content = {
+                                                        if (filteredBooks.isEmpty()) {
+                                                            EmptyState(
+                                                                message = stringResource(R.string.noBooksMatchFilter),
+                                                                modifier = Modifier.fillMaxSize(),
+                                                            )
+                                                        } else {
+                                                            UnifiedBooksView(
+                                                                books = filteredBooks,
+                                                                displayMode = viewMode.toBookDisplayMode(),
+                                                                actionsProvider = actionsProvider,
+                                                                modifier = Modifier.fillMaxSize(),
+                                                            )
+                                                        }
+                                                    },
                                                 )
-                                                if (filteredBooks.isEmpty()) {
-                                                    EmptyState(
-                                                        message = stringResource(R.string.noBooksMatchFilter),
-                                                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                                                    )
-                                                } else {
-                                                    UnifiedBooksView(
-                                                        books = filteredBooks,
-                                                        displayMode = viewMode.toBookDisplayMode(),
-                                                        actionsProvider = actionsProvider,
-                                                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                                                    )
-                                                }
                                             }
                                         }
                                     }
@@ -911,26 +865,14 @@ public fun LibraryScreen(
             )
         }
 
-        // Adaptive Snackbar (bottom, compact, themed)
-        SnackbarHost(
+        // App-styled snackbar: a tonal card in the current theme, not the stock inverse bar.
+        JabookSnackbarHost(
             hostState = snackbarHostState,
             modifier =
                 Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 16.dp),
-            snackbar = { snackbarData ->
-                Snackbar(
-                    snackbarData = snackbarData,
-                    containerColor = MaterialTheme.colorScheme.inverseSurface,
-                    contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                    shape =
-                        RoundedCornerShape(12.dp),
-                    // Compact on tablets
-                    modifier = Modifier.widthIn(max = 600.dp),
-                )
-            },
+                    .padding(bottom = 8.dp),
         )
 
         selectedBookForActions?.let { book ->
@@ -1225,3 +1167,99 @@ private fun LibraryViewMode.toBookDisplayMode(): BookDisplayMode =
         LibraryViewMode.GRID_COMPACT -> BookDisplayMode.GRID_COMPACT
         LibraryViewMode.GRID_COMFORTABLE -> BookDisplayMode.GRID_COMFORTABLE
     }
+
+/**
+ * Library search: a collapsed bar that expands to full screen on phones or to a docked popup on
+ * wide layouts, showing [results] for the current query. [query]/[expanded] stay owned by the screen
+ * (genre chips, scan completion and Ctrl+F change them from outside) and are kept in sync both ways.
+ */
+@Composable
+private fun LibrarySearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    docked: Boolean,
+    modifier: Modifier = Modifier,
+    results: @Composable ColumnScope.() -> Unit,
+) {
+    val searchBarState = rememberSearchBarState()
+    val textFieldState = rememberTextFieldState(query)
+    val scope = rememberCoroutineScope()
+    val currentOnQueryChange by rememberUpdatedState(onQueryChange)
+    val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
+
+    // Last text the field itself reported: an echo of it must not be written back, or keys typed in the
+    // meantime are lost ("Master" became "Ma").
+    val lastReported = remember { arrayOf(query) }
+    LaunchedEffect(query) {
+        if (query != lastReported[0]) {
+            lastReported[0] = query
+            textFieldState.setTextAndPlaceCursorAtEnd(query)
+        }
+    }
+    LaunchedEffect(textFieldState) {
+        snapshotFlow { textFieldState.text.toString() }.collect {
+            lastReported[0] = it
+            currentOnQueryChange(it)
+        }
+    }
+    LaunchedEffect(expanded) {
+        if (expanded) searchBarState.animateToExpanded() else searchBarState.animateToCollapsed()
+    }
+    LaunchedEffect(searchBarState) {
+        snapshotFlow { searchBarState.currentValue == SearchBarValue.Expanded }
+            .collect { currentOnExpandedChange(it) }
+    }
+
+    val inputField: @Composable () -> Unit = {
+        SearchBarDefaults.InputField(
+            textFieldState = textFieldState,
+            searchBarState = searchBarState,
+            onSearch = { scope.launch { searchBarState.animateToCollapsed() } },
+            placeholder = { Text(text = stringResource(R.string.searchBooks), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            leadingIcon = { Icon(imageVector = Icons.Filled.Search, contentDescription = null) },
+            trailingIcon = {
+                if (textFieldState.text.isNotEmpty()) {
+                    IconButton(onClick = { textFieldState.clearText() }) {
+                        Icon(
+                            imageVector = Icons.Filled.Clear,
+                            contentDescription = stringResource(R.string.clearSearch),
+                        )
+                    }
+                }
+            },
+        )
+    }
+
+    SearchBar(state = searchBarState, inputField = inputField, modifier = modifier.snowy("library_search", 28.dp))
+    if (docked) {
+        ExpandedDockedSearchBar(state = searchBarState, inputField = inputField, content = results)
+    } else {
+        ExpandedFullScreenSearchBar(state = searchBarState, inputField = inputField, content = results)
+    }
+}
+
+/** Library title with the book count, plus the New Year countdown in the festive season. */
+@Composable
+private fun LibraryTitle(libraryTotalCount: Int?) {
+    val daysToNewYear = com.jabook.app.jabook.compose.feature.festive.LocalFestive.current.daysToNewYear
+    Column {
+        Text(
+            text = stringResource(R.string.libraryTitle),
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        val parts =
+            listOfNotNull(
+                libraryTotalCount?.let { pluralStringResource(R.plurals.booksCount, it, it) },
+                daysToNewYear?.toInt()?.let { pluralStringResource(R.plurals.festiveDaysToNewYear, it, it) },
+            )
+        if (parts.isNotEmpty()) {
+            Text(
+                text = parts.joinToString(" · "),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}

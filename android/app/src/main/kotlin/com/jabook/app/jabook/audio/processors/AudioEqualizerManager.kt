@@ -14,6 +14,7 @@
 
 package com.jabook.app.jabook.audio.processors
 
+import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import androidx.media3.common.C
 import androidx.media3.common.Player
@@ -29,12 +30,15 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Manages the system [Equalizer] audio effect lifecycle for audiobook playback.
+ * Manages the session equalizer for audiobook playback: [DynamicsProcessing] (exactly our 10 preset bands, input
+ * gain, and a limiter at the end so raised bands cannot clip), with the device [Equalizer] as the fallback when
+ * DynamicsProcessing cannot be created (it usually has only 5 bands, so presets are interpolated onto them).
  *
  * Follows the same pattern as [PlaybackEnhancerService]:
  * - Attaches to ExoPlayer's audio session on init / session change.
@@ -69,6 +73,8 @@ public open class AudioEqualizerManager
 
         /** The current system Equalizer, or null if disabled / not yet attached. */
         private var equalizer: Equalizer? = null
+        private var dynamics: DynamicsProcessing? = null
+        private var attachedSessionId: Int = C.AUDIO_SESSION_ID_UNSET
 
         /** The last preset that was applied — used to restore after session change. */
         private var currentPreset: EqualizerPreset = EqualizerPreset.DEFAULT
@@ -93,6 +99,9 @@ public open class AudioEqualizerManager
                 val boostHeadroomMb =
                     EqualizerPreset.calculateBoostHeadroomMb(preferences.volumeBoostLevel)
                 Triple(preset, gains, boostHeadroomMb)
+            }.distinctUntilChanged { a, b ->
+                // userPreferences emits on every unrelated setting change: re-apply only when the EQ input changed.
+                a.first == b.first && a.third == b.third && a.second.contentEquals(b.second)
             }
 
         /** Player listener that re-attaches the Equalizer when audio session changes. */
@@ -135,9 +144,8 @@ public open class AudioEqualizerManager
             player.removeListener(playerListener)
             presetCollectionJob?.cancel()
             presetCollectionJob = null
-            equalizer?.release()
-            equalizer = null
-            scope.cancel()
+            releaseEqualizer()
+            // The scope stays alive: this is a @Singleton and the next service lifetime calls initialize() again.
             LogUtils.d(TAG, "Equalizer released")
         }
 
@@ -195,13 +203,30 @@ public open class AudioEqualizerManager
             sessionId: Int,
             preset: EqualizerPreset,
         ) {
+            // Already on this session (service start attaches the same id twice): re-creating it is wasted work.
+            if ((equalizer != null || dynamics != null) && sessionId == attachedSessionId) return
             releaseEqualizer()
 
             if (sessionId == C.AUDIO_SESSION_ID_UNSET) return
 
+            val dp = runCatching { createDynamicsProcessing(sessionId) }.getOrNull()
+            if (dp != null) {
+                try {
+                    dynamics = dp
+                    attachedSessionId = sessionId
+                    applyPresetToDynamics(dp, preset)
+                    LogUtils.d(TAG, "DynamicsProcessing attached to session $sessionId, preset=${preset.name}")
+                    return
+                } catch (ex: Exception) {
+                    // A vendor DynamicsProcessing that fails to configure: fall back to the plain Equalizer.
+                    LogUtils.w(TAG, "DynamicsProcessing failed, using Equalizer: ${ex.message}")
+                    releaseEqualizer()
+                }
+            }
             try {
                 val eq = createEqualizer(sessionId)
                 equalizer = eq
+                attachedSessionId = sessionId
                 applyPresetToEq(eq, preset)
                 LogUtils.d(TAG, "Equalizer attached to session $sessionId, preset=${preset.name}")
             } catch (ex: Exception) {
@@ -213,9 +238,69 @@ public open class AudioEqualizerManager
         /** Factory hook — overridable for tests. */
         protected open fun createEqualizer(sessionId: Int): Equalizer = Equalizer(0, sessionId)
 
+        /** Our 10 bands as a pre-EQ, no compressor or post-EQ, a limiter last; null where the device refuses. */
+        protected open fun createDynamicsProcessing(sessionId: Int): DynamicsProcessing? =
+            DynamicsProcessing(
+                0,
+                sessionId,
+                DynamicsProcessing.Config
+                    .Builder(
+                        DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                        DP_CHANNELS,
+                        true,
+                        EqualizerPreset.BAND_COUNT,
+                        false,
+                        0,
+                        false,
+                        0,
+                        true,
+                    ).setLimiterAllChannelsTo(
+                        DynamicsProcessing.Limiter(
+                            true,
+                            true,
+                            0,
+                            LIMITER_ATTACK_MS,
+                            LIMITER_RELEASE_MS,
+                            LIMITER_RATIO,
+                            LIMITER_THRESHOLD_DB,
+                            0f,
+                        ),
+                    ).build(),
+            )
+
+        /** Preset gains and preamp in mB, or null when the curve is flat with no offset (nothing to do). */
+        private fun presetCurve(preset: EqualizerPreset): Pair<IntArray, Int>? {
+            val isCustom = preset == EqualizerPreset.CUSTOM && customBandGainsMb.isNotEmpty()
+            val gains = if (isCustom) customBandGainsMb else preset.bandGainsMb
+            val basePreamp = if (isCustom) EqualizerPreset.calculateSafePreamp(customBandGainsMb) else preset.effectivePreamp()
+            // Boost runs in the in-app chain before this post-AudioTrack effect: leave it room so it does not clip.
+            val preamp = basePreamp - currentBoostHeadroomMb
+            return if (preamp == 0 && gains.all { it == 0 }) null else gains to preamp
+        }
+
+        private fun applyPresetToDynamics(
+            dp: DynamicsProcessing,
+            preset: EqualizerPreset,
+        ) {
+            val (gains, preamp) =
+                presetCurve(preset) ?: run {
+                    dp.enabled = false
+                    return
+                }
+            dp.setInputGainAllChannelsTo(preamp / MB_PER_DB)
+            for (band in 0 until EqualizerPreset.BAND_COUNT) {
+                dp.setPreEqBandAllChannelsTo(
+                    band,
+                    DynamicsProcessing.EqBand(true, bandUpperEdgeHz(band), gains.getOrElse(band) { 0 } / MB_PER_DB),
+                )
+            }
+            dp.enabled = true
+        }
+
         private fun applyPreset(preset: EqualizerPreset) {
-            val eq = equalizer ?: return
             try {
+                dynamics?.let { applyPresetToDynamics(it, preset) }
+                val eq = equalizer ?: return
                 applyPresetToEq(eq, preset)
                 LogUtils.d(TAG, "Applied preset ${preset.name}")
             } catch (ex: Exception) {
@@ -240,20 +325,14 @@ public open class AudioEqualizerManager
             val numBands = eq.numberOfBands.toInt()
             if (numBands <= 0) return
 
-            // Enable the equalizer
-            eq.enabled = true
-
-            val isCustom = preset == EqualizerPreset.CUSTOM && customBandGainsMb.isNotEmpty()
-            val presetGains = if (isCustom) customBandGainsMb else preset.bandGainsMb
-            val basePreamp =
-                if (isCustom) {
-                    EqualizerPreset.calculateSafePreamp(customBandGainsMb)
-                } else {
-                    preset.effectivePreamp()
+            // A flat curve with no level offset changes nothing: keep the effect off instead of running it for
+            // nothing (the audio server warns about its CPU load, and some vendor Equalizers lower the level).
+            val (presetGains, preamp) =
+                presetCurve(preset) ?: run {
+                    eq.enabled = false
+                    return
                 }
-            // pn tail: boost is pre-sink AudioProcessor, EQ is post-sink hardware effect.
-            // Without this, a hot boost output near 0 dBFS would feed EQ at 0 dB net gain and clip.
-            val preamp = basePreamp - currentBoostHeadroomMb
+            eq.enabled = true
 
             for (i in 0 until numBands) {
                 val presetGainMb =
@@ -314,15 +393,36 @@ public open class AudioEqualizerManager
         private fun releaseEqualizer() {
             try {
                 equalizer?.release()
+                dynamics?.release()
             } catch (ex: Exception) {
                 LogUtils.e(TAG, "Failed to release Equalizer: ${ex.message}", ex)
                 CrashDiagnostics.reportNonFatal("audio_equalizer_release", ex)
             }
             equalizer = null
+            dynamics = null
         }
 
-        private companion object {
+        internal companion object {
             private const val TAG = "AudioEqualizerManager"
+            private const val MB_PER_DB = 100f
+            private const val DP_CHANNELS = 2
+            private const val MAX_AUDIBLE_HZ = 20_000f
+
+            // A safety brickwall, not a compressor: speech below -1 dBFS passes untouched.
+            private const val LIMITER_ATTACK_MS = 1f
+            private const val LIMITER_RELEASE_MS = 60f
+            private const val LIMITER_RATIO = 10f
+            private const val LIMITER_THRESHOLD_DB = -1f
+
+            /** DynamicsProcessing bands are given by their upper edge: the geometric midpoint to the next center. */
+            internal fun bandUpperEdgeHz(band: Int): Float {
+                val centers = EqualizerPreset.BAND_CENTER_FREQS_HZ
+                return if (band >= centers.lastIndex) {
+                    MAX_AUDIBLE_HZ
+                } else {
+                    kotlin.math.sqrt(centers[band].toFloat() * centers[band + 1].toFloat())
+                }
+            }
         }
     }
 

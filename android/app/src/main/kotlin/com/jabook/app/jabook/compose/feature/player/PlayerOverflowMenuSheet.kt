@@ -24,8 +24,8 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.SettingsEthernet
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
@@ -143,7 +143,7 @@ public fun PlayerOverflowMenuSheet(
         )
 
         OverflowMenuItemWithSubtitle(
-            icon = Icons.Filled.Repeat,
+            icon = Icons.Filled.SettingsEthernet,
             title = stringResource(R.string.abRepeatTitle),
             subtitle =
                 when (abRepeatState.phase) {

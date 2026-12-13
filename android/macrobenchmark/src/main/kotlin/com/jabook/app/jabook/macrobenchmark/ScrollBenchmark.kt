@@ -19,6 +19,7 @@ import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.StartupTimingMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.uiAutomator
 import org.junit.Rule
@@ -58,7 +59,7 @@ class ScrollBenchmark {
 
                 // Scroll the library content
                 val scrollable =
-                    device.findObject { isScrollable } ?: return@measureRepeated
+                    device.findObject(By.scrollable(true)) ?: return@uiAutomator
                 repeat(3) {
                     scrollable.fling(Direction.DOWN)
                     device.waitForIdle()
