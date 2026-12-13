@@ -90,15 +90,23 @@ make build-dev | build-beta | build-prod
 
 ## Release Notes for 4PDA ("описание для 4pda")
 
-Asked for "описание X.Y.Z по сравнению с A.B.C": a changelog post in Russian, 4PDA BBCode, in one copyable code block.
-- Range: `git log <previous tag>..<commit of the new version bump>`; only user-visible changes, never commit hashes, file names or internal class names.
-- Skeleton, in this order, empty sections dropped:
-  - `[center][size=4][b]JaBook X.Y.Z[/b][/size]` + `[i]что нового по сравнению с A.B.C[/i][/center]`
-  - `[b]Главное[/b]`: 3-5 headline changes, one line each.
-  - `[b]Новое[/b]`, `[b]Улучшения[/b]`, `[b]Исправления[/b]`: each a `[list][*]...[/list]`, one change per item, user words (what got better, not how).
-  - `[spoiler=Для любопытных]`: performance, battery, library/engine updates in plain words.
-  - `[b]Какой файл ставить[/b]`: arm64-v8a (most phones), armeabi-v7a (old phones / TV boxes), universal (unsure); a note when it installs over the previous version.
-- Lists only via `[list][*]` (4PDA merges "•"/"—" lines); no colours; facts must match the commits.
+Asked for "описание X.Y.Z по сравнению с A.B.C": the 4PDA release post in Russian, plain text (the poster pastes it
+into the form's fields and a spoiler; no BBCode), in one copyable code block. Reference: the 1.3.0 beta post.
+- Range: `git log <tag A.B.C>..<commit of the X.Y.Z version bump>`; user-visible changes only, no hashes, file or class names.
+- Header lines (form fields):
+  - `Тип: Beta` (or `Release`)
+  - `Версия: X.Y.Z`
+  - `Краткое описание: от DD.MM.YYYY из закрытого канала в тг (Android 11+)` — the build date, minSdk from CLAUDE.md.
+- Spoiler body, in this order, empty blocks dropped, a blank line between blocks:
+  - `фичи:` — new features.
+  - `исправлено (из багов A.B.C):` — bugs listed in the previous post's `баги:` that are now fixed.
+  - `также исправлено:` — other fixes.
+  - `баги:` — known open issues (carry over the still-open ones from the previous post).
+- Every item: `- ` + lowercase start + `;` at the end, one line, user words (what changed, not how); a feature may
+  list its parts after a colon or in parentheses, like "таймер сна: остановка в заданное время, конец главы, ...".
+- After the spoiler: a second spoiler `Скриншоты` (the poster attaches them) and the APK names to attach:
+  `Jabook_X.Y.Z_beta_{arm64-v8a,armeabi-v7a,universal,x86,x86_64}-release.apk` from `~/Downloads/Jabook/`.
+- Facts must match the commits; no colours or emoji.
 
 ## Critical Gotchas (digest — details in `.claude/rules/`)
 
