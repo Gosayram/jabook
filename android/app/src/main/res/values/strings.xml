@@ -28,6 +28,8 @@
     <!-- Error message title -->
     <string name="error">Error</string>
     <!-- Retry button text -->
+    <string name="topicLinkLoading">Getting the download link…</string>
+    <string name="topicLinkMissing">The download link appears once the release page loads. Check your connection and try again.</string>
     <string name="retry">Retry</string>
     <!-- Language setting label -->
     <string name="language">Language</string>

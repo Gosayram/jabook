@@ -28,6 +28,8 @@
     <!-- Заголовок сообщения об ошибке -->
     <string name="error">Ошибка</string>
     <!-- Текст кнопки повтора -->
+    <string name="topicLinkLoading">Получаем ссылку для скачивания…</string>
+    <string name="topicLinkMissing">Ссылка для скачивания появится, когда загрузится страница раздачи. Проверьте интернет и повторите.</string>
     <string name="retry">Повторить</string>
     <!-- Надпись настройки языка -->
     <string name="language">Язык</string>
