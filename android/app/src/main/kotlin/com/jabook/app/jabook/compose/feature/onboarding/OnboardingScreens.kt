@@ -204,6 +204,14 @@ private fun WelcomeStep(
                 fontWeight = FontWeight.ExtraBold,
                 color = Color.White,
                 textAlign = TextAlign.Center,
+                // The hero title stays at most two lines on any width: it shrinks toward the other pages' title size
+                // instead of wrapping into three on narrower or denser screens.
+                maxLines = 2,
+                autoSize =
+                    androidx.compose.foundation.text.TextAutoSize.StepBased(
+                        minFontSize = MaterialTheme.typography.headlineLarge.fontSize,
+                        maxFontSize = MaterialTheme.typography.displayMedium.fontSize,
+                    ),
             )
 
             Spacer(modifier = Modifier.height(20.dp))

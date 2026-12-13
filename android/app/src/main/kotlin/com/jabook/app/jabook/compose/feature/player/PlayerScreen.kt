@@ -1608,7 +1608,7 @@ private fun PlayerContent(
                             color = adaptiveOnSurface,
                             textAlign = TextAlign.Start,
                         )
-                        if (displayAuthor != state.book.title) {
+                        if (displayAuthor.isNotBlank() && displayAuthor != state.book.title) {
                             Text(
                                 text = displayAuthor,
                                 style = MaterialTheme.typography.bodyMedium,

@@ -233,6 +233,11 @@ public class RemoteIndexSync
         loggerFactory: LoggerFactory,
     ) {
         private val logger = loggerFactory.get("RemoteIndexSync")
+
+        // Shards are tens of MB: the shared client's 90 s cap on the whole call cut them off on slower networks
+        // ("InterruptedIOException: timeout", a fresh install without search). No overall cap here; the read
+        // timeout still ends a stalled transfer. Same connection pool.
+        private val shardClient by lazy { httpClient.newBuilder().callTimeout(0, java.util.concurrent.TimeUnit.SECONDS).build() }
         private val json = Json { ignoreUnknownKeys = true }
         private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
@@ -481,7 +486,7 @@ public class RemoteIndexSync
         }
 
         private fun fetch(name: String): InputStream {
-            val response = httpClient.newCall(Request.Builder().url(BASE_URL + name).build()).execute()
+            val response = shardClient.newCall(Request.Builder().url(BASE_URL + name).build()).execute()
             if (!response.isSuccessful) {
                 response.close()
                 error("GET $name -> HTTP ${response.code}")

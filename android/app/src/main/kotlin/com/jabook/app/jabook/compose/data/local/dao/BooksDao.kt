@@ -149,6 +149,11 @@ public interface BooksDao {
     /**
      * Updates the author of a book.
      */
+
+    /** Older scans stored the English placeholder "Unknown" as the author; blank reads as unknown in any language. */
+    @Query("UPDATE books SET author = '' WHERE author = 'Unknown'")
+    public suspend fun clearLegacyUnknownAuthors(): Int
+
     @Query("UPDATE books SET author = :author WHERE id = :bookId")
     public suspend fun updateAuthor(
         bookId: String,

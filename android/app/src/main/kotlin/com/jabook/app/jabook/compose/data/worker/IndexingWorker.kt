@@ -68,6 +68,9 @@ public class IndexingWorker
         public companion object {
             private const val TAG = "IndexingWorker"
 
+            /** Retries of a failed first snapshot download (WorkManager backs off between them). */
+            private const val SNAPSHOT_RETRIES = 5
+
             // Work names
             public const val WORK_NAME_PERIODIC: String = "jabook_periodic_indexing"
             public const val WORK_NAME_ONE_TIME: String = "jabook_one_time_indexing"
@@ -225,6 +228,12 @@ public class IndexingWorker
                         }
 
                     if (inputData.getBoolean(KEY_SNAPSHOT_ONLY, false)) {
+                        // A failed download (timeout on a slow first run) with nothing indexed yet must be retried:
+                        // reporting success left a fresh install without search until the next daily run.
+                        if (snapshotChanged == null && runAttemptCount < SNAPSHOT_RETRIES && offlineSearchDao.getTopicCount() == 0) {
+                            logger.w { "Snapshot download failed with an empty index, retrying (attempt=$runAttemptCount)" }
+                            return@withContext Result.retry()
+                        }
                         logger.i { "Snapshot-only run done ($snapshotChanged changed)" }
                         return@withContext Result.success()
                     }

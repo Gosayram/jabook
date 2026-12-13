@@ -85,6 +85,7 @@ import com.jabook.app.jabook.audio.processors.EqualizerPreset
 import com.jabook.app.jabook.audio.processors.NoiseGateLevel
 import com.jabook.app.jabook.audio.processors.NoiseReductionLevel
 import com.jabook.app.jabook.audio.processors.SpeechCompressorLevel
+import com.jabook.app.jabook.audio.processors.labelRes
 import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.theme.LocalJabookMotionScheme
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
@@ -165,21 +166,7 @@ public fun AudioSettingsScreen(
                             label = {
                                 Text(
                                     text =
-                                        when (preset) {
-                                            EqualizerPreset.FLAT -> stringResource(R.string.equalizer_preset_flat)
-                                            EqualizerPreset.FLAT_RAW -> stringResource(R.string.equalizer_preset_flat_raw)
-                                            EqualizerPreset.VOICE_CLARITY -> stringResource(R.string.equalizer_preset_voice_clarity)
-                                            EqualizerPreset.NIGHT -> stringResource(R.string.equalizer_preset_night)
-                                            EqualizerPreset.HEADPHONES -> stringResource(R.string.equalizer_preset_headphones)
-                                            EqualizerPreset.CAR -> stringResource(R.string.equalizer_preset_car)
-                                            EqualizerPreset.MALE_NARRATOR -> stringResource(R.string.equalizer_preset_male_narrator)
-                                            EqualizerPreset.FEMALE_NARRATOR -> stringResource(R.string.equalizer_preset_female_narrator)
-                                            EqualizerPreset.CAR_MODE -> stringResource(R.string.equalizer_preset_car_mode)
-                                            EqualizerPreset.NIGHT_LISTENING -> stringResource(R.string.equalizer_preset_night_listening)
-                                            EqualizerPreset.HEADPHONES_BUDGET -> stringResource(R.string.equalizer_preset_headphones_budget)
-                                            EqualizerPreset.SPEAKER_PHONE -> stringResource(R.string.equalizer_preset_speaker_phone)
-                                            EqualizerPreset.CUSTOM -> stringResource(R.string.equalizer_preset_custom)
-                                        },
+                                        stringResource(preset.labelRes),
                                 )
                             },
                             modifier =
