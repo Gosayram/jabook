@@ -52,7 +52,12 @@ class CrawlTest(unittest.TestCase):
 
     def test_later_runs_read_new_pages_and_a_rotating_block(self):
         self.assertEqual(rutor.pages_to_read(554, 100, full=False)[:6], [0, 1, 2, 3, 4, 100])
-        self.assertEqual(len(rutor.pages_to_read(554, 540, full=False)), rutor.NEW_PAGES + rutor.ROTATE_PAGES)
+        self.assertEqual(len(rutor.pages_to_read(554, 100, full=False)), rutor.NEW_PAGES + rutor.ROTATE_PAGES)
+        # A block near the end wraps to the first pages; the newest ones are then read once, not twice.
+        wrapped = rutor.pages_to_read(554, 540, full=False)
+        self.assertEqual(len(wrapped), len(set(wrapped)))
+        self.assertIn(553, wrapped)
+        self.assertIn(35, wrapped)
 
     def test_a_failed_crawl_keeps_old_rows_and_the_cursor(self):
         old = {"1": {"id": "1", "seen": 0}}
