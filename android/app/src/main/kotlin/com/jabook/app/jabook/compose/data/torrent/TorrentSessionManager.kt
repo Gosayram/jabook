@@ -151,26 +151,30 @@ public class TorrentSessionManager
             // disk problem instead of surfacing it.
             private const val RESUME_DATA_RETRY_DELAY_MS = 5_000L
 
-            // Added to every magnet, checked 2026-12-13 (newtrackon uptime, ngosang/XIU2 lists, live announce).
+            // Added to every magnet. Each one answered a real announce twice, a minute apart, on 2026-12-13
+            // (ngosang/trackerslist candidates + RuTracker's own); slow (>1 s) and unverifiable ones were left out.
             // HTTP(S) first: some users in Russia have UDP filtered (all UDP announces failed in a 1.3.2 log).
-            // RuTracker's own tracker answers magnet announces without a passkey and knows its swarms best.
+            // RuTracker's tracker answers magnet announces without a passkey and knows its swarms best.
             internal val FALLBACK_TRACKERS =
                 listOf(
                     "http://bt.t-ru.org/ann?magnet",
                     "http://bt4.t-ru.org/ann?magnet",
                     "http://tracker.opentrackr.org:1337/announce",
                     "https://tracker.7471.top:443/announce",
-                    "https://1.tracker.eu.org:443/announce",
                     "https://tracker.aburaya.live:443/announce",
+                    "https://1.tracker.eu.org:443/announce",
+                    "http://tracker.qu.ax:6969/announce",
                     "http://tracker.renfei.net:8080/announce",
                     "http://bt1.archive.org:6969/announce",
-                    "http://open.tracker.cl:1337/announce",
-                    "http://tracker.qu.ax:6969/announce",
+                    "http://tracker.dler.org:6969/announce",
                     "udp://tracker.opentrackr.org:1337/announce",
                     "udp://open.stealth.si:80/announce",
+                    "udp://tracker-udp.gbitt.info:80/announce",
                     "udp://tracker.torrent.eu.org:451/announce",
-                    "udp://retracker.hotplug.ru:2710/announce",
-                    // ISP retracker: resolves only inside Russian ISPs that run one, fails harmlessly elsewhere.
+                    "udp://open.demonii.com:1337/announce",
+                    // Russian retrackers: Beeline/Corbina's public one, and the ISP-local name that resolves only
+                    // inside Russian ISPs that run one (fails harmlessly elsewhere).
+                    "udp://retracker01-msk-virt.corbina.net:80/announce",
                     "http://retracker.local/announce",
                 )
 
