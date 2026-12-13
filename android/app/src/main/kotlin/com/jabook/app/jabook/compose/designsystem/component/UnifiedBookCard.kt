@@ -969,7 +969,7 @@ private fun Modifier.onSecondaryClick(
 
 /** Book glyph on an empty cover, so a release without art reads as "no cover" rather than "still loading". */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.MissingCoverIcon(size: androidx.compose.ui.unit.Dp) {
+internal fun androidx.compose.foundation.layout.BoxScope.MissingCoverIcon(size: androidx.compose.ui.unit.Dp) {
     Icon(
         imageVector = Icons.AutoMirrored.Filled.MenuBook,
         contentDescription = null,
