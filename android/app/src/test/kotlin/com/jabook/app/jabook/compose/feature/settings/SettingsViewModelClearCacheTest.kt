@@ -67,7 +67,6 @@ class SettingsViewModelClearCacheTest {
     private val cacheManager: CacheManager = mock()
     private val updateBookSettingsUseCase: UpdateBookSettingsUseCase = mock()
     private val workManager: WorkManager = mock()
-    private val scanPathDao: com.jabook.app.jabook.compose.data.local.dao.ScanPathDao = mock()
     private val userEqPresetRepository: UserEqPresetRepository = mock()
     private val torrentManager: TorrentManager = mock()
     private val forumCatalog: com.jabook.app.jabook.compose.data.indexing.ForumCatalog = mock()
@@ -132,7 +131,6 @@ class SettingsViewModelClearCacheTest {
             cacheManager = cacheManager,
             updateBookSettingsUseCase = updateBookSettingsUseCase,
             workManager = workManager,
-            scanPathDao = scanPathDao,
             userEqPresetRepository = userEqPresetRepository,
             torrentManager = torrentManager,
             forumCatalog = forumCatalog,
