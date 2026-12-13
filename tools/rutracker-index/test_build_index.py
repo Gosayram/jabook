@@ -1,5 +1,6 @@
 """Run: python3 -m unittest discover -s tools/rutracker-index"""
 
+import io
 import unittest
 import urllib.error
 
@@ -7,7 +8,8 @@ from build_index import parse_feed, previous_unreachable, retry_wait, shrunk_too
 
 
 def http_error(code, headers=None):
-    return urllib.error.HTTPError("https://x", code, "msg", headers or {}, None)
+    # A body stream of its own: with fp=None, HTTPError opens a temp file and the test leaks it (ResourceWarning).
+    return urllib.error.HTTPError("https://x", code, "msg", headers or {}, io.BytesIO())
 
 
 class SafetyTest(unittest.TestCase):
