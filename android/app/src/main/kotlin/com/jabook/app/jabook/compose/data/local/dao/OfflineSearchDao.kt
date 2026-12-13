@@ -29,18 +29,18 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 @Dao
 public interface OfflineSearchDao {
     /**
-     * Insert or update cached topics, preserving any cover URL already saved
-     * by fetchAndSaveCover when the incoming row has none (index rows don't).
+     * Insert or update cached topics, keeping the cover URL and magnet a row already has when the incoming one
+     * lacks them: forum-page rows carry neither, and replacing a snapshot row with one used to drop its magnet
+     * (the release card then had no Download button until the next snapshot).
      */
     @Transaction
     public suspend fun upsertTopics(topics: List<CachedTopicEntity>) {
         if (topics.isEmpty()) return
-        val existingCovers =
-            getExistingCoverUrls(topics.map { it.topicId })
-                .associate { it.topicId to it.coverUrl }
+        val existing = getExistingLinks(topics.map { it.topicId }).associateBy { it.topicId }
         upsertTopicsInternal(
             topics.map { topic ->
-                if (topic.coverUrl == null) topic.copy(coverUrl = existingCovers[topic.topicId]) else topic
+                val old = existing[topic.topicId] ?: return@map topic
+                topic.copy(coverUrl = topic.coverUrl ?: old.coverUrl, magnetUrl = topic.magnetUrl ?: old.magnetUrl)
             },
         )
     }
@@ -124,11 +124,11 @@ public interface OfflineSearchDao {
      */
     @Query(
         """
-        SELECT topic_id AS topicId, cover_url AS coverUrl FROM cached_topics
-        WHERE topic_id IN (:topicIds) AND cover_url IS NOT NULL
+        SELECT topic_id AS topicId, cover_url AS coverUrl, magnet_url AS magnetUrl FROM cached_topics
+        WHERE topic_id IN (:topicIds) AND (cover_url IS NOT NULL OR magnet_url IS NOT NULL)
     """,
     )
-    public suspend fun getExistingCoverUrls(topicIds: List<String>): List<TopicCoverUrl>
+    public suspend fun getExistingLinks(topicIds: List<String>): List<TopicLinks>
 
     /**
      * Insert search query mappings.
@@ -389,12 +389,11 @@ public interface OfflineSearchDao {
     public suspend fun getMaxIndexVersion(): Int
 }
 
-/**
- * Cover URL projection for [OfflineSearchDao.getExistingCoverUrls].
- */
-public data class TopicCoverUrl(
+/** Cover URL and magnet projection for [OfflineSearchDao.getExistingLinks]. */
+public data class TopicLinks(
     val topicId: String,
-    val coverUrl: String,
+    val coverUrl: String?,
+    val magnetUrl: String?,
 )
 
 /** Live per-topic numbers from the daily remote snapshot. */
