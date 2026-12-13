@@ -282,10 +282,10 @@ public fun SearchScreen(
                                                             false
                                                         }
                                                     },
-                                            // One line: on a 360 dp phone the field beside three icons wrapped "Введите запрос" onto two lines.
+                                            // Short and one line: beside three icons on a 360 dp phone "Введите запрос" wrapped or was cut to "Введите …".
                                             placeholder = {
                                                 Text(
-                                                    stringResource(R.string.searchPlaceholder),
+                                                    stringResource(R.string.search),
                                                     maxLines = 1,
                                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                                 )
