@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -122,6 +123,9 @@ public fun PermissionScreen(
             modifier =
                 Modifier
                     .fillMaxSize()
+                    // Edge-to-edge: keep Back / Limited mode above the navigation bar (they sat under it on a
+                    // 720x1600 phone).
+                    .safeDrawingPadding()
                     .verticalScroll(rememberScrollState())
                     .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -220,6 +224,7 @@ public fun PermissionScreen(
                     Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
+                        .safeDrawingPadding()
                         .padding(24.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
