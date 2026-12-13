@@ -335,6 +335,10 @@ private fun GridBookCard(
                             ).build()
                     }
 
+                // A model that fails to load (an audio file without embedded art) must still read as "no cover".
+
+                var coverFailed by remember(coverModel) { mutableStateOf(false) }
+
                 AsyncImage(
                     model = imageRequest,
                     contentDescription = book.title,
@@ -345,8 +349,10 @@ private fun GridBookCard(
                                 .aspectRatio(0.72f),
                         ),
                     contentScale = ContentScale.Crop,
+                    onError = { coverFailed = true },
+                    onSuccess = { coverFailed = false },
                 )
-                if (coverModel == null) MissingCoverIcon(size = 48.dp)
+                if (coverModel == null || coverFailed) MissingCoverIcon(size = 48.dp)
 
                 Box(
                     modifier =
@@ -633,13 +639,19 @@ private fun ListBookCard(
                             ).build()
                     }
 
+                // A model that fails to load (an audio file without embedded art) must still read as "no cover".
+
+                var coverFailed by remember(coverModel) { mutableStateOf(false) }
+
                 AsyncImage(
                     model = imageRequest,
                     contentDescription = book.title,
                     modifier = imageModifier.then(Modifier.size(coverSize)),
                     contentScale = ContentScale.Crop,
+                    onError = { coverFailed = true },
+                    onSuccess = { coverFailed = false },
                 )
-                if (coverModel == null) MissingCoverIcon(size = 28.dp)
+                if (coverModel == null || coverFailed) MissingCoverIcon(size = 28.dp)
 
                 Box(
                     modifier =
