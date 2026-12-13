@@ -411,7 +411,7 @@ public object MediaModule {
 
         return ExoPlayer
             .Builder(context)
-            .experimentalSetDynamicSchedulingEnabled(true)
+            // Dynamic scheduling (fewer wakeups on audio-only playback) is the default since Media3 1.12.
             .setLoadControl(loadControl)
             .setMediaSourceFactory(mediaSourceFactory)
             .setHandleAudioBecomingNoisy(true)

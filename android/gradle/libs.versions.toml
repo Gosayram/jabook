@@ -55,7 +55,7 @@ hiltExt = "1.4.0"
 hiltNavigationCompose = "1.4.0"
 
 # Media3
-media3 = "1.11.0"
+media3 = "1.12.0-rc01"
 playServicesCastFramework = "22.3.1"
 
 # Network
