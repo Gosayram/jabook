@@ -102,21 +102,7 @@ internal class MetadataManager(
                     if (picture != null && picture.isNotEmpty()) {
                         // Validate cover data before saving (minimum 1KB to avoid corrupted images)
                         if (picture.size >= 1024) {
-                            // Content-addressed filename: avoids String.hashCode collisions
-                            // across books and makes Coil's cache key track artwork changes
-                            val contentDigest =
-                                java.security.MessageDigest
-                                    .getInstance("SHA-256")
-                                    .digest(picture)
-                            val contentKey =
-                                contentDigest
-                                    .take(8)
-                                    .joinToString("") { byte -> "%02x".format(byte) }
-                            val cacheDir = context.cacheDir
-                            val artworkFile = File(cacheDir, "embedded_artwork_$contentKey.jpg")
-                            if (!artworkFile.exists() || artworkFile.length() != picture.size.toLong()) {
-                                artworkFile.outputStream().use { it.write(picture) }
-                            }
+                            val artworkFile = writeEmbeddedArtwork(context.cacheDir, picture)
                             LogUtils.i(
                                 "AudioPlayerService",
                                 "Extracted and saved embedded artwork from ID3 tags: $filePath (${picture.size} bytes) -> ${artworkFile.absolutePath}",
@@ -144,3 +130,31 @@ internal class MetadataManager(
         }
     }
 }
+
+/**
+ * Stores embedded artwork under a content-addressed name: the same cover is written once, however often the
+ * metadata repeats it (a random name per metadata change left hundreds of identical copies in the cache), and
+ * Coil's cache key follows actual artwork changes. Disk I/O: call off the main thread.
+ */
+internal fun writeEmbeddedArtwork(
+    cacheDir: File,
+    bytes: ByteArray,
+): File {
+    val contentKey =
+        java.security.MessageDigest
+            .getInstance("SHA-256")
+            .digest(bytes)
+            .take(8)
+            .joinToString("") { byte -> "%02x".format(byte) }
+    val artworkFile = File(cacheDir, "embedded_artwork_$contentKey.jpg")
+    if (!artworkFile.exists() || artworkFile.length() != bytes.size.toLong()) {
+        artworkFile.outputStream().use { it.write(bytes) }
+    }
+    return artworkFile
+}
+
+private val LEGACY_RANDOM_ARTWORK = Regex("embedded_artwork_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.jpg")
+
+/** Deletes the per-change random-named copies older versions left in the cache. Disk I/O: off the main thread. */
+internal fun deleteLegacyArtworkCopies(cacheDir: File): Int =
+    cacheDir.listFiles { file -> LEGACY_RANDOM_ARTWORK.matches(file.name) }?.count { it.delete() } ?: 0
