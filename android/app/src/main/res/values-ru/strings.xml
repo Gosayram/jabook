@@ -1157,6 +1157,7 @@
     <!-- Опция фильтрации по дате добавления -->
     <string name="filterByDate">Дата добавления</string>
     <!-- Текст кнопки закрытия -->
+    <string name="openCoverFullscreen">Открыть обложку на весь экран</string>
     <string name="close">Закрыть</string>
     <!-- Кнопка для открытия торрента во внешнем клиенте -->
     <string name="openInExternalClient">Открыть во внешнем клиенте</string>

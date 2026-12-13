@@ -1200,6 +1200,7 @@
     <!-- Filter option by date added -->
     <string name="filterByDate">Date Added</string>
     <!-- Close button text -->
+    <string name="openCoverFullscreen">Open the cover full screen</string>
     <string name="close">Close</string>
     <!-- Button to open torrent in external client -->
     <string name="openInExternalClient">Open in External Client</string>

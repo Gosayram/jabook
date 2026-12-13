@@ -1069,13 +1069,25 @@ private fun TopicHeader(
                 }
             }
         } else {
+            var showFullCover by remember { mutableStateOf(false) }
+            val coverDescription = stringResource(R.string.topicCoverDescription, parts.title)
             RemoteImage(
                 src = coverUrl,
-                contentDescription = stringResource(R.string.topicCoverDescription, parts.title),
-                modifier = coverModifier,
+                contentDescription = coverDescription,
+                modifier =
+                    coverModifier
+                        .clip(MaterialTheme.shapes.medium)
+                        .clickable(onClickLabel = stringResource(R.string.openCoverFullscreen)) { showFullCover = true },
                 contentScale = ContentScale.Crop,
                 cornerRadius = 12f,
             )
+            if (showFullCover) {
+                com.jabook.app.jabook.compose.designsystem.component.ZoomableImageViewer(
+                    src = coverUrl,
+                    contentDescription = coverDescription,
+                    onDismiss = { showFullCover = false },
+                )
+            }
         }
         Column(
             modifier = Modifier.weight(1f),
