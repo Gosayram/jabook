@@ -151,24 +151,43 @@ public class TorrentSessionManager
             // disk problem instead of surfacing it.
             private const val RESUME_DATA_RETRY_DELAY_MS = 5_000L
 
-            // Fallback trackers used when magnet link has no tracker URLs
-            private val FALLBACK_TRACKERS =
+            // Added to every magnet, checked 2026-12-13 (newtrackon uptime, ngosang/XIU2 lists, live announce).
+            // HTTP(S) first: some users in Russia have UDP filtered (all UDP announces failed in a 1.3.2 log).
+            // RuTracker's own tracker answers magnet announces without a passkey and knows its swarms best.
+            internal val FALLBACK_TRACKERS =
                 listOf(
+                    "http://bt.t-ru.org/ann?magnet",
+                    "http://bt4.t-ru.org/ann?magnet",
+                    "http://tracker.opentrackr.org:1337/announce",
+                    "https://tracker.7471.top:443/announce",
+                    "https://1.tracker.eu.org:443/announce",
+                    "https://tracker.aburaya.live:443/announce",
+                    "http://tracker.renfei.net:8080/announce",
+                    "http://bt1.archive.org:6969/announce",
+                    "http://open.tracker.cl:1337/announce",
+                    "http://tracker.qu.ax:6969/announce",
                     "udp://tracker.opentrackr.org:1337/announce",
                     "udp://open.stealth.si:80/announce",
-                    "udp://tracker.openbittorrent.com:6969/announce",
-                    "udp://open.demonii.com:1337/announce",
-                    "udp://exodus.desync.com:6969/announce",
+                    "udp://tracker.torrent.eu.org:451/announce",
+                    "udp://retracker.hotplug.ru:2710/announce",
+                    // ISP retracker: resolves only inside Russian ISPs that run one, fails harmlessly elsewhere.
+                    "http://retracker.local/announce",
                 )
 
+            private val TRACKER_PARAM = Regex("[?&]tr=([^&]*)")
+
             /**
-             * Appends [FALLBACK_TRACKERS] to magnets without tracker URLs.
-             * Shared by the add path and the resume-data-less restore fallback.
+             * Appends the [FALLBACK_TRACKERS] a magnet does not list yet, so a release still finds peers when its own
+             * tracker (RuTracker's, for page magnets) is down or blocked. Shared by the add path and the restore fallback.
              */
-            private fun withFallbackTrackers(magnetUri: String): String {
-                if (magnetUri.contains("&tr=") || magnetUri.contains("&tr%3D")) return magnetUri
-                val suffix = FALLBACK_TRACKERS.joinToString("&") { "tr=${java.net.URLEncoder.encode(it, "UTF-8")}" }
-                return "$magnetUri&$suffix"
+            internal fun withFallbackTrackers(magnetUri: String): String {
+                val present =
+                    TRACKER_PARAM
+                        .findAll(magnetUri)
+                        .map { runCatching { java.net.URLDecoder.decode(it.groupValues[1], "UTF-8") }.getOrDefault(it.groupValues[1]) }
+                        .toSet()
+                val missing = FALLBACK_TRACKERS.filterNot { it in present }
+                return magnetUri + missing.joinToString("") { "&tr=" + java.net.URLEncoder.encode(it, "UTF-8") }
             }
         }
 
