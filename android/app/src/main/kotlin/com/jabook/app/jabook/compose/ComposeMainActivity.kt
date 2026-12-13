@@ -134,6 +134,30 @@ public class ComposeMainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // A configuration change resets the application resources to the system language.
+        syncAppResourcesLocale()
+    }
+
+    /**
+     * Android 12 and older: AppCompat applies the in-app language to activities only, so strings read through the
+     * application context (player hints, snackbars from view models, workers, notifications) stayed in the system
+     * language after switching it in Settings. Copies this activity's locale to the application resources.
+     */
+    private fun syncAppResourcesLocale() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
+        val appResources = applicationContext.resources
+        val locales = resources.configuration.locales
+        if (appResources.configuration.locales == locales) return
+        val config =
+            android.content.res
+                .Configuration(appResources.configuration)
+                .apply { setLocales(locales) }
+        @Suppress("DEPRECATION")
+        appResources.updateConfiguration(config, appResources.displayMetrics)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Handle splash screen transition
         // This must be called before super.onCreate()
@@ -146,6 +170,7 @@ public class ComposeMainActivity : AppCompatActivity() {
         // Enable edge-to-edge display (Android 15+ recommended pattern)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        syncAppResourcesLocale()
 
         // Handle initial intent only on fresh creation — on recreation
         // (rotation/process death) the original deep link must not re-fire
