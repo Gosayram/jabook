@@ -353,8 +353,10 @@
     <string name="drc_level_desc">Сжатие динамического диапазона: тихие фрагменты остаются слышимыми, громкие — комфортными</string>
     <string name="speech_compressor_title">Компрессия речи</string>
     <string name="speech_compressor_desc">Выравнивает громкость речи для более чёткого повествования</string>
-    <string name="noise_gate_title">Шумоподавление</string>
+    <string name="noise_gate_title">Шумовой гейт</string>
     <string name="noise_gate_desc">Уменьшает фоновый шум между фразами</string>
+    <string name="noise_reduction_ai_title">Шумоподавление речи (нейросеть)</string>
+    <string name="noise_reduction_ai_desc">Убирает шипение, гул и шум помещения из записи, в том числе под голосом. «Сильная» убирает и фоновую музыку. Расходует больше заряда</string>
     <string name="audio_level_off">Выкл</string>
     <string name="audio_level_gentle">Слабая</string>
     <string name="audio_level_light">Лёгкое</string>

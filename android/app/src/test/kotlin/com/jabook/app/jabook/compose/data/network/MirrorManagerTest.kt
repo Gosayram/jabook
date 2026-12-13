@@ -462,6 +462,7 @@ internal class FakeSettingsRepository(
         autoSleepTimerMinutes: Int?,
         autoRewindOnPause: Boolean?,
         autoRewindSeconds: Int?,
+        noiseReductionLevel: String?,
     ) = Unit
 
     override suspend fun updateAutoSleepTimerEnabled(enabled: Boolean) = Unit

@@ -79,6 +79,7 @@ import com.jabook.app.jabook.R
 import com.jabook.app.jabook.audio.processors.DRCLevel
 import com.jabook.app.jabook.audio.processors.EqualizerPreset
 import com.jabook.app.jabook.audio.processors.NoiseGateLevel
+import com.jabook.app.jabook.audio.processors.NoiseReductionLevel
 import com.jabook.app.jabook.audio.processors.SpeechCompressorLevel
 import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.theme.LocalJabookMotionScheme
@@ -272,6 +273,28 @@ public fun AudioSettingsScreen(
                             "Strong" to R.string.audio_level_strong,
                         ),
                     onSelect = { viewModel.updateAudioSettings(noiseGateLevel = it) },
+                )
+            }
+
+            val selectedNoiseReduction =
+                remember(protoSettings.noiseReductionLevel) {
+                    runCatching { NoiseReductionLevel.valueOf(protoSettings.noiseReductionLevel) }
+                        .getOrDefault(NoiseReductionLevel.Off)
+                }
+            SettingsItemWithContent(
+                title = stringResource(R.string.noise_reduction_ai_title),
+                subtitle = stringResource(R.string.noise_reduction_ai_desc),
+            ) {
+                LevelChipRow(
+                    current = selectedNoiseReduction.name,
+                    options = NoiseReductionLevel.entries.map { it.name },
+                    labels =
+                        mapOf(
+                            "Off" to R.string.audio_level_off,
+                            "Light" to R.string.audio_level_light,
+                            "Strong" to R.string.audio_level_strong,
+                        ),
+                    onSelect = { viewModel.updateAudioSettings(noiseReductionLevel = it) },
                 )
             }
 

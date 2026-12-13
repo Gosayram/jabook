@@ -127,6 +127,10 @@ public class MediaSessionSettingsSync(
                             prefs.noiseGateLevel.safeEnum(
                                 com.jabook.app.jabook.audio.processors.NoiseGateLevel.Off,
                             ),
+                        noiseReductionLevel =
+                            prefs.noiseReductionLevel.safeEnum(
+                                com.jabook.app.jabook.audio.processors.NoiseReductionLevel.Off,
+                            ),
                     )
                 }.distinctUntilChanged()
                 .catch { e ->

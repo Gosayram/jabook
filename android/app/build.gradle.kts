@@ -226,7 +226,15 @@ val generateProtoLite =
 android {
     namespace = "com.jabook.app.jabook"
     compileSdk = 37 // Android 16+ (required by material3-adaptive 1.3.0-alpha10)
-    // ndkVersion no longer needed without Flutter
+    // NDK for the RNNoise noise-reduction library (src/main/cpp).
+    ndkVersion = "28.2.13676358"
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_25

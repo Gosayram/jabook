@@ -432,6 +432,7 @@ public class SettingsViewModel
             autoSleepTimerMinutes: Int? = null,
             autoRewindOnPause: Boolean? = null,
             autoRewindSeconds: Int? = null,
+            noiseReductionLevel: String? = null,
         ) {
             viewModelScope.launch {
                 settingsRepository.updateAudioSettings(
@@ -449,6 +450,7 @@ public class SettingsViewModel
                     drcLevel = drcLevel,
                     speechCompressorLevel = speechCompressorLevel,
                     noiseGateLevel = noiseGateLevel,
+                    noiseReductionLevel = noiseReductionLevel,
                     speechEnhancer = speechEnhancer,
                     normalizeVolume = normalizeVolume,
                     autoVolumeLeveling = autoVolumeLeveling,

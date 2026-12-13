@@ -188,6 +188,9 @@ message UserPreferences {
   bool festive_snow_off = 83;
   bool festive_lights_off = 84;
   bool festive_colors_off = 85;
+
+  // Neural noise reduction (RNNoise): "Off", "Light", "Strong"; empty = Off
+  string noise_reduction_level = 86;
 }
 
 message SleepTimerState {
