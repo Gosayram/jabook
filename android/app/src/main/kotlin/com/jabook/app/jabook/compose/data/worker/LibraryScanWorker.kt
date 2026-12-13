@@ -122,6 +122,7 @@ public class LibraryScanWorker
                     // Dirs already known as books: the scanner force-scans anything NOT in
                     // this set, so torrent-unpacked/copied folders with old mtimes are
                     // never silently skipped by the incremental filter.
+                    booksDao.clearLegacyUnknownAuthors()
                     val knownDirectories =
                         PerfTrace.section(name = "LibraryScanWorker.loadKnownBookDirectories") {
                             booksDao.getAllBookDirectories().toSet()

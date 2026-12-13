@@ -220,7 +220,7 @@ public class DirectFileSystemScanner
                             logger.d { "Book structure detected for '$bookName': $structureType" }
 
                             val bookTitle = firstFileMetadata?.album ?: File(dir).name
-                            val bookAuthor = firstFileMetadata?.albumArtist ?: firstFileMetadata?.artist ?: "Unknown"
+                            val bookAuthor = firstFileMetadata?.albumArtist ?: firstFileMetadata?.artist ?: ""
 
                             data class ParsedChapter(
                                 val filePath: String,

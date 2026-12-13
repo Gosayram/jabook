@@ -194,6 +194,9 @@ message UserPreferences {
 
   // Headphone crossfeed for hard-panned stereo recordings
   bool crossfeed = 87;
+
+  // Seeding finished torrents: "WIFI_ONLY" (default when empty), "ALWAYS", "OFF"
+  string seeding_mode = 88;
 }
 
 message SleepTimerState {

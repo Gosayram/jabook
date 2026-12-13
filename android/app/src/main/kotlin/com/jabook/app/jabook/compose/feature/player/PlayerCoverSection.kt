@@ -78,9 +78,11 @@ internal fun PlayerCoverSection(
                 book = state.book,
                 coverModel = coverModel,
                 context = context,
-                placeholderColor = MaterialTheme.colorScheme.surfaceVariant,
-                errorColor = MaterialTheme.colorScheme.surfaceVariant,
-                fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
+                // Transparent: the initials layer under the image shows while it loads and when the book has no
+                // cover (an opaque grey error drawable hid it: a book without art showed a blank grey square).
+                placeholderColor = androidx.compose.ui.graphics.Color.Transparent,
+                errorColor = androidx.compose.ui.graphics.Color.Transparent,
+                fallbackColor = androidx.compose.ui.graphics.Color.Transparent,
                 cornerRadius = 16f,
             ).build()
     val canToggleLyrics = hasLyrics
@@ -207,11 +209,11 @@ internal fun PlayerCoverSection(
             AsyncImage(
                 model = imageRequest,
                 contentDescription =
-                    stringResource(
-                        R.string.playerCoverAccessibilityDescription,
-                        state.book.title,
-                        state.book.author,
-                    ),
+                    if (state.book.author.isBlank()) {
+                        stringResource(R.string.topicCoverDescription, state.book.title)
+                    } else {
+                        stringResource(R.string.playerCoverAccessibilityDescription, state.book.title, state.book.author)
+                    },
                 modifier = Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop,
             )

@@ -88,6 +88,9 @@ public class JabookApplication :
     @Inject
     public lateinit var playerPersistenceWarmup: dagger.Lazy<com.jabook.app.jabook.audio.PlayerPersistenceManager>
 
+    @Inject
+    public lateinit var booksDaoForCleanup: dagger.Lazy<com.jabook.app.jabook.compose.data.local.dao.BooksDao>
+
     /** ANR watchdog — active only in debug/beta builds via LogUtils gating. */
     private val anrWatchdog: AnrWatchdog by lazy {
         val reporter =
@@ -315,6 +318,8 @@ public class JabookApplication :
                 mediaCacheWarmup.get()
                 com.jabook.app.jabook.audio
                     .deleteLegacyArtworkCopies(cacheDir)
+                // Books scanned before the fix kept the English "Unknown" as their author until a rescan.
+                kotlinx.coroutines.runBlocking { booksDaoForCleanup.get().clearLegacyUnknownAuthors() }
             }.onFailure { LogUtils.w("JabookApplication", "Startup warm-up failed, built on first use instead", it) }
         }, "startup-warmup").start()
     }

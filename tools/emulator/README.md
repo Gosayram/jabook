@@ -8,6 +8,7 @@ make auto-emu                               # default: Galaxy S23 FE, Android 16
 make auto-emu DEVICE=android-auto           # signed-in Android 15 phone for Android Auto / DHU
 make auto-emu DEVICE=xiaomi-13t-pro
 make auto-emu DEVICE=galaxy-s25-ultra       # Android 17
+make auto-emu DEVICE=pixel-9-pro-xl         # Android 17, stock Pixel
 make auto-emu DEVICE=galaxy-s20-fe          # Android 13
 make auto-emu DEVICE=galaxy-s23-fe WIPE=1   # factory reset
 make auto-emu-list
@@ -20,6 +21,7 @@ EMU_SERIAL=emulator-5556 make emu-update    # install the dev build onto it
 | `galaxy-s23-fe` (default) | SM-S711B/DS, Exynos 2200, 8/128 GB | One UI 8 / Android 16 (API 36) | 1080×2340 @ 450, 120 Hz | `jabook-a16` |
 | `xiaomi-13t-pro` | 23078PND5G, Dimensity 9200+ | HyperOS 3 / Android 16 (API 36) | 1220×2712 @ 440, 144 Hz panel | `jabook-a16` |
 | `galaxy-s25-ultra` | SM-S938B/DS, Snapdragon 8 Elite | One UI 9 / Android 17 (API 37) | 1080×2340 @ 450 (FHD+ default of a 1440×3120 panel) | `jabook-a17` |
+| `pixel-9-pro-xl` | GR83Y/GZC4K, Tensor G4, 16 GB | Android 17 (API 37) | 1008×2244 @ 390 (High resolution default of a 1344×2992 panel), 120 Hz | `jabook-a17` |
 | `galaxy-s20-fe` | SM-G780G/DSM, Snapdragon 865, 6/128 GB | One UI 5.1 / Android 13 (API 33) | 1080×2400 @ 450, 120 Hz | `jabook-a13` |
 
 - **Android Auto runs only on `jabook-auto`** (Android 15, signed in): cars rarely meet the newest

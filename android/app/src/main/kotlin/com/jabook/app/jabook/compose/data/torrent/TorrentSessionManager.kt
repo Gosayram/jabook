@@ -151,24 +151,47 @@ public class TorrentSessionManager
             // disk problem instead of surfacing it.
             private const val RESUME_DATA_RETRY_DELAY_MS = 5_000L
 
-            // Fallback trackers used when magnet link has no tracker URLs
-            private val FALLBACK_TRACKERS =
+            // Added to every magnet. Each one answered a real announce twice, a minute apart, on 2026-12-13
+            // (ngosang/trackerslist candidates + RuTracker's own); slow (>1 s) and unverifiable ones were left out.
+            // HTTP(S) first: some users in Russia have UDP filtered (all UDP announces failed in a 1.3.2 log).
+            // RuTracker's tracker answers magnet announces without a passkey and knows its swarms best.
+            internal val FALLBACK_TRACKERS =
                 listOf(
+                    "http://bt.t-ru.org/ann?magnet",
+                    "http://bt4.t-ru.org/ann?magnet",
+                    "http://tracker.opentrackr.org:1337/announce",
+                    "https://tracker.7471.top:443/announce",
+                    "https://tracker.aburaya.live:443/announce",
+                    "https://1.tracker.eu.org:443/announce",
+                    "http://tracker.qu.ax:6969/announce",
+                    "http://tracker.renfei.net:8080/announce",
+                    "http://bt1.archive.org:6969/announce",
+                    "http://tracker.dler.org:6969/announce",
                     "udp://tracker.opentrackr.org:1337/announce",
                     "udp://open.stealth.si:80/announce",
-                    "udp://tracker.openbittorrent.com:6969/announce",
+                    "udp://tracker-udp.gbitt.info:80/announce",
+                    "udp://tracker.torrent.eu.org:451/announce",
                     "udp://open.demonii.com:1337/announce",
-                    "udp://exodus.desync.com:6969/announce",
+                    // Russian retrackers: Beeline/Corbina's public one, and the ISP-local name that resolves only
+                    // inside Russian ISPs that run one (fails harmlessly elsewhere).
+                    "udp://retracker01-msk-virt.corbina.net:80/announce",
+                    "http://retracker.local/announce",
                 )
 
+            private val TRACKER_PARAM = Regex("[?&]tr=([^&]*)")
+
             /**
-             * Appends [FALLBACK_TRACKERS] to magnets without tracker URLs.
-             * Shared by the add path and the resume-data-less restore fallback.
+             * Appends the [FALLBACK_TRACKERS] a magnet does not list yet, so a release still finds peers when its own
+             * tracker (RuTracker's, for page magnets) is down or blocked. Shared by the add path and the restore fallback.
              */
-            private fun withFallbackTrackers(magnetUri: String): String {
-                if (magnetUri.contains("&tr=") || magnetUri.contains("&tr%3D")) return magnetUri
-                val suffix = FALLBACK_TRACKERS.joinToString("&") { "tr=${java.net.URLEncoder.encode(it, "UTF-8")}" }
-                return "$magnetUri&$suffix"
+            internal fun withFallbackTrackers(magnetUri: String): String {
+                val present =
+                    TRACKER_PARAM
+                        .findAll(magnetUri)
+                        .map { runCatching { java.net.URLDecoder.decode(it.groupValues[1], "UTF-8") }.getOrDefault(it.groupValues[1]) }
+                        .toSet()
+                val missing = FALLBACK_TRACKERS.filterNot { it in present }
+                return magnetUri + missing.joinToString("") { "&tr=" + java.net.URLEncoder.encode(it, "UTF-8") }
             }
         }
 
@@ -756,6 +779,17 @@ public class TorrentSessionManager
             }
         }
 
+        /** Session-wide upload cap (0 = unlimited), applied to the running session at once. */
+        @Synchronized
+        public fun setUploadRateLimit(bytesPerSecond: Int) {
+            val current = session ?: return
+            try {
+                current.applySettings(SettingsPack().uploadRateLimit(bytesPerSecond))
+            } catch (e: Exception) {
+                logger.w({ "Failed to set the upload limit" }, e)
+            }
+        }
+
         /**
          * Pause torrent
          */
@@ -764,7 +798,7 @@ public class TorrentSessionManager
             val handle = torrents[hash] ?: return
 
             try {
-                handle.pause()
+                handle.pauseManually()
                 // Request resume data: pause alone never persists progress, so a process
                 // death after pause (or FGS timeout) would lose all pieces since the last
                 // stop. need_save_resume is auto-set by libtorrent on state change.
@@ -784,7 +818,7 @@ public class TorrentSessionManager
             val handle = torrents[hash] ?: return
 
             try {
-                handle.resume()
+                handle.resumeManaged()
                 updateDownloads()
                 logger.i { "Resumed torrent: $hash" }
             } catch (e: Exception) {
@@ -824,7 +858,7 @@ public class TorrentSessionManager
         @Synchronized
         public fun pauseAll() {
             torrents.values.toList().forEach {
-                it.pause()
+                it.pauseManually()
                 runCatching { it.saveResumeData(TorrentHandle.SAVE_INFO_DICT) }
             }
             updateDownloads()
@@ -835,7 +869,7 @@ public class TorrentSessionManager
          */
         @Synchronized
         public fun resumeAll() {
-            torrents.values.toList().forEach { it.resume() }
+            torrents.values.toList().forEach { it.resumeManaged() }
             updateDownloads()
         }
 
@@ -1383,7 +1417,7 @@ public class TorrentSessionManager
                         newState == org.libtorrent4j.TorrentStatus.State.CHECKING_FILES ||
                             newState == org.libtorrent4j.TorrentStatus.State.CHECKING_RESUME_DATA
                     if (!checking && restoreAsPaused.remove(hash)) {
-                        handle.pause()
+                        handle.pauseManually()
                     }
                     if (oldState != newState) {
                         logger.d {
@@ -1765,3 +1799,19 @@ public class TorrentSessionManager
                 null
             }
     }
+
+/**
+ * Pause that stays paused. Torrents are added auto-managed, and libtorrent's queue resumes a paused auto-managed
+ * torrent whenever it re-evaluates (adding another torrent, a slot freeing up): a user's pause came undone as soon
+ * as the next download was added, and the pause applied after a restart was undone right away.
+ */
+private fun org.libtorrent4j.TorrentHandle.pauseManually() {
+    unsetFlags(org.libtorrent4j.TorrentFlags.AUTO_MANAGED)
+    pause()
+}
+
+/** Back under the queue (it may still wait for a slot), then running. */
+private fun org.libtorrent4j.TorrentHandle.resumeManaged() {
+    setFlags(org.libtorrent4j.TorrentFlags.AUTO_MANAGED)
+    resume()
+}

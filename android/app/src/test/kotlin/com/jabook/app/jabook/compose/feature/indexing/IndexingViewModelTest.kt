@@ -55,6 +55,7 @@ class IndexingViewModelTest {
     private val authRepository: AuthRepository = mock()
     private val withAuthorisedCheckUseCase: WithAuthorisedCheckUseCase = mock()
     private val indexingWorkScheduler: IndexingWorkScheduler = mock()
+    private val remoteIndexSync: com.jabook.app.jabook.compose.data.indexing.RemoteIndexSync = mock()
     private val settingsRepository: SettingsRepository = mock()
     private val userPreferencesRepository: UserPreferencesRepository = mock()
     private val loggerFactory: LoggerFactory = mock()
@@ -78,6 +79,14 @@ class IndexingViewModelTest {
                 authRepository = authRepository,
                 withAuthorisedCheckUseCase = withAuthorisedCheckUseCase,
                 indexingWorkScheduler = indexingWorkScheduler,
+                remoteIndexSync = remoteIndexSync,
+                dispatchers =
+                    object : com.jabook.app.jabook.compose.core.di.AppDispatchers {
+                        override val io = testDispatcher
+                        override val default = testDispatcher
+                        override val main = testDispatcher
+                        override val unconfined = testDispatcher
+                    },
                 settingsRepository = settingsRepository,
                 userPreferencesRepository = userPreferencesRepository,
                 loggerFactory = loggerFactory,
@@ -328,5 +337,45 @@ class IndexingViewModelTest {
         field.isAccessible = true
         @Suppress("UNCHECKED_CAST")
         (field.get(viewModel) as MutableStateFlow<Boolean>).value = value
+    }
+
+    private fun finishedSnapshot(changed: Int?): androidx.work.WorkInfo {
+        val data =
+            changed?.let {
+                androidx.work.workDataOf(com.jabook.app.jabook.compose.data.worker.IndexingWorker.KEY_SNAPSHOT_CHANGED to it)
+            } ?: androidx.work.Data.EMPTY
+        return androidx.work.WorkInfo(
+            java.util.UUID.randomUUID(),
+            androidx.work.WorkInfo.State.SUCCEEDED,
+            emptySet(),
+            data,
+        )
+    }
+
+    private fun checkSnapshotWith(changed: Int?): IndexingViewModel.SnapshotCheck? {
+        val id = java.util.UUID.randomUUID()
+        whenever(indexingWorkScheduler.enqueueSnapshotSync(true)).thenReturn(id)
+        whenever(indexingWorkScheduler.observeWork(id)).thenReturn(kotlinx.coroutines.flow.flowOf(null, finishedSnapshot(changed)))
+        whenever(remoteIndexSync.appliedSnapshotGeneratedSec()).thenReturn(1_797_103_622L)
+        viewModel.checkSnapshotNow()
+        assertEquals(IndexingViewModel.SnapshotCheck.Running, viewModel.snapshotCheck.value)
+        testDispatcher.scheduler.advanceUntilIdle()
+        return viewModel.snapshotCheck.value
+    }
+
+    @Test
+    fun `manual snapshot check reports changed topics and the new snapshot time`() {
+        assertEquals(IndexingViewModel.SnapshotCheck.Updated(42), checkSnapshotWith(42))
+        assertEquals(1_797_103_622L, viewModel.snapshotGeneratedSec.value)
+    }
+
+    @Test
+    fun `manual snapshot check tells up to date from failed`() {
+        assertEquals(
+            IndexingViewModel.SnapshotCheck.UpToDate,
+            checkSnapshotWith(com.jabook.app.jabook.compose.data.worker.IndexingWorker.SNAPSHOT_UP_TO_DATE),
+        )
+        setUp()
+        assertEquals(IndexingViewModel.SnapshotCheck.Failed, checkSnapshotWith(null))
     }
 }

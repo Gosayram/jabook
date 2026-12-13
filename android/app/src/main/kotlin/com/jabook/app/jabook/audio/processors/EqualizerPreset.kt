@@ -268,3 +268,22 @@ public enum class EqualizerPreset(
         }
     }
 }
+
+/** The preset's localized name (displayName is the English one, kept for logs). */
+public val EqualizerPreset.labelRes: Int
+    get() =
+        when (this) {
+            EqualizerPreset.FLAT -> com.jabook.app.jabook.R.string.equalizer_preset_flat
+            EqualizerPreset.FLAT_RAW -> com.jabook.app.jabook.R.string.equalizer_preset_flat_raw
+            EqualizerPreset.VOICE_CLARITY -> com.jabook.app.jabook.R.string.equalizer_preset_voice_clarity
+            EqualizerPreset.NIGHT -> com.jabook.app.jabook.R.string.equalizer_preset_night
+            EqualizerPreset.HEADPHONES -> com.jabook.app.jabook.R.string.equalizer_preset_headphones
+            EqualizerPreset.CAR -> com.jabook.app.jabook.R.string.equalizer_preset_car
+            EqualizerPreset.MALE_NARRATOR -> com.jabook.app.jabook.R.string.equalizer_preset_male_narrator
+            EqualizerPreset.FEMALE_NARRATOR -> com.jabook.app.jabook.R.string.equalizer_preset_female_narrator
+            EqualizerPreset.CAR_MODE -> com.jabook.app.jabook.R.string.equalizer_preset_car_mode
+            EqualizerPreset.NIGHT_LISTENING -> com.jabook.app.jabook.R.string.equalizer_preset_night_listening
+            EqualizerPreset.HEADPHONES_BUDGET -> com.jabook.app.jabook.R.string.equalizer_preset_headphones_budget
+            EqualizerPreset.SPEAKER_PHONE -> com.jabook.app.jabook.R.string.equalizer_preset_speaker_phone
+            EqualizerPreset.CUSTOM -> com.jabook.app.jabook.R.string.equalizer_preset_custom
+        }

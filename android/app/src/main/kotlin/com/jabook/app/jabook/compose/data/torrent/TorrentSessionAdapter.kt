@@ -58,6 +58,10 @@ public class TorrentSessionAdapter
             delegate.pauseTorrent(hash)
         }
 
+        override fun setUploadRateLimit(bytesPerSecond: Int) {
+            delegate.setUploadRateLimit(bytesPerSecond)
+        }
+
         override fun resumeTorrent(hash: String) {
             delegate.resumeTorrent(hash)
         }

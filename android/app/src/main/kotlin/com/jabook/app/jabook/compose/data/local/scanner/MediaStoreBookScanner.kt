@@ -289,11 +289,12 @@ public class MediaStoreBookScanner
                         dirName,
                     ) ?: "Unknown Album",
                 author =
-                    MetadataQualityPolicy.selectBest(
-                        metadata?.albumArtist,
-                        metadata?.artist,
-                        sanitizedAuthorFromMediaStore,
-                    ) ?: "Unknown",
+                    MetadataQualityPolicy
+                        .selectBest(
+                            metadata?.albumArtist,
+                            metadata?.artist,
+                            sanitizedAuthorFromMediaStore,
+                        ).orEmpty(),
                 chapters = finalChapters,
                 totalDuration = finalChapters.sumOf { it.duration },
                 coverArt = metadata?.coverArt,

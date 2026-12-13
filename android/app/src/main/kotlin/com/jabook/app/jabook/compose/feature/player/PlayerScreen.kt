@@ -64,6 +64,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -127,6 +128,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -291,6 +294,12 @@ public fun PlayerScreen(
         )
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
+
+    // Top of the speed / sleep / chapters / bookmarks row in window pixels: snackbars rise above it instead of
+    // covering it (they sat over that row on every phone). NaN until the row is laid out.
+    var controlRowTopPx by remember { androidx.compose.runtime.mutableFloatStateOf(Float.NaN) }
+    var snackbarHostBottomPx by remember { androidx.compose.runtime.mutableFloatStateOf(Float.NaN) }
+    val snackbarGapPx = with(LocalDensity.current) { 8.dp.toPx() }
     val context = androidx.compose.ui.platform.LocalContext.current
     val audioManager = remember(context) { context.getSystemService<AudioManager>() }
     val wsc = LocalWindowSizeClass.current
@@ -778,7 +787,22 @@ public fun PlayerScreen(
                             bottom = WindowInsets.systemBars.getBottom(scaffoldDensity),
                         ),
                     modifier = Modifier.fillMaxSize(),
-                    snackbarHost = { JabookSnackbarHost(hostState = snackbarHostState) },
+                    snackbarHost = {
+                        JabookSnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier =
+                                Modifier
+                                    // Measured before the lift (outer modifier): no feedback through the offset.
+                                    .onGloballyPositioned { snackbarHostBottomPx = it.boundsInWindow().bottom }
+                                    .offset {
+                                        val lift = snackbarHostBottomPx - (controlRowTopPx - snackbarGapPx)
+                                        androidx.compose.ui.unit.IntOffset(
+                                            0,
+                                            if (lift.isNaN() || lift <= 0f) 0 else -lift.toInt(),
+                                        )
+                                    },
+                        )
+                    },
                     topBar = {
                         androidx.compose.material3.TopAppBar(
                             title = {
@@ -929,6 +953,7 @@ public fun PlayerScreen(
                                         isPlaying = state.isPlaying,
                                     ) {
                                         PlayerContent(
+                                            onControlRowTop = { controlRowTopPx = it },
                                             chaptersPaneVisible =
                                                 scaffoldNavigator.scaffoldValue[SupportingPaneScaffoldRole.Supporting] ==
                                                     androidx.compose.material3.adaptive.layout.PaneAdaptedValue.Expanded,
@@ -1319,6 +1344,7 @@ private fun NextBookCountdownCard(
 @RequiresApi(android.os.Build.VERSION_CODES.S)
 @Composable
 private fun PlayerContent(
+    onControlRowTop: (Float) -> Unit,
     chaptersPaneVisible: Boolean,
     state: PlayerState.Active,
     parseChapterMetadata: suspend (String) -> com.jabook.app.jabook.compose.data.local.parser.AudioMetadata?,
@@ -1608,7 +1634,7 @@ private fun PlayerContent(
                             color = adaptiveOnSurface,
                             textAlign = TextAlign.Start,
                         )
-                        if (displayAuthor != state.book.title) {
+                        if (displayAuthor.isNotBlank() && displayAuthor != state.book.title) {
                             Text(
                                 text = displayAuthor,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -1927,6 +1953,7 @@ private fun PlayerContent(
                 // Control Buttons — Level 2: Speed | Sleep Timer | Chapters | Bookmarks
                 run {
                     PlayerControlRow(
+                        modifier = Modifier.onGloballyPositioned { onControlRowTop(it.boundsInWindow().top) },
                         isCompact = isCompact,
                         playbackSpeedLabel = playbackSpeedLabel,
                         sleepTimerState = sleepTimerState,

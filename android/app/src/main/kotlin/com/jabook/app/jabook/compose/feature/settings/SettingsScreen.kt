@@ -36,6 +36,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -43,7 +44,9 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -991,6 +994,45 @@ public fun SettingsScreen(
                     smallSpacing = smallSpacing,
                 )
 
+                // Seeding is its own choice, apart from where downloads may run.
+                val seedingMode =
+                    com.jabook.app.jabook.compose.data.network.SeedingMode
+                        .fromPreference(protoSettings.seedingMode)
+                SettingsItemWithContent(
+                    title = stringResource(R.string.seedingTitle),
+                    subtitle =
+                        stringResource(
+                            when (seedingMode) {
+                                com.jabook.app.jabook.compose.data.network.SeedingMode.WIFI_ONLY -> R.string.seedingWifiOnlyDesc
+                                com.jabook.app.jabook.compose.data.network.SeedingMode.ALWAYS -> R.string.seedingAlwaysDesc
+                                com.jabook.app.jabook.compose.data.network.SeedingMode.OFF -> R.string.seedingOffDesc
+                            },
+                        ),
+                ) {
+                    ConnectedChoiceRow(
+                        options =
+                            listOf(
+                                Triple(
+                                    com.jabook.app.jabook.compose.data.network.SeedingMode.WIFI_ONLY,
+                                    R.string.seedingWifiOnly,
+                                    androidx.compose.material.icons.Icons.Filled.Wifi,
+                                ),
+                                Triple(
+                                    com.jabook.app.jabook.compose.data.network.SeedingMode.ALWAYS,
+                                    R.string.seedingAlways,
+                                    androidx.compose.material.icons.Icons.Filled.SignalCellularAlt,
+                                ),
+                                Triple(
+                                    com.jabook.app.jabook.compose.data.network.SeedingMode.OFF,
+                                    R.string.seedingOff,
+                                    androidx.compose.material.icons.Icons.Filled.Block,
+                                ),
+                            ),
+                        selected = seedingMode,
+                        onSelect = { viewModel.updateAudioSettings(seedingMode = it.name) },
+                    )
+                }
+
                 SettingsSwitchItem(
                     title = stringResource(R.string.autoLoadCoversOnCellular),
                     subtitle = stringResource(R.string.autoLoadCoversOnCellularDesc),
@@ -1442,6 +1484,44 @@ public fun SettingsScreen(
                         showIndexingDialog = true
                         indexingViewModel.startIndexing(context)
                     },
+                )
+
+                // Shared snapshot (built from RuTracker's public API every 2 hours): checked on its own, quickly,
+                // without the forum crawl the item above starts.
+                val snapshotCheck by indexingViewModel.snapshotCheck.collectAsStateWithLifecycle()
+                val snapshotGeneratedSec by indexingViewModel.snapshotGeneratedSec.collectAsStateWithLifecycle()
+                val snapshotDate =
+                    if (snapshotGeneratedSec > 0) {
+                        java.text.DateFormat
+                            .getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+                            .format(java.util.Date(snapshotGeneratedSec * 1000))
+                    } else {
+                        null
+                    }
+                val snapshotState =
+                    when (val check = snapshotCheck) {
+                        com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel.SnapshotCheck.Running ->
+                            stringResource(
+                                R.string.sharedIndexChecking,
+                            )
+                        is com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel.SnapshotCheck.Updated ->
+                            stringResource(R.string.sharedIndexUpdated, check.topics)
+                        com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel.SnapshotCheck.UpToDate ->
+                            stringResource(
+                                R.string.sharedIndexUpToDate,
+                            )
+                        com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel.SnapshotCheck.Failed ->
+                            stringResource(
+                                R.string.sharedIndexFailed,
+                            )
+                        null -> stringResource(R.string.sharedIndexTapToCheck)
+                    }
+                SettingsItem(
+                    title = stringResource(R.string.sharedIndexTitle),
+                    subtitle =
+                        snapshotDate?.let { stringResource(R.string.sharedIndexSubtitle, it, snapshotState) }
+                            ?: snapshotState,
+                    onClick = { indexingViewModel.checkSnapshotNow() },
                 )
 
                 if (isIndexing || indexSize > 0 || clearingInProgress) {

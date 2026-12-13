@@ -19,6 +19,7 @@ import com.jabook.app.jabook.R
 import com.jabook.app.jabook.audio.AudioPlayerService
 import com.jabook.app.jabook.audio.SleepTimerPersistence
 import com.jabook.app.jabook.audio.processors.EqContextRecommendationPolicy
+import com.jabook.app.jabook.audio.processors.labelRes
 import com.jabook.app.jabook.compose.data.preferences.SettingsRepository
 import com.jabook.app.jabook.compose.feature.player.controller.AudioPlayerController
 import kotlinx.coroutines.CoroutineScope
@@ -99,7 +100,11 @@ internal class PlayerSessionHintsHandler(
                 if (recommendation != null) {
                     emitEffect(
                         PlayerEffect.ShowSnackbar(
-                            message = context.getString(R.string.eq_recommendation_message, recommendation.displayName),
+                            message =
+                                context.getString(
+                                    R.string.eq_recommendation_message,
+                                    context.getString(recommendation.labelRes),
+                                ),
                             actionLabel = context.getString(R.string.eq_recommendation_apply),
                             actionIntent = PlayerIntent.SetEqualizerPreset(recommendation.name),
                         ),

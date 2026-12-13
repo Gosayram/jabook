@@ -28,6 +28,15 @@
     <!-- Заголовок сообщения об ошибке -->
     <string name="error">Ошибка</string>
     <!-- Текст кнопки повтора -->
+    <string name="topicLinkLoading">Получаем ссылку для скачивания…</string>
+    <string name="topicLinkMissing">Ссылка для скачивания появится, когда загрузится страница раздачи. Проверьте интернет и повторите.</string>
+    <string name="sharedIndexTitle">Общий индекс</string>
+    <string name="sharedIndexSubtitle">Снимок от %1$s · %2$s</string>
+    <string name="sharedIndexTapToCheck">нажмите, чтобы проверить обновления</string>
+    <string name="sharedIndexChecking">проверяем обновления…</string>
+    <string name="sharedIndexUpdated">обновлено, изменилось тем: %1$d</string>
+    <string name="sharedIndexUpToDate">уже свежий</string>
+    <string name="sharedIndexFailed">не удалось обновить, проверьте интернет</string>
     <string name="retry">Повторить</string>
     <!-- Надпись настройки языка -->
     <string name="language">Язык</string>
@@ -359,6 +368,13 @@
     <string name="crossfeed_desc">Немного подмешивает каждый канал в другое ухо, как колонки в комнате: меньше устаёшь от старых стереозаписей с голосом в одном ухе</string>
     <string name="system_audio_effects_title">Системные эффекты</string>
     <string name="system_audio_effects_desc">Dolby, Dolby Atmos или эквалайзер телефона, если они есть</string>
+    <string name="seedingTitle">Раздача</string>
+    <string name="seedingWifiOnly">Только Wi‑Fi</string>
+    <string name="seedingAlways">Любая сеть</string>
+    <string name="seedingOff">Выкл</string>
+    <string name="seedingWifiOnlyDesc">Скачанные книги раздаются только по Wi‑Fi. По мобильным данным раздача на паузе, а во время скачивания отдача сведена к минимуму</string>
+    <string name="seedingAlwaysDesc">Скачанные книги раздаются в любой сети, в том числе по мобильным данным: это расходует трафик</string>
+    <string name="seedingOffDesc">Скачанные книги не раздаются. Во время скачивания отдача сведена к минимуму: без неё другие участники не отдают файлы</string>
     <string name="noise_reduction_ai_title">Шумоподавление речи (нейросеть)</string>
     <string name="noise_reduction_ai_desc">Убирает шипение, гул и шум помещения из записи, в том числе под голосом. «Сильная» убирает и фоновую музыку. Расходует больше заряда</string>
     <string name="audio_level_off">Выкл</string>
@@ -2453,7 +2469,7 @@
     <!-- Разработчик -->
     <string name="developer">Разработчик</string>
     <!-- Загрузка только через Wi-Fi -->
-    <string name="downloadOnlyViaWifi">Загрузка только через Wi-Fi</string>
+    <string name="downloadOnlyViaWifi">Если выключено, книги скачиваются в любой сети, в том числе по мобильным данным</string>
 
     <!-- Экспортировать резервную копию -->
     <string name="exportBackup">Экспортировать резервную копию</string>
@@ -2539,7 +2555,7 @@
     <!-- Веб-представление -->
     <string name="webview">Веб-представление</string>
     <!-- Только Wi-Fi -->
-    <string name="wifiOnly">Только Wi-Fi</string>
+    <string name="wifiOnly">Скачивать только по Wi-Fi</string>
     <string name="autoLoadCoversOnCellular">Загружать обложки по мобильной сети</string>
     <string name="autoLoadCoversOnCellularDesc">Разрешить автоматическую загрузку обложек через мобильный интернет</string>
     <!-- Автоматически переключаться на рабочем зеркале при ошибках -->
@@ -3326,6 +3342,7 @@
     <string name="topicSectionLabel">Раздел</string>
     <string name="topicAboutRelease">О раздаче</string>
     <string name="topicCoverDescription">Обложка: %1$s</string>
+    <string name="topicAddedLabelRutor">На Rutor с</string>
     <string name="topicAddedLabel">На RuTracker с</string>
     <string name="addedToRutracker">добавлено %1$s</string>
     <string name="searchPopularTitle">Популярное на RuTracker</string>

@@ -68,6 +68,9 @@ public class IndexingWorker
         public companion object {
             private const val TAG = "IndexingWorker"
 
+            /** Retries of a failed first snapshot download (WorkManager backs off between them). */
+            private const val SNAPSHOT_RETRIES = 5
+
             // Work names
             public const val WORK_NAME_PERIODIC: String = "jabook_periodic_indexing"
             public const val WORK_NAME_ONE_TIME: String = "jabook_one_time_indexing"
@@ -88,6 +91,11 @@ public class IndexingWorker
             /** Input flag: only apply the shared snapshot (a few MB), never start the forum crawl. */
             public const val KEY_SNAPSHOT_ONLY: String = "snapshotOnly"
             public const val WORK_NAME_SNAPSHOT: String = "jabook_snapshot_sync"
+
+            /** Output of a snapshot-only run: topics changed, or [SNAPSHOT_UP_TO_DATE] / [SNAPSHOT_FAILED]. */
+            public const val KEY_SNAPSHOT_CHANGED: String = "snapshotChanged"
+            public const val SNAPSHOT_UP_TO_DATE: Int = -1
+            public const val SNAPSHOT_FAILED: Int = -2
 
             /**
              * Legacy input key: cover preloading was removed. Kept so older
@@ -214,6 +222,7 @@ public class IndexingWorker
 
                     // Daily snapshot first (no login needed): drops vanished topics and refreshes
                     // seeders; the crawl below only fills what the snapshot can't (titles of new topics).
+                    var snapshotFailed = false
                     val snapshotChanged =
                         try {
                             remoteIndexSync.sync()
@@ -221,12 +230,25 @@ public class IndexingWorker
                             throw e
                         } catch (e: Exception) {
                             logger.w { "Remote snapshot sync skipped: ${e.javaClass.simpleName}: ${e.message}" }
+                            snapshotFailed = true
                             null
                         }
 
                     if (inputData.getBoolean(KEY_SNAPSHOT_ONLY, false)) {
+                        // A failed download (timeout on a slow first run) with nothing indexed yet must be retried:
+                        // reporting success left a fresh install without search until the next daily run.
+                        if (snapshotChanged == null && runAttemptCount < SNAPSHOT_RETRIES && offlineSearchDao.getTopicCount() == 0) {
+                            logger.w { "Snapshot download failed with an empty index, retrying (attempt=$runAttemptCount)" }
+                            return@withContext Result.retry()
+                        }
                         logger.i { "Snapshot-only run done ($snapshotChanged changed)" }
-                        return@withContext Result.success()
+                        val outcome =
+                            when {
+                                snapshotChanged != null -> snapshotChanged
+                                snapshotFailed -> SNAPSHOT_FAILED
+                                else -> SNAPSHOT_UP_TO_DATE
+                            }
+                        return@withContext Result.success(workDataOf(KEY_SNAPSHOT_CHANGED to outcome))
                     }
 
                     // Guests search the shared daily snapshot; a RuTracker login only adds the crawl on top of it.

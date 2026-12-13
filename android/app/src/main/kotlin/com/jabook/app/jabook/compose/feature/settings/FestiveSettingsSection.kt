@@ -45,6 +45,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.feature.festive.FestiveMode
@@ -157,26 +159,69 @@ private fun FestiveModeSelector(
             Triple(FestiveMode.ALWAYS, R.string.festiveModeOn, Icons.Filled.AcUnit),
             Triple(FestiveMode.OFF, R.string.festiveModeOff, Icons.Filled.Block),
         )
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        options.forEachIndexed { index, (value, label, icon: ImageVector) ->
-            ToggleButton(
-                checked = mode == value,
-                // A second tap on the checked option keeps it (a radio group, not a toggle).
-                onCheckedChange = { if (it) onSelect(value) },
-                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                shapes =
-                    when (index) {
-                        0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                        options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                        else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                    },
-                icon = { Icon(icon, contentDescription = null, modifier = Modifier.size(ToggleButtonDefaults.IconSize)) },
-            ) {
-                Text(stringResource(label), maxLines = 1)
+    ConnectedChoiceRow(options = options, selected = mode, onSelect = onSelect, modifier = modifier)
+}
+
+/**
+ * One of a few options as an M3 Expressive connected button group (a radio group: tapping the selected one keeps
+ * it). Each option is (value, label, icon).
+ */
+@Composable
+internal fun <T> ConnectedChoiceRow(
+    options: List<Triple<T, Int, ImageVector>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    // Fits any width (narrow phones, large font or display size, tablets): the icons go when a button gets too
+    // narrow to show them with the label, and the label shrinks to the size that fits instead of being cut off.
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        val perButton = maxWidth / options.size
+        val showIcons = perButton >= MIN_BUTTON_WIDTH_WITH_ICON
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+            options.forEachIndexed { index, (value, label, icon: ImageVector) ->
+                ToggleButton(
+                    checked = selected == value,
+                    // A second tap on the checked option keeps it (a radio group, not a toggle).
+                    onCheckedChange = { if (it) onSelect(value) },
+                    modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                    shapes =
+                        when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        },
+                    contentPadding =
+                        androidx.compose.foundation.layout
+                            .PaddingValues(horizontal = 8.dp),
+                ) {
+                    if (showIcons) {
+                        Icon(icon, contentDescription = null, modifier = Modifier.size(ToggleButtonDefaults.IconSize))
+                        androidx.compose.foundation.layout
+                            .Spacer(Modifier.size(6.dp))
+                    }
+                    val style = androidx.compose.material3.LocalTextStyle.current
+                    androidx.compose.foundation.text.BasicText(
+                        text = stringResource(label),
+                        maxLines = 1,
+                        style = style.copy(color = androidx.compose.material3.LocalContentColor.current),
+                        autoSize =
+                            androidx.compose.foundation.text.TextAutoSize.StepBased(
+                                minFontSize = MIN_LABEL_FONT,
+                                maxFontSize = style.fontSize,
+                            ),
+                    )
+                }
             }
         }
     }
 }
+
+/** Below this per-button width a connected choice keeps only its label. */
+private val MIN_BUTTON_WIDTH_WITH_ICON = 128.dp
+
+/** Labels shrink down to this before they would be cut. */
+private val MIN_LABEL_FONT = 11.sp
 
 private fun FestiveSeasonProfile.titleRes(): Int =
     when (this) {

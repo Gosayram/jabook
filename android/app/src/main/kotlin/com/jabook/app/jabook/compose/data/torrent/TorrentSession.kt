@@ -69,6 +69,9 @@ public interface TorrentSession {
         deleteFiles: Boolean = false,
     )
 
+    /** Session-wide upload cap in bytes per second; 0 = unlimited. */
+    public fun setUploadRateLimit(bytesPerSecond: Int) {}
+
     /** Pause a single torrent. */
     public fun pauseTorrent(hash: String)
 

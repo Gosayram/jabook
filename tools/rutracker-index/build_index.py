@@ -19,8 +19,11 @@ import argparse
 import concurrent.futures
 import gzip
 import hashlib
+import html
+import http.client
 import json
 import pathlib
+import random
 import re
 import lzma
 import subprocess
@@ -32,6 +35,7 @@ import xml.etree.ElementTree as ET
 
 import catalogs as catalogs_mod
 import dump_meta
+import rutor
 
 from covers import CoverFinder
 from render_page import render_page
@@ -48,20 +52,40 @@ TITLE_BATCH = 50  # API limit for get_tor_topic_data
 FIELDS = ["topic_id", "forum_id", "seeders", "leechers", "reg_time", "size", "info_hash", "title"]
 
 
-def get_json(path, retries=4):
+# Transient failures worth another try: timeouts, resets, truncated bodies, throttling and server errors.
+TRANSIENT = (urllib.error.URLError, OSError, http.client.HTTPException, json.JSONDecodeError)
+
+
+def retry_wait(exc, attempt):
+    """Seconds before the next try: the server's Retry-After when it throttles, else backoff with jitter."""
+    if isinstance(exc, urllib.error.HTTPError) and exc.code in (429, 503):
+        after = (exc.headers or {}).get("Retry-After", "")
+        if after.isdigit():
+            return min(int(after), 300)
+    return 5 * 2**attempt + random.uniform(0, 3)
+
+
+def fetch(url, retries=5, parse=None):
+    """GET with retries on transient errors; 404 and other client errors are raised at once."""
     for attempt in range(retries):
         try:
             # Honest client id: the API rejects urllib's default "Python-urllib/x.y" agent.
-            request = urllib.request.Request(f"{API}/{path}", headers={"User-Agent": "jabook-index/1.0"})
+            request = urllib.request.Request(url, headers={"User-Agent": "jabook-index/1.0"})
             with urllib.request.urlopen(request, timeout=120) as resp:
-                return json.load(resp)
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            if attempt == retries - 1:
+                body = resp.read()
+            return parse(body) if parse else body
+        except TRANSIENT as exc:
+            permanent = isinstance(exc, urllib.error.HTTPError) and 400 <= exc.code < 500 and exc.code != 429
+            if permanent or attempt == retries - 1:
                 raise
-            wait = 5 * 2**attempt
-            print(f"  {path}: {exc!r}, retry in {wait}s", file=sys.stderr)
+            wait = retry_wait(exc, attempt)
+            print(f"  {url}: {exc!r}, retry in {wait:.0f}s", file=sys.stderr)
             time.sleep(wait)
     raise AssertionError("unreachable")
+
+
+def get_json(path, retries=5):
+    return fetch(f"{API}/{path}", retries, json.loads)
 
 
 def default_forum_ids():
@@ -113,6 +137,37 @@ def fill_titles(rows):
     return True
 
 
+FEED = "https://feed.rutracker.cc/atom/f/{}.atom"
+_ENTRY = re.compile(r"<entry>(.*?)</entry>", re.S)
+_ENTRY_TITLE = re.compile(r"<title>(.*?)</title>", re.S)
+_ENTRY_TOPIC = re.compile(r"viewtopic\.php\?t=(\d+)")
+_SIZE_SUFFIX = re.compile(r"\s*\[[\d.,]+\s*[KMGT]?B\]$")
+
+
+def parse_feed(text):
+    """{topic_id: title} from a RuTracker forum Atom feed; the feed appends the size ("[553.2 MB]"), dropped here."""
+    titles = {}
+    for entry in _ENTRY.findall(text):
+        title, topic = _ENTRY_TITLE.search(entry), _ENTRY_TOPIC.search(entry)
+        if title and topic:
+            titles[topic.group(1)] = _SIZE_SUFFIX.sub("", html.unescape(title.group(1)).strip())
+    return titles
+
+
+def feed_titles(forum_ids):
+    """Titles of each forum's 50 newest releases from the public Atom feeds. get_tor_topic_data returns no titles now
+    and the XML dump is weeks apart, so without this every release newer than the dump shipped untitled: guests could
+    not find it and the app could not add it."""
+    titles = {}
+    for forum_id in forum_ids:
+        try:
+            titles.update(parse_feed(fetch(FEED.format(forum_id), retries=2).decode("utf-8", "replace")))
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
+            print(f"  feed {forum_id}: {exc!r}", file=sys.stderr)
+        time.sleep(1)
+    return titles
+
+
 def forum_names(forum_ids):
     tree = get_json("static/cat_forum_tree")["result"]["f"]
     # Same as the app's withoutSectionTag(): "[Аудио] Ислам" -> "Ислам".
@@ -130,9 +185,13 @@ def tsv(rows):
 
 
 def fetch_bytes(url):
-    request = urllib.request.Request(url, headers={"User-Agent": "jabook-index/1.0"})
-    with urllib.request.urlopen(request, timeout=120) as resp:
-        return resp.read()
+    return fetch(url)
+
+
+def previous_unreachable(exc):
+    """True when the last snapshot exists but could not be read: publishing then would drop its cached covers and
+    details, so the run stops instead (yesterday's snapshot stays). A 404 means a first run: start from scratch."""
+    return not (isinstance(exc, urllib.error.HTTPError) and exc.code == 404)
 
 
 def previous_shards(pages, kind, width):
@@ -148,7 +207,9 @@ def previous_shards(pages, kind, width):
                 if len(cols) == width:
                     rows[cols[0]] = cols[1:]
         return manifest, rows
-    except (urllib.error.URLError, KeyError, ValueError, OSError) as exc:
+    except (urllib.error.URLError, KeyError, ValueError, OSError, http.client.HTTPException) as exc:
+        if previous_unreachable(exc):
+            sys.exit(f"previous snapshot unreachable ({exc!r}), refusing to publish without its {kind}")
         print(f"  no previous {kind}: {exc!r}", file=sys.stderr)
         return {}, {}
 
@@ -175,7 +236,9 @@ def previous_meta(pages):
             if len(cols) == len(DUMP_META_FIELDS):
                 meta[cols[0]] = (cols[1], cols[2] or None, *cols[3:])
         return dump.get("hash"), meta
-    except (urllib.error.URLError, KeyError, ValueError, OSError) as exc:
+    except (urllib.error.URLError, KeyError, ValueError, OSError, http.client.HTTPException) as exc:
+        if previous_unreachable(exc):
+            sys.exit(f"previous snapshot unreachable ({exc!r}), refusing to re-download the dump blindly")
         print(f"  no previous dump metadata: {exc!r}", file=sys.stderr)
         return None, {}
 
@@ -286,9 +349,39 @@ def load_meta(forum_ids, args):
             meta = dump_meta.read_dump(dump_meta.download_dump(dump_hash, args.dump_dir), forum_ids)
             print(f"dump {dump_hash}: {len(meta)} records", file=sys.stderr)
             return {"hash": dump_hash, "reg_time": dump_time}, meta
-        except (OSError, subprocess.CalledProcessError, ET.ParseError, lzma.LZMAError, SystemExit) as exc:
+        except (OSError, subprocess.SubprocessError, ET.ParseError, lzma.LZMAError, SystemExit) as exc:
             print(f"  dump unavailable ({exc!r}), keeping previous metadata", file=sys.stderr)
     return {"hash": prev_hash, "reg_time": 0}, prev
+
+
+def shrunk_too_much(count, previous_count):
+    """An API hiccup can return a forum half-empty; the app deletes what a snapshot lacks, so a big drop is refused."""
+    return previous_count > 0 and count < previous_count * MIN_KEEP_RATIO
+
+
+MIN_KEEP_RATIO = 0.8
+
+
+def previous_count(pages):
+    try:
+        return int(json.loads(fetch_bytes(pages + "manifest2.json")).get("count") or 0)
+    except (urllib.error.URLError, ValueError, OSError, http.client.HTTPException) as exc:
+        print(f"  previous count unknown: {exc!r}", file=sys.stderr)
+        return 0
+
+
+def crawl_rutor(pages):
+    """(rows, cursor, page_count) of rutor audiobooks, continuing from the last published state; never raises.
+    A 404 means a first run (full crawl); any other error reading the old state skips rutor this run."""
+    previous, cursor = {}, 0
+    try:
+        previous = rutor.load_state(fetch_bytes(pages + "rutor.tsv.gz"))
+        cursor = int((json.loads(fetch_bytes(pages + "manifest2.json")).get("rutor") or {}).get("cursor") or 0)
+    except Exception as exc:  # noqa: BLE001 - rutor must never break the RuTracker snapshot
+        if previous_unreachable(exc):
+            print(f"  rutor state unreachable ({exc!r}), skipping rutor", file=sys.stderr)
+            return None
+    return rutor.crawl(lambda url: fetch(url, retries=3).decode("utf-8", "replace"), previous, cursor, int(time.time()))
 
 
 def main():
@@ -309,6 +402,9 @@ def main():
     finder = CoverFinder()
     background = concurrent.futures.ThreadPoolExecutor(1)
     catalogs_future = background.submit(catalogs_mod.load_catalogs, finder._text, finder._json)
+    # Rutor (another host, its own 3 s delay) is crawled alongside everything else.
+    rutor_pool = concurrent.futures.ThreadPoolExecutor(1)
+    rutor_future = rutor_pool.submit(crawl_rutor, args.pages)
     rows = []
     for forum_id in forum_ids:
         forum = forum_rows(forum_id)
@@ -318,11 +414,23 @@ def main():
     # Safety net: an API outage must not publish an empty index (the app would delete everything).
     if not rows:
         sys.exit("no topics fetched, refusing to publish")
+    before = previous_count(args.pages)
+    if shrunk_too_much(len(rows), before):
+        sys.exit(f"{len(rows)} topics vs {before} in the last snapshot, refusing to publish a partial index")
     fill_titles(rows)
     dump, meta = load_meta(forum_ids, args)
     for row in rows:
         if not row[7] and str(row[0]) in meta:
             row[7] = meta[str(row[0])][0]
+    # Releases newer than the dump: the forum feeds name the newest ones, and a title found once is carried over from
+    # the last snapshot, so it stays after the release leaves the feed (until the next dump names it).
+    feed = feed_titles(forum_ids)
+    _, last_stats = previous_shards(args.pages, "stats", len(FIELDS))
+    for row in rows:
+        tid = str(row[0])
+        if not row[7]:
+            row[7] = feed.get(tid) or (last_stats.get(tid) or [""] * 7)[6] or None
+    print(f"titles: {len(feed)} from feeds, {sum(1 for r in rows if not r[7])} still untitled", file=sys.stderr)
     has_titles = any(row[7] for row in rows)
     details, covers = enrich(rows, meta, args, finder, catalogs_future)
     background.shutdown(wait=False)
@@ -377,6 +485,25 @@ def main():
             (out / path).write_bytes(data)
             entry[kind] = {"file": path, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data), "count": count}
         shards.append(entry)
+
+    rutor_result = rutor_future.result()
+    rutor_pool.shutdown()
+    rutor_state = None
+    if rutor_result and rutor_result[0]:
+        rutor_rows, rutor_cursor, rutor_pages = rutor_result
+        names = {**names, rutor.FORUM: rutor.FORUM_NAME}
+        # Builder-only state (last time each row was seen); the app reads the s/ shard, rutor has no meta of its own.
+        (out / "rutor.tsv.gz").write_bytes(tsv(rutor.state_rows(rutor_rows)))
+        entry = {"forum": rutor.FORUM}
+        for kind, folder, data, count in (
+            ("stats", "s", tsv(rutor.snapshot_rows(rutor_rows)), len(rutor_rows)),
+            ("meta", "m", tsv([]), 0),
+        ):
+            path = f"{folder}/{rutor.FORUM}.tsv.gz"
+            (out / path).write_bytes(data)
+            entry[kind] = {"file": path, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data), "count": count}
+        shards.append(entry)
+        rutor_state = {"cursor": rutor_cursor, "pages": rutor_pages, "count": len(rutor_rows)}
     manifest2 = {
         "v": 2,
         "generated": generated,
@@ -390,6 +517,8 @@ def main():
         # Validated RuTracker post fields completed from open catalogs (baza-knig.info, audiokniga.pro); '' = unknown.
         "details_fields": DETAILS_FIELDS,
         "shards": shards,
+        # rutor.info audiobooks: shard "r11", topic ids "r<rutor id>"; "count" above stays RuTracker's only.
+        "rutor": rutor_state,
     }
     (out / "manifest2.json").write_text(json.dumps(manifest2, indent=1, ensure_ascii=False), encoding="utf-8")
     # The Pages repo is replaced by each snapshot, so the landing page is rebuilt with it.

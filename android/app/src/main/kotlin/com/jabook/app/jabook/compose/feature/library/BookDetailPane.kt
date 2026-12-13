@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -93,6 +94,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.audio.AudioQualityInfo
@@ -101,6 +103,7 @@ import com.jabook.app.jabook.compose.core.util.CoverUtils
 import com.jabook.app.jabook.compose.core.util.UiFormatters
 import com.jabook.app.jabook.compose.core.util.containerWindowSizeClass
 import com.jabook.app.jabook.compose.designsystem.component.MetadataPill
+import com.jabook.app.jabook.compose.designsystem.component.MissingCoverIcon
 import com.jabook.app.jabook.compose.designsystem.component.QualityBadge
 import com.jabook.app.jabook.compose.domain.model.Book
 import com.jabook.app.jabook.compose.domain.model.Chapter
@@ -290,8 +293,11 @@ private fun BookDetailPaneContent(
                             // Cap by width and by screen height so short (landscape) windows still show title and Play
                             val coverMax = minOf(360, (LocalConfiguration.current.screenHeightDp * 0.45f).toInt()).dp
                             Box(modifier = Modifier.widthIn(max = coverMax)) {
+                                var coverFailed by remember(coverModel) { mutableStateOf(false) }
                                 AsyncImage(
                                     model = imageRequest,
+                                    onError = { coverFailed = true },
+                                    onSuccess = { coverFailed = false },
                                     contentDescription = book.title,
                                     modifier =
                                         Modifier
@@ -302,6 +308,7 @@ private fun BookDetailPaneContent(
                                             }.clip(RoundedCornerShape(16.dp)),
                                     contentScale = ContentScale.Crop,
                                 )
+                                if (coverModel == null || coverFailed) MissingCoverIcon(size = 72.dp)
                                 Box(
                                     modifier =
                                         Modifier
@@ -361,129 +368,41 @@ private fun BookDetailPaneContent(
 
 // Action buttons
                     item {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            FilledTonalButton(
-                                onClick = onPlayClick,
-                                modifier =
-                                    Modifier
-                                        .weight(1f)
-                                        .heightIn(min = AdaptiveUtils.getButtonHeight(windowSizeClass)),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(AdaptiveUtils.getIconSize(windowSizeClass)),
+                        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                            val count = if (onDownloadClick != null) 4 else 3
+                            // Narrow pane (landscape list-detail, split screen): icon above label, so labels are not cut to "Игр…"
+                            val stacked = maxWidth / count < STACKED_ACTION_WIDTH
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val buttonModifier =
+                                    Modifier.weight(1f).heightIn(min = AdaptiveUtils.getButtonHeight(windowSizeClass))
+                                DetailActionButton(
+                                    Icons.Default.PlayArrow,
+                                    stringResource(R.string.play),
+                                    stacked,
+                                    onPlayClick,
+                                    buttonModifier,
                                 )
-                                Spacer(modifier = Modifier.width(AdaptiveUtils.getItemSpacing(windowSizeClass) * 0.5f))
-                                Text(
-                                    text = stringResource(R.string.play),
-                                    style =
-                                        AdaptiveUtils.getAdaptiveTextStyle(
-                                            MaterialTheme.typography.labelLarge,
-                                            windowSizeClass,
-                                        ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                DetailActionButton(
+                                    Icons.Default.Settings,
+                                    stringResource(R.string.audioTuning),
+                                    stacked,
+                                    onNavigateToAudioSettings,
+                                    buttonModifier,
                                 )
-                            }
-
-                            FilledTonalButton(
-                                onClick = onNavigateToAudioSettings,
-                                modifier =
-                                    Modifier
-                                        .weight(1f)
-                                        .heightIn(min = AdaptiveUtils.getButtonHeight(windowSizeClass)),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Settings,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(AdaptiveUtils.getIconSize(windowSizeClass)),
+                                DetailActionButton(
+                                    if (book.isFavorite) Icons.Default.Favorite else Icons.Outlined.FavoriteBorder,
+                                    stringResource(if (book.isFavorite) R.string.removeFromFavorites else R.string.addToFavorites),
+                                    stacked,
+                                    onToggleFavorite,
+                                    buttonModifier,
                                 )
-                                Spacer(modifier = Modifier.width(AdaptiveUtils.getItemSpacing(windowSizeClass) * 0.5f))
-                                Text(
-                                    text = stringResource(R.string.audioTuning),
-                                    style =
-                                        AdaptiveUtils.getAdaptiveTextStyle(
-                                            MaterialTheme.typography.labelLarge,
-                                            windowSizeClass,
-                                        ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-
-                            FilledTonalButton(
-                                onClick = onToggleFavorite,
-                                modifier =
-                                    Modifier
-                                        .weight(1f)
-                                        .heightIn(min = AdaptiveUtils.getButtonHeight(windowSizeClass)),
-                            ) {
-                                Icon(
-                                    imageVector =
-                                        if (book.isFavorite) {
-                                            Icons.Default.Favorite
-                                        } else {
-                                            Icons.Outlined.FavoriteBorder
-                                        },
-                                    contentDescription = null,
-                                    modifier = Modifier.size(AdaptiveUtils.getIconSize(windowSizeClass)),
-                                )
-                                Spacer(modifier = Modifier.width(AdaptiveUtils.getItemSpacing(windowSizeClass) * 0.5f))
-                                Text(
-                                    text =
-                                        if (book.isFavorite) {
-                                            stringResource(R.string.removeFromFavorites)
-                                        } else {
-                                            stringResource(R.string.addToFavorites)
-                                        },
-                                    style =
-                                        AdaptiveUtils.getAdaptiveTextStyle(
-                                            MaterialTheme.typography.labelLarge,
-                                            windowSizeClass,
-                                        ),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-
-                            // Download / Completed check action
-                            if (onDownloadClick != null) {
-                                FilledTonalButton(
-                                    onClick = onDownloadClick,
-                                    modifier =
-                                        Modifier
-                                            .weight(1f)
-                                            .heightIn(min = AdaptiveUtils.getButtonHeight(windowSizeClass)),
-                                ) {
-                                    Icon(
-                                        imageVector =
-                                            if (book.isJabookDownload) {
-                                                Icons.Default.CheckCircle
-                                            } else {
-                                                Icons.Default.Download
-                                            },
-                                        contentDescription = null,
-                                        modifier = Modifier.size(AdaptiveUtils.getIconSize(windowSizeClass)),
-                                    )
-                                    Spacer(modifier = Modifier.width(AdaptiveUtils.getItemSpacing(windowSizeClass) * 0.5f))
-                                    Text(
-                                        text =
-                                            if (book.isJabookDownload) {
-                                                stringResource(R.string.downloadedLabel)
-                                            } else {
-                                                stringResource(R.string.downloadLabel)
-                                            },
-                                        style =
-                                            AdaptiveUtils.getAdaptiveTextStyle(
-                                                MaterialTheme.typography.labelLarge,
-                                                windowSizeClass,
-                                            ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                if (onDownloadClick != null) {
+                                    DetailActionButton(
+                                        if (book.isJabookDownload) Icons.Default.CheckCircle else Icons.Default.Download,
+                                        stringResource(if (book.isJabookDownload) R.string.downloadedLabel else R.string.downloadLabel),
+                                        stacked,
+                                        onDownloadClick,
+                                        buttonModifier,
                                     )
                                 }
                             }
@@ -827,5 +746,42 @@ private fun DetailTruncatedText(
             truncated =
                 it.hasVisualOverflow
         })
+    }
+}
+
+private val STACKED_ACTION_WIDTH = 150.dp
+
+/** Book action: icon and label in a row, or stacked with an auto-sized label when the button is narrow. */
+@Composable
+private fun DetailActionButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    stacked: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = modifier,
+        contentPadding = if (stacked) PaddingValues(horizontal = 4.dp, vertical = 8.dp) else ButtonDefaults.ContentPadding,
+    ) {
+        if (stacked) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(24.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    autoSize =
+                        androidx.compose.foundation.text.TextAutoSize
+                            .StepBased(minFontSize = 9.sp, maxFontSize = 12.sp),
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+        } else {
+            Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(24.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(text = label, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }

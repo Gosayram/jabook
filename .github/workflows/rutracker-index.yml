@@ -8,7 +8,15 @@ name: RuTracker index snapshot
 
 on:
   schedule:
-    - cron: "17 3 * * *"
+    # Every 2 hours (schedules run on main only): new releases get a magnet within hours, and a late or failed run
+    # is covered by the next one. Public repo: Actions minutes are free; Pages allows ~10 deploys an hour.
+    - cron: "17 */2 * * *"
+  # A change to the snapshot code on main publishes at once instead of waiting for the next slot.
+  push:
+    branches: [main]
+    paths:
+      - "tools/rutracker-index/**"
+      - ".github/workflows/rutracker-index.yml"
   workflow_dispatch:
 
 permissions:
@@ -22,8 +30,8 @@ jobs:
   snapshot:
     if: vars.INDEX_REPO != ''
     runs-on: ubuntu-latest
-    # A new dump means ~4 GB over BitTorrent plus up to 60 min of catalog and cover lookups (one pipeline); other runs reuse the published data.
-    timeout-minutes: 200
+    # A new dump means ~4 GB over BitTorrent (capped at 75 min) plus 25 min of lookups; other runs take minutes.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -34,7 +42,8 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq aria2
 
       - name: Build snapshot
-        run: python3 tools/rutracker-index/build_index.py out
+        # Frequent runs: 25 min of catalog/cover lookups each (cached between runs) keeps a run well under 2 hours.
+        run: python3 tools/rutracker-index/build_index.py out --enrich-minutes 25
 
       - name: Publish to the Pages repo
         env:
