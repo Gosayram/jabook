@@ -45,6 +45,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Check
@@ -155,6 +156,7 @@ public fun SearchScreen(
     onOnlineBookClick: (RutrackerSearchResult) -> Unit,
     onSearchOnline: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCategory: (String) -> Unit = {},
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -209,6 +211,9 @@ public fun SearchScreen(
     LaunchedEffect(indexSize > 0) {
         if (indexSize > 0 && popularTopics.isEmpty()) viewModel.loadPopularTopics()
     }
+    val indexCategories by viewModel.indexCategories.collectAsStateWithLifecycle()
+    // Categories follow the index: read when it has topics and again when its size changes (an update).
+    LaunchedEffect(indexSize) { if (indexSize > 0) viewModel.loadIndexCategories() }
     val indexingProgress by indexingViewModel.indexingProgress.collectAsStateWithLifecycle()
     // Empty index: fetch the shared snapshot in the background, no button press needed.
     androidx.compose.runtime.LaunchedEffect(Unit) { indexingViewModel.refreshSnapshotIfEmpty() }
@@ -510,7 +515,9 @@ public fun SearchScreen(
                             // Genre discovery chips (shown when query is empty)
                             if (searchQuery.isEmpty()) {
                                 SearchDiscoverySection(
-                                    // A collection is a catalogue browse: searching the local library for "Классика" only said nothing was found.
+                                    categories = indexCategories,
+                                    onCategoryClick = onOpenCategory,
+                                    // No index yet: the old genre shortcuts search the word instead.
                                     onGenreClick = { genre -> onSearchOnline(genre) },
                                 )
                                 Spacer(Modifier.height(16.dp))
@@ -921,9 +928,15 @@ private fun OnlineSearchResults(
  */
 @Composable
 private fun SearchDiscoverySection(
+    categories: List<com.jabook.app.jabook.compose.data.local.dao.IndexCategoryCount>,
+    onCategoryClick: (String) -> Unit,
     onGenreClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (categories.isNotEmpty()) {
+        IndexCategoriesSection(categories, onCategoryClick, modifier)
+        return
+    }
     val genres =
         listOf(
             R.string.genreClassics to stringResource(R.string.genreClassics),
@@ -980,3 +993,92 @@ internal fun SearchSortOrder.labelRes(): Int =
 
 private const val SEARCH_UI_PREFS = "search_ui"
 private const val KEY_RESULTS_AS_LIST = "results_as_list"
+
+/**
+ * The offline index's categories (RuTracker subforums) as the Search tab's way to browse: the largest ones as chips,
+ * and "Все категории" with every category and its release count. A category opens as a browse of the index (most
+ * seeded first), not as a text search for its name.
+ */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun IndexCategoriesSection(
+    categories: List<com.jabook.app.jabook.compose.data.local.dao.IndexCategoryCount>,
+    onCategoryClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showAll by rememberSaveable { mutableStateOf(false) }
+    Column(modifier = modifier.fillMaxWidth()) {
+        // "All" sits by the title (the usual "see all" spot): at the end of a row of long names it was off screen.
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(R.string.searchCategoriesTitle),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            androidx.compose.material3.TextButton(onClick = { showAll = true }) {
+                Text(stringResource(R.string.searchAllCategories, categories.size))
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            }
+        }
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            modifier =
+                Modifier.layout { measurable, constraints ->
+                    val bleed = 16.dp.roundToPx()
+                    val row = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + 2 * bleed))
+                    layout(constraints.maxWidth, row.height) { row.place(-bleed, 0) }
+                },
+        ) {
+            val top = categories.take(TOP_CATEGORY_CHIPS)
+            items(top, key = { it.name }, contentType = { "category_chip" }) { category ->
+                androidx.compose.material3.SuggestionChip(
+                    onClick = { onCategoryClick(category.name) },
+                    label = {
+                        Text(
+                            com.jabook.app.jabook.compose.feature.search.rutracker
+                                .shortCategoryName(category.name),
+                        )
+                    },
+                    modifier = Modifier.snowy("category_${category.name}", 8.dp, topInset = 8.dp),
+                )
+            }
+        }
+    }
+    if (showAll) {
+        androidx.compose.material3.ModalBottomSheet(onDismissRequest = { showAll = false }) {
+            Text(
+                text = stringResource(R.string.searchCategoriesTitle),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            androidx.compose.foundation.lazy.LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                items(categories, key = { it.name }) { category ->
+                    androidx.compose.material3.ListItem(
+                        headlineContent = { Text(category.name) },
+                        trailingContent = {
+                            Text(
+                                text = category.count.toString(),
+                                style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        colors =
+                            androidx.compose.material3.ListItemDefaults.colors(
+                                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                            ),
+                        modifier =
+                            Modifier.clickable {
+                                showAll = false
+                                onCategoryClick(category.name)
+                            },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Categories shown as chips before "all categories". */
+private const val TOP_CATEGORY_CHIPS = 8

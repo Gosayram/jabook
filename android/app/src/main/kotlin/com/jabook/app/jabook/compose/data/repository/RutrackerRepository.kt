@@ -107,6 +107,20 @@ public interface RutrackerRepository {
 
     /** Most seeded releases in the local index, for browsing without a query. */
     public suspend fun getPopularTopics(limit: Int = 30): Result<List<RutrackerSearchResult>, AppError>
+
+    /** Categories of the offline index with their release counts, largest first; empty without an index. */
+    public suspend fun getIndexCategories(): List<com.jabook.app.jabook.compose.data.local.dao.IndexCategoryCount>
+
+    /**
+     * One page of an index category, offline: by popularity, or matching [query] within the category (full-text,
+     * the same matching as the index search) when it is not blank.
+     */
+    public suspend fun browseIndexCategory(
+        category: String,
+        query: String,
+        limit: Int,
+        offset: Int,
+    ): List<RutrackerSearchResult>
 }
 
 /**
@@ -510,7 +524,66 @@ public class RutrackerRepositoryImpl
             } catch (e: Exception) {
                 Result.Error(e.toAppError())
             }
+
+        override suspend fun getIndexCategories(): List<com.jabook.app.jabook.compose.data.local.dao.IndexCategoryCount> =
+            try {
+                offlineSearchDao.getCategoryCounts()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.w { "Index categories unavailable: ${e.message}" }
+                emptyList()
+            }
+
+        override suspend fun browseIndexCategory(
+            category: String,
+            query: String,
+            limit: Int,
+            offset: Int,
+        ): List<RutrackerSearchResult> =
+            try {
+                val entities =
+                    if (query.isBlank()) {
+                        offlineSearchDao.browseCategory(category, limit, offset)
+                    } else {
+                        try {
+                            offlineSearchDao.searchIndexedTopicsFtsRaw(
+                                androidx.sqlite.db.SimpleSQLiteQuery(
+                                    "SELECT t.* FROM cached_topics t " +
+                                        "JOIN topics_fts ON topics_fts.rowid = t.rowid " +
+                                        "WHERE topics_fts MATCH ? AND t.category = ? " +
+                                        "ORDER BY bm25(topics_fts), t.seeders DESC LIMIT ? OFFSET ?",
+                                    arrayOf<Any>(
+                                        com.jabook.app.jabook.compose.data.remote.repository.RutrackerRepository
+                                            .toFtsQuery(query),
+                                        category,
+                                        limit,
+                                        offset,
+                                    ),
+                                ),
+                            )
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // No FTS table (older index): plain substring match on the first page only.
+                            logger.w { "FTS5 category search failed, falling back to LIKE: ${e.message}" }
+                            if (offset > 0) {
+                                emptyList()
+                            } else {
+                                offlineSearchDao.searchIndexedTopics(query, CATEGORY_FALLBACK_LIMIT).filter { it.category == category }
+                            }
+                        }
+                    }
+                entities.map { it.toSearchResult() }.toDomainFromIndex()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.e({ "Index category '$category' failed: ${e.message}" }, e)
+                emptyList()
+            }
     }
+
+private const val CATEGORY_FALLBACK_LIMIT = 500
 
 /** Topic card built from the offline index (no network): the fields the snapshot carries, the rest empty. */
 

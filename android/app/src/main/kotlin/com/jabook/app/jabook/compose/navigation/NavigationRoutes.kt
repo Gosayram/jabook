@@ -116,6 +116,8 @@ public data class TopicRoute(
 @Serializable
 public data class RutrackerSearchRoute(
     val query: String? = null,
+    /** An index category to browse (offline); [query] then searches inside it. */
+    val category: String? = null,
 )
 
 @Serializable

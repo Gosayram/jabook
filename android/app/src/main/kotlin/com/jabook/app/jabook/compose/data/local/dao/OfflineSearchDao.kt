@@ -201,6 +201,24 @@ public interface OfflineSearchDao {
     @Query("SELECT COUNT(*) FROM cached_topics")
     public suspend fun getTopicCount(): Int
 
+    /** Index categories (RuTracker subforums) with their release counts, largest first. */
+    @Query(
+        "SELECT category AS name, COUNT(*) AS count FROM cached_topics " +
+            "WHERE category != '' GROUP BY category ORDER BY count DESC",
+    )
+    public suspend fun getCategoryCounts(): List<IndexCategoryCount>
+
+    /** One page of a category: most seeded first, then newest. */
+    @Query(
+        "SELECT * FROM cached_topics WHERE category = :category " +
+            "ORDER BY seeders DESC, timestamp DESC LIMIT :limit OFFSET :offset",
+    )
+    public suspend fun browseCategory(
+        category: String,
+        limit: Int,
+        offset: Int,
+    ): List<CachedTopicEntity>
+
     /**
      * Fast search in indexed topics by title and author.
      * Uses LIKE for pattern matching (case-insensitive on most SQLite versions).
@@ -420,4 +438,10 @@ public data class RemoteTopicDetails(
     val duration: String?,
     val year: String?,
     val genre: String?,
+)
+
+/** A category of the offline index and how many releases it holds. */
+public data class IndexCategoryCount(
+    val name: String,
+    val count: Int,
 )

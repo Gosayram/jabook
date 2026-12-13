@@ -248,6 +248,71 @@ public class RutrackerSearchViewModel
                 .forEach(coverLoader::loadCover)
         }
 
+        // Category browse (offline index): which category and query are shown, how far the pages went.
+        private var categoryCategory: String? = null
+        private var categoryQuery: String = ""
+        private var categoryExhausted = false
+        private var categoryLoadingMore = false
+
+        /**
+         * Opens an index category: its most seeded releases, or those matching [query] inside it. Offline and paged
+         * ([CATEGORY_PAGE] at a time, [loadMoreCategory] for the next page).
+         */
+        public fun openCategory(
+            category: String,
+            query: String = "",
+        ) {
+            categoryCategory = category
+            categoryQuery = query.trim()
+            categoryExhausted = false
+            categoryLoadingMore = false
+            searchJob?.cancel()
+            originalResults = emptyList()
+            searchJob =
+                viewModelScope.launch {
+                    _searchState.value = SearchState.Loading
+                    val page = repository.browseIndexCategory(category, categoryQuery, CATEGORY_PAGE, 0)
+                    categoryExhausted = page.size < CATEGORY_PAGE
+                    showCategoryResults(page, category)
+                }
+        }
+
+        /** Next page of the open category; no-op while one is loading or after the last. */
+        public fun loadMoreCategory() {
+            val category = categoryCategory ?: return
+            if (categoryExhausted || categoryLoadingMore || _searchState.value !is SearchState.Success) return
+            categoryLoadingMore = true
+            viewModelScope.launch {
+                try {
+                    val page = repository.browseIndexCategory(category, categoryQuery, CATEGORY_PAGE, originalResults.size)
+                    categoryExhausted = page.size < CATEGORY_PAGE
+                    val known = originalResults.mapTo(HashSet()) { it.topicId }
+                    showCategoryResults(originalResults + page.filter { it.topicId !in known }, category)
+                } finally {
+                    categoryLoadingMore = false
+                }
+            }
+        }
+
+        private fun showCategoryResults(
+            results: List<RutrackerSearchResult>,
+            category: String,
+        ) {
+            if (categoryCategory != category) return
+            originalResults = results
+            val filtered = applyFiltersAndSort(results)
+            val libraryUrls = librarySourceUrls.value
+            _searchState.value =
+                if (filtered.isEmpty()) {
+                    SearchState.NoResults(categoryQuery.ifEmpty { category }, filteredOut = results.isNotEmpty())
+                } else {
+                    SearchState.Success(
+                        filtered.map { SearchResultUi(it, isInLibrary = libraryUrls.any { url -> url.contains(it.topicId) }) },
+                    )
+                }
+            filtered.take(eagerCoverBatchSize).forEach { if (it.coverUrl.isNullOrBlank()) coverLoader.loadCover(it.topicId) }
+        }
+
         /**
          * Load most recently indexed topics for the "Новые поступления" shelf.
          * No-op when already loaded; call again after indexing completes.
@@ -420,3 +485,6 @@ public sealed class SearchState {
         val message: String?, // Nullable - UI should use stringResource(R.string.unknownError) as fallback
     ) : SearchState()
 }
+
+/** Releases per page of a category browse. */
+private const val CATEGORY_PAGE = 100

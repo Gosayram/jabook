@@ -415,6 +415,11 @@ public fun JabookNavHost(
                         launchSingleTop = true
                     }
                 },
+                onOpenCategory = { category ->
+                    navController.navigate(RutrackerSearchRoute(category = category)) {
+                        launchSingleTop = true
+                    }
+                },
             )
         }
 
@@ -431,6 +436,7 @@ public fun JabookNavHost(
                     navController.navigateUp()
                 },
                 initialQuery = route.query,
+                category = route.category,
                 onTopicClick = { topicId ->
                     navigationLogger.d { "Navigating to Topic: topicId=$topicId" }
                     navController.navigate(TopicRoute(topicId = topicId)) {

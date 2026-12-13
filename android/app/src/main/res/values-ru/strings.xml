@@ -3190,6 +3190,9 @@
     <string name="searchSortRelevance">Релевантность</string>
     <string name="localResultsCount">Найдена %1$d книга</string>
     <string name="localResultsCountPlural">Найдено %1$d книг</string>
+    <string name="searchCategoriesTitle">Категории</string>
+    <string name="searchAllCategories">Все (%1$d)</string>
+    <string name="searchInCategory">Искать в этой категории</string>
     <string name="searchDiscoveryTitle">Подборки</string>
     <string name="searchGenreChipsTitle">Жанры</string>
     <string name="searchQualityChipsTitle">Качество</string>

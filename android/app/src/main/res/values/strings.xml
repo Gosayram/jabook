@@ -3139,6 +3139,9 @@
     <string name="searchSortRelevance">Relevance</string>
     <string name="localResultsCount">Found %1$d book</string>
     <string name="localResultsCountPlural">Found %1$d books</string>
+    <string name="searchCategoriesTitle">Categories</string>
+    <string name="searchAllCategories">All (%1$d)</string>
+    <string name="searchInCategory">Search in this category</string>
     <string name="searchDiscoveryTitle">Discover</string>
     <string name="searchGenreChipsTitle">Genres</string>
     <string name="searchQualityChipsTitle">Quality</string>
