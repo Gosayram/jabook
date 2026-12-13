@@ -1486,6 +1486,44 @@ public fun SettingsScreen(
                     },
                 )
 
+                // Shared snapshot (built from RuTracker's public API every 2 hours): checked on its own, quickly,
+                // without the forum crawl the item above starts.
+                val snapshotCheck by indexingViewModel.snapshotCheck.collectAsStateWithLifecycle()
+                val snapshotGeneratedSec by indexingViewModel.snapshotGeneratedSec.collectAsStateWithLifecycle()
+                val snapshotDate =
+                    if (snapshotGeneratedSec > 0) {
+                        java.text.DateFormat
+                            .getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT)
+                            .format(java.util.Date(snapshotGeneratedSec * 1000))
+                    } else {
+                        null
+                    }
+                val snapshotState =
+                    when (val check = snapshotCheck) {
+                        com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel.SnapshotCheck.Running ->
+                            stringResource(
+                                R.string.sharedIndexChecking,
+                            )
+                        is com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel.SnapshotCheck.Updated ->
+                            stringResource(R.string.sharedIndexUpdated, check.topics)
+                        com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel.SnapshotCheck.UpToDate ->
+                            stringResource(
+                                R.string.sharedIndexUpToDate,
+                            )
+                        com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel.SnapshotCheck.Failed ->
+                            stringResource(
+                                R.string.sharedIndexFailed,
+                            )
+                        null -> stringResource(R.string.sharedIndexTapToCheck)
+                    }
+                SettingsItem(
+                    title = stringResource(R.string.sharedIndexTitle),
+                    subtitle =
+                        snapshotDate?.let { stringResource(R.string.sharedIndexSubtitle, it, snapshotState) }
+                            ?: snapshotState,
+                    onClick = { indexingViewModel.checkSnapshotNow() },
+                )
+
                 if (isIndexing || indexSize > 0 || clearingInProgress) {
                     val statusOnlyProgress =
                         (indexingProgress as? IndexingProgress.InProgress)

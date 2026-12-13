@@ -30,6 +30,13 @@
     <!-- Текст кнопки повтора -->
     <string name="topicLinkLoading">Получаем ссылку для скачивания…</string>
     <string name="topicLinkMissing">Ссылка для скачивания появится, когда загрузится страница раздачи. Проверьте интернет и повторите.</string>
+    <string name="sharedIndexTitle">Общий индекс</string>
+    <string name="sharedIndexSubtitle">Снимок от %1$s · %2$s</string>
+    <string name="sharedIndexTapToCheck">нажмите, чтобы проверить обновления</string>
+    <string name="sharedIndexChecking">проверяем обновления…</string>
+    <string name="sharedIndexUpdated">обновлено, изменилось тем: %1$d</string>
+    <string name="sharedIndexUpToDate">уже свежий</string>
+    <string name="sharedIndexFailed">не удалось обновить, проверьте интернет</string>
     <string name="retry">Повторить</string>
     <!-- Надпись настройки языка -->
     <string name="language">Язык</string>

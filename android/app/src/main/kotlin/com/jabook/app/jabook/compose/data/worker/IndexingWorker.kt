@@ -92,6 +92,11 @@ public class IndexingWorker
             public const val KEY_SNAPSHOT_ONLY: String = "snapshotOnly"
             public const val WORK_NAME_SNAPSHOT: String = "jabook_snapshot_sync"
 
+            /** Output of a snapshot-only run: topics changed, or [SNAPSHOT_UP_TO_DATE] / [SNAPSHOT_FAILED]. */
+            public const val KEY_SNAPSHOT_CHANGED: String = "snapshotChanged"
+            public const val SNAPSHOT_UP_TO_DATE: Int = -1
+            public const val SNAPSHOT_FAILED: Int = -2
+
             /**
              * Legacy input key: cover preloading was removed. Kept so older
              * pending WorkManager jobs carrying it stay readable; the value
@@ -217,6 +222,7 @@ public class IndexingWorker
 
                     // Daily snapshot first (no login needed): drops vanished topics and refreshes
                     // seeders; the crawl below only fills what the snapshot can't (titles of new topics).
+                    var snapshotFailed = false
                     val snapshotChanged =
                         try {
                             remoteIndexSync.sync()
@@ -224,6 +230,7 @@ public class IndexingWorker
                             throw e
                         } catch (e: Exception) {
                             logger.w { "Remote snapshot sync skipped: ${e.javaClass.simpleName}: ${e.message}" }
+                            snapshotFailed = true
                             null
                         }
 
@@ -235,7 +242,13 @@ public class IndexingWorker
                             return@withContext Result.retry()
                         }
                         logger.i { "Snapshot-only run done ($snapshotChanged changed)" }
-                        return@withContext Result.success()
+                        val outcome =
+                            when {
+                                snapshotChanged != null -> snapshotChanged
+                                snapshotFailed -> SNAPSHOT_FAILED
+                                else -> SNAPSHOT_UP_TO_DATE
+                            }
+                        return@withContext Result.success(workDataOf(KEY_SNAPSHOT_CHANGED to outcome))
                     }
 
                     // Guests search the shared daily snapshot; a RuTracker login only adds the crawl on top of it.

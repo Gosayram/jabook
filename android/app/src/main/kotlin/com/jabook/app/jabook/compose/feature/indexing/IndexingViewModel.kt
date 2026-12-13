@@ -53,6 +53,8 @@ public class IndexingViewModel
         private val authRepository: AuthRepository,
         private val withAuthorisedCheckUseCase: WithAuthorisedCheckUseCase,
         private val indexingWorkScheduler: IndexingWorkScheduler,
+        private val remoteIndexSync: com.jabook.app.jabook.compose.data.indexing.RemoteIndexSync,
+        private val dispatchers: com.jabook.app.jabook.compose.core.di.AppDispatchers,
         private val settingsRepository: SettingsRepository,
         private val userPreferencesRepository: UserPreferencesRepository,
         private val loggerFactory: LoggerFactory,
@@ -84,6 +86,52 @@ public class IndexingViewModel
         private val _indexSizeKnown = MutableStateFlow(false)
         public val indexSizeKnown: StateFlow<Boolean> = _indexSizeKnown.asStateFlow()
 
+        /** Outcome of a shared-snapshot check started from Settings; null until one runs this session. */
+        public sealed interface SnapshotCheck {
+            public data object Running : SnapshotCheck
+
+            public data class Updated(
+                val topics: Int,
+            ) : SnapshotCheck
+
+            public data object UpToDate : SnapshotCheck
+
+            public data object Failed : SnapshotCheck
+        }
+
+        private val _snapshotCheck = MutableStateFlow<SnapshotCheck?>(null)
+        public val snapshotCheck: StateFlow<SnapshotCheck?> = _snapshotCheck.asStateFlow()
+
+        private val _snapshotGeneratedSec = MutableStateFlow(0L)
+
+        /** When the shared snapshot applied last was built (epoch seconds, 0 = never). */
+        public val snapshotGeneratedSec: StateFlow<Long> = _snapshotGeneratedSec.asStateFlow()
+
+        /** Fetches the shared snapshot now (no forum crawl), for users who do not want to wait for the next sync. */
+        public fun checkSnapshotNow() {
+            if (_snapshotCheck.value == SnapshotCheck.Running) return
+            _snapshotCheck.value = SnapshotCheck.Running
+            val id = indexingWorkScheduler.enqueueSnapshotSync(replace = true)
+            viewModelScope.launch {
+                val info = indexingWorkScheduler.observeWork(id).first { it?.state?.isFinished == true }
+                val changed =
+                    info?.outputData?.getInt(
+                        com.jabook.app.jabook.compose.data.worker.IndexingWorker.KEY_SNAPSHOT_CHANGED,
+                        com.jabook.app.jabook.compose.data.worker.IndexingWorker.SNAPSHOT_FAILED,
+                    ) ?: com.jabook.app.jabook.compose.data.worker.IndexingWorker.SNAPSHOT_FAILED
+                _snapshotCheck.value =
+                    when {
+                        changed >= 0 -> SnapshotCheck.Updated(changed)
+                        changed == com.jabook.app.jabook.compose.data.worker.IndexingWorker.SNAPSHOT_UP_TO_DATE ->
+                            SnapshotCheck.UpToDate
+                        else -> SnapshotCheck.Failed
+                    }
+                _snapshotGeneratedSec.value =
+                    kotlinx.coroutines.withContext(dispatchers.io) { remoteIndexSync.appliedSnapshotGeneratedSec() }
+                refreshIndexSize()
+            }
+        }
+
         // Per-forum statuses — collected by UI
         public val forumStatuses: StateFlow<List<com.jabook.app.jabook.compose.data.indexing.ForumStatus>>
             get() = forumIndexer.forumStatuses
@@ -98,6 +146,9 @@ public class IndexingViewModel
             startIndexingWorkMonitor()
             viewModelScope.launch {
                 refreshIndexSize()
+            }
+            viewModelScope.launch(dispatchers.io) {
+                _snapshotGeneratedSec.value = remoteIndexSync.appliedSnapshotGeneratedSec()
             }
         }
 
