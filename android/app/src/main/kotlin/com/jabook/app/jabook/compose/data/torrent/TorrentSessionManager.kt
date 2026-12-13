@@ -775,7 +775,7 @@ public class TorrentSessionManager
             val handle = torrents[hash] ?: return
 
             try {
-                handle.pause()
+                handle.pauseManually()
                 // Request resume data: pause alone never persists progress, so a process
                 // death after pause (or FGS timeout) would lose all pieces since the last
                 // stop. need_save_resume is auto-set by libtorrent on state change.
@@ -795,7 +795,7 @@ public class TorrentSessionManager
             val handle = torrents[hash] ?: return
 
             try {
-                handle.resume()
+                handle.resumeManaged()
                 updateDownloads()
                 logger.i { "Resumed torrent: $hash" }
             } catch (e: Exception) {
@@ -835,7 +835,7 @@ public class TorrentSessionManager
         @Synchronized
         public fun pauseAll() {
             torrents.values.toList().forEach {
-                it.pause()
+                it.pauseManually()
                 runCatching { it.saveResumeData(TorrentHandle.SAVE_INFO_DICT) }
             }
             updateDownloads()
@@ -846,7 +846,7 @@ public class TorrentSessionManager
          */
         @Synchronized
         public fun resumeAll() {
-            torrents.values.toList().forEach { it.resume() }
+            torrents.values.toList().forEach { it.resumeManaged() }
             updateDownloads()
         }
 
@@ -1394,7 +1394,7 @@ public class TorrentSessionManager
                         newState == org.libtorrent4j.TorrentStatus.State.CHECKING_FILES ||
                             newState == org.libtorrent4j.TorrentStatus.State.CHECKING_RESUME_DATA
                     if (!checking && restoreAsPaused.remove(hash)) {
-                        handle.pause()
+                        handle.pauseManually()
                     }
                     if (oldState != newState) {
                         logger.d {
@@ -1776,3 +1776,19 @@ public class TorrentSessionManager
                 null
             }
     }
+
+/**
+ * Pause that stays paused. Torrents are added auto-managed, and libtorrent's queue resumes a paused auto-managed
+ * torrent whenever it re-evaluates (adding another torrent, a slot freeing up): a user's pause came undone as soon
+ * as the next download was added, and the pause applied after a restart was undone right away.
+ */
+private fun org.libtorrent4j.TorrentHandle.pauseManually() {
+    unsetFlags(org.libtorrent4j.TorrentFlags.AUTO_MANAGED)
+    pause()
+}
+
+/** Back under the queue (it may still wait for a slot), then running. */
+private fun org.libtorrent4j.TorrentHandle.resumeManaged() {
+    setFlags(org.libtorrent4j.TorrentFlags.AUTO_MANAGED)
+    resume()
+}
