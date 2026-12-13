@@ -33,6 +33,15 @@ class RemoteIndexSyncTest {
     }
 
     @Test
+    fun `rutor rows keep their prefixed ids`() {
+        val topic = parseSnapshotLine("r1118842\tr11\t65\t18\t1797120000\t220871884\t$hash\tАвтор - Книга (2026) MP3")!!
+
+        assertThat(topic.topicId).isEqualTo("r1118842")
+        assertThat(topic.forumId).isEqualTo("r11")
+        assertThat(topic.magnetUrl).isEqualTo("magnet:?xt=urn:btih:$hash")
+    }
+
+    @Test
     fun `empty title column means unknown title`() {
         assertThat(parseSnapshotLine("1\t2\t0\t0\t0\t0\t$hash\t")!!.title).isNull()
     }
@@ -41,6 +50,8 @@ class RemoteIndexSyncTest {
     fun `malformed lines are rejected`() {
         assertThat(parseSnapshotLine("")).isNull()
         assertThat(parseSnapshotLine("x1\t2\t0\t0\t0\t0\t$hash\t")).isNull()
+        assertThat(parseSnapshotLine("r\t2\t0\t0\t0\t0\t$hash\t")).isNull()
+        assertThat(parseSnapshotLine("r1x\tr11\t0\t0\t0\t0\t$hash\t")).isNull()
         assertThat(parseSnapshotLine("1\t2\t0\t0\t0\t0\tnot-a-hash\t")).isNull()
         assertThat(parseSnapshotLine("1\t2\t0\t0\t0\t0\t$hash")).isNull()
     }

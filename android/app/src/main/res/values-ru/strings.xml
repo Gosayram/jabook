@@ -3335,6 +3335,7 @@
     <string name="topicSectionLabel">Раздел</string>
     <string name="topicAboutRelease">О раздаче</string>
     <string name="topicCoverDescription">Обложка: %1$s</string>
+    <string name="topicAddedLabelRutor">На Rutor с</string>
     <string name="topicAddedLabel">На RuTracker с</string>
     <string name="addedToRutracker">добавлено %1$s</string>
     <string name="searchPopularTitle">Популярное на RuTracker</string>

@@ -178,13 +178,15 @@ internal data class RemoteSyncPlan(
 )
 
 private val HASH = Regex("[0-9A-Fa-f]{40}")
+private val SNAPSHOT_ID = Regex("r?[0-9]+")
 
 /** One TSV line → topic; null for malformed lines (the file is untrusted input). */
 internal fun parseSnapshotLine(line: String): SnapshotTopic? {
     val cols = line.split('\t')
     if (cols.size != 8) return null
-    val topicId = cols[0].takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
-    val forumId = cols[1].takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return null
+    // RuTracker ids are numeric; rutor.info rows carry an "r" prefix (topic "r1118842" in forum "r11").
+    val topicId = cols[0].takeIf { SNAPSHOT_ID.matches(it) } ?: return null
+    val forumId = cols[1].takeIf { SNAPSHOT_ID.matches(it) } ?: return null
     val hash = cols[6].takeIf { HASH.matches(it) } ?: return null
     return SnapshotTopic(
         topicId = topicId,
@@ -525,6 +527,6 @@ public class RemoteIndexSync
             const val KEY_GENERATED = "applied_generated"
             const val CHUNK = 500
             val FILE_NAME = Regex("[a-z0-9.]+")
-            val SHARD_FILE = Regex("[smcd]/[0-9]+\\.tsv\\.gz")
+            val SHARD_FILE = Regex("[smcd]/r?[0-9]+\\.tsv\\.gz")
         }
     }

@@ -333,6 +333,12 @@ public class RutrackerRepositoryImpl
         }
 
         private suspend fun fetchTopicDetails(topicId: String): Result<RutrackerTopicDetails, AppError> {
+            // A rutor release has no RuTracker page: callers fall back to its index card (title, size, magnet).
+            if (com.jabook.app.jabook.compose.domain.model.RutorTopic
+                    .isRutor(topicId)
+            ) {
+                return Result.Error(AppError.DataError.NotFound)
+            }
             return try {
                 if (!connectivityScheduler.awaitOnline("getTopicDetails")) {
                     return Result.Error(AppError.NetworkError.NoConnection)
@@ -391,6 +397,11 @@ public class RutrackerRepositoryImpl
             topicId: String,
             page: Int,
         ): Result<RutrackerTopicDetails, AppError> {
+            if (com.jabook.app.jabook.compose.domain.model.RutorTopic
+                    .isRutor(topicId)
+            ) {
+                return Result.Error(AppError.DataError.NotFound)
+            }
             return try {
                 if (!connectivityScheduler.awaitOnline("getTopicDetailsPage")) {
                     return Result.Error(AppError.NetworkError.NoConnection)

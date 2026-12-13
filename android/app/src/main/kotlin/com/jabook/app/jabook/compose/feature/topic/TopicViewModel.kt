@@ -411,8 +411,7 @@ public class TopicViewModel
                     val savePath = bookFolder.absolutePath
                     logger.d { "Saving torrent to: $savePath" }
 
-                    // Use WithAuthorisedCheckUseCase to ensure authentication before downloading
-                    withAuthorisedCheckUseCase(operationId = "download_torrent_$topicId") {
+                    val start: suspend () -> Unit = {
                         // libtorrent session init + add are native calls that can take
                         // tens of ms — keep them off the main thread.
                         val result =
@@ -443,6 +442,15 @@ public class TopicViewModel
                             logger.e(exception) { "Failed to start torrent download: $error" }
                             emitMessage(context.getString(R.string.failedToStartDownloadWithError, error))
                         }
+                    }
+                    // A rutor magnet is public: no RuTracker account is needed to fetch it.
+                    if (com.jabook.app.jabook.compose.domain.model.RutorTopic
+                            .isRutor(topicId)
+                    ) {
+                        start()
+                    } else {
+                        // RuTracker releases: make sure the user is signed in before downloading.
+                        withAuthorisedCheckUseCase(operationId = "download_torrent_$topicId") { start() }
                     }
                 } catch (e: RuTrackerError.Unauthorized) {
                     logger.w { "Download requires authentication" }
@@ -571,6 +579,12 @@ public class TopicViewModel
          * Get URL for opening topic in browser using current mirror.
          */
         public fun getTopicUrl(): String {
+            if (com.jabook.app.jabook.compose.domain.model.RutorTopic
+                    .isRutor(topicId)
+            ) {
+                return com.jabook.app.jabook.compose.domain.model.RutorTopic
+                    .pageUrl(topicId)
+            }
             val baseUrl = mirrorManager.getBaseUrl()
             return "$baseUrl/forum/viewtopic.php?t=$topicId"
         }

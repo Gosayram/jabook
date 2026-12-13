@@ -1164,7 +1164,17 @@ private fun TopicFacts(details: RutrackerTopicDetails) {
         val locale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
         com.jabook.app.jabook.compose.core.util.UiFormatters
             .formatDate(details.registeredAtEpochSec, locale)
-            ?.let { FactTile(Icons.Default.Publish, it, stringResource(R.string.topicAddedLabel), tile) }
+            ?.let {
+                val label =
+                    if (com.jabook.app.jabook.compose.domain.model.RutorTopic
+                            .isRutor(details.topicId)
+                    ) {
+                        R.string.topicAddedLabelRutor
+                    } else {
+                        R.string.topicAddedLabel
+                    }
+                FactTile(Icons.Default.Publish, it, stringResource(label), tile)
+            }
         if (quality.isNotEmpty()) {
             FactTile(Icons.Default.GraphicEq, quality.joinToString(" · "), stringResource(R.string.topicQualityLabel), tile)
         }
