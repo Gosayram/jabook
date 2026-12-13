@@ -209,11 +209,11 @@ internal fun PlayerCoverSection(
             AsyncImage(
                 model = imageRequest,
                 contentDescription =
-                    stringResource(
-                        R.string.playerCoverAccessibilityDescription,
-                        state.book.title,
-                        state.book.author,
-                    ),
+                    if (state.book.author.isBlank()) {
+                        stringResource(R.string.topicCoverDescription, state.book.title)
+                    } else {
+                        stringResource(R.string.playerCoverAccessibilityDescription, state.book.title, state.book.author)
+                    },
                 modifier = Modifier.matchParentSize(),
                 contentScale = ContentScale.Crop,
             )
