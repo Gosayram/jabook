@@ -19,8 +19,10 @@ import argparse
 import concurrent.futures
 import gzip
 import hashlib
+import http.client
 import json
 import pathlib
+import random
 import re
 import lzma
 import subprocess
@@ -48,20 +50,40 @@ TITLE_BATCH = 50  # API limit for get_tor_topic_data
 FIELDS = ["topic_id", "forum_id", "seeders", "leechers", "reg_time", "size", "info_hash", "title"]
 
 
-def get_json(path, retries=4):
+# Transient failures worth another try: timeouts, resets, truncated bodies, throttling and server errors.
+TRANSIENT = (urllib.error.URLError, OSError, http.client.HTTPException, json.JSONDecodeError)
+
+
+def retry_wait(exc, attempt):
+    """Seconds before the next try: the server's Retry-After when it throttles, else backoff with jitter."""
+    if isinstance(exc, urllib.error.HTTPError) and exc.code in (429, 503):
+        after = (exc.headers or {}).get("Retry-After", "")
+        if after.isdigit():
+            return min(int(after), 300)
+    return 5 * 2**attempt + random.uniform(0, 3)
+
+
+def fetch(url, retries=5, parse=None):
+    """GET with retries on transient errors; 404 and other client errors are raised at once."""
     for attempt in range(retries):
         try:
             # Honest client id: the API rejects urllib's default "Python-urllib/x.y" agent.
-            request = urllib.request.Request(f"{API}/{path}", headers={"User-Agent": "jabook-index/1.0"})
+            request = urllib.request.Request(url, headers={"User-Agent": "jabook-index/1.0"})
             with urllib.request.urlopen(request, timeout=120) as resp:
-                return json.load(resp)
-        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
-            if attempt == retries - 1:
+                body = resp.read()
+            return parse(body) if parse else body
+        except TRANSIENT as exc:
+            permanent = isinstance(exc, urllib.error.HTTPError) and 400 <= exc.code < 500 and exc.code != 429
+            if permanent or attempt == retries - 1:
                 raise
-            wait = 5 * 2**attempt
-            print(f"  {path}: {exc!r}, retry in {wait}s", file=sys.stderr)
+            wait = retry_wait(exc, attempt)
+            print(f"  {url}: {exc!r}, retry in {wait:.0f}s", file=sys.stderr)
             time.sleep(wait)
     raise AssertionError("unreachable")
+
+
+def get_json(path, retries=5):
+    return fetch(f"{API}/{path}", retries, json.loads)
 
 
 def default_forum_ids():
@@ -130,9 +152,13 @@ def tsv(rows):
 
 
 def fetch_bytes(url):
-    request = urllib.request.Request(url, headers={"User-Agent": "jabook-index/1.0"})
-    with urllib.request.urlopen(request, timeout=120) as resp:
-        return resp.read()
+    return fetch(url)
+
+
+def previous_unreachable(exc):
+    """True when the last snapshot exists but could not be read: publishing then would drop its cached covers and
+    details, so the run stops instead (yesterday's snapshot stays). A 404 means a first run: start from scratch."""
+    return not (isinstance(exc, urllib.error.HTTPError) and exc.code == 404)
 
 
 def previous_shards(pages, kind, width):
@@ -148,7 +174,9 @@ def previous_shards(pages, kind, width):
                 if len(cols) == width:
                     rows[cols[0]] = cols[1:]
         return manifest, rows
-    except (urllib.error.URLError, KeyError, ValueError, OSError) as exc:
+    except (urllib.error.URLError, KeyError, ValueError, OSError, http.client.HTTPException) as exc:
+        if previous_unreachable(exc):
+            sys.exit(f"previous snapshot unreachable ({exc!r}), refusing to publish without its {kind}")
         print(f"  no previous {kind}: {exc!r}", file=sys.stderr)
         return {}, {}
 
@@ -175,7 +203,9 @@ def previous_meta(pages):
             if len(cols) == len(DUMP_META_FIELDS):
                 meta[cols[0]] = (cols[1], cols[2] or None, *cols[3:])
         return dump.get("hash"), meta
-    except (urllib.error.URLError, KeyError, ValueError, OSError) as exc:
+    except (urllib.error.URLError, KeyError, ValueError, OSError, http.client.HTTPException) as exc:
+        if previous_unreachable(exc):
+            sys.exit(f"previous snapshot unreachable ({exc!r}), refusing to re-download the dump blindly")
         print(f"  no previous dump metadata: {exc!r}", file=sys.stderr)
         return None, {}
 
@@ -286,9 +316,25 @@ def load_meta(forum_ids, args):
             meta = dump_meta.read_dump(dump_meta.download_dump(dump_hash, args.dump_dir), forum_ids)
             print(f"dump {dump_hash}: {len(meta)} records", file=sys.stderr)
             return {"hash": dump_hash, "reg_time": dump_time}, meta
-        except (OSError, subprocess.CalledProcessError, ET.ParseError, lzma.LZMAError, SystemExit) as exc:
+        except (OSError, subprocess.SubprocessError, ET.ParseError, lzma.LZMAError, SystemExit) as exc:
             print(f"  dump unavailable ({exc!r}), keeping previous metadata", file=sys.stderr)
     return {"hash": prev_hash, "reg_time": 0}, prev
+
+
+def shrunk_too_much(count, previous_count):
+    """An API hiccup can return a forum half-empty; the app deletes what a snapshot lacks, so a big drop is refused."""
+    return previous_count > 0 and count < previous_count * MIN_KEEP_RATIO
+
+
+MIN_KEEP_RATIO = 0.8
+
+
+def previous_count(pages):
+    try:
+        return int(json.loads(fetch_bytes(pages + "manifest2.json")).get("count") or 0)
+    except (urllib.error.URLError, ValueError, OSError, http.client.HTTPException) as exc:
+        print(f"  previous count unknown: {exc!r}", file=sys.stderr)
+        return 0
 
 
 def main():
@@ -318,6 +364,9 @@ def main():
     # Safety net: an API outage must not publish an empty index (the app would delete everything).
     if not rows:
         sys.exit("no topics fetched, refusing to publish")
+    before = previous_count(args.pages)
+    if shrunk_too_much(len(rows), before):
+        sys.exit(f"{len(rows)} topics vs {before} in the last snapshot, refusing to publish a partial index")
     fill_titles(rows)
     dump, meta = load_meta(forum_ids, args)
     for row in rows:

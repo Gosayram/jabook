@@ -23,6 +23,13 @@ DUMP_TOPIC_ID = "5591249"
 DUMP_FORUM_ID = "10"
 # RuTracker's open magnet announcers (no passkey) plus DHT.
 TRACKERS = [f"http://bt{n}.t-ru.org/ann?magnet" for n in ("", "2", "3", "4")]
+# Public trackers as well (checked 2026-12-13): the dump swarm is still found if RuTracker's tracker is unreachable.
+TRACKERS += [
+    "http://tracker.opentrackr.org:1337/announce",
+    "http://bt1.archive.org:6969/announce",
+    "udp://tracker.opentrackr.org:1337/announce",
+    "udp://tracker.torrent.eu.org:451/announce",
+]
 DESCRIPTION_LIMIT = 600
 
 _IMG = re.compile(r"\[img(?:=[^\]]*)?\]\s*(https?://[^\s\[\]\"'<>]+?)\s*\[/img\]", re.IGNORECASE)
@@ -201,8 +208,13 @@ def find_dump_hash(get_json):
     return row[fmt.index("info_hash")], row[fmt.index("reg_time")]
 
 
-def download_dump(info_hash, work_dir):
-    """Fetches the dump with aria2c (DHT + open announcers, no seeding) and returns the .xml.xz path."""
+# Hard cap for the ~4 GB dump: a slow swarm must not eat the job's time and leave the day without a snapshot.
+DUMP_DOWNLOAD_SEC = 75 * 60
+
+
+def download_dump(info_hash, work_dir, timeout=DUMP_DOWNLOAD_SEC):
+    """Fetches the dump with aria2c (DHT + open announcers, no seeding) and returns the .xml.xz path.
+    Raises subprocess.TimeoutExpired after [timeout]; the caller then keeps the previous metadata."""
     work_dir = pathlib.Path(work_dir)
     work_dir.mkdir(parents=True, exist_ok=True)
     magnet = f"magnet:?xt=urn:btih:{info_hash}" + "".join(f"&tr={tracker}" for tracker in TRACKERS)
@@ -210,9 +222,10 @@ def download_dump(info_hash, work_dir):
         [
             "aria2c", "--dir", str(work_dir), "--seed-time=0", "--enable-dht=true", "--bt-enable-lpd=true",
             "--bt-stop-timeout=1800", "--max-connection-per-server=8", "--summary-interval=60", "--file-allocation=falloc", "--show-console-readout=false",
-            "--console-log-level=warn", magnet,
+            "--bt-tracker-connect-timeout=30", "--bt-tracker-timeout=30", "--console-log-level=warn", magnet,
         ],
         check=True,
+        timeout=timeout,
     )  # fmt: skip
     dumps = sorted(work_dir.rglob("*.xml.xz"))
     if not dumps:

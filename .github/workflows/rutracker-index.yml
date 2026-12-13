@@ -8,7 +8,9 @@ name: RuTracker index snapshot
 
 on:
   schedule:
+    # Twice a day: GitHub often starts scheduled runs hours late, and new releases get a magnet sooner.
     - cron: "17 3 * * *"
+    - cron: "17 15 * * *"
   workflow_dispatch:
 
 permissions:
