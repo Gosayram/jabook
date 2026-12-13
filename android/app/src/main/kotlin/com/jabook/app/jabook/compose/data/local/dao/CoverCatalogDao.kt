@@ -23,14 +23,23 @@ import com.jabook.app.jabook.compose.data.local.entity.CoverCatalogEntity
 /** The public cover catalog: replaced per dump, read by [com.jabook.app.jabook.compose.data.remote.cover.CoverCatalog]. */
 @Dao
 public interface CoverCatalogDao {
-    /** Swaps one dump ([kind]) in a single transaction, so lookups never see a half-loaded catalog. */
+    /**
+     * Swaps one dump from a lazily read [rows] in one transaction, 500 rows at a time; returns the rows stored. An
+     * empty dump throws [EmptyCatalogException], which rolls the delete back so the previous catalog stays.
+     */
     @Transaction
-    public suspend fun replaceKind(
+    public suspend fun replaceKindFrom(
         kind: String,
-        rows: List<CoverCatalogEntity>,
-    ) {
+        rows: Sequence<CoverCatalogEntity>,
+    ): Int {
         deleteKind(kind)
-        rows.chunked(500).forEach { insertAll(it) }
+        var count = 0
+        rows.chunked(500).forEach {
+            insertAll(it)
+            count += it.size
+        }
+        if (count == 0) throw EmptyCatalogException()
+        return count
     }
 
     @Insert
@@ -52,3 +61,6 @@ public interface CoverCatalogDao {
     @Query("SELECT EXISTS(SELECT 1 FROM cover_catalog WHERE kind = :kind)")
     public suspend fun hasKind(kind: String): Boolean
 }
+
+/** Thrown inside [CoverCatalogDao.replaceKindFrom] to roll back the swap of a dump with no readable rows. */
+public class EmptyCatalogException : IllegalStateException("cover catalog dump has no readable rows")

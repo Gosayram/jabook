@@ -36,7 +36,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
@@ -62,6 +61,7 @@ public class CoverCatalogWorker
     ) : CoroutineWorker(appContext, params) {
         private val logger = loggerFactory.get(TAG)
         private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        private val cacheDir = appContext.cacheDir
 
         override suspend fun doWork(): Result =
             withContext(Dispatchers.IO) {
@@ -119,24 +119,29 @@ public class CoverCatalogWorker
             kind: String,
             expected: String,
         ): Boolean {
-            val bytes = fetch(BASE_URL + file, MAX_DUMP_BYTES)
-            if (sha256Hex(bytes) != expected) {
-                logger.w { "Cover catalog $file does not match its SHA-256, skipped" }
-                return false
-            }
-            val rows =
-                GZIPInputStream(ByteArrayInputStream(bytes)).bufferedReader(Charsets.UTF_8).useLines {
-                    CoverCatalog.parseTsv(it, kind)
+            // To disk, not the heap: the dump and its rows together outgrow a small phone's heap.
+            val tmp = java.io.File.createTempFile("cover-catalog", ".gz", cacheDir)
+            try {
+                if (download(BASE_URL + file, MAX_DUMP_BYTES, tmp) != expected) {
+                    logger.w { "Cover catalog $file does not match its SHA-256, skipped" }
+                    return false
                 }
-            if (rows.isEmpty()) {
-                // A format this version cannot read: keep the old rows, try again on the next run.
-                logger.w { "Cover catalog $file has no readable rows, kept the previous catalog" }
-                return false
+                val count =
+                    try {
+                        GZIPInputStream(tmp.inputStream()).bufferedReader(Charsets.UTF_8).useLines {
+                            dao.replaceKindFrom(kind, CoverCatalog.parseTsvRows(it, kind))
+                        }
+                    } catch (e: com.jabook.app.jabook.compose.data.local.dao.EmptyCatalogException) {
+                        // A format this version cannot read: the swap was rolled back, try again on the next run.
+                        logger.w { "Cover catalog $file has no readable rows, kept the previous catalog" }
+                        return false
+                    }
+                prefs.edit().putString(file, applied(expected)).apply()
+                logger.i { "Cover catalog $file: $count rows" }
+                return true
+            } finally {
+                tmp.delete()
             }
-            dao.replaceKind(kind, rows)
-            prefs.edit().putString(file, applied(expected)).apply()
-            logger.i { "Cover catalog $file: ${rows.size} rows" }
-            return true
         }
 
         /**
@@ -181,18 +186,33 @@ public class CoverCatalogWorker
             }
         }
 
-        private fun fetch(
+        /** Streams [url] into [target] (at most [maxBytes]) and returns its SHA-256 hex. */
+        private fun download(
             url: String,
             maxBytes: Long,
-        ): ByteArray =
+            target: java.io.File,
+        ): String =
             client.newCall(Request.Builder().url(url).build()).execute().use { response ->
                 if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $url")
                 val body = response.body
                 if (body.contentLength() > maxBytes) throw IOException("$url is larger than $maxBytes bytes")
-                // Buffer one byte past the cap: a body without a declared length must not grow without bound.
-                val source = body.source()
-                if (source.request(maxBytes + 1)) throw IOException("$url is larger than $maxBytes bytes")
-                source.buffer.readByteArray()
+                val digest = MessageDigest.getInstance("SHA-256")
+                var total = 0L
+                body.byteStream().use { input ->
+                    target.outputStream().use { output ->
+                        val buffer = ByteArray(BUFFER_BYTES)
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            total += read
+                            // A body without a declared length must not grow without bound.
+                            if (total > maxBytes) throw IOException("$url is larger than $maxBytes bytes")
+                            digest.update(buffer, 0, read)
+                            output.write(buffer, 0, read)
+                        }
+                    }
+                }
+                digest.digest().joinToString("") { "%02x".format(it) }
             }
 
         public companion object {
@@ -204,6 +224,7 @@ public class CoverCatalogWorker
             private const val SUMS_FILE = "SHA256SUMS"
             private const val MAX_SUMS_BYTES = 16L * 1024
             private const val MAX_DUMP_BYTES = 32L * 1024 * 1024
+            private const val BUFFER_BYTES = 64 * 1024
             private const val MAX_ATTEMPTS = 3
             private const val HTTP_NOT_MODIFIED = 304
 
