@@ -464,6 +464,7 @@ internal class FakeSettingsRepository(
         autoRewindSeconds: Int?,
         noiseReductionLevel: String?,
         crossfeed: Boolean?,
+        seedingMode: String?,
     ) = Unit
 
     override suspend fun updateAutoSleepTimerEnabled(enabled: Boolean) = Unit

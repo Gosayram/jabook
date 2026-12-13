@@ -36,6 +36,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -43,7 +44,9 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -990,6 +993,45 @@ public fun SettingsScreen(
                     itemSpacing = itemSpacing,
                     smallSpacing = smallSpacing,
                 )
+
+                // Seeding is its own choice, apart from where downloads may run.
+                val seedingMode =
+                    com.jabook.app.jabook.compose.data.network.SeedingMode
+                        .fromPreference(protoSettings.seedingMode)
+                SettingsItemWithContent(
+                    title = stringResource(R.string.seedingTitle),
+                    subtitle =
+                        stringResource(
+                            when (seedingMode) {
+                                com.jabook.app.jabook.compose.data.network.SeedingMode.WIFI_ONLY -> R.string.seedingWifiOnlyDesc
+                                com.jabook.app.jabook.compose.data.network.SeedingMode.ALWAYS -> R.string.seedingAlwaysDesc
+                                com.jabook.app.jabook.compose.data.network.SeedingMode.OFF -> R.string.seedingOffDesc
+                            },
+                        ),
+                ) {
+                    ConnectedChoiceRow(
+                        options =
+                            listOf(
+                                Triple(
+                                    com.jabook.app.jabook.compose.data.network.SeedingMode.WIFI_ONLY,
+                                    R.string.seedingWifiOnly,
+                                    androidx.compose.material.icons.Icons.Filled.Wifi,
+                                ),
+                                Triple(
+                                    com.jabook.app.jabook.compose.data.network.SeedingMode.ALWAYS,
+                                    R.string.seedingAlways,
+                                    androidx.compose.material.icons.Icons.Filled.SignalCellularAlt,
+                                ),
+                                Triple(
+                                    com.jabook.app.jabook.compose.data.network.SeedingMode.OFF,
+                                    R.string.seedingOff,
+                                    androidx.compose.material.icons.Icons.Filled.Block,
+                                ),
+                            ),
+                        selected = seedingMode,
+                        onSelect = { viewModel.updateAudioSettings(seedingMode = it.name) },
+                    )
+                }
 
                 SettingsSwitchItem(
                     title = stringResource(R.string.autoLoadCoversOnCellular),

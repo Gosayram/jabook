@@ -65,6 +65,16 @@ public class TorrentDownloadRepository
             }
         }
 
+        /** Torrents last paused for [reason] (empty on a read error). */
+        public suspend fun hashesPausedFor(reason: PauseReason): List<String> =
+            try {
+                dao.getHashesWithPauseReason(reason)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList()
+            }
+
         /** Records (or clears with null) a user pause so a restart keeps the torrent paused. */
         public suspend fun setPauseReason(
             hash: String,

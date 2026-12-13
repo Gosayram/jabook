@@ -381,6 +381,13 @@
     <string name="crossfeed_desc">Blends a little of each channel into the other ear, like speakers in a room: less fatigue on old stereo recordings with the voice in one ear</string>
     <string name="system_audio_effects_title">System Audio Effects</string>
     <string name="system_audio_effects_desc">Dolby, Dolby Atmos or the device equalizer, if your phone has them</string>
+    <string name="seedingTitle">Seeding</string>
+    <string name="seedingWifiOnly">Wi‑Fi only</string>
+    <string name="seedingAlways">Any network</string>
+    <string name="seedingOff">Off</string>
+    <string name="seedingWifiOnlyDesc">Finished books are shared on Wi‑Fi only. On mobile data they pause and a download in progress uploads only a trickle</string>
+    <string name="seedingAlwaysDesc">Finished books are shared on any network, mobile data too: this uses traffic</string>
+    <string name="seedingOffDesc">Finished books are not shared. A download in progress still uploads a trickle: peers do not send to a client that never gives back</string>
     <string name="noise_reduction_ai_title">Voice Noise Reduction (neural)</string>
     <string name="noise_reduction_ai_desc">Removes hiss, hum and room noise from the recording, also under speech. Strong removes background music too. Uses more battery</string>
     <string name="audio_level_off">Off</string>
@@ -2491,7 +2498,7 @@
     <!-- Developer -->
     <string name="developer">Developer</string>
     <!-- Download only via Wi-Fi -->
-    <string name="downloadOnlyViaWifi">Download only via Wi-Fi</string>
+    <string name="downloadOnlyViaWifi">Off: books download on any network, mobile data included</string>
 
 
     <!-- Export Backup -->
@@ -2576,7 +2583,7 @@
     <!-- WebView -->
     <string name="webview">WebView</string>
     <!-- Wi-Fi Only -->
-    <string name="wifiOnly">Wi-Fi Only</string>
+    <string name="wifiOnly">Download on Wi-Fi only</string>
     <string name="autoLoadCoversOnCellular">Load Covers on Cellular</string>
     <string name="autoLoadCoversOnCellularDesc">Allow automatic cover downloads on mobile data</string>
     <string name="autoSwitchToWorkingMirrorOnError">Auto-switch mirror on error</string>

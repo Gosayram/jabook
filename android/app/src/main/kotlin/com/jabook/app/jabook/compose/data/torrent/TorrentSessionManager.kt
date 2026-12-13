@@ -756,6 +756,17 @@ public class TorrentSessionManager
             }
         }
 
+        /** Session-wide upload cap (0 = unlimited), applied to the running session at once. */
+        @Synchronized
+        public fun setUploadRateLimit(bytesPerSecond: Int) {
+            val current = session ?: return
+            try {
+                current.applySettings(SettingsPack().uploadRateLimit(bytesPerSecond))
+            } catch (e: Exception) {
+                logger.w({ "Failed to set the upload limit" }, e)
+            }
+        }
+
         /**
          * Pause torrent
          */

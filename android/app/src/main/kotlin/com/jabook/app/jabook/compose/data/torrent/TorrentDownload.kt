@@ -115,4 +115,7 @@ public enum class PauseReason {
     NO_NETWORK,
     LOW_BATTERY,
     STORAGE_FULL,
+
+    /** A finished book paused by the seeding setting (resumed when seeding is allowed again, after restarts too). */
+    SEEDING_NOT_ALLOWED,
 }

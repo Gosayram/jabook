@@ -453,13 +453,79 @@ public class TorrentManager
                     settingsRepository.userPreferences,
                     networkMonitor.networkType,
                     // Re-check on added/restored torrents too, not only on network changes.
-                    downloadsFlow.map { it.keys }.distinctUntilChanged(),
+                    // Keys and finished ones: a torrent that finishes must be checked against the seeding rule.
+                    downloadsFlow
+                        .map { map ->
+                            map.keys +
+                                map.values.filter { it.state == TorrentState.SEEDING || it.state == TorrentState.FINISHED }.map {
+                                    "done:" +
+                                        it.hash
+                                }
+                        }.distinctUntilChanged(),
                 ) { prefs: UserPreferences, net: NetworkType, _: Set<String> ->
-                    Pair(prefs.wifiOnlyDownload, net)
-                }.collect { (wifiOnly, net) ->
+                    Triple(prefs.wifiOnlyDownload, net, prefs.seedingMode)
+                }.collect { (wifiOnly, net, seedingMode) ->
                     handleNetworkChange(wifiOnly, net)
+                    applySeedingPolicy(
+                        com.jabook.app.jabook.compose.data.network.SeedingMode
+                            .fromPreference(seedingMode),
+                        net,
+                    )
                 }
             }
+
+        // Finished torrents this manager paused because seeding is not allowed now (resumed when it is again).
+        private val seedingPausedTorrents = mutableSetOf<String>()
+        private var lastSeedingRule: Pair<com.jabook.app.jabook.compose.data.network.SeedingMode, NetworkType>? = null
+
+        /**
+         * Seeding follows its own setting, apart from downloads: Wi-Fi only by default, always, or never. Finished
+         * books are paused while seeding is not allowed, and the session's upload is capped to a trickle so a
+         * download in progress on mobile data does not upload in bulk.
+         */
+        private fun applySeedingPolicy(
+            mode: com.jabook.app.jabook.compose.data.network.SeedingMode,
+            net: NetworkType,
+        ) {
+            val policy = com.jabook.app.jabook.compose.data.network.TorrentSeedingPolicy
+            if (lastSeedingRule != mode to net) {
+                session.setUploadRateLimit(policy.uploadLimitBytesPerSecond(mode, net))
+                lastSeedingRule = mode to net
+            }
+            val downloads = downloadsFlow.value
+            seedingPausedTorrents.retainAll(downloads.keys)
+            if (policy.allowsSeeding(mode, net)) {
+                // Also the ones paused by the rule before a restart: the pause is persisted with its reason.
+                scope.launch {
+                    val toResume =
+                        (seedingPausedTorrents + repository.hashesPausedFor(PauseReason.SEEDING_NOT_ALLOWED))
+                            .filter { it in downloadsFlow.value }
+                    if (toResume.isEmpty()) return@launch
+                    logger.i { "Seeding allowed again: resuming ${toResume.size} finished torrents" }
+                    // Session only: seeding alone does not start the download service.
+                    toResume.forEach {
+                        session.resumeTorrent(it)
+                        repository.setPauseReason(it, null)
+                    }
+                    seedingPausedTorrents.removeAll(toResume.toSet())
+                }
+            } else {
+                val seeding =
+                    downloads.values
+                        .filter {
+                            it.state == TorrentState.SEEDING ||
+                                it.state == TorrentState.FINISHED ||
+                                it.state == TorrentState.COMPLETED
+                        }.map { it.hash }
+                        .filter { it !in seedingPausedTorrents }
+                if (seeding.isNotEmpty()) {
+                    logger.i { "Seeding not allowed ($mode on $net): pausing ${seeding.size} finished torrents" }
+                    seedingPausedTorrents.addAll(seeding)
+                    seeding.forEach { session.pauseTorrent(it) }
+                    scope.launch { seeding.forEach { repository.setPauseReason(it, PauseReason.SEEDING_NOT_ALLOWED) } }
+                }
+            }
+        }
 
         private fun handleNetworkChange(
             wifiOnly: Boolean,

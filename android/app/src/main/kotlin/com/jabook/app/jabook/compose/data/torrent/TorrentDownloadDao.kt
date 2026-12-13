@@ -170,6 +170,9 @@ public interface TorrentDownloadDao {
         state: TorrentState,
     )
 
+    @Query("SELECT hash FROM torrent_downloads WHERE pauseReason = :reason")
+    public suspend fun getHashesWithPauseReason(reason: PauseReason): List<String>
+
     /** Persists why a torrent is paused (null = not paused by the user) so restore can honor it. */
     @Query("UPDATE torrent_downloads SET pauseReason = :reason WHERE hash = :hash")
     public suspend fun updatePauseReason(
