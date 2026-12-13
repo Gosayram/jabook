@@ -342,9 +342,15 @@ public class TorrentDownloadsViewModel
         public fun prepareAddTorrent(magnetLink: String) {
             viewModelScope.launch {
                 val prefs = settingsRepository.userPreferences.first()
+                // Same default as a release card's download and the Settings label (Downloads/JabookAudio): the root
+                // Downloads folder is not scanned, so a book added from a magnet link never reached the library.
                 val defaultPath =
                     prefs.downloadPath.ifEmpty {
-                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS).absolutePath
+                        java.io
+                            .File(
+                                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                                "JabookAudio",
+                            ).absolutePath
                     }
                 _pendingDownloadPath.value = defaultPath
                 _pendingMagnetLink.value = magnetLink
