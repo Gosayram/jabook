@@ -19,6 +19,7 @@ import argparse
 import concurrent.futures
 import gzip
 import hashlib
+import html
 import http.client
 import json
 import pathlib
@@ -134,6 +135,37 @@ def fill_titles(rows):
                 by_id[int(topic_id)][7] = info.get("topic_title")
         time.sleep(0.5)
     return True
+
+
+FEED = "https://feed.rutracker.cc/atom/f/{}.atom"
+_ENTRY = re.compile(r"<entry>(.*?)</entry>", re.S)
+_ENTRY_TITLE = re.compile(r"<title>(.*?)</title>", re.S)
+_ENTRY_TOPIC = re.compile(r"viewtopic\.php\?t=(\d+)")
+_SIZE_SUFFIX = re.compile(r"\s*\[[\d.,]+\s*[KMGT]?B\]$")
+
+
+def parse_feed(text):
+    """{topic_id: title} from a RuTracker forum Atom feed; the feed appends the size ("[553.2 MB]"), dropped here."""
+    titles = {}
+    for entry in _ENTRY.findall(text):
+        title, topic = _ENTRY_TITLE.search(entry), _ENTRY_TOPIC.search(entry)
+        if title and topic:
+            titles[topic.group(1)] = _SIZE_SUFFIX.sub("", html.unescape(title.group(1)).strip())
+    return titles
+
+
+def feed_titles(forum_ids):
+    """Titles of each forum's 50 newest releases from the public Atom feeds. get_tor_topic_data returns no titles now
+    and the XML dump is weeks apart, so without this every release newer than the dump shipped untitled: guests could
+    not find it and the app could not add it."""
+    titles = {}
+    for forum_id in forum_ids:
+        try:
+            titles.update(parse_feed(fetch(FEED.format(forum_id), retries=2).decode("utf-8", "replace")))
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
+            print(f"  feed {forum_id}: {exc!r}", file=sys.stderr)
+        time.sleep(1)
+    return titles
 
 
 def forum_names(forum_ids):
@@ -390,6 +422,15 @@ def main():
     for row in rows:
         if not row[7] and str(row[0]) in meta:
             row[7] = meta[str(row[0])][0]
+    # Releases newer than the dump: the forum feeds name the newest ones, and a title found once is carried over from
+    # the last snapshot, so it stays after the release leaves the feed (until the next dump names it).
+    feed = feed_titles(forum_ids)
+    _, last_stats = previous_shards(args.pages, "stats", len(FIELDS))
+    for row in rows:
+        tid = str(row[0])
+        if not row[7]:
+            row[7] = feed.get(tid) or (last_stats.get(tid) or [""] * 7)[6] or None
+    print(f"titles: {len(feed)} from feeds, {sum(1 for r in rows if not r[7])} still untitled", file=sys.stderr)
     has_titles = any(row[7] for row in rows)
     details, covers = enrich(rows, meta, args, finder, catalogs_future)
     background.shutdown(wait=False)
