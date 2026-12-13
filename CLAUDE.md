@@ -87,6 +87,7 @@ make build-dev | build-beta | build-prod
 - SDK: minSdk 30 (Android 11), targetSdk 36, compileSdk 37.
 - App version: `.release-version` (`x.y.z+build`); `make version`, `make increment-build`. `make update-version` still edits the Flutter-era `pubspec.yaml` and fails: set `x.y.z` in `.release-version` by hand.
 - Signed beta for testers: `make build-beta-and-copy` (bumps the build number, commits and pushes it, copies the APKs to `~/Downloads/Jabook/`).
+- Every new beta gets a new patch version, never a rebuild of a published one: set `x.y.(z+1)+build` in `.release-version` first. Published so far: 1.3.0, 1.3.1; 1.3.2 built 13.12.2026. Release notes compare with the previous published version.
 
 ## Release Notes for 4PDA ("описание для 4pda")
 
