@@ -14,6 +14,8 @@
 
 package com.jabook.app.jabook.compose.feature.settings
 
+import android.content.Intent
+import android.media.audiofx.AudioEffect
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -64,6 +66,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -76,6 +79,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import com.jabook.app.jabook.R
+import com.jabook.app.jabook.audio.AudioPlayerService
 import com.jabook.app.jabook.audio.processors.DRCLevel
 import com.jabook.app.jabook.audio.processors.EqualizerPreset
 import com.jabook.app.jabook.audio.processors.NoiseGateLevel
@@ -297,6 +301,18 @@ public fun AudioSettingsScreen(
                     onSelect = { viewModel.updateAudioSettings(noiseReductionLevel = it) },
                 )
             }
+
+            SettingsSwitchItem(
+                title = stringResource(R.string.crossfeed_title),
+                subtitle = stringResource(R.string.crossfeed_desc),
+                checked = protoSettings.crossfeed,
+                onCheckedChange = { viewModel.updateAudioSettings(crossfeed = it) },
+                contentPadding = contentPadding,
+                itemSpacing = itemSpacing,
+                smallSpacing = smallSpacing,
+            )
+
+            SystemAudioEffectsItem()
 
             Spacer(modifier = Modifier.padding(bottom = 24.dp))
         }
@@ -583,4 +599,30 @@ private fun CustomEqSliderRow(
             style = MaterialTheme.typography.labelSmall,
         )
     }
+}
+
+/**
+ * Opens the device's audio effect panel (Dolby / Dolby Atmos, the vendor equalizer) for our playback session.
+ * Hidden when no app on the device offers one.
+ */
+@Composable
+private fun SystemAudioEffectsItem() {
+    val context = LocalContext.current
+    val intent =
+        remember {
+            Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL)
+                .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, context.packageName)
+                .putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_VOICE)
+        }
+    val available = remember { intent.resolveActivity(context.packageManager) != null }
+    if (!available) return
+    SettingsItem(
+        title = stringResource(R.string.system_audio_effects_title),
+        subtitle = stringResource(R.string.system_audio_effects_desc),
+        onClick = {
+            // The session of the playing book, so the panel adjusts our sound; 0 (global) before playback starts.
+            val session = AudioPlayerService.getInstance()?.getActivePlayer()?.audioSessionId ?: 0
+            runCatching { context.startActivity(Intent(intent).putExtra(AudioEffect.EXTRA_AUDIO_SESSION, session)) }
+        },
+    )
 }

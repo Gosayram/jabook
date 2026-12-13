@@ -343,7 +343,8 @@ public object MediaModule {
                 settings.speechEnhancer ||
                 settings.autoVolumeLeveling ||
                 settings.noiseGateLevel != NoiseGateLevel.Off ||
-                settings.noiseReductionLevel != com.jabook.app.jabook.audio.processors.NoiseReductionLevel.Off
+                settings.noiseReductionLevel != com.jabook.app.jabook.audio.processors.NoiseReductionLevel.Off ||
+                settings.crossfeed
         val isOffloadEnabled = !hasDspForOffload && !isCrossfadeEnabled
 
         // Gapless requires offload path without DSP and no crossfade

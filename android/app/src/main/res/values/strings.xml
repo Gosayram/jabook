@@ -377,6 +377,10 @@
     <string name="speech_compressor_desc">Evens out speech volume for clearer narration</string>
     <string name="noise_gate_title">Noise Gate</string>
     <string name="noise_gate_desc">Reduces background noise between phrases</string>
+    <string name="crossfeed_title">Headphone Crossfeed</string>
+    <string name="crossfeed_desc">Blends a little of each channel into the other ear, like speakers in a room: less fatigue on old stereo recordings with the voice in one ear</string>
+    <string name="system_audio_effects_title">System Audio Effects</string>
+    <string name="system_audio_effects_desc">Dolby, Dolby Atmos or the device equalizer, if your phone has them</string>
     <string name="noise_reduction_ai_title">Voice Noise Reduction (neural)</string>
     <string name="noise_reduction_ai_desc">Removes hiss, hum and room noise from the recording, also under speech. Strong removes background music too. Uses more battery</string>
     <string name="audio_level_off">Off</string>

@@ -433,6 +433,7 @@ public class SettingsViewModel
             autoRewindOnPause: Boolean? = null,
             autoRewindSeconds: Int? = null,
             noiseReductionLevel: String? = null,
+            crossfeed: Boolean? = null,
         ) {
             viewModelScope.launch {
                 settingsRepository.updateAudioSettings(
@@ -451,6 +452,7 @@ public class SettingsViewModel
                     speechCompressorLevel = speechCompressorLevel,
                     noiseGateLevel = noiseGateLevel,
                     noiseReductionLevel = noiseReductionLevel,
+                    crossfeed = crossfeed,
                     speechEnhancer = speechEnhancer,
                     normalizeVolume = normalizeVolume,
                     autoVolumeLeveling = autoVolumeLeveling,

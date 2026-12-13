@@ -191,6 +191,9 @@ message UserPreferences {
 
   // Neural noise reduction (RNNoise): "Off", "Light", "Strong"; empty = Off
   string noise_reduction_level = 86;
+
+  // Headphone crossfeed for hard-panned stereo recordings
+  bool crossfeed = 87;
 }
 
 message SleepTimerState {

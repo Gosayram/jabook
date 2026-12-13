@@ -355,6 +355,10 @@
     <string name="speech_compressor_desc">Выравнивает громкость речи для более чёткого повествования</string>
     <string name="noise_gate_title">Шумовой гейт</string>
     <string name="noise_gate_desc">Уменьшает фоновый шум между фразами</string>
+    <string name="crossfeed_title">Кроссфид для наушников</string>
+    <string name="crossfeed_desc">Немного подмешивает каждый канал в другое ухо, как колонки в комнате: меньше устаёшь от старых стереозаписей с голосом в одном ухе</string>
+    <string name="system_audio_effects_title">Системные эффекты</string>
+    <string name="system_audio_effects_desc">Dolby, Dolby Atmos или эквалайзер телефона, если они есть</string>
     <string name="noise_reduction_ai_title">Шумоподавление речи (нейросеть)</string>
     <string name="noise_reduction_ai_desc">Убирает шипение, гул и шум помещения из записи, в том числе под голосом. «Сильная» убирает и фоновую музыку. Расходует больше заряда</string>
     <string name="audio_level_off">Выкл</string>

@@ -71,6 +71,7 @@ public interface SettingsRepository {
         autoRewindOnPause: Boolean? = null,
         autoRewindSeconds: Int? = null,
         noiseReductionLevel: String? = null,
+        crossfeed: Boolean? = null,
     )
 
     public suspend fun updateNotificationSettings(
@@ -268,6 +269,7 @@ public class ProtoSettingsRepository
             autoRewindOnPause: Boolean?,
             autoRewindSeconds: Int?,
             noiseReductionLevel: String?,
+            crossfeed: Boolean?,
         ) {
             dataStore.updateData { preferences ->
                 val builder = preferences.toBuilder()
@@ -296,6 +298,7 @@ public class ProtoSettingsRepository
                 crossfadeBetweenBooksMs?.let { builder.setCrossfadeBetweenBooksMs(it.coerceIn(0L, 5000L)) }
                 noiseGateLevel?.let { builder.setNoiseGateLevel(it) }
                 noiseReductionLevel?.let { builder.setNoiseReductionLevel(it) }
+                crossfeed?.let { builder.setCrossfeed(it) }
                 notificationActionSlots?.let { slots ->
                     builder.clearNotificationActionSlots()
                     builder.addAllNotificationActionSlots(slots)

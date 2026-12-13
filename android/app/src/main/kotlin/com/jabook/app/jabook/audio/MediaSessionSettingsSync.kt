@@ -131,6 +131,7 @@ public class MediaSessionSettingsSync(
                             prefs.noiseReductionLevel.safeEnum(
                                 com.jabook.app.jabook.audio.processors.NoiseReductionLevel.Off,
                             ),
+                        crossfeed = prefs.crossfeed,
                     )
                 }.distinctUntilChanged()
                 .catch { e ->

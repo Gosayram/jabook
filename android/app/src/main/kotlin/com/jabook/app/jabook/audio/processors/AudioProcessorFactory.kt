@@ -155,6 +155,12 @@ public object AudioProcessorFactory {
                 }
             }
 
+            // 6b. Headphone crossfeed: after all level processing, it only blends the channels.
+            if (settings.crossfeed) {
+                processors.add(CrossfeedAudioProcessor())
+                LogUtils.d("AudioProcessorFactory", "Added CrossfeedAudioProcessor to chain")
+            }
+
             // 7. Skip Silence (applied at the very end to remove silent parts)
             if (settings.skipSilence) {
                 try {
@@ -244,6 +250,7 @@ public data class AudioProcessingSettings(
     val crossfadeBetweenBooksMs: Long = 0L,
     val noiseGateLevel: NoiseGateLevel = NoiseGateLevel.Off,
     val noiseReductionLevel: NoiseReductionLevel = NoiseReductionLevel.Off,
+    val crossfeed: Boolean = false,
     val preferredLanguageCode: String = "ru",
 ) {
     public companion object {
@@ -286,7 +293,8 @@ public data class AudioProcessingSettings(
                 settings.autoVolumeLeveling ||
                 settings.skipSilence ||
                 settings.noiseGateLevel != NoiseGateLevel.Off ||
-                settings.noiseReductionLevel != NoiseReductionLevel.Off
+                settings.noiseReductionLevel != NoiseReductionLevel.Off ||
+                settings.crossfeed
 
         /**
          * Copy of [settings] with every custom processor disabled.
@@ -306,6 +314,7 @@ public data class AudioProcessingSettings(
                 skipSilence = false,
                 noiseGateLevel = NoiseGateLevel.Off,
                 noiseReductionLevel = NoiseReductionLevel.Off,
+                crossfeed = false,
             )
     }
 }
