@@ -34,6 +34,7 @@ import xml.etree.ElementTree as ET
 
 import catalogs as catalogs_mod
 import dump_meta
+import rutor
 
 from covers import CoverFinder
 from render_page import render_page
@@ -337,6 +338,20 @@ def previous_count(pages):
         return 0
 
 
+def crawl_rutor(pages):
+    """(rows, cursor, page_count) of rutor audiobooks, continuing from the last published state; never raises.
+    A 404 means a first run (full crawl); any other error reading the old state skips rutor this run."""
+    previous, cursor = {}, 0
+    try:
+        previous = rutor.load_state(fetch_bytes(pages + "rutor.tsv.gz"))
+        cursor = int((json.loads(fetch_bytes(pages + "manifest2.json")).get("rutor") or {}).get("cursor") or 0)
+    except Exception as exc:  # noqa: BLE001 - rutor must never break the RuTracker snapshot
+        if previous_unreachable(exc):
+            print(f"  rutor state unreachable ({exc!r}), skipping rutor", file=sys.stderr)
+            return None
+    return rutor.crawl(lambda url: fetch(url, retries=3).decode("utf-8", "replace"), previous, cursor, int(time.time()))
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("out_dir", type=pathlib.Path)
@@ -355,6 +370,9 @@ def main():
     finder = CoverFinder()
     background = concurrent.futures.ThreadPoolExecutor(1)
     catalogs_future = background.submit(catalogs_mod.load_catalogs, finder._text, finder._json)
+    # Rutor (another host, its own 3 s delay) is crawled alongside everything else.
+    rutor_pool = concurrent.futures.ThreadPoolExecutor(1)
+    rutor_future = rutor_pool.submit(crawl_rutor, args.pages)
     rows = []
     for forum_id in forum_ids:
         forum = forum_rows(forum_id)
@@ -426,6 +444,25 @@ def main():
             (out / path).write_bytes(data)
             entry[kind] = {"file": path, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data), "count": count}
         shards.append(entry)
+
+    rutor_result = rutor_future.result()
+    rutor_pool.shutdown()
+    rutor_state = None
+    if rutor_result and rutor_result[0]:
+        rutor_rows, rutor_cursor, rutor_pages = rutor_result
+        names = {**names, rutor.FORUM: rutor.FORUM_NAME}
+        # Builder-only state (last time each row was seen); the app reads the s/ shard, rutor has no meta of its own.
+        (out / "rutor.tsv.gz").write_bytes(tsv(rutor.state_rows(rutor_rows)))
+        entry = {"forum": rutor.FORUM}
+        for kind, folder, data, count in (
+            ("stats", "s", tsv(rutor.snapshot_rows(rutor_rows)), len(rutor_rows)),
+            ("meta", "m", tsv([]), 0),
+        ):
+            path = f"{folder}/{rutor.FORUM}.tsv.gz"
+            (out / path).write_bytes(data)
+            entry[kind] = {"file": path, "sha256": hashlib.sha256(data).hexdigest(), "size": len(data), "count": count}
+        shards.append(entry)
+        rutor_state = {"cursor": rutor_cursor, "pages": rutor_pages, "count": len(rutor_rows)}
     manifest2 = {
         "v": 2,
         "generated": generated,
@@ -439,6 +476,8 @@ def main():
         # Validated RuTracker post fields completed from open catalogs (baza-knig.info, audiokniga.pro); '' = unknown.
         "details_fields": DETAILS_FIELDS,
         "shards": shards,
+        # rutor.info audiobooks: shard "r11", topic ids "r<rutor id>"; "count" above stays RuTracker's only.
+        "rutor": rutor_state,
     }
     (out / "manifest2.json").write_text(json.dumps(manifest2, indent=1, ensure_ascii=False), encoding="utf-8")
     # The Pages repo is replaced by each snapshot, so the landing page is rebuilt with it.
