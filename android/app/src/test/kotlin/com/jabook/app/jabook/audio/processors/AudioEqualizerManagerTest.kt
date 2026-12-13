@@ -30,6 +30,7 @@ import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.atLeastOnce
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.robolectric.RobolectricTestRunner
@@ -132,11 +133,31 @@ class AudioEqualizerManagerTest {
         shadowOf(Looper.getMainLooper()).idle()
         manager.release()
 
-        // Empty stored bands → CUSTOM's own (all-zero) gains with 0 preamp
-        assertEquals(
-            List(10) { it to 0.toShort() }.toMap(),
-            lastLevelsPerBand(equalizer),
-        )
+        // Empty stored bands → CUSTOM's own all-zero gains with 0 preamp: a flat curve, so the effect is turned off.
+        verify(equalizer, atLeastOnce()).enabled = false
+        verify(equalizer, never()).setBandLevel(any(), any())
+    }
+
+    @Test
+    fun `flat preset keeps the effect off, a shaped one turns it on`() {
+        val flat = mock<Equalizer>()
+        whenever(flat.numberOfBands).thenReturn(10.toShort())
+        createManager(presetName = "FLAT", customBands = emptyList(), equalizer = flat).apply {
+            initialize()
+            shadowOf(Looper.getMainLooper()).idle()
+            release()
+        }
+        verify(flat, never()).enabled = true
+
+        val night = mock<Equalizer>()
+        whenever(night.numberOfBands).thenReturn(10.toShort())
+        whenever(night.bandLevelRange).thenReturn(shortArrayOf(-1500, 1500))
+        createManager(presetName = "NIGHT", customBands = emptyList(), equalizer = night).apply {
+            initialize()
+            shadowOf(Looper.getMainLooper()).idle()
+            release()
+        }
+        verify(night, atLeastOnce()).enabled = true
     }
 
     @Test

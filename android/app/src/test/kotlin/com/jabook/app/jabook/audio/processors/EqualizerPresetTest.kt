@@ -143,9 +143,9 @@ class EqualizerPresetTest {
     }
 
     @Test
-    fun `FLAT preset has -300 preamp for headroom`() {
-        assertEquals(-300, EqualizerPreset.FLAT.preampMillibels)
-        assertEquals(-300, EqualizerPreset.FLAT.effectivePreamp())
+    fun `FLAT preset is neutral, no preamp`() {
+        assertEquals(0, EqualizerPreset.FLAT.preampMillibels)
+        assertEquals(0, EqualizerPreset.FLAT.effectivePreamp())
     }
 
     @Test

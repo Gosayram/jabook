@@ -29,6 +29,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -69,6 +70,7 @@ public open class AudioEqualizerManager
 
         /** The current system Equalizer, or null if disabled / not yet attached. */
         private var equalizer: Equalizer? = null
+        private var attachedSessionId: Int = C.AUDIO_SESSION_ID_UNSET
 
         /** The last preset that was applied — used to restore after session change. */
         private var currentPreset: EqualizerPreset = EqualizerPreset.DEFAULT
@@ -93,6 +95,9 @@ public open class AudioEqualizerManager
                 val boostHeadroomMb =
                     EqualizerPreset.calculateBoostHeadroomMb(preferences.volumeBoostLevel)
                 Triple(preset, gains, boostHeadroomMb)
+            }.distinctUntilChanged { a, b ->
+                // userPreferences emits on every unrelated setting change: re-apply only when the EQ input changed.
+                a.first == b.first && a.third == b.third && a.second.contentEquals(b.second)
             }
 
         /** Player listener that re-attaches the Equalizer when audio session changes. */
@@ -195,6 +200,8 @@ public open class AudioEqualizerManager
             sessionId: Int,
             preset: EqualizerPreset,
         ) {
+            // Already on this session (service start attaches the same id twice): re-creating it is wasted work.
+            if (equalizer != null && sessionId == attachedSessionId) return
             releaseEqualizer()
 
             if (sessionId == C.AUDIO_SESSION_ID_UNSET) return
@@ -202,6 +209,7 @@ public open class AudioEqualizerManager
             try {
                 val eq = createEqualizer(sessionId)
                 equalizer = eq
+                attachedSessionId = sessionId
                 applyPresetToEq(eq, preset)
                 LogUtils.d(TAG, "Equalizer attached to session $sessionId, preset=${preset.name}")
             } catch (ex: Exception) {
@@ -240,9 +248,6 @@ public open class AudioEqualizerManager
             val numBands = eq.numberOfBands.toInt()
             if (numBands <= 0) return
 
-            // Enable the equalizer
-            eq.enabled = true
-
             val isCustom = preset == EqualizerPreset.CUSTOM && customBandGainsMb.isNotEmpty()
             val presetGains = if (isCustom) customBandGainsMb else preset.bandGainsMb
             val basePreamp =
@@ -254,6 +259,14 @@ public open class AudioEqualizerManager
             // pn tail: boost is pre-sink AudioProcessor, EQ is post-sink hardware effect.
             // Without this, a hot boost output near 0 dBFS would feed EQ at 0 dB net gain and clip.
             val preamp = basePreamp - currentBoostHeadroomMb
+
+            // A flat curve with no level offset changes nothing: keep the effect off instead of running it for
+            // nothing (the audio server warns about its CPU load, and some vendor Equalizers lower the level).
+            if (preamp == 0 && presetGains.all { it == 0 }) {
+                eq.enabled = false
+                return
+            }
+            eq.enabled = true
 
             for (i in 0 until numBands) {
                 val presetGainMb =
