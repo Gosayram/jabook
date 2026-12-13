@@ -74,6 +74,20 @@ public class JabookApplication :
     @Inject
     public lateinit var listeningSessionRepository: ListeningSessionRepository
 
+    /**
+     * Singletons the first screen's ViewModels need (TLS context, cookie store, media cache dir, player prefs):
+     * built on a background thread at start so the main thread finds them ready instead of building them during
+     * the first composition (StrictMode: ~0.5 s of disk reads and SSLContext setup on Main).
+     */
+    @Inject
+    public lateinit var okHttpClientWarmup: dagger.Lazy<OkHttpClient>
+
+    @Inject
+    public lateinit var mediaCacheWarmup: dagger.Lazy<androidx.media3.datasource.cache.Cache>
+
+    @Inject
+    public lateinit var playerPersistenceWarmup: dagger.Lazy<com.jabook.app.jabook.audio.PlayerPersistenceManager>
+
     /** ANR watchdog — active only in debug/beta builds via LogUtils gating. */
     private val anrWatchdog: AnrWatchdog by lazy {
         val reporter =
@@ -199,6 +213,7 @@ public class JabookApplication :
             .markCleanShutdown(this)
 
         recoverOpenListeningSessions()
+        warmUpStartupSingletons()
 
         // Audio offload remains disabled after a crash loop until app data is reset.
         val safeModePrefs = getSharedPreferences("jabook_crash_handler", MODE_PRIVATE)
@@ -289,6 +304,19 @@ public class JabookApplication :
             // Memory trimming must never turn a native-library failure into a process crash.
             LogUtils.e("JabookApplication", "Failed to guard torrent session during memory trim", e)
         }
+    }
+
+    private fun warmUpStartupSingletons() {
+        Thread({
+            // Dagger singletons are double-checked: if Main asks first it simply waits for this build, never twice.
+            runCatching {
+                playerPersistenceWarmup.get()
+                okHttpClientWarmup.get()
+                mediaCacheWarmup.get()
+                com.jabook.app.jabook.audio
+                    .deleteLegacyArtworkCopies(cacheDir)
+            }.onFailure { LogUtils.w("JabookApplication", "Startup warm-up failed, built on first use instead", it) }
+        }, "startup-warmup").start()
     }
 
     private fun recoverOpenListeningSessions() {

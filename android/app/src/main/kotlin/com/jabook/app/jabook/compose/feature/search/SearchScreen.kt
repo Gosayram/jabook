@@ -190,10 +190,21 @@ public fun SearchScreen(
     val indexSizeKnown by indexingViewModel.indexSizeKnown.collectAsStateWithLifecycle()
     val popularTopics by viewModel.popularTopics.collectAsStateWithLifecycle()
     // Results as cards (2 columns, full captions) or a dense list (small covers, small type, more per screen).
-    val searchPrefs =
-        androidx.compose.ui.platform.LocalContext.current
-            .getSharedPreferences(SEARCH_UI_PREFS, android.content.Context.MODE_PRIVATE)
-    var resultsAsList by rememberSaveable { mutableStateOf(searchPrefs.getBoolean(KEY_RESULTS_AS_LIST, false)) }
+    // Read off the main thread: getSharedPreferences stats the prefs dir on every call (StrictMode: 65-180 ms per tab entry).
+    var savedAsList by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(Unit) {
+        if (savedAsList == null) {
+            savedAsList =
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    context
+                        .getSharedPreferences(
+                            SEARCH_UI_PREFS,
+                            android.content.Context.MODE_PRIVATE,
+                        ).getBoolean(KEY_RESULTS_AS_LIST, false)
+                }
+        }
+    }
+    val resultsAsList = savedAsList ?: false
     // A guest's first sync fills the index after this screen opened: fill the shelf then.
     LaunchedEffect(indexSize > 0) {
         if (indexSize > 0 && popularTopics.isEmpty()) viewModel.loadPopularTopics()
@@ -315,8 +326,15 @@ public fun SearchScreen(
                                     actions = {
                                         IconButton(
                                             onClick = {
-                                                resultsAsList = !resultsAsList
-                                                searchPrefs.edit().putBoolean(KEY_RESULTS_AS_LIST, resultsAsList).apply()
+                                                val asList = !resultsAsList
+                                                savedAsList = asList
+                                                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                                    context
+                                                        .getSharedPreferences(SEARCH_UI_PREFS, android.content.Context.MODE_PRIVATE)
+                                                        .edit()
+                                                        .putBoolean(KEY_RESULTS_AS_LIST, asList)
+                                                        .apply()
+                                                }
                                             },
                                         ) {
                                             Icon(

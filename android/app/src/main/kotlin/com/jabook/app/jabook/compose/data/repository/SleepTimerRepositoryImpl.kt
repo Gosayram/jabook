@@ -60,11 +60,13 @@ public class SleepTimerRepositoryImpl
         // Main: the MediaController is bound to the main looper and throws "called from a wrong
         // thread" otherwise — every sleep-timer button from the app silently failed on Default.
         private val scope = CoroutineScope(dispatchers.main + SupervisorJob())
-        private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+        // Lazy and first read on IO: the first player open built this on Main (StrictMode: ~130 ms disk read).
+        private val prefs by lazy { context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
 
         private val _timerState = MutableStateFlow<SleepTimerState>(SleepTimerState.Idle)
         override val timerState: StateFlow<SleepTimerState> = _timerState.asStateFlow()
-        private val _lastFixedDurationMinutes = MutableStateFlow(loadLastFixedDurationMinutes())
+        private val _lastFixedDurationMinutes = MutableStateFlow<Int?>(null)
         override val lastFixedDurationMinutes: StateFlow<Int?> = _lastFixedDurationMinutes.asStateFlow()
 
         // MediaController for accessing service through custom commands
@@ -72,6 +74,8 @@ public class SleepTimerRepositoryImpl
         private var mediaControllerFuture: ListenableFuture<MediaController>? = null
 
         init {
+            // A choice made before the stored one is read wins: only fill the value while it is still unset.
+            scope.launch(dispatchers.io) { loadLastFixedDurationMinutes()?.let { _lastFixedDurationMinutes.compareAndSet(null, it) } }
             // Initialize MediaController for service access (the poll loop connects later if the service starts).
             if (AudioPlayerService.getInstance() != null) initMediaController()
 

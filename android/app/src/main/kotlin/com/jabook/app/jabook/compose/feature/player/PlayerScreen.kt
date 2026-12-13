@@ -1445,14 +1445,11 @@ private fun PlayerContent(
         authorFromMetadata = null
         val fileUrl = state.currentChapter?.fileUrl
         if (!fileUrl.isNullOrBlank()) {
-            val file = File(fileUrl)
-            if (file.exists()) {
-                val metadata =
-                    withContext(Dispatchers.IO) {
-                        parseChapterMetadata(fileUrl)
-                    }
-                authorFromMetadata = metadata?.artist?.takeIf { it.isNotBlank() }
-            }
+            val metadata =
+                withContext(Dispatchers.IO) {
+                    if (File(fileUrl).exists()) parseChapterMetadata(fileUrl) else null
+                }
+            authorFromMetadata = metadata?.artist?.takeIf { it.isNotBlank() }
         }
     }
 
@@ -1473,7 +1470,8 @@ private fun PlayerContent(
     // Recorder/player lifecycle lives in BookmarkNoteSheet.
     DisposableEffect(Unit) {
         onDispose {
-            discardBookmarkVoiceNote(context.filesDir, pendingBookmarkAudioPath)
+            // filesDir stats the data dir (a disk read on Main, 10-40 ms): only when there is a note to discard.
+            pendingBookmarkAudioPath?.let { discardBookmarkVoiceNote(context.filesDir, it) }
         }
     }
 
