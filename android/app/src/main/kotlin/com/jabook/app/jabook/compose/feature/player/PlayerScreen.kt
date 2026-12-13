@@ -295,8 +295,9 @@ public fun PlayerScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
 
-    // Top of the speed / sleep / chapters / bookmarks row in window pixels: snackbars rise above it instead of
-    // covering it (they sat over that row on every phone). NaN until the row is laid out.
+    // Top of the play / seek buttons in window pixels: snackbars rise above them instead of covering them (at the
+    // bottom they sat over the speed/sleep row; above that row they still hid Play on a short 720x1600 screen).
+    // NaN until the row is laid out.
     var controlRowTopPx by remember { androidx.compose.runtime.mutableFloatStateOf(Float.NaN) }
     var snackbarHostBottomPx by remember { androidx.compose.runtime.mutableFloatStateOf(Float.NaN) }
     val snackbarGapPx = with(LocalDensity.current) { 8.dp.toPx() }
@@ -1930,6 +1931,7 @@ private fun PlayerContent(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
+                                .onGloballyPositioned { onControlRowTop(it.boundsInWindow().top) }
                                 .padding(vertical = if (isCompact) smallItemSpacing else 0.dp),
                     )
                 }
@@ -1953,7 +1955,6 @@ private fun PlayerContent(
                 // Control Buttons — Level 2: Speed | Sleep Timer | Chapters | Bookmarks
                 run {
                     PlayerControlRow(
-                        modifier = Modifier.onGloballyPositioned { onControlRowTop(it.boundsInWindow().top) },
                         isCompact = isCompact,
                         playbackSpeedLabel = playbackSpeedLabel,
                         sleepTimerState = sleepTimerState,
