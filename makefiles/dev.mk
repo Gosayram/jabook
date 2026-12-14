@@ -29,6 +29,11 @@ compile: ## Compile Kotlin code for beta and prod debug (syntax check)
 	fi; \
 	exit $$EXIT_CODE
 
+.PHONY: compile-tests
+compile-tests: ## Compile unit tests for beta and prod debug without running them
+	@cd android && ./gradlew :app:compileBetaDebugUnitTestKotlin :app:compileProdDebugUnitTestKotlin --no-daemon
+	@echo "✅ Unit tests compile (beta, prod)"
+
 .PHONY: compile-dev
 compile-dev: ## Compile dev flavor only
 	@cd android && ./gradlew :app:compileDevDebugKotlin --no-daemon
