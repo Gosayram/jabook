@@ -133,7 +133,7 @@ public class TorrentSessionManager
         @Volatile
         private var pendingResumeDataLatch: CountDownLatch? = null
 
-        private companion object {
+        internal companion object {
             private const val LIBRARY_SYNC_TRIGGER_COOLDOWN_MS = 3_000L
             private const val SESSION_STATE_DIRECTORY = "torrent"
             private const val SESSION_STATE_FILE = "session.state"

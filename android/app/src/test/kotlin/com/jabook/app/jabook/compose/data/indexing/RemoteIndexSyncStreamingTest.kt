@@ -119,7 +119,7 @@ class RemoteIndexSyncStreamingTest {
                         .body(body ?: ByteArray(0).toResponseBody())
                         .build()
                 }.build()
-        return RemoteIndexSync(client, dao, context, ProductionDispatchers(), LoggerFactoryImpl()).sync()
+        return RemoteIndexSync(client, dao, context, ProductionDispatchers(), LoggerFactoryImpl()).sync()?.changed
     }
 
     private fun manifest(sha: (String) -> String): String {
