@@ -591,7 +591,8 @@ public class SettingsViewModel
             forumCatalog
                 .observeAll()
                 .map { forums ->
-                    forums.associate { forum -> forum.forumId to forumLabel(forum.name, forum.categoryName) }
+                    // Bare names: the parent section prefix made every row two lines and broke the genre order.
+                    forums.associate { forum -> forum.forumId to forum.name }
                 }.stateIn(
                     scope = viewModelScope,
                     started = SharingStarted.WhileSubscribed(5000),
@@ -800,12 +801,6 @@ public class SettingsViewModel
             }
         }
 
-        public fun updateSelectedForumIds(ids: String) {
-            viewModelScope.launch {
-                settingsRepository.updateSelectedForumIds(ids)
-            }
-        }
-
         /** Quick indexing depth window in days (0 = All). */
         public fun updateIndexingDaysWindow(days: Int) {
             viewModelScope.launch {
@@ -832,12 +827,6 @@ internal fun resolveProductivePeriodFromHour(peakHour: Int): ProductivePeriod {
         else -> ProductivePeriod.NIGHT
     }
 }
-
-/** Display label for the indexing forum selector: category prefix when known, else bare name. */
-internal fun forumLabel(
-    name: String,
-    categoryName: String,
-): String = if (categoryName.isBlank()) name else "$categoryName — $name"
 
 private fun resolveYearStartEpochMs(): Long =
     java.time.LocalDate

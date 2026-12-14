@@ -56,7 +56,8 @@ internal object IndexCategoryOrder {
     fun sort(categories: List<IndexCategoryCount>): List<IndexCategoryCount> =
         categories.sortedWith(compareBy<IndexCategoryCount> { rank(it.name) }.thenByDescending { it.count })
 
-    private fun rank(name: String): Int {
+    /** Position of a forum name in the order (lower comes first); also orders the forum picker in Settings. */
+    fun rank(name: String): Int {
         val preferred = PREFERRED.indexOfFirst { name.startsWith(it, ignoreCase = true) }
         if (preferred >= 0) return preferred
         val last = LAST.indexOfFirst { name.startsWith(it, ignoreCase = true) }

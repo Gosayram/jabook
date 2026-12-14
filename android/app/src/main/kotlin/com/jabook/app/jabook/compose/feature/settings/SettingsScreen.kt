@@ -68,6 +68,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -1340,15 +1341,32 @@ public fun SettingsScreen(
 
                 val indexTopicsCount = pluralStringResource(R.plurals.indexTopicsCount, indexSize, indexSize)
 
-                // Forum selection for indexing — explicit checkbox list ("check the
-                // forums we follow"). Same persistence: selected_forum_ids comma
-                // string, blank = all forums (proto field 74).
+                // Forum choice for the index: only checked forums are downloaded, the others leave the phone
+                // (RemoteIndexSync). Stored in selected_forum_ids (comma string, blank = all forums).
                 val forumNameLabels by viewModel.forumNameLabels.collectAsStateWithLifecycle()
+                // Names from the shared snapshot: guests have no forum catalog, so the list showed "Форум 2387".
+                val snapshotForumNames by produceState(emptyMap<String, String>(), indexSize) {
+                    value = indexingViewModel.snapshotForumNames()
+                }
+                val forumName: (String) -> String? = { id -> snapshotForumNames[id] ?: forumNameLabels[id] }
                 val allForumIds =
-                    com.jabook.app.jabook.compose.data.remote.api.RutrackerApi.AUDIOBOOKS_FORUM_IDS
-                        .split(",")
-                        .map(String::trim)
-                val quickPreset = "574,1036" // ponytail: popular child forums
+                    remember(snapshotForumNames, forumNameLabels) {
+                        (
+                            com.jabook.app.jabook.compose.data.remote.api.RutrackerApi.AUDIOBOOKS_FORUM_IDS
+                                .split(",")
+                                .map(String::trim) +
+                                com.jabook.app.jabook.compose.domain.model.RutorTopic.FORUM_ID
+                        ).sortedBy { id ->
+                            forumName(id)?.let(
+                                com.jabook.app.jabook.compose.feature.search.IndexCategoryOrder::rank,
+                            ) ?: Int.MAX_VALUE
+                        }
+                    }
+                // Fiction most listeners come for: Russian and foreign fantasy, detectives, classics.
+                val popularPreset =
+                    remember(allForumIds) {
+                        ForumSelection.toStored(setOf("2387", "2388", "2137", "499", "402", "399"), allForumIds)
+                    }
                 var selectedForums by rememberSaveable { mutableStateOf(protoSettings.selectedForumIds) }
                 var forumSelectorExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -1356,50 +1374,42 @@ public fun SettingsScreen(
                     selectedForums = protoSettings.selectedForumIds
                 }
 
-                val effectiveForums = selectedForums.ifBlank { allForumIds.joinToString(",") }
-                val forumCount = effectiveForums.split(",").size
+                val checkedSet = ForumSelection.checkedIds(selectedForums, allForumIds)
+                val selectForums: (String) -> Unit = { ids ->
+                    selectedForums = ids
+                    indexingViewModel.applyForumSelection(ids)
+                }
 
                 SettingsItem(
                     title = stringResource(R.string.forumsToIndex),
                     subtitle =
                         if (selectedForums.isBlank()) {
-                            stringResource(R.string.allForumsCount, forumCount)
+                            stringResource(R.string.allForumsCount, allForumIds.size)
                         } else {
-                            stringResource(R.string.selectedForumsCount, forumCount)
+                            stringResource(R.string.selectedForumsCount, checkedSet.size)
                         },
                     onClick = { forumSelectorExpanded = !forumSelectorExpanded },
                 )
 
                 if (forumSelectorExpanded) {
                     Column(modifier = Modifier.padding(horizontal = contentPadding, vertical = 4.dp)) {
-                        // Toggles: All = blank string (index everything); Quick =
-                        // the two most popular child forums. Both preserved from
-                        // the previous chip UI.
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
                                 selected = selectedForums.isBlank(),
-                                onClick = {
-                                    selectedForums = ""
-                                    viewModel.updateSelectedForumIds("")
-                                },
+                                onClick = { selectForums("") },
                                 label = { Text(stringResource(R.string.all)) },
                             )
                             FilterChip(
-                                selected = selectedForums == quickPreset,
-                                onClick = {
-                                    selectedForums = quickPreset
-                                    viewModel.updateSelectedForumIds(quickPreset)
-                                },
-                                label = { Text(stringResource(R.string.quickForumsCount, 2)) },
+                                selected = selectedForums == popularPreset,
+                                onClick = { selectForums(popularPreset) },
+                                label = { Text(stringResource(R.string.quickForumsCount, popularPreset.split(",").size)) },
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        // Checkbox rows — checked set derived from the stored string.
-                        // Labels come from the ForumCatalog cache (real names);
-                        // "Forum {id}" string is the fallback while the cache is cold.
-                        val checkedSet = ForumSelection.checkedIds(selectedForums, allForumIds)
                         allForumIds.forEach { forumId ->
                             val checked = forumId in checkedSet
+                            // The last box stays checked: an empty choice would mean "all forums" (blank) by storage.
+                            val canToggle = !checked || checkedSet.size > 1
                             Row(
                                 modifier =
                                     Modifier
@@ -1407,19 +1417,19 @@ public fun SettingsScreen(
                                         .heightIn(min = 48.dp)
                                         .toggleable(
                                             value = checked,
+                                            enabled = canToggle,
                                             role = Role.Checkbox,
                                             onValueChange = {
-                                                val newChecked = ForumSelection.toggle(checkedSet, forumId)
-                                                val newIds = ForumSelection.toStored(newChecked, allForumIds)
-                                                selectedForums = newIds
-                                                viewModel.updateSelectedForumIds(newIds)
+                                                selectForums(
+                                                    ForumSelection.toStored(ForumSelection.toggle(checkedSet, forumId), allForumIds),
+                                                )
                                             },
                                         ),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Checkbox(checked = checked, onCheckedChange = null)
+                                Checkbox(checked = checked, onCheckedChange = null, enabled = canToggle)
                                 Text(
-                                    text = forumNameLabels[forumId] ?: stringResource(R.string.forumId, forumId),
+                                    text = forumName(forumId) ?: stringResource(R.string.forumId, forumId),
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
                             }

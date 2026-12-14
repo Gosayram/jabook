@@ -3082,9 +3082,9 @@
     <string name="allForumsCount">Все форумы (%1$d)</string>
     <string name="selectedForumsCount">Выбрано форумов: %1$d</string>
     <string name="all">Все</string>
-    <string name="quickForumsCount">Быстро (%1$d)</string>
+    <string name="quickForumsCount">Популярные (%1$d)</string>
     <string name="forumId">Форум %1$s</string>
-    <string name="affectsOfflineIndexingOnly">Влияет только на офлайн-индексацию</string>
+    <string name="affectsOfflineIndexingOnly">В индекс скачиваются только отмеченные разделы. Остальные удаляются с телефона и не попадают в поиск.</string>
     <string name="indexingDepthWindow">Глубина быстрой индексации</string>
     <string name="indexingDepthWindowHint">Индексировать только темы за период; «Все» — полная индексация</string>
     <string name="indexingWindowDays">%1$d д</string>

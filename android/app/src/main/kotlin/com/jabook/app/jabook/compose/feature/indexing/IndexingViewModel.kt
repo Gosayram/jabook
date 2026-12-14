@@ -60,6 +60,7 @@ public class IndexingViewModel
         private val loggerFactory: LoggerFactory,
     ) : ViewModel() {
         private companion object {
+            const val FORUM_SELECTION_DEBOUNCE_MS = 1_500L
             const val POST_COMPLETION_VERIFY_ATTEMPTS = 6
             const val POST_COMPLETION_VERIFY_DELAY_MS = 750L
         }
@@ -107,29 +108,57 @@ public class IndexingViewModel
         /** When the shared snapshot applied last was built (epoch seconds, 0 = never). */
         public val snapshotGeneratedSec: StateFlow<Long> = _snapshotGeneratedSec.asStateFlow()
 
+        /** Forum names from the last shared snapshot, by id, so the picker shows names even for guests. */
+        public suspend fun snapshotForumNames(): Map<String, String> =
+            kotlinx.coroutines.withContext(dispatchers.io) { remoteIndexSync.forumNames() }
+
+        private var selectionJob: Job? = null
+        private var snapshotObserveJob: Job? = null
+
+        /**
+         * Saves the forum choice and applies it to the index: only the chosen forums are downloaded and the others are
+         * removed from the phone. Waits briefly so ticking several boxes in a row starts one update, not one per tap.
+         */
+        public fun applyForumSelection(ids: String) {
+            selectionJob?.cancel()
+            selectionJob =
+                viewModelScope.launch {
+                    settingsRepository.updateSelectedForumIds(ids)
+                    kotlinx.coroutines.delay(FORUM_SELECTION_DEBOUNCE_MS)
+                    runSnapshotSync()
+                }
+        }
+
         /** Fetches the shared snapshot now (no forum crawl), for users who do not want to wait for the next sync. */
         public fun checkSnapshotNow() {
             if (_snapshotCheck.value == SnapshotCheck.Running) return
+            runSnapshotSync()
+        }
+
+        /** Starts a snapshot run (replacing one in flight) and reports its outcome in [snapshotCheck]. */
+        private fun runSnapshotSync() {
             _snapshotCheck.value = SnapshotCheck.Running
             val id = indexingWorkScheduler.enqueueSnapshotSync(replace = true)
-            viewModelScope.launch {
-                val info = indexingWorkScheduler.observeWork(id).first { it?.state?.isFinished == true }
-                val changed =
-                    info?.outputData?.getInt(
-                        com.jabook.app.jabook.compose.data.worker.IndexingWorker.KEY_SNAPSHOT_CHANGED,
-                        com.jabook.app.jabook.compose.data.worker.IndexingWorker.SNAPSHOT_FAILED,
-                    ) ?: com.jabook.app.jabook.compose.data.worker.IndexingWorker.SNAPSHOT_FAILED
-                _snapshotCheck.value =
-                    when {
-                        changed >= 0 -> SnapshotCheck.Updated(changed)
-                        changed == com.jabook.app.jabook.compose.data.worker.IndexingWorker.SNAPSHOT_UP_TO_DATE ->
-                            SnapshotCheck.UpToDate
-                        else -> SnapshotCheck.Failed
-                    }
-                _snapshotGeneratedSec.value =
-                    kotlinx.coroutines.withContext(dispatchers.io) { remoteIndexSync.appliedSnapshotGeneratedSec() }
-                refreshIndexSize()
-            }
+            snapshotObserveJob?.cancel()
+            snapshotObserveJob =
+                viewModelScope.launch {
+                    val info = indexingWorkScheduler.observeWork(id).first { it?.state?.isFinished == true }
+                    val changed =
+                        info?.outputData?.getInt(
+                            com.jabook.app.jabook.compose.data.worker.IndexingWorker.KEY_SNAPSHOT_CHANGED,
+                            com.jabook.app.jabook.compose.data.worker.IndexingWorker.SNAPSHOT_FAILED,
+                        ) ?: com.jabook.app.jabook.compose.data.worker.IndexingWorker.SNAPSHOT_FAILED
+                    _snapshotCheck.value =
+                        when {
+                            changed >= 0 -> SnapshotCheck.Updated(changed)
+                            changed == com.jabook.app.jabook.compose.data.worker.IndexingWorker.SNAPSHOT_UP_TO_DATE ->
+                                SnapshotCheck.UpToDate
+                            else -> SnapshotCheck.Failed
+                        }
+                    _snapshotGeneratedSec.value =
+                        kotlinx.coroutines.withContext(dispatchers.io) { remoteIndexSync.appliedSnapshotGeneratedSec() }
+                    refreshIndexSize()
+                }
         }
 
         // Per-forum statuses — collected by UI

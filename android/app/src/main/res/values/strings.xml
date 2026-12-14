@@ -3040,9 +3040,9 @@
     <string name="allForumsCount">All forums (%1$d)</string>
     <string name="selectedForumsCount">Selected: %1$d forums</string>
     <string name="all">All</string>
-    <string name="quickForumsCount">Quick (%1$d)</string>
+    <string name="quickForumsCount">Popular (%1$d)</string>
     <string name="forumId">Forum %1$s</string>
-    <string name="affectsOfflineIndexingOnly">Affects offline indexing only</string>
+    <string name="affectsOfflineIndexingOnly">Only the checked sections are downloaded into the index. The others are removed from the phone and left out of search.</string>
     <string name="indexingDepthWindow">Quick indexing depth</string>
     <string name="indexingDepthWindowHint">Only index topics updated within the window; All = full crawl</string>
     <string name="indexingWindowDays">%1$d d</string>

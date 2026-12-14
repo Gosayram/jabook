@@ -21,6 +21,9 @@ package com.jabook.app.jabook.compose.domain.model
 public object RutorTopic {
     public const val PREFIX: String = "r"
 
+    /** Forum id of Rutor's audiobooks in the shared snapshot and in the forum choice. */
+    public const val FORUM_ID: String = "r11"
+
     public fun isRutor(topicId: String): Boolean = topicId.startsWith(PREFIX)
 
     public fun pageUrl(topicId: String): String = "https://rutor.info/torrent/${topicId.removePrefix(PREFIX)}"

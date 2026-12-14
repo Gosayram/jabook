@@ -55,6 +55,10 @@ public interface OfflineSearchDao {
     @Query("DELETE FROM cached_topics WHERE topic_id IN (:topicIds)")
     public suspend fun deleteTopicsByIds(topicIds: List<String>)
 
+    /** Drops every topic of the given forums (cached_topics.category holds the forum name); returns the count. */
+    @Query("DELETE FROM cached_topics WHERE category IN (:categories)")
+    public suspend fun deleteTopicsInCategories(categories: List<String>): Int
+
     @Query(
         """
         UPDATE cached_topics SET seeders = :seeders, leechers = :leechers,

@@ -33,6 +33,7 @@ import com.jabook.app.jabook.compose.data.indexing.IndexingProgress
 import com.jabook.app.jabook.compose.data.indexing.RemoteIndexSync
 import com.jabook.app.jabook.compose.data.preferences.SettingsRepository
 import com.jabook.app.jabook.compose.data.remote.api.RutrackerApi
+import com.jabook.app.jabook.compose.domain.model.RutorTopic
 import com.jabook.app.jabook.compose.domain.repository.AuthRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
@@ -114,6 +115,10 @@ public class IndexingWorker
             public const val KEY_ERROR_REASON: String = "error_reason"
             public const val ERROR_REASON_AUTH_EXPIRED: String = "auth_expired"
 
+            /**
+             * RuTracker forum ids to crawl. Rutor ids ("r11") are dropped: Rutor comes from the shared snapshot only, so
+             * a choice of just Rutor crawls nothing (blank). Absent or malformed input falls back to every forum.
+             */
             internal fun parseForumIds(input: String?): String {
                 val forumIds =
                     input
@@ -121,12 +126,23 @@ public class IndexingWorker
                         ?.map(String::trim)
                         ?.filter(String::isNotEmpty)
 
-                return if (forumIds.isNullOrEmpty() || forumIds.any { !it.all(Char::isDigit) }) {
+                if (forumIds.isNullOrEmpty()) return RutrackerApi.AUDIOBOOKS_FORUM_IDS
+                val rutracker = forumIds.filterNot(RutorTopic::isRutor)
+                return if (rutracker.any { !it.all(Char::isDigit) }) {
                     RutrackerApi.AUDIOBOOKS_FORUM_IDS
                 } else {
-                    forumIds.joinToString(",")
+                    rutracker.joinToString(",")
                 }
             }
+
+            /** The forum choice as a set for the snapshot (empty = all forums). */
+            internal fun selectedForumSet(stored: String?): Set<String> =
+                stored
+                    ?.split(',')
+                    ?.map(String::trim)
+                    ?.filter(String::isNotEmpty)
+                    ?.toSet()
+                    .orEmpty()
 
             internal fun resolveForumIds(
                 inputForumIds: String?,
@@ -225,7 +241,11 @@ public class IndexingWorker
                     var snapshotFailed = false
                     val snapshotChanged =
                         try {
-                            remoteIndexSync.sync()
+                            remoteIndexSync.sync(
+                                selectedForumSet(
+                                    runCatching { settingsRepository.userPreferences.first().selectedForumIds }.getOrNull(),
+                                ),
+                            )
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -261,6 +281,10 @@ public class IndexingWorker
                         return@withContext Result.failure(workDataOf("error_message" to "Shared index snapshot unavailable"))
                     }
 
+                    if (forumIds.isBlank()) {
+                        logger.i { "Only Rutor chosen: nothing to crawl on RuTracker" }
+                        return@withContext Result.success()
+                    }
                     forumIndexer.indexForums(
                         forumIds = forumIds,
                         daysWindow = daysWindow,

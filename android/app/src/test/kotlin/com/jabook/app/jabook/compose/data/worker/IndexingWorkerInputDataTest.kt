@@ -41,6 +41,15 @@ class IndexingWorkerInputDataTest {
     }
 
     @Test
+    fun `Rutor in the choice is left to the snapshot, the crawl keeps the RuTracker forums`() {
+        assertEquals("574,400", IndexingWorker.parseForumIds("574,r11,400"))
+        // Only Rutor chosen: nothing to crawl, not "every forum".
+        assertEquals("", IndexingWorker.parseForumIds("r11"))
+        assertEquals(setOf("574", "r11"), IndexingWorker.selectedForumSet(" 574, r11 ,"))
+        assertEquals(emptySet<String>(), IndexingWorker.selectedForumSet(""))
+    }
+
+    @Test
     fun `parseForumIds falls back when value is blank`() {
         val parsed = IndexingWorker.parseForumIds(" , , ")
 

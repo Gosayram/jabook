@@ -246,13 +246,21 @@ public class RemoteIndexSync
         /** Epoch seconds when the snapshot applied last was built; 0 when none was applied yet. */
         public fun appliedSnapshotGeneratedSec(): Long = prefs.getLong(KEY_GENERATED, 0L)
 
-        /** Returns the number of local topics changed, or null when nothing was applied. */
-        public suspend fun sync(): Int? =
+        /**
+         * Returns the number of local topics changed, or null when nothing was applied. [selectedForums] are the forum
+         * ids the user wants (empty = all): only their shards are downloaded and the other forums' topics are removed.
+         */
+        public suspend fun sync(selectedForums: Set<String> = emptySet()): Int? =
             withContext(dispatchers.io) {
-                // Sharded v2 when published; the single-file v1 stays as the fallback.
+                // Sharded v2 when published; the single-file v1 (all forums in one file) stays as the fallback.
                 val v2 = runCatching { json.decodeFromString<RemoteIndexManifestV2>(fetchText(MANIFEST_V2)) }.getOrNull()
-                if (v2?.v == FORMAT_VERSION_V2) syncV2(v2) else syncV1()
+                if (v2?.v == FORMAT_VERSION_V2) syncV2(v2, selectedForums) else syncV1()
             }
+
+        /** Forum names of the last snapshot by id (RuTracker subforums and Rutor), for the forum picker. */
+        public fun forumNames(): Map<String, String> =
+            runCatching { json.decodeFromString<Map<String, String>>(prefs.getString(KEY_FORUM_NAMES, null) ?: "{}") }
+                .getOrDefault(emptyMap())
 
         /**
          * Marks [files] as applied right after their kind is in the database: a first sync downloads ~70 MB and can
@@ -271,13 +279,22 @@ public class RemoteIndexSync
                 ?.forEach { it.delete() }
         }
 
-        private suspend fun syncV2(manifest: RemoteIndexManifestV2): Int? {
+        private suspend fun syncV2(
+            manifest: RemoteIndexManifestV2,
+            selectedForums: Set<String>,
+        ): Int? {
             deleteStaleShards()
-            if (manifest.generated <= prefs.getLong(KEY_GENERATED, 0L)) return null
-            val shards =
-                manifest.shards.filter { shard ->
-                    listOfNotNull(shard.stats, shard.meta, shard.covers, shard.details).all { it.file.matches(SHARD_FILE) }
-                }
+            prefs.edit().putString(KEY_FORUM_NAMES, json.encodeToString(manifest.forums)).apply()
+            // A changed forum choice is applied at once, not only with the next snapshot.
+            val selection = selectedForums.sorted().joinToString(",")
+            val selectionChanged = selection != prefs.getString(KEY_SELECTION, "")
+            if (!selectionChanged && manifest.generated <= prefs.getLong(KEY_GENERATED, 0L)) return null
+            val (shards, unwanted) =
+                manifest.shards
+                    .filter { shard ->
+                        listOfNotNull(shard.stats, shard.meta, shard.covers, shard.details).all { it.file.matches(SHARD_FILE) }
+                    }.partition { selectedForums.isEmpty() || it.forum in selectedForums }
+            val purged = purgeForums(unwanted, manifest.forums)
             val statsToFetch = shards.filter { it.stats.sha256 != prefs.getString(KEY_SHA + it.stats.file, null) }
             com.jabook.app.jabook.crash.CrashBreadcrumbs
                 .add("INDEX stats ${statsToFetch.size}/${shards.size} shards")
@@ -360,13 +377,38 @@ public class RemoteIndexSync
             } ?: return null
 
             markApplied(detailsToFetch)
-            prefs.edit().putLong(KEY_GENERATED, manifest.generated).apply()
+            prefs
+                .edit()
+                .putLong(KEY_GENERATED, manifest.generated)
+                .putString(KEY_SELECTION, selection)
+                .apply()
             logger.i {
                 "Snapshot v2 applied: ${statsToFetch.size}/${shards.size} stats, ${metaToFetch.size} meta, " +
                     "${coversToFetch.size} covers shards; " +
-                    "$changed topics changed, $described described, $covered covers, $detailed detailed"
+                    "$changed topics changed, $purged removed (forums off), $described described, $covered covers, $detailed detailed"
             }
-            return changed
+            return changed + purged
+        }
+
+        /**
+         * Forums the user turned off leave the phone: their topics are deleted and their shards forgotten, so turning
+         * one back on downloads it again. Both steps are idempotent and run on every applied sync, so a run killed in
+         * between is completed by the next one.
+         */
+        private suspend fun purgeForums(
+            unwanted: List<RemoteShard>,
+            forumNames: Map<String, String>,
+        ): Int {
+            if (unwanted.isEmpty()) return 0
+            prefs
+                .edit()
+                .apply {
+                    unwanted.forEach { shard ->
+                        listOfNotNull(shard.stats, shard.meta, shard.covers, shard.details).forEach { remove(KEY_SHA + it.file) }
+                    }
+                }.commit()
+            val categories = unwanted.mapNotNull { forumNames[it.forum] }
+            return if (categories.isEmpty()) 0 else offlineSearchDao.deleteTopicsInCategories(categories)
         }
 
         /**
@@ -543,6 +585,8 @@ public class RemoteIndexSync
             const val PARALLEL_DOWNLOADS = 4
             const val PREFS = "remote_index_sync"
             const val KEY_GENERATED = "applied_generated"
+            const val KEY_SELECTION = "applied_forum_selection"
+            const val KEY_FORUM_NAMES = "forum_names"
             const val CHUNK = 500
             const val SHARD_PREFIX = "index-shard"
 
