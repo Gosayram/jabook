@@ -10,8 +10,8 @@ copy-apk: ## Copy prod APKs to ~/Downloads/Jabook
 	@mkdir -p $(APK_DEST_DIR)
 	@for apk in build/app/outputs/apk/prod/release/*.apk; do \
 		if [ -f "$$apk" ]; then \
-			filename=$$(basename "$$apk"); \
-			newname="Jabook_$(VERSION)_$${filename#app-prod-release-}"; \
+			abi=$$(basename "$$apk" -release.apk); \
+			newname="Jabook_$(VERSION)_$${abi#app-prod-}.apk"; \
 			cp -f "$$apk" "$(APK_DEST_DIR)/$$newname" && \
 			echo "✅ Copied: $$newname"; \
 		fi \
