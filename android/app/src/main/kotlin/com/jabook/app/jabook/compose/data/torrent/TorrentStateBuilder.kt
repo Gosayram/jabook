@@ -173,13 +173,15 @@ public class TorrentStateBuilder
                         else -> mapState(status.state())
                     }
 
+                // libtorrent rates are averaged over seconds: a seed card showed "Peers: 0" next to a decaying
+                // upload speed after the last peer left. No connected peer means nothing is transferring.
                 return TorrentDownload(
                     hash = hash,
                     name = name,
                     state = resolvedState,
                     progress = progress,
-                    downloadSpeed = downloadSpeed.toInt(),
-                    uploadSpeed = uploadSpeed.toInt(),
+                    downloadSpeed = if (numPeers > 0) downloadSpeed.toInt() else 0,
+                    uploadSpeed = if (numPeers > 0) uploadSpeed.toInt() else 0,
                     totalSize = totalSize,
                     downloadedSize = downloadedSize,
                     uploadedSize = uploadedSize,
