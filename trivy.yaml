@@ -4,6 +4,7 @@ scan:
   skip-dirs:
     - "**/build/**"
     - ".idea"
+    - "screenshots"
 
 pkg:
   types:

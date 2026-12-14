@@ -14,8 +14,12 @@ name: "CodeQL Advanced"
 on:
   push:
     branches: ["main"]
+    # Store screenshots only: no tests, builds or scans for them.
+    paths-ignore: ['screenshots/**']
   pull_request:
     branches: ["main"]
+    # Store screenshots only: no tests, builds or scans for them.
+    paths-ignore: ['screenshots/**']
   schedule:
     - cron: '23 16 * * 2'
 

@@ -3,8 +3,12 @@ name: Build Matrix
 on:
   pull_request:
     branches: [main, develop]
+    # Store screenshots only: no tests, builds or scans for them.
+    paths-ignore: ['screenshots/**']
   push:
     branches: [main, develop]
+    # Store screenshots only: no tests, builds or scans for them.
+    paths-ignore: ['screenshots/**']
 
 jobs:
   build:

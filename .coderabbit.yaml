@@ -79,6 +79,7 @@ reviews:
     - "!makefiles/**"
     - "!Makefile"
     - "!README.md"
+    - "!screenshots/**"
     - "!CONTRIBUTING.md"
     - "!.kotlin-version"
     - "!.release-version"
