@@ -184,15 +184,7 @@ public class RutrackerRepositoryImpl
                             val sqlBuilder = StringBuilder("SELECT * FROM cached_topics WHERE ")
                             val args = ArrayList<Any>()
 
-                            tokens.forEachIndexed { index, token ->
-                                if (index > 0) sqlBuilder.append(" AND ")
-                                sqlBuilder.append("(title LIKE ? ESCAPE '\\' OR author LIKE ? ESCAPE '\\')")
-
-                                // ponytail: escape wildcards so "100%" doesn't match everything
-                                val likePattern: String = "%${escapeLike(token)}%"
-                                args.add(likePattern)
-                                args.add(likePattern)
-                            }
+                            appendTokenConditions(sqlBuilder, args, tokens)
 
                             // Add ordering and limit
                             sqlBuilder.append(" ORDER BY seeders DESC, timestamp DESC LIMIT 200")
@@ -468,20 +460,19 @@ public class RutrackerRepositoryImpl
                     if (indexSize > 0) {
                         val sqlBuilder = StringBuilder("SELECT * FROM cached_topics WHERE ")
                         val args = ArrayList<Any>()
-                        val tokens = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+                        val tokens =
+                            query
+                                .trim()
+                                .split(Regex("\\s+"))
+                                .filter { it.isNotEmpty() }
+                                .take(8) // each word adds up to 10 bound args; SQLite caps them
 
                         if (tokens.isEmpty()) {
                             emit(Result.Success(emptyList()))
                             return@flow
                         }
 
-                        tokens.forEachIndexed { index, token ->
-                            if (index > 0) sqlBuilder.append(" AND ")
-                            sqlBuilder.append("(title LIKE ? ESCAPE '\\' OR author LIKE ? ESCAPE '\\')")
-                            val likePattern: String = "%${escapeLike(token)}%"
-                            args.add(likePattern)
-                            args.add(likePattern)
-                        }
+                        appendTokenConditions(sqlBuilder, args, tokens)
 
                         sqlBuilder.append(" ORDER BY seeders DESC, timestamp DESC LIMIT 200")
 
@@ -510,8 +501,25 @@ public class RutrackerRepositoryImpl
                 }
             }
 
-        /** Escapes LIKE wildcards so a token like "100%" doesn't match everything. */
-        private fun escapeLike(token: String): String = token.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        /**
+         * Every word must match the title or the author, in any of its forms ([SearchTokenPatterns]: case variants
+         * and, for a Latin word, its Russian transliteration).
+         */
+        private fun appendTokenConditions(
+            sql: StringBuilder,
+            args: MutableList<Any>,
+            tokens: List<String>,
+        ) {
+            tokens.forEachIndexed { index, token ->
+                if (index > 0) sql.append(" AND ")
+                val patterns = SearchTokenPatterns.of(token)
+                sql.append(patterns.joinToString(" OR ", "(", ")") { "title LIKE ? ESCAPE '\\' OR author LIKE ? ESCAPE '\\'" })
+                patterns.forEach {
+                    args.add(it)
+                    args.add(it)
+                }
+            }
+        }
 
         override suspend fun getRecentTopics(
             limit: Int,
