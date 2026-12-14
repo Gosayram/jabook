@@ -4,18 +4,6 @@
 
 ## Device
 
-.PHONY: run
-run: ## Install and run dev debug APK on connected device
-	@APK_PATH="build/app/outputs/apk/dev/debug/app-dev-debug.apk"; \
-	if [ ! -f "$$APK_PATH" ]; then \
-		echo "Error: APK not found at $$APK_PATH"; \
-		echo "Please build the APK first using: make build-dev"; \
-		exit 1; \
-	fi; \
-	echo "Installing APK to connected device..."; \
-	adb install -r "$$APK_PATH"; \
-	echo "✅ APK installed successfully"
-
 .PHONY: devices
 devices: ## List connected Android devices
 	@adb devices -l
@@ -36,8 +24,8 @@ install-dev: ## Install dev debug APK via Gradle
 	@echo "✅ Dev APK installed"
 
 .PHONY: install-beta
-install-beta: ## Install beta release APK to device
-	@adb install -r build/app/outputs/apk/beta/release/app-beta-release.apk
+install-beta: ## Build and install signed beta release via Gradle
+	@cd android && ./gradlew :app:installBetaRelease --no-daemon
 	@echo "✅ Beta APK installed"
 
 .PHONY: install-prod
@@ -46,7 +34,7 @@ install-prod: ## Install prod release APK via Gradle
 	@echo "✅ Prod APK installed"
 
 .PHONY: uninstall
-uninstall: ## Uninstall app from connected device
+uninstall: ## Uninstall the prod app from connected device
 	@adb uninstall com.jabook.app.jabook || echo "App not installed"
 	@echo "✅ App uninstalled"
 
@@ -54,7 +42,7 @@ uninstall: ## Uninstall app from connected device
 
 ANDROID_SDK ?= $(HOME)/Library/Android/sdk
 EMULATOR ?= $(ANDROID_SDK)/emulator/emulator
-AVD ?= kinogo
+AVD ?= jabook-auto
 DEV_PACKAGE := com.jabook.app.jabook.dev
 MAIN_ACTIVITY := com.jabook.app.jabook.compose.ComposeMainActivity
 # Target emulator when several run (e.g. EMU_SERIAL=emulator-5556 for jabook-auto); default: the first one.
@@ -64,7 +52,7 @@ SERIAL_CMD := SERIAL=$${EMU_SERIAL:-$$(adb devices | awk '/^emulator-/{print $$1
 DEVICE ?= galaxy-s23-fe
 
 .PHONY: emu-start
-emu-start: ## Boot AVD (default kinogo, override AVD=name) unless an emulator is running; wait for boot
+emu-start: ## Boot AVD (default jabook-auto, override AVD=name) unless an emulator is running; wait for boot
 	@adb devices | grep -q '^emulator-' || { echo "Starting AVD $(AVD) (log: /tmp/jabook-emulator.log)..."; nohup "$(EMULATOR)" -avd "$(AVD)" > /tmp/jabook-emulator.log 2>&1 & }
 	@sleep 1; $(SERIAL_CMD); adb -s "$$SERIAL" wait-for-device; \
 	until [ "$$(adb -s "$$SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; do sleep 2; done

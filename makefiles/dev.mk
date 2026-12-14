@@ -8,12 +8,12 @@
 clean: ## Clean build artifacts
 	@echo "Cleaning Android build artifacts..."
 	@cd android && ./gradlew clean
-	@rm -rf android/build android/app/build build/app debug-info/
+	@rm -rf android/build android/app/build build/app
 	@echo "✅ Cleaned build artifacts"
 
 .PHONY: compile
-compile: ## Compile Kotlin code for all flavors (syntax check)
-	@echo "Compiling Kotlin code for all flavors..."
+compile: ## Compile Kotlin code for beta and prod debug (syntax check)
+	@echo "Compiling Kotlin code (beta, prod)..."
 	@(cd android && rm -rf app/build/generated/room-schemas && ./gradlew :app:compileBetaDebugKotlin --no-daemon --no-parallel 2>&1); \
 	EXIT_CODE=$$?; \
 	if [ $$EXIT_CODE -ne 0 ]; then \
@@ -23,7 +23,7 @@ compile: ## Compile Kotlin code for all flavors (syntax check)
 	(cd android && rm -rf app/build/generated/room-schemas && ./gradlew :app:compileProdDebugKotlin --no-daemon --no-parallel 2>&1); \
 	EXIT_CODE=$$?; \
 	if [ $$EXIT_CODE -eq 0 ]; then \
-		echo "✅ Kotlin compilation successful for all flavors"; \
+		echo "✅ Kotlin compilation successful (beta, prod)"; \
 	else \
 		echo "❌ Kotlin compilation failed with exit code $$EXIT_CODE"; \
 	fi; \
@@ -89,8 +89,6 @@ refresh-verification-metadata: ## Regenerate Gradle dependency verification meta
 		echo "✅ verification-metadata.xml regenerated"; \
 	fi
 
-.PHONY: lint-kotlin
-
 .PHONY: update-logging-baseline
 update-logging-baseline: ## Update logging direct‑usage baseline file
 	@echo "Generating logging direct‑usage baseline..."
@@ -107,96 +105,34 @@ update-logging-baseline: ## Update logging direct‑usage baseline file
 	fi
 	@echo "✅ Baseline updated: scripts/logging-direct-usage-baseline.txt"
 
-lint-kotlin: audit-main-thread-queries ## Lint Kotlin code (ktlint + detekt check + dependency verification)
-	@echo "Linting Kotlin code with ktlint + detekt..."
+.PHONY: lint-kotlin
+lint-kotlin: audit-main-thread-queries ## Lint Kotlin code (ktlint + detekt + dependency verification + repo guards)
 	@echo "Checking coroutine test discipline (no Thread.sleep in unit tests)..."
-	@if command -v rg >/dev/null 2>&1; then \
-		if rg -n "Thread\\.sleep\\(" android/app/src/test/kotlin >/dev/null; then \
-			rg -n "Thread\\.sleep\\(" android/app/src/test/kotlin; \
-			echo "❌ Found Thread.sleep(...) in unit tests. Use runTest + advanceTimeBy/advanceUntilIdle instead."; \
-			exit 1; \
-		fi; \
-	else \
-		if grep -R -n -E "Thread\\.sleep\\(" android/app/src/test/kotlin >/dev/null 2>&1; then \
-			grep -R -n -E "Thread\\.sleep\\(" android/app/src/test/kotlin || true; \
-			echo "❌ Found Thread.sleep(...) in unit tests. Use runTest + advanceTimeBy/advanceUntilIdle instead."; \
-			exit 1; \
-		fi; \
+	@if grep -R -n -E "Thread\\.sleep\\(" android/app/src/test/kotlin; then \
+		echo "❌ Found Thread.sleep(...) in unit tests. Use runTest + advanceTimeBy/advanceUntilIdle instead."; \
+		exit 1; \
 	fi
 	@echo "Verifying dependency checksums against verification-metadata.xml..."
-	@(cd android && ./gradlew --dependency-verification=strict help --no-daemon 2>&1); \
-	EXIT_CODE=$$?; \
-	if [ $$EXIT_CODE -ne 0 ]; then \
+	@(cd android && ./gradlew --dependency-verification=strict help --no-daemon) || { \
 		echo "❌ Dependency verification failed: an artifact does not match verification-metadata.xml."; \
 		echo "   Never auto-regenerate here — that would accept a tampered artifact. Inspect"; \
 		echo "   android/build/reports/dependency-verification/*; for a deliberate dependency change"; \
 		echo "   run 'make refresh-verification-metadata' and review the diff before committing."; \
-		exit $$EXIT_CODE; \
-	fi; \
-	echo "✅ Dependency verification passed"
-	@(cd android && ./gradlew :app:ktlintCheck :app:detektMain --no-daemon); \
-	EXIT_CODE=$$?; \
-	if [ $$EXIT_CODE -eq 0 ]; then \
-		./scripts/check-i18n-keys.sh; \
-		EXIT_CODE=$$?; \
-		if [ $$EXIT_CODE -eq 0 ]; then \
-			./scripts/check-logging-guard.sh; \
-			EXIT_CODE=$$?; \
-			if [ $$EXIT_CODE -eq 0 ]; then \
-				./scripts/check-backup-rules.sh; \
-				EXIT_CODE=$$?; \
-				if [ $$EXIT_CODE -eq 0 ]; then \
-					./scripts/check-deterministic-build.sh; \
-					EXIT_CODE=$$?; \
-					if [ $$EXIT_CODE -eq 0 ]; then \
-						./scripts/check-module-graph.sh; \
-						EXIT_CODE=$$?; \
-						if [ $$EXIT_CODE -eq 0 ]; then \
-							./scripts/check-plugin-version-lock.sh; \
-							EXIT_CODE=$$?; \
-							if [ $$EXIT_CODE -eq 0 ]; then \
-								./scripts/check-receiver-export-guard.sh; \
-								EXIT_CODE=$$?; \
-								if [ $$EXIT_CODE -eq 0 ]; then \
-									./scripts/check-edge-to-edge.sh; \
-									EXIT_CODE=$$?; \
-									if [ $$EXIT_CODE -eq 0 ]; then \
-										./scripts/check-no-entity-in-presentation.sh; \
-										EXIT_CODE=$$?; \
-										if [ $$EXIT_CODE -eq 0 ]; then \
-											echo "✅ Kotlin linting passed (ktlint + detekt + dependency verification + i18n keys + logging guard + backup audit + deterministic build guard + module graph guard + plugin/version lock guard + receiver export guard + edge-to-edge guard + entity presentation guard)"; \
-										else \
-											echo "❌ Entity presentation guard failed with exit code $$EXIT_CODE"; \
-										fi; \
-									else \
-										echo "❌ Edge-to-edge guard failed with exit code $$EXIT_CODE"; \
-									fi; \
-								else \
-									echo "❌ Receiver export guard failed with exit code $$EXIT_CODE"; \
-								fi; \
-							else \
-								echo "❌ Plugin/version lock guard failed with exit code $$EXIT_CODE"; \
-							fi; \
-						else \
-							echo "❌ Module graph guard failed with exit code $$EXIT_CODE"; \
-						fi; \
-					else \
-						echo "❌ Deterministic build guard failed with exit code $$EXIT_CODE"; \
-					fi; \
-				else \
-					echo "❌ Backup rules audit failed with exit code $$EXIT_CODE"; \
-				fi; \
-			else \
-				echo "❌ Logging guard failed with exit code $$EXIT_CODE"; \
-			fi; \
-		else \
-			echo "❌ i18n key check failed with exit code $$EXIT_CODE"; \
-		fi; \
-	else \
-		echo "❌ Kotlin linting failed with exit code $$EXIT_CODE"; \
-		echo "Run 'make fmt-kotlin' to auto-fix issues"; \
-	fi; \
-	exit $$EXIT_CODE
+		exit 1; \
+	}
+	@echo "Linting Kotlin code with ktlint + detekt..."
+	@(cd android && ./gradlew :app:ktlintCheck :app:detektMain --no-daemon) || { \
+		echo "❌ Kotlin linting failed. Run 'make fmt-kotlin' to auto-fix issues"; \
+		exit 1; \
+	}
+	@for guard in $(LINT_GUARDS); do \
+		./scripts/$$guard.sh || { echo "❌ $$guard failed"; exit 1; }; \
+	done
+	@echo "✅ Kotlin linting passed (ktlint + detekt + dependency verification + $(words $(LINT_GUARDS)) repo guards)"
+
+# Repo guards run by lint-kotlin, in order (scripts/<name>.sh).
+LINT_GUARDS := check-i18n-keys check-logging-guard check-backup-rules check-deterministic-build check-module-graph \
+	check-plugin-version-lock check-receiver-export-guard check-edge-to-edge check-no-entity-in-presentation
 
 .PHONY: check-i18n-keys
 check-i18n-keys: ## Verify base values keys are present in values-ru
@@ -268,7 +204,6 @@ test-slow: ## Run SLOW unit tests only (Robolectric/@SlowTest only, ~3-4 min)
 		--tests "com.jabook.app.jabook.compose.data.permissions.*" \
 		--tests "com.jabook.app.jabook.compose.feature.topic.*" \
 		--tests "com.jabook.app.jabook.compose.feature.torrent.*" \
-		--tests "com.jabook.app.jabook.migration.*" \
 		--tests "com.jabook.app.jabook.widget.*"); \
 	EXIT_CODE=$$?; \
 	if [ $$EXIT_CODE -eq 0 ]; then \
@@ -307,12 +242,12 @@ test-strict: ## Run unit tests with stricter execution limits (CI-friendly, all 
 test-ci: test-strict ## CI unit test profile (alias of test-strict)
 
 .PHONY: test-audio
-test-audio: ## Run audio-focused unit tests (beta flavor)
+test-audio: ## Run audio and torrent download unit tests (beta flavor)
 	@echo "Running audio-focused unit tests (beta flavor)..."
 	@(cd android && ./gradlew :app:testBetaDebugUnitTest \
 		--tests "com.jabook.app.jabook.audio.*" \
 		--tests "com.jabook.app.jabook.audio.*.*" \
-		--tests "com.jabook.app.jabook.download.*"); \
+		--tests "com.jabook.app.jabook.compose.data.torrent.*"); \
 	EXIT_CODE=$$?; \
 	if [ $$EXIT_CODE -eq 0 ]; then \
 		echo "✅ Audio-focused unit tests passed"; \
@@ -328,7 +263,7 @@ test-storage: ## Run storage/data-layer unit tests (beta flavor)
 		--tests "com.jabook.app.jabook.compose.data.local.*" \
 		--tests "com.jabook.app.jabook.compose.data.local.*.*" \
 		--tests "com.jabook.app.jabook.compose.data.repository.*" \
-		--tests "com.jabook.app.jabook.migration.*"); \
+		--tests "com.jabook.app.jabook.compose.data.local.migration.*"); \
 	EXIT_CODE=$$?; \
 	if [ $$EXIT_CODE -eq 0 ]; then \
 		echo "✅ Storage-focused unit tests passed"; \

@@ -7,8 +7,6 @@
 
 # ── Global Variables ────────────────────────────────────────────────────────
 
-PROJECT_NAME    := jabook
-FLAVORS          = dev stage beta prod
 SIGNING_SCRIPT  := scripts/signing.sh
 VERSION         := $(shell cat .release-version 2>/dev/null | cut -d+ -f1 || echo "0.0.1")
 FULL_VERSION    := $(shell cat .release-version 2>/dev/null || echo "0.0.1+1")
@@ -18,7 +16,6 @@ APK_DEST_DIR    := $(HOME)/Downloads/Jabook
 CMDLINE_TOOLS   := $(ANDROID_HOME)/cmdline-tools/latest/bin
 APKANALYZER     := $(CMDLINE_TOOLS)/apkanalyzer
 RETRACE         := $(CMDLINE_TOOLS)/retrace
-R8              := $(CMDLINE_TOOLS)/r8
 
 # Default APK path for analysis (prefers beta arm64)
 DEFAULT_APK     ?= $(shell ls build/app/outputs/apk/beta/release/app-beta-arm64-v8a-release.apk 2>/dev/null || \

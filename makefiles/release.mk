@@ -44,16 +44,3 @@ build-and-copy: build-signed-apk copy-apk ## Build signed prod APK and copy to D
 
 .PHONY: build-beta-and-copy
 build-beta-and-copy: increment-build build-signed-apk-beta copy-apk-beta ## Increment build, build beta APK, copy to Downloads
-
-# Aliases
-.PHONY: build-signed-apk-copy
-build-signed-apk-copy: build-and-copy ## Alias for build-and-copy
-
-.PHONY: build-signed-apk-beta-copy
-build-signed-apk-beta-copy: build-beta-and-copy ## Alias for build-beta-and-copy
-
-.PHONY: build-android-signed-apk-copy
-build-android-signed-apk-copy: build-and-copy ## Alias for build-and-copy
-
-.PHONY: build-android-signed-apk-beta-copy
-build-android-signed-apk-beta-copy: build-beta-and-copy ## Alias for build-beta-and-copy
