@@ -66,12 +66,25 @@ class TorrentDownloadDaoSyncTest {
             assertEquals(PauseReason.USER_PAUSED, checkNotNull(dao.getActiveDownloads().single()).pauseReason)
         }
 
+    @Test
+    fun `a finished book left in ERROR is restored, an unfinished one is not`() =
+        runBlocking {
+            dao.upsertSyncFields(listOf(entity(topicId = null, addedTime = 1L, progress = 1f)))
+            dao.updateState(HASH, TorrentState.ERROR)
+            dao.upsertSyncFields(listOf(entity(topicId = null, addedTime = 1L, progress = 0.4f, hash = OTHER)))
+            dao.updateState(OTHER, TorrentState.ERROR)
+
+            // Older builds marked idle seeding books ERROR; a failed magnet (unfinished) must stay out.
+            assertEquals(listOf(HASH), dao.getActiveDownloads().map { it.hash })
+        }
+
     private fun entity(
         topicId: String?,
         addedTime: Long,
         progress: Float,
+        hash: String = HASH,
     ) = TorrentDownloadEntity(
-        hash = HASH,
+        hash = hash,
         name = "Book",
         state = TorrentState.DOWNLOADING,
         progress = progress,
@@ -89,5 +102,6 @@ class TorrentDownloadDaoSyncTest {
 
     private companion object {
         val HASH = "a".repeat(40)
+        val OTHER = "b".repeat(40)
     }
 }
