@@ -200,6 +200,26 @@ internal fun parseSnapshotLine(line: String): SnapshotTopic? {
     )
 }
 
+/** What a forum choice keeps and drops: forum ids to download and names of forums whose topics leave the phone. */
+internal data class ForumChoice(
+    val kept: Set<String>,
+    val droppedNames: List<String>,
+)
+
+/**
+ * Applies the user's forum choice to a snapshot's [forums] (id → name). Empty [selected] keeps every forum. A choice
+ * naming no forum of this snapshot (a subforum the tracker removed) also keeps every forum: it must never empty the
+ * whole index.
+ */
+internal fun forumChoice(
+    forums: Map<String, String>,
+    selected: Set<String>,
+): ForumChoice {
+    val chosen = forums.keys.filterTo(HashSet()) { it in selected }
+    val kept = if (chosen.isEmpty()) forums.keys else chosen
+    return ForumChoice(kept, forums.filterKeys { it !in kept }.values.toList())
+}
+
 /**
  * Local rows absent from the snapshot are deleted, present ones get fresh stats, unknown ones
  * are new. A snapshot under half the local count is treated as partial: nothing is deleted.
@@ -250,12 +270,33 @@ public class RemoteIndexSync
          * Returns the number of local topics changed, or null when nothing was applied. [selectedForums] are the forum
          * ids the user wants (empty = all): only their shards are downloaded and the other forums' topics are removed.
          */
-        public suspend fun sync(selectedForums: Set<String> = emptySet()): Int? =
+        public suspend fun sync(selectedForums: Set<String> = emptySet()): SnapshotApplied? =
             withContext(dispatchers.io) {
                 // Sharded v2 when published; the single-file v1 (all forums in one file) stays as the fallback.
                 val v2 = runCatching { json.decodeFromString<RemoteIndexManifestV2>(fetchText(MANIFEST_V2)) }.getOrNull()
-                if (v2?.v == FORMAT_VERSION_V2) syncV2(v2, selectedForums) else syncV1()
+                if (v2?.v == FORMAT_VERSION_V2) syncV2(v2, selectedForums) else syncV1(selectedForums)
             }
+
+        /** An applied snapshot: topics added or refreshed, and topics removed because their forum was turned off. */
+        public data class SnapshotApplied(
+            val changed: Int,
+            val removed: Int,
+        )
+
+        /** False when this snapshot was applied already with the same forum choice (a changed choice applies at once). */
+        private fun needsApply(
+            generated: Long,
+            selection: String,
+        ): Boolean = selection != prefs.getString(KEY_SELECTION, "") || generated > prefs.getLong(KEY_GENERATED, 0L)
+
+        private fun markSnapshotApplied(
+            generated: Long,
+            selection: String,
+        ) = prefs
+            .edit()
+            .putLong(KEY_GENERATED, generated)
+            .putString(KEY_SELECTION, selection)
+            .apply()
 
         /** Forum names of the last snapshot by id (RuTracker subforums and Rutor), for the forum picker. */
         public fun forumNames(): Map<String, String> =
@@ -282,19 +323,19 @@ public class RemoteIndexSync
         private suspend fun syncV2(
             manifest: RemoteIndexManifestV2,
             selectedForums: Set<String>,
-        ): Int? {
+        ): SnapshotApplied? {
             deleteStaleShards()
             prefs.edit().putString(KEY_FORUM_NAMES, json.encodeToString(manifest.forums)).apply()
-            // A changed forum choice is applied at once, not only with the next snapshot.
             val selection = selectedForums.sorted().joinToString(",")
-            val selectionChanged = selection != prefs.getString(KEY_SELECTION, "")
-            if (!selectionChanged && manifest.generated <= prefs.getLong(KEY_GENERATED, 0L)) return null
+            if (!needsApply(manifest.generated, selection)) return null
+            val choice = forumChoice(manifest.forums, selectedForums)
             val (shards, unwanted) =
                 manifest.shards
                     .filter { shard ->
                         listOfNotNull(shard.stats, shard.meta, shard.covers, shard.details).all { it.file.matches(SHARD_FILE) }
-                    }.partition { selectedForums.isEmpty() || it.forum in selectedForums }
-            val purged = purgeForums(unwanted, manifest.forums)
+                    }.partition { it.forum in choice.kept }
+            forgetShards(unwanted)
+            val purged = removeForums(choice.droppedNames)
             val statsToFetch = shards.filter { it.stats.sha256 != prefs.getString(KEY_SHA + it.stats.file, null) }
             com.jabook.app.jabook.crash.CrashBreadcrumbs
                 .add("INDEX stats ${statsToFetch.size}/${shards.size} shards")
@@ -377,29 +418,22 @@ public class RemoteIndexSync
             } ?: return null
 
             markApplied(detailsToFetch)
-            prefs
-                .edit()
-                .putLong(KEY_GENERATED, manifest.generated)
-                .putString(KEY_SELECTION, selection)
-                .apply()
+            markSnapshotApplied(manifest.generated, selection)
             logger.i {
                 "Snapshot v2 applied: ${statsToFetch.size}/${shards.size} stats, ${metaToFetch.size} meta, " +
                     "${coversToFetch.size} covers shards; " +
                     "$changed topics changed, $purged removed (forums off), $described described, $covered covers, $detailed detailed"
             }
-            return changed + purged
+            return SnapshotApplied(changed, purged)
         }
 
         /**
-         * Forums the user turned off leave the phone: their topics are deleted and their shards forgotten, so turning
-         * one back on downloads it again. Both steps are idempotent and run on every applied sync, so a run killed in
-         * between is completed by the next one.
+         * Forgets the shards of forums turned off, so turning one back on downloads it again. Committed before their
+         * topics are deleted; both steps are idempotent and repeat on every applied sync until the choice is saved,
+         * so a run killed in between is completed by the next one.
          */
-        private suspend fun purgeForums(
-            unwanted: List<RemoteShard>,
-            forumNames: Map<String, String>,
-        ): Int {
-            if (unwanted.isEmpty()) return 0
+        private fun forgetShards(unwanted: List<RemoteShard>) {
+            if (unwanted.isEmpty()) return
             prefs
                 .edit()
                 .apply {
@@ -407,9 +441,11 @@ public class RemoteIndexSync
                         listOfNotNull(shard.stats, shard.meta, shard.covers, shard.details).forEach { remove(KEY_SHA + it.file) }
                     }
                 }.commit()
-            val categories = unwanted.mapNotNull { forumNames[it.forum] }
-            return if (categories.isEmpty()) 0 else offlineSearchDao.deleteTopicsInCategories(categories)
         }
+
+        /** Deletes the topics of forums turned off (by forum name: cached_topics.category); returns how many. */
+        private suspend fun removeForums(names: List<String>): Int =
+            if (names.isEmpty()) 0 else offlineSearchDao.deleteTopicsInCategories(names)
 
         /**
          * Downloads [files] in parallel to temp files, each verified against its sha256, runs [block] on them and
@@ -498,25 +534,36 @@ public class RemoteIndexSync
 
         private fun fetchText(name: String): String = fetch(name).use { it.readBytes() }.decodeToString()
 
-        private suspend fun syncV1(): Int? {
+        private suspend fun syncV1(selectedForums: Set<String>): SnapshotApplied? {
             val manifest = json.decodeFromString<RemoteIndexManifest>(fetchText(MANIFEST))
             if (manifest.v != FORMAT_VERSION || !manifest.file.matches(FILE_NAME)) {
                 logger.w { "Unsupported snapshot v=${manifest.v} file=${manifest.file}" }
                 return null
             }
-            if (manifest.generated <= prefs.getLong(KEY_GENERATED, 0L)) return null
+            val selection = selectedForums.sorted().joinToString(",")
+            if (!needsApply(manifest.generated, selection)) return null
+            val choice = forumChoice(manifest.forums, selectedForums)
 
             val snapshot = HashMap<String, SnapshotTopic>(manifest.count * 4 / 3 + 1)
             val actual =
                 fetch(manifest.file).use { body ->
-                    readGzipLinesHashed(body) { line -> parseSnapshotLine(line)?.let { snapshot[it.topicId] = it } }
+                    readGzipLinesHashed(body) { line ->
+                        // One file holds every forum: rows of forums turned off are skipped.
+                        parseSnapshotLine(line)?.takeIf { it.forumId in choice.kept }?.let { snapshot[it.topicId] = it }
+                    }
                 }
             if (!actual.equals(manifest.sha256, ignoreCase = true) || snapshot.isEmpty()) {
                 logger.w { "Snapshot rejected: sha256 mismatch or empty (${snapshot.size} rows)" }
                 return null
             }
 
-            val plan = planRemoteSync(offlineSearchDao.getTopicIdsInCategories(manifest.forums.values.toList()), snapshot)
+            val removed = removeForums(choice.droppedNames)
+            val keptNames =
+                manifest.forums
+                    .filterKeys { it in choice.kept }
+                    .values
+                    .toList()
+            val plan = planRemoteSync(offlineSearchDao.getTopicIdsInCategories(keptNames), snapshot)
             plan.toDelete.chunked(CHUNK).forEach { offlineSearchDao.deleteTopicsByIds(it) }
             plan.toUpdate.chunked(CHUNK).forEach { chunk ->
                 offlineSearchDao.updateTopicStats(
@@ -538,13 +585,13 @@ public class RemoteIndexSync
             val inserts = plan.newTopics.mapNotNull { it.toEntity(manifest.forums[it.forumId]) }
             inserts.chunked(CHUNK).forEach { offlineSearchDao.upsertTopics(it) }
 
-            prefs.edit().putLong(KEY_GENERATED, manifest.generated).apply()
+            markSnapshotApplied(manifest.generated, selection)
             logger.i {
-                "Snapshot applied: ${snapshot.size} remote, -${plan.toDelete.size} gone, " +
+                "Snapshot applied: ${snapshot.size} remote, -${plan.toDelete.size} gone, -$removed forums off, " +
                     "${plan.toUpdate.size} refreshed, +${inserts.size} new, " +
                     "${plan.newTopics.size - inserts.size} new without title (left to the crawler)"
             }
-            return plan.toDelete.size + plan.toUpdate.size + inserts.size
+            return SnapshotApplied(plan.toDelete.size + plan.toUpdate.size + inserts.size, removed)
         }
 
         private fun fetch(name: String): InputStream {

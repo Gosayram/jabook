@@ -91,8 +91,10 @@ public class IndexingViewModel
         public sealed interface SnapshotCheck {
             public data object Running : SnapshotCheck
 
+            /** [topics] added or refreshed, [removed] dropped with the forums turned off. */
             public data class Updated(
                 val topics: Int,
+                val removed: Int = 0,
             ) : SnapshotCheck
 
             public data object UpToDate : SnapshotCheck
@@ -150,7 +152,14 @@ public class IndexingViewModel
                         ) ?: com.jabook.app.jabook.compose.data.worker.IndexingWorker.SNAPSHOT_FAILED
                     _snapshotCheck.value =
                         when {
-                            changed >= 0 -> SnapshotCheck.Updated(changed)
+                            changed >= 0 ->
+                                SnapshotCheck.Updated(
+                                    changed,
+                                    info?.outputData?.getInt(
+                                        com.jabook.app.jabook.compose.data.worker.IndexingWorker.KEY_SNAPSHOT_REMOVED,
+                                        0,
+                                    ) ?: 0,
+                                )
                             changed == com.jabook.app.jabook.compose.data.worker.IndexingWorker.SNAPSHOT_UP_TO_DATE ->
                                 SnapshotCheck.UpToDate
                             else -> SnapshotCheck.Failed

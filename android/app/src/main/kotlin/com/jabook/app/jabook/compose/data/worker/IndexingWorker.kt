@@ -95,6 +95,9 @@ public class IndexingWorker
 
             /** Output of a snapshot-only run: topics changed, or [SNAPSHOT_UP_TO_DATE] / [SNAPSHOT_FAILED]. */
             public const val KEY_SNAPSHOT_CHANGED: String = "snapshotChanged"
+
+            /** Output of a snapshot-only run: topics removed because their forum was turned off. */
+            public const val KEY_SNAPSHOT_REMOVED: String = "snapshotRemoved"
             public const val SNAPSHOT_UP_TO_DATE: Int = -1
             public const val SNAPSHOT_FAILED: Int = -2
 
@@ -239,7 +242,7 @@ public class IndexingWorker
                     // Daily snapshot first (no login needed): drops vanished topics and refreshes
                     // seeders; the crawl below only fills what the snapshot can't (titles of new topics).
                     var snapshotFailed = false
-                    val snapshotChanged =
+                    val snapshotApplied =
                         try {
                             remoteIndexSync.sync(
                                 selectedForumSet(
@@ -257,24 +260,26 @@ public class IndexingWorker
                     if (inputData.getBoolean(KEY_SNAPSHOT_ONLY, false)) {
                         // A failed download (timeout on a slow first run) with nothing indexed yet must be retried:
                         // reporting success left a fresh install without search until the next daily run.
-                        if (snapshotChanged == null && runAttemptCount < SNAPSHOT_RETRIES && offlineSearchDao.getTopicCount() == 0) {
+                        if (snapshotApplied == null && runAttemptCount < SNAPSHOT_RETRIES && offlineSearchDao.getTopicCount() == 0) {
                             logger.w { "Snapshot download failed with an empty index, retrying (attempt=$runAttemptCount)" }
                             return@withContext Result.retry()
                         }
-                        logger.i { "Snapshot-only run done ($snapshotChanged changed)" }
+                        logger.i { "Snapshot-only run done ($snapshotApplied)" }
                         val outcome =
                             when {
-                                snapshotChanged != null -> snapshotChanged
+                                snapshotApplied != null -> snapshotApplied.changed
                                 snapshotFailed -> SNAPSHOT_FAILED
                                 else -> SNAPSHOT_UP_TO_DATE
                             }
-                        return@withContext Result.success(workDataOf(KEY_SNAPSHOT_CHANGED to outcome))
+                        return@withContext Result.success(
+                            workDataOf(KEY_SNAPSHOT_CHANGED to outcome, KEY_SNAPSHOT_REMOVED to (snapshotApplied?.removed ?: 0)),
+                        )
                     }
 
                     // Guests search the shared daily snapshot; a RuTracker login only adds the crawl on top of it.
                     if (!authRepository.isLoggedIn()) {
-                        if (snapshotChanged != null || offlineSearchDao.getTopicCount() > 0) {
-                            logger.i { "Not signed in: index served from the snapshot ($snapshotChanged changed), crawl skipped" }
+                        if (snapshotApplied != null || offlineSearchDao.getTopicCount() > 0) {
+                            logger.i { "Not signed in: index served from the snapshot ($snapshotApplied), crawl skipped" }
                             return@withContext Result.success()
                         }
                         logger.w { "Not signed in and the shared snapshot is unreachable" }

@@ -34,7 +34,8 @@
     <string name="sharedIndexSubtitle">Snapshot of %1$s · %2$s</string>
     <string name="sharedIndexTapToCheck">tap to check for updates</string>
     <string name="sharedIndexChecking">checking for updates…</string>
-    <string name="sharedIndexUpdated">updated, %1$d topics changed</string>
+    <string name="sharedIndexUpdated">%1$d topics updated</string>
+    <string name="sharedIndexRemoved">%1$d topics of unchecked sections removed</string>
     <string name="sharedIndexUpToDate">already up to date</string>
     <string name="sharedIndexFailed">could not update, check the connection</string>
     <string name="retry">Retry</string>

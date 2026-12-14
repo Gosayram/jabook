@@ -1517,7 +1517,11 @@ public fun SettingsScreen(
                                 R.string.sharedIndexChecking,
                             )
                         is com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel.SnapshotCheck.Updated ->
-                            stringResource(R.string.sharedIndexUpdated, check.topics)
+                            // Only the parts that happened: "обновлено тем: 674", "убрано тем снятых разделов: 67818".
+                            listOfNotNull(
+                                check.topics.takeIf { it > 0 }?.let { stringResource(R.string.sharedIndexUpdated, it) },
+                                check.removed.takeIf { it > 0 }?.let { stringResource(R.string.sharedIndexRemoved, it) },
+                            ).joinToString(", ").ifEmpty { stringResource(R.string.sharedIndexUpToDate) }
                         com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel.SnapshotCheck.UpToDate ->
                             stringResource(
                                 R.string.sharedIndexUpToDate,

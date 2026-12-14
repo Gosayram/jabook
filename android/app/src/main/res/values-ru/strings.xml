@@ -34,7 +34,8 @@
     <string name="sharedIndexSubtitle">Снимок от %1$s · %2$s</string>
     <string name="sharedIndexTapToCheck">нажмите, чтобы проверить обновления</string>
     <string name="sharedIndexChecking">проверяем обновления…</string>
-    <string name="sharedIndexUpdated">обновлено, изменилось тем: %1$d</string>
+    <string name="sharedIndexUpdated">обновлено тем: %1$d</string>
+    <string name="sharedIndexRemoved">убрано тем снятых разделов: %1$d</string>
     <string name="sharedIndexUpToDate">уже свежий</string>
     <string name="sharedIndexFailed">не удалось обновить, проверьте интернет</string>
     <string name="retry">Повторить</string>
