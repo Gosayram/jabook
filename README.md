@@ -3,7 +3,7 @@
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/I2I81X6E3R)
 [![Android](https://img.shields.io/badge/Android-11%2B-green.svg)](https://www.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4.10-purple.svg)](https://kotlinlang.org/)
-[![Media3](https://img.shields.io/badge/Media3-1.10.1-orange.svg)](https://developer.android.com/media/media3)
+[![Media3](https://img.shields.io/badge/Media3-1.12.0--rc01-orange.svg)](https://developer.android.com/media/media3)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
 
 A modern Android audiobook player with RuTracker integration, offline-first library management, torrent-based delivery, and a native Media3 playback service.
@@ -31,14 +31,15 @@ A modern Android audiobook player with RuTracker integration, offline-first libr
 
 - Fully Compose UI with type-safe navigation and deep links (`magnet:`, `jabook://...`)
 - Native `AudioPlayerService` on Media3 (`MediaLibraryService`) with background playback
-- Torrent downloads via `libtorrent4j` with Room-backed queue/history
+- Torrent downloads via `libtorrent4j` with Room-backed queue/history, pause/resume that survives reboots, seeding policy (Wi-Fi only / any network / off)
+- Offline search over a shared RuTracker index snapshot (only the forums you pick are kept), plus online RuTracker search; Latin queries are transliterated
 - Offline-first data model: Room (`JabookDatabase`, schema v43) + Proto DataStore
 - Separate high-performance RuTracker indexing tool: [`rutracker_parser/`](rutracker_parser/README.md)
 - Android flavors: `dev`, `stage`, `beta`, `prod`
 - Advanced audio processing pipeline: loudness normalization, dynamic range compression, equalizer, noise suppression, reverb, skip silence, speech enhancement
 - Player gestures, lyrics (LRC), sleep timer, speed memory, bookmarks, audio visualizer
 - Onboarding with spotlight overlay, achievements system, library heatmaps, year recap
-- Discovery screen, in-app WebView, mini player overlay
+- Discovery screen, in-app WebView, mini player overlay, Android TV (Leanback)
 
 ## Architecture and Interaction
 
@@ -58,13 +59,13 @@ flowchart TB
             Search[Search\n offline FTS + online]
             RuTracker[RuTracker Search\n with covers]
             Player[Player\n gestures/lyrics/visualizer]
-            Downloads[Downloads\n drag-drop]
+            Downloads[Downloads\n queue/seeding]
             TorrentDL[Torrent Details\n streaming monitor]
             Settings[Settings\n audio/scan]
             Favorites[Favorites]
             Topic[Topic\n spoilers]
             Onboarding[Onboarding\n spotlight]
-            Achievements[Achievements]
+            Indexing[Offline index\n forum selection]
             MiniPlayer[Mini Player\n overlay]
             WebView[WebView\n magnet detect]
         end
@@ -75,7 +76,7 @@ flowchart TB
         end
 
         subgraph Storage[Local Storage]
-            Room[(JabookDatabase v28\n 12 entities\n FTS5 books + topics)]
+            Room[(JabookDatabase v43\n 13 entities\n FTS5 books + topics)]
             Proto[(Proto DataStore)]
             FS[(File System)]
             Cache[(Media3 Cache)]
@@ -89,9 +90,9 @@ flowchart TB
             Visualizer[AudioVisualizerManager]
         end
 
-        TorrentService[DownloadForegroundService]
+        TorrentService[TorrentDownloadService]
         TorrentMonitor[TorrentStreamingMonitor\n 1s polling\n auto buffer/pause]
-        Worker[DownloadWorker / Sync Worker]
+        Worker[IndexingWorker / sync workers]
     end
 
     subgraph External[External]
@@ -120,6 +121,8 @@ flowchart TB
     Player --> UseCases
     Downloads --> UseCases
     Settings --> UseCases
+    Nav --> Indexing
+    Indexing --> Repos
     UseCases --> Repos
 
     Repos --> Room
@@ -182,7 +185,7 @@ sequenceDiagram
 flowchart LR
     A[magnet link / topic action]
     B[ComposeMainActivity or Topic screen]
-    C[DownloadForegroundService.startDownload]
+    C[TorrentDownloadService]
     D[TorrentManager + libtorrent4j]
     E[Torrent network]
     F[Saved files]
@@ -271,41 +274,41 @@ flowchart LR
 
 ```text
 .
-├── android/                          # Android app
+├── android/                          # Android app (Gradle project)
 │   ├── app/
-│   │   └── src/main/kotlin/com/jabook/app/jabook/
-│   │       ├── compose/
-│   │       │   ├── feature/          # 18 feature modules
-│   │       │   │   ├── library/      # Library, grid/list, heatmaps, year recap
-│   │       │   │   ├── player/       # Player, gestures, lyrics, visualizer, sleep timer
-│   │       │   │   ├── search/       # Search + RuTracker integration
-│   │       │   │   ├── torrent/      # Torrent downloads, details, streaming
-│   │       │   │   ├── settings/     # Settings, audio settings, scan settings
-│   │       │   │   ├── favorites/    # Favorites management
-│   │       │   │   ├── downloads/    # Download history, drag-drop
-│   │       │   │   ├── topic/        # Topic detail with spoiler support
-│   │       │   │   ├── auth/         # Authentication
-│   │       │   │   ├── onboarding/   # Onboarding with spotlight overlay
-│   │       │   │   ├── achievements/ # Achievement system
-│   │       │   │   ├── discovery/    # Content discovery
-│   │       │   │   ├── miniplayer/   # Mini player overlay
-│   │       │   │   ├── webview/      # In-app WebView
-│   │       │   │   ├── indexing/     # Indexing progress UI
-│   │       │   │   ├── permissions/  # Permission screen
-│   │       │   │   ├── debug/        # Debug screen
-│   │       │   │   └── migration/    # Data migration
-│   │       │   ├── data/             # Repositories, local/remote sources
-│   │       │   ├── domain/           # Use cases, models
-│   │       │   ├── di/               # Hilt DI modules
-│   │       │   └── navigation/       # Navigation graph
-│   │       ├── audio/                # Media3 service and audio pipeline
-│   │       │   └── processors/       # 25+ audio processors (LUFS, DRC, EQ, reverb...)
-│   │       ├── torrent/              # Torrent manager (libtorrent4j)
-│   │       ├── download/             # Foreground download service/worker
-│   │       └── migration/            # Data migration logic
-│   └── gradle/
+│   │   ├── src/main/kotlin/com/jabook/app/jabook/
+│   │   │   ├── audio/                # Media3 service, playback policies, processors/ (26 audio processors)
+│   │   │   ├── compose/
+│   │   │   │   ├── feature/          # 16 screens/features
+│   │   │   │   │   ├── library/      # Library, grid/list, heatmaps, year recap
+│   │   │   │   │   ├── player/       # Player, gestures, lyrics, visualizer, sleep timer
+│   │   │   │   │   ├── search/       # Offline index + online RuTracker search
+│   │   │   │   │   ├── torrent/      # Downloads, torrent details, streaming monitor
+│   │   │   │   │   ├── settings/     # Settings, audio, storage, stats/achievements
+│   │   │   │   │   ├── indexing/     # Offline index sync and forum selection
+│   │   │   │   │   ├── favorites/    # Favorites
+│   │   │   │   │   ├── topic/        # Topic details with spoilers
+│   │   │   │   │   ├── auth/         # RuTracker login
+│   │   │   │   │   ├── onboarding/   # Onboarding with spotlight overlay
+│   │   │   │   │   ├── discovery/    # Discovery
+│   │   │   │   │   ├── miniplayer/   # Mini player overlay
+│   │   │   │   │   ├── webview/      # In-app WebView (magnet detection)
+│   │   │   │   │   ├── festive/      # Seasonal visuals
+│   │   │   │   │   ├── permissions/  # Permission screen
+│   │   │   │   │   └── debug/        # Debug screen
+│   │   │   │   ├── data/             # local/ (Room + migration/), preferences/, torrent/, remote/, indexing/, ...
+│   │   │   │   ├── domain/           # Use cases, models
+│   │   │   │   ├── designsystem/     # Shared Compose components
+│   │   │   │   ├── di/               # Hilt modules
+│   │   │   │   └── navigation/       # Navigation graph
+│   │   │   ├── tv/                   # Leanback TV activities
+│   │   │   └── widget/               # Player widget, quick settings tile
+│   │   ├── src/main/proto/           # Proto DataStore schemas
+│   │   └── schemas/                  # Exported Room schemas
+│   └── gradle/                       # Version catalog, dependency verification
 ├── docs/                             # Quarto + Mermaid architecture docs
 ├── rutracker_parser/                 # Python CLI indexer/crawler for RuTracker
+├── screenshots/                      # Store screenshots per version (not built, not tested)
 ├── makefiles/                        # Modular make targets
 └── README.md
 ```
@@ -318,7 +321,8 @@ flowchart LR
 - Audio Service: [`android/app/src/main/kotlin/com/jabook/app/jabook/audio/AudioPlayerService.kt`](android/app/src/main/kotlin/com/jabook/app/jabook/audio/AudioPlayerService.kt)
 - Audio Processors: [`android/app/src/main/kotlin/com/jabook/app/jabook/audio/processors/`](android/app/src/main/kotlin/com/jabook/app/jabook/audio/processors/)
 - Room DB: [`android/app/src/main/kotlin/com/jabook/app/jabook/compose/data/local/JabookDatabase.kt`](android/app/src/main/kotlin/com/jabook/app/jabook/compose/data/local/JabookDatabase.kt)
-- Torrent Manager: [`android/app/src/main/kotlin/com/jabook/app/jabook/torrent/TorrentManager.kt`](android/app/src/main/kotlin/com/jabook/app/jabook/torrent/TorrentManager.kt)
+- Torrent Manager: [`android/app/src/main/kotlin/com/jabook/app/jabook/compose/data/torrent/TorrentManager.kt`](android/app/src/main/kotlin/com/jabook/app/jabook/compose/data/torrent/TorrentManager.kt)
+- Torrent Service: [`android/app/src/main/kotlin/com/jabook/app/jabook/compose/data/torrent/TorrentDownloadService.kt`](android/app/src/main/kotlin/com/jabook/app/jabook/compose/data/torrent/TorrentDownloadService.kt)
 - Version Catalog: [`android/gradle/libs.versions.toml`](android/gradle/libs.versions.toml)
 
 ## Tech Stack
@@ -326,21 +330,22 @@ flowchart LR
 | Category | Technologies |
 |---|---|
 | Language | Kotlin 2.4.10 |
-| UI | Jetpack Compose (BOM `2026.05.01`), Material3 Adaptive |
+| Build | AGP 9.5.3, KSP 2.3.15, JDK 25 |
+| UI | Jetpack Compose (BOM `2026.08.00`), Material3 Adaptive 1.3.0 |
 | Architecture | MVVM + UseCase/Repository + Flow |
-| DI | Dagger Hilt 2.59.2 + KSP |
-| Storage | Room 2.8.4 (`JabookDatabase` v26), Proto DataStore 1.2.1 |
-| Audio | Media3 1.10.1 (ExoPlayer + Session + Notification) |
+| DI | Dagger Hilt 2.60.1 + KSP |
+| Storage | Room 2.8.4 (`JabookDatabase` v43), Proto DataStore 1.2.1, WorkManager 2.11.2 |
+| Audio | Media3 1.12.0-rc01 (ExoPlayer + Session + Notification) |
 | Audio Processing | 25+ processors (LUFS normalization, DRC, equalizer, reverb, noise suppression, speech enhancement) |
-| Network | OkHttp 5.3.2, Retrofit 3.0.0, Jsoup 1.22.2 |
+| Network | OkHttp 5.5.0, Retrofit 3.0.0, Jsoup 1.23.2 |
 | Torrent | libtorrent4j 2.1.0-39 |
-| Images | Coil 3.4.0 |
-| Effects | Haze 1.7.2 (glassmorphism) |
-| Navigation | Compose Navigation 2.9.8, Material3 Adaptive Navigation |
+| Images | Coil 3.6.0 |
+| Effects | Haze 1.7.3 (glassmorphism) |
+| Navigation | Compose Navigation 2.10.0, Material3 Adaptive Navigation 1.4.0 |
 | TV | Leanback 1.2.0 |
-| Security | Tink 1.21.0 |
-| Quality | ktlint 14.2.0, detekt 2.0.0-alpha.3, JaCoCo 0.8.14 |
-| Testing | Kotest 6.1.11, Mockk, Turbine 1.2.1, Robolectric 4.16.1 |
+| Security | Tink 1.23.0 |
+| Quality | ktlint 14.2.0, detekt 2.0.0-alpha.8, JaCoCo 0.8.14 |
+| Testing | JUnit 4, Truth 1.4.5, Kotest 6.2.4, Mockito 5.23.0 + mockito-kotlin 6.3.0, Turbine 1.2.1, Robolectric 4.16.1 |
 
 Minimum Android version: **API 30 (Android 11)**  
 Target SDK: **36**  
@@ -362,18 +367,14 @@ git clone git@github.com:Gosayram/jabook.git
 cd jabook
 ```
 
-### 3) Build Android App
+### 3) Build and install
 
 ```bash
-cd android
-./gradlew :app:assembleBetaDebug
+make build-dev     # dev debug APK
+make dev           # format -> compile -> install dev on a connected device/emulator
 ```
 
-### 4) Install on Device
-
-```bash
-./gradlew :app:installBetaDebug
-```
+Network defaults (RuTracker mirrors) come from a local `.env`; CI writes it from repository variables (`scripts/write-ci-env.sh`).
 
 ## Development Commands
 
@@ -382,7 +383,7 @@ cd android
 ```bash
 ./gradlew :app:assembleBetaDebug
 ./gradlew :app:testBetaDebugUnitTest :app:testProdDebugUnitTest
-./gradlew :app:ktlintCheck :app:detekt
+./gradlew :app:ktlintCheck :app:detektMain
 ./gradlew :app:jacocoTestReport
 ./gradlew :app:jacocoCoverageVerification
 ```
@@ -394,7 +395,6 @@ cd android
 make help              # Show all available targets
 make dev               # Format -> compile -> install dev (full dev cycle)
 make beta              # Format -> compile -> install beta (full beta cycle)
-make prod              # Format -> compile -> install prod (full prod cycle)
 
 # Build
 make build-dev         # Build dev debug APK
@@ -410,11 +410,13 @@ make compile           # Compile all flavors
 
 # Testing
 make test              # Run unit tests
-make test-strict       # CI-friendly strict unit tests
+make test-fast         # Unit tests without @SlowTest
+make test-strict       # CI-friendly strict unit tests (alias: test-ci)
 make test-audio        # Audio-focused unit tests
 make test-storage      # Storage/data-layer unit tests
 make test-player       # Player feature unit tests
 make test-coverage     # Generate coverage report
+make test-coverage-verify  # Fail if coverage drops below the ratchet floor
 
 # Formatting & Linting
 make fmt-kotlin        # Format Kotlin code (ktlint + detekt auto-correct)
@@ -436,17 +438,23 @@ make android-lint      # Run Android Lint via Gradle
 - `beta` -> `applicationIdSuffix=.beta`, `versionNameSuffix=-beta`
 - `prod` -> production flavor without suffix
 
-App version is read from `.release-version` (`x.y.z+build`).
+App version is read from `.release-version` (`x.y.z+build`): `versionName` = `x.y.z`, `versionCode` = `build`.
 
 </details>
 
+### Releases
+
+- **Tester beta**: set a new patch version in `.release-version`, then `make build-beta-and-copy` (bumps the build number, commits and pushes it, copies signed APKs to `~/Downloads/Jabook/`). Pushing a tag runs the beta pipeline (`.github/workflows/ci.yml`) and publishes a prerelease.
+- **Prod release**: GitHub → Actions → **Prod release** → Run workflow, with a commit on `main` and its version from `.release-version`. The workflow lints, runs unit tests, builds prod, checks every APK's signing certificate, package and version, then tags that commit and publishes `Jabook_<version>_<abi>.apk` with `SHA256SUMS.txt`. A failed run publishes nothing.
+- **Local signed prod APKs**: `make build-and-copy`.
+
 ## Testing and Quality
 
-- Unit tests: `make test` (or `:app:testBetaDebugUnitTest`, `:app:testProdDebugUnitTest`)
+- Unit tests: `make test` (or `:app:testBetaDebugUnitTest`, `:app:testProdDebugUnitTest`); CI runs `make test-ci`
 - Specialized suites: `make test-audio`, `make test-storage`, `make test-player`
 - Coverage report: `make test-coverage`
 - Coverage gate: `:app:jacocoCoverageVerification` (**ratchet floor, currently 13%**)
-- Linting/formatting: `ktlint` + `detekt` + Android Lint
+- Linting/formatting: `ktlint` + `detekt` (type resolution on the beta debug variant) + Android Lint; `make lint-kotlin` also runs repo guards (i18n keys, logging, backup rules, Room main-thread queries, dependency verification)
 - Full quality gate: `make check` (lint + compile + Hilt graph validation)
 
 ## Architecture Docs
