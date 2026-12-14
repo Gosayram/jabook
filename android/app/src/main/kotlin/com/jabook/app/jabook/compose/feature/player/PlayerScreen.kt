@@ -121,6 +121,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -295,8 +296,9 @@ public fun PlayerScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { androidx.compose.material3.SnackbarHostState() }
 
-    // Top of the speed / sleep / chapters / bookmarks row in window pixels: snackbars rise above it instead of
-    // covering it (they sat over that row on every phone). NaN until the row is laid out.
+    // Top of the play / seek buttons in window pixels: snackbars rise above them instead of covering them (at the
+    // bottom they sat over the speed/sleep row; above that row they still hid Play on a short 720x1600 screen).
+    // NaN until the row is laid out.
     var controlRowTopPx by remember { androidx.compose.runtime.mutableFloatStateOf(Float.NaN) }
     var snackbarHostBottomPx by remember { androidx.compose.runtime.mutableFloatStateOf(Float.NaN) }
     val snackbarGapPx = with(LocalDensity.current) { 8.dp.toPx() }
@@ -769,6 +771,17 @@ public fun PlayerScreen(
 
     // Player content
 
+    // Over the cover backdrop the bar and the status bar take the colour readable on it: the theme's (dark in the light
+    // theme) was near-invisible on a dark cover.
+    val barContent =
+        (uiState as? PlayerState.Active)
+            ?.themeColors
+            ?.surfaceColor
+            ?.let { ContrastPolicy.preferredOnColor(it) }
+            ?: MaterialTheme.colorScheme.onSurface
+    com.jabook.app.jabook.compose.designsystem.component
+        .StatusBarIcons(light = barContent.luminance() > 0.5f)
+
     // SupportingPaneScaffold for adaptive chapter display (library-default 360/412 widths, 24dp spacer)
     SupportingPaneScaffold(
         directive = scaffoldNavigator.scaffoldDirective,
@@ -809,7 +822,7 @@ public fun PlayerScreen(
                                 androidx.compose.material3.Text(
                                     text = stringResource(R.string.nowListening),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                    color = barContent.copy(alpha = 0.85f),
                                 )
                             },
                             navigationIcon = {
@@ -841,6 +854,8 @@ public fun PlayerScreen(
                             colors =
                                 androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
                                     containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                    navigationIconContentColor = barContent,
+                                    actionIconContentColor = barContent,
                                 ),
                         )
                     },
@@ -855,7 +870,9 @@ public fun PlayerScreen(
                                     start = padding.calculateStartPadding(layoutDirection),
                                     top = if (drawsUnderTopBar) 0.dp else padding.calculateTopPadding(),
                                     end = padding.calculateEndPadding(layoutDirection),
-                                    bottom = padding.calculateBottomPadding(),
+                                    // The player pads its controls for the navigation bar itself; insetting here too
+                                    // left the light window background as a white strip under the dark backdrop.
+                                    bottom = if (drawsUnderTopBar) 0.dp else padding.calculateBottomPadding(),
                                 ).onPreviewKeyEvent { keyEvent ->
                                     if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                     val shouldIgnoreShortcuts =
@@ -1930,6 +1947,7 @@ private fun PlayerContent(
                         modifier =
                             Modifier
                                 .fillMaxWidth()
+                                .onGloballyPositioned { onControlRowTop(it.boundsInWindow().top) }
                                 .padding(vertical = if (isCompact) smallItemSpacing else 0.dp),
                     )
                 }
@@ -1953,7 +1971,6 @@ private fun PlayerContent(
                 // Control Buttons — Level 2: Speed | Sleep Timer | Chapters | Bookmarks
                 run {
                     PlayerControlRow(
-                        modifier = Modifier.onGloballyPositioned { onControlRowTop(it.boundsInWindow().top) },
                         isCompact = isCompact,
                         playbackSpeedLabel = playbackSpeedLabel,
                         sleepTimerState = sleepTimerState,

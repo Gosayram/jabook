@@ -70,6 +70,20 @@ class TorrentManagerNetworkConstraintTest {
     }
 
     @Test
+    fun `seed paused on cellular keeps the host waiting for wifi`() {
+        // Downloads allowed on any network: only the seeding rule (Wi-Fi only by default) pauses this seed.
+        val manager = newManager(wifiOnlyDownload = false)
+        manager.initialize()
+
+        downloads.value = mapOf(HASH to TorrentDownload(hash = HASH, name = "Book", state = TorrentState.SEEDING))
+        verify(session, timeout(5_000)).pauseTorrent(HASH)
+        downloads.value = mapOf(HASH to TorrentDownload(hash = HASH, name = "Book", state = TorrentState.PAUSED))
+
+        // Otherwise the host stops with its network observer and seeding never resumes on Wi-Fi.
+        assertTrue(manager.isWaitingForNetwork(downloads.value))
+    }
+
+    @Test
     fun `user pause is persisted so a restart keeps the torrent paused`() {
         val manager = newManager()
 
@@ -79,10 +93,10 @@ class TorrentManagerNetworkConstraintTest {
         verifyBlocking(repository, timeout(5_000)) { setPauseReason(HASH, PauseReason.USER_PAUSED) }
     }
 
-    private fun newManager(): TorrentManager {
+    private fun newManager(wifiOnlyDownload: Boolean = true): TorrentManager {
         val settings = mock<SettingsRepository>()
         whenever(settings.userPreferences).thenReturn(
-            MutableStateFlow(UserPreferences.newBuilder().setWifiOnlyDownload(true).build()),
+            MutableStateFlow(UserPreferences.newBuilder().setWifiOnlyDownload(wifiOnlyDownload).build()),
         )
         val networkMonitor = mock<NetworkMonitor>()
         whenever(networkMonitor.networkType).thenReturn(network)

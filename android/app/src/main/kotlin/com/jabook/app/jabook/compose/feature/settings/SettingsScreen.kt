@@ -68,6 +68,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -112,6 +113,8 @@ import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.compose.feature.indexing.ForumSelection
 import com.jabook.app.jabook.compose.feature.library.ListeningHeatmap
 import com.jabook.app.jabook.compose.feature.library.shareYearRecap
+import com.jabook.app.jabook.compose.feature.torrent.details
+import com.jabook.app.jabook.compose.feature.torrent.title
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -1338,15 +1341,32 @@ public fun SettingsScreen(
 
                 val indexTopicsCount = pluralStringResource(R.plurals.indexTopicsCount, indexSize, indexSize)
 
-                // Forum selection for indexing — explicit checkbox list ("check the
-                // forums we follow"). Same persistence: selected_forum_ids comma
-                // string, blank = all forums (proto field 74).
+                // Forum choice for the index: only checked forums are downloaded, the others leave the phone
+                // (RemoteIndexSync). Stored in selected_forum_ids (comma string, blank = all forums).
                 val forumNameLabels by viewModel.forumNameLabels.collectAsStateWithLifecycle()
+                // Names from the shared snapshot: guests have no forum catalog, so the list showed "Форум 2387".
+                val snapshotForumNames by produceState(emptyMap<String, String>(), indexSize) {
+                    value = indexingViewModel.snapshotForumNames()
+                }
+                val forumName: (String) -> String? = { id -> snapshotForumNames[id] ?: forumNameLabels[id] }
                 val allForumIds =
-                    com.jabook.app.jabook.compose.data.remote.api.RutrackerApi.AUDIOBOOKS_FORUM_IDS
-                        .split(",")
-                        .map(String::trim)
-                val quickPreset = "574,1036" // ponytail: popular child forums
+                    remember(snapshotForumNames, forumNameLabels) {
+                        (
+                            com.jabook.app.jabook.compose.data.remote.api.RutrackerApi.AUDIOBOOKS_FORUM_IDS
+                                .split(",")
+                                .map(String::trim) +
+                                com.jabook.app.jabook.compose.domain.model.RutorTopic.FORUM_ID
+                        ).sortedBy { id ->
+                            forumName(id)?.let(
+                                com.jabook.app.jabook.compose.feature.search.IndexCategoryOrder::rank,
+                            ) ?: Int.MAX_VALUE
+                        }
+                    }
+                // Fiction most listeners come for: Russian and foreign fantasy, detectives, classics.
+                val popularPreset =
+                    remember(allForumIds) {
+                        ForumSelection.toStored(setOf("2387", "2388", "2137", "499", "402", "399"), allForumIds)
+                    }
                 var selectedForums by rememberSaveable { mutableStateOf(protoSettings.selectedForumIds) }
                 var forumSelectorExpanded by rememberSaveable { mutableStateOf(false) }
 
@@ -1354,50 +1374,42 @@ public fun SettingsScreen(
                     selectedForums = protoSettings.selectedForumIds
                 }
 
-                val effectiveForums = selectedForums.ifBlank { allForumIds.joinToString(",") }
-                val forumCount = effectiveForums.split(",").size
+                val checkedSet = ForumSelection.checkedIds(selectedForums, allForumIds)
+                val selectForums: (String) -> Unit = { ids ->
+                    selectedForums = ids
+                    indexingViewModel.applyForumSelection(ids)
+                }
 
                 SettingsItem(
                     title = stringResource(R.string.forumsToIndex),
                     subtitle =
                         if (selectedForums.isBlank()) {
-                            stringResource(R.string.allForumsCount, forumCount)
+                            stringResource(R.string.allForumsCount, allForumIds.size)
                         } else {
-                            stringResource(R.string.selectedForumsCount, forumCount)
+                            stringResource(R.string.selectedForumsCount, checkedSet.size)
                         },
                     onClick = { forumSelectorExpanded = !forumSelectorExpanded },
                 )
 
                 if (forumSelectorExpanded) {
                     Column(modifier = Modifier.padding(horizontal = contentPadding, vertical = 4.dp)) {
-                        // Toggles: All = blank string (index everything); Quick =
-                        // the two most popular child forums. Both preserved from
-                        // the previous chip UI.
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterChip(
                                 selected = selectedForums.isBlank(),
-                                onClick = {
-                                    selectedForums = ""
-                                    viewModel.updateSelectedForumIds("")
-                                },
+                                onClick = { selectForums("") },
                                 label = { Text(stringResource(R.string.all)) },
                             )
                             FilterChip(
-                                selected = selectedForums == quickPreset,
-                                onClick = {
-                                    selectedForums = quickPreset
-                                    viewModel.updateSelectedForumIds(quickPreset)
-                                },
-                                label = { Text(stringResource(R.string.quickForumsCount, 2)) },
+                                selected = selectedForums == popularPreset,
+                                onClick = { selectForums(popularPreset) },
+                                label = { Text(stringResource(R.string.quickForumsCount, popularPreset.split(",").size)) },
                             )
                         }
                         Spacer(modifier = Modifier.height(8.dp))
-                        // Checkbox rows — checked set derived from the stored string.
-                        // Labels come from the ForumCatalog cache (real names);
-                        // "Forum {id}" string is the fallback while the cache is cold.
-                        val checkedSet = ForumSelection.checkedIds(selectedForums, allForumIds)
                         allForumIds.forEach { forumId ->
                             val checked = forumId in checkedSet
+                            // The last box stays checked: an empty choice would mean "all forums" (blank) by storage.
+                            val canToggle = !checked || checkedSet.size > 1
                             Row(
                                 modifier =
                                     Modifier
@@ -1405,19 +1417,19 @@ public fun SettingsScreen(
                                         .heightIn(min = 48.dp)
                                         .toggleable(
                                             value = checked,
+                                            enabled = canToggle,
                                             role = Role.Checkbox,
                                             onValueChange = {
-                                                val newChecked = ForumSelection.toggle(checkedSet, forumId)
-                                                val newIds = ForumSelection.toStored(newChecked, allForumIds)
-                                                selectedForums = newIds
-                                                viewModel.updateSelectedForumIds(newIds)
+                                                selectForums(
+                                                    ForumSelection.toStored(ForumSelection.toggle(checkedSet, forumId), allForumIds),
+                                                )
                                             },
                                         ),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Checkbox(checked = checked, onCheckedChange = null)
+                                Checkbox(checked = checked, onCheckedChange = null, enabled = canToggle)
                                 Text(
-                                    text = forumNameLabels[forumId] ?: stringResource(R.string.forumId, forumId),
+                                    text = forumName(forumId) ?: stringResource(R.string.forumId, forumId),
                                     style = MaterialTheme.typography.bodyLarge,
                                 )
                             }
@@ -1505,7 +1517,11 @@ public fun SettingsScreen(
                                 R.string.sharedIndexChecking,
                             )
                         is com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel.SnapshotCheck.Updated ->
-                            stringResource(R.string.sharedIndexUpdated, check.topics)
+                            // Only the parts that happened: "обновлено тем: 674", "убрано тем снятых разделов: 67818".
+                            listOfNotNull(
+                                check.topics.takeIf { it > 0 }?.let { stringResource(R.string.sharedIndexUpdated, it) },
+                                check.removed.takeIf { it > 0 }?.let { stringResource(R.string.sharedIndexRemoved, it) },
+                            ).joinToString(", ").ifEmpty { stringResource(R.string.sharedIndexUpToDate) }
                         com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel.SnapshotCheck.UpToDate ->
                             stringResource(
                                 R.string.sharedIndexUpToDate,
@@ -1965,49 +1981,45 @@ public fun SettingsScreen(
     }
 }
 
-/** Live download status under the profile; hidden when nothing is downloading. */
+/**
+ * Live torrent status under the profile, hidden when there are no torrents. The title follows the leading mode
+ * (downloading, sharing, paused) and the line lists only the modes in use; the bar shows real progress and only
+ * while something downloads (a seeding or paused book has nothing to fill).
+ */
 @Composable
 private fun ActiveDownloadsRow(
     viewModel: SettingsViewModel,
     onClick: () -> Unit,
 ) {
     val activeDownloads by viewModel.activeDownloads.collectAsStateWithLifecycle()
-
-    if (activeDownloads.isNotEmpty()) {
-        val totalSpeed = activeDownloads.sumOf { it.downloadSpeed }
-        val downloadCount =
-            activeDownloads.count {
-                it.state == com.jabook.app.jabook.compose.data.torrent.TorrentState.DOWNLOADING
-            }
-
-        SettingsItemWithContent(
-            title = stringResource(R.string.active_downloads),
-            subtitle =
-                if (downloadCount > 0) {
-                    stringResource(
-                        R.string.downloading_count_speed,
-                        downloadCount,
-                        UiFormatters.formatSpeedBytes(totalSpeed.toLong()),
-                    )
-                } else {
-                    pluralStringResource(
-                        R.plurals.downloads_active_plural,
-                        activeDownloads.size,
-                        activeDownloads.size,
-                    )
-                },
-            onClick = onClick,
-        ) {
-            androidx.compose.material3.LinearWavyProgressIndicator(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-            )
+    val summary =
+        remember(activeDownloads) {
+            com.jabook.app.jabook.compose.feature.torrent.TorrentActivitySummary
+                .of(activeDownloads)
         }
+    if (summary.isEmpty) return
 
-        HorizontalDivider()
+    SettingsItemWithContent(
+        title = summary.title(),
+        subtitle = summary.details(),
+        onClick = onClick,
+    ) {
+        if (summary.isDownloading) {
+            val progress = summary.progress
+            val barModifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            if (progress != null) {
+                androidx.compose.material3.LinearWavyProgressIndicator(progress = { progress }, modifier = barModifier)
+            } else {
+                // Size still unknown (fetching metadata): no fake percentage.
+                androidx.compose.material3.LinearWavyProgressIndicator(modifier = barModifier)
+            }
+        }
     }
+
+    HorizontalDivider()
 }
 
 @Composable

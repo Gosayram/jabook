@@ -41,9 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,12 +51,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringArrayResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.theme.getAllAccentSwatches
@@ -80,22 +75,14 @@ internal fun ThemeSelector(
             Triple(AppTheme.DARK, R.string.dark, Icons.Filled.DarkMode),
             Triple(AppTheme.AMOLED, R.string.themeAmoledShort, Icons.Filled.Contrast),
         )
-    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth().padding(top = 8.dp)) {
-        options.forEachIndexed { index, (theme, labelRes, icon) ->
-            val selected = theme == selectedTheme
-            SegmentedButton(
-                selected = selected,
-                onClick = { onThemeSelected(theme) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                icon = {
-                    SegmentedButtonDefaults.Icon(active = selected) {
-                        Icon(icon, contentDescription = null, modifier = Modifier.size(SegmentedButtonDefaults.IconSize))
-                    }
-                },
-                label = { Text(stringResource(labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            )
-        }
-    }
+    // Shared connected group: on a narrow phone (360 dp) the labels were cut to "Сист…", "Свет…"; it drops the icons
+    // and shrinks the labels to fit instead.
+    ConnectedChoiceRow(
+        options = options,
+        selected = selectedTheme,
+        onSelect = onThemeSelected,
+        modifier = modifier.padding(top = 8.dp),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

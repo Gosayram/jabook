@@ -42,6 +42,13 @@ public val MIGRATION_22_23: Migration =
  * fresh installs that were created without the virtual table.
  */
 public fun createTopicsFts5Index(db: SupportSQLiteDatabase) {
+    // Without FTS5 (Android 11's SQLite 3.28) a failed CREATE VIRTUAL TABLE still left topics_fts in the schema, the
+    // next open saw it "existing" and added the triggers - and then every insert into cached_topics failed with
+    // "no such module: fts5", so the shared index never loaded. No FTS5: no triggers; search falls back to LIKE.
+    if (!db.supportsFts5()) {
+        TOPICS_FTS_TRIGGERS.forEach { db.execSQL("DROP TRIGGER IF EXISTS $it") }
+        return
+    }
     val indexAlreadyExists = db.hasTable("topics_fts")
 
     try {
@@ -108,6 +115,23 @@ public fun createTopicsFts5Index(db: SupportSQLiteDatabase) {
         )
     }
 }
+
+private val TOPICS_FTS_TRIGGERS = listOf("topics_fts_ai", "topics_fts_ad", "topics_fts_au")
+
+/**
+ * Whether this connection can really write an FTS5 table: tried on a temp table (per connection, never in the file),
+ * since a schema row for topics_fts proves nothing on SQLite versions that keep it after a failed create.
+ */
+internal fun SupportSQLiteDatabase.supportsFts5(): Boolean =
+    try {
+        execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS temp.jabook_fts5_probe USING fts5(x)")
+        execSQL("INSERT INTO temp.jabook_fts5_probe(x) VALUES ('probe')")
+        execSQL("DROP TABLE temp.jabook_fts5_probe")
+        true
+    } catch (error: SQLiteException) {
+        if (!error.isMissingFts5Module()) throw error
+        false
+    }
 
 internal fun SQLiteException.isMissingFts5Module(): Boolean = message?.contains("no such module: fts5", ignoreCase = true) == true
 

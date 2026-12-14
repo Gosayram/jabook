@@ -20,8 +20,6 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.audio.domain.usecase.ListeningStatsUseCase
@@ -43,7 +41,6 @@ import com.jabook.app.jabook.compose.data.torrent.TorrentDownload
 import com.jabook.app.jabook.compose.data.torrent.TorrentManager
 import com.jabook.app.jabook.compose.data.torrent.TorrentState
 import com.jabook.app.jabook.compose.data.worker.LibraryScanWorker
-import com.jabook.app.jabook.compose.data.worker.WorkConstraintsPolicy
 import com.jabook.app.jabook.compose.domain.usecase.library.GetLibraryUseCase
 import com.jabook.app.jabook.compose.feature.library.ProductivePeriod
 import com.jabook.app.jabook.compose.feature.library.WeeklyRecapState
@@ -93,7 +90,6 @@ public class SettingsViewModel
         private val cacheManager: CacheManager,
         private val updateBookSettingsUseCase: com.jabook.app.jabook.compose.domain.usecase.library.UpdateBookSettingsUseCase,
         private val workManager: WorkManager,
-        private val scanPathDao: com.jabook.app.jabook.compose.data.local.dao.ScanPathDao,
         private val userEqPresetRepository: UserEqPresetRepository,
         private val torrentManager: TorrentManager,
         private val forumCatalog: com.jabook.app.jabook.compose.data.indexing.ForumCatalog,
@@ -157,9 +153,12 @@ public class SettingsViewModel
                 )
         public val activeDownloadsCount: StateFlow<Int> =
             activeDownloads
-                // Badge = work in progress; a seeding (already downloaded) book is not "active"
-                .map { list -> list.count { it.state != TorrentState.SEEDING } }
-                .stateIn(
+                // Badge = what still downloads: a paused or seeding book is not work in progress.
+                .map { list ->
+                    com.jabook.app.jabook.compose.feature.torrent.TorrentActivitySummary
+                        .of(list)
+                        .let { it.downloading + it.queued }
+                }.stateIn(
                     scope = viewModelScope,
                     started = SharingStarted.WhileSubscribed(5000),
                     initialValue = 0,
@@ -262,28 +261,12 @@ public class SettingsViewModel
                     initialValue = emptyMap(),
                 )
 
+        /**
+         * Same scan as pulling the library down: without folders of the user's own it reads the default ones
+         * (Audiobooks, Books, Podcasts, JabookAudio). It used to do nothing then while reporting "0 books added".
+         */
         public fun scanLibrary() {
-            viewModelScope.launch {
-                // Check if scan folders are configured
-                val scanFolders = scanPathDao.getAllPathsList()
-                if (scanFolders.isEmpty()) {
-                    // No folders configured - skip scan
-                    logger.w { "Scan skipped: no folders configured" }
-                    return@launch
-                }
-
-                // Folders configured - proceed with scan
-                val workRequest =
-                    OneTimeWorkRequestBuilder<LibraryScanWorker>()
-                        .addTag(LibraryScanWorker.WORK_TAG)
-                        .setConstraints(WorkConstraintsPolicy.libraryScan())
-                        .build()
-                workManager.enqueueUniqueWork(
-                    LibraryScanWorker.WORK_NAME,
-                    ExistingWorkPolicy.KEEP,
-                    workRequest,
-                )
-            }
+            LibraryScanWorker.enqueue(workManager)
         }
 
         public fun cancelScan() {
@@ -608,7 +591,8 @@ public class SettingsViewModel
             forumCatalog
                 .observeAll()
                 .map { forums ->
-                    forums.associate { forum -> forum.forumId to forumLabel(forum.name, forum.categoryName) }
+                    // Bare names: the parent section prefix made every row two lines and broke the genre order.
+                    forums.associate { forum -> forum.forumId to forum.name }
                 }.stateIn(
                     scope = viewModelScope,
                     started = SharingStarted.WhileSubscribed(5000),
@@ -817,12 +801,6 @@ public class SettingsViewModel
             }
         }
 
-        public fun updateSelectedForumIds(ids: String) {
-            viewModelScope.launch {
-                settingsRepository.updateSelectedForumIds(ids)
-            }
-        }
-
         /** Quick indexing depth window in days (0 = All). */
         public fun updateIndexingDaysWindow(days: Int) {
             viewModelScope.launch {
@@ -849,12 +827,6 @@ internal fun resolveProductivePeriodFromHour(peakHour: Int): ProductivePeriod {
         else -> ProductivePeriod.NIGHT
     }
 }
-
-/** Display label for the indexing forum selector: category prefix when known, else bare name. */
-internal fun forumLabel(
-    name: String,
-    categoryName: String,
-): String = if (categoryName.isBlank()) name else "$categoryName — $name"
 
 private fun resolveYearStartEpochMs(): Long =
     java.time.LocalDate

@@ -152,55 +152,64 @@ public class CoverCatalog
             internal fun parseTsv(
                 lines: Sequence<String>,
                 kind: String,
-            ): List<CoverCatalogEntity> {
-                val iterator = lines.iterator()
-                if (!iterator.hasNext()) return emptyList()
-                val header =
-                    iterator
-                        .next()
-                        .trimEnd('\r')
-                        .split('\t')
-                        .map(String::trim)
-                val titleAt = header.indexOf("title")
-                val authorAt = header.indexOf("author")
-                val coverAt = header.indexOf("cover_url")
-                val narratorAt = header.indexOf("narrator") // optional, added later
-                val descriptionAt = header.indexOf("description")
-                val genreAt = header.indexOf("genre")
-                if (titleAt < 0 || authorAt < 0 || coverAt < 0) return emptyList()
-                val needed = maxOf(titleAt, authorAt, coverAt)
-                val rows = mutableListOf<CoverCatalogEntity>()
-                while (iterator.hasNext()) {
-                    val cols = iterator.next().trimEnd('\r').split('\t')
-                    if (cols.size <= needed) continue
-                    val title = cols[titleAt].trim()
-                    val author = cols[authorAt].trim()
-                    val cover = cols[coverAt].trim()
-                    if (title.isEmpty() || !cover.startsWith("https://")) continue
-                    rows +=
-                        CoverCatalogEntity(
-                            kind = kind,
-                            title = title,
-                            author = author,
-                            titleKey = CoverMatchPolicy.normalize(title),
-                            authorKey = CoverMatchPolicy.normalize(author),
-                            coverUrl = normalizeCoverUrl(cover),
-                            narratorKey = cols.getOrNull(narratorAt)?.let(CoverMatchPolicy::normalize).orEmpty(),
-                            description =
-                                cols
-                                    .getOrNull(descriptionAt)
-                                    ?.trim()
-                                    ?.take(MAX_DESCRIPTION)
-                                    .orEmpty(),
-                            genre =
-                                cols
-                                    .getOrNull(genreAt)
-                                    ?.trim()
-                                    ?.take(MAX_GENRE)
-                                    .orEmpty(),
+            ): List<CoverCatalogEntity> = parseTsvRows(lines, kind).toList()
+
+            /**
+             * Rows of one dump, read lazily: the books dump with descriptions runs to a few hundred MB as objects, more
+             * than a 2 GB phone's whole heap (192 MB) - it crashed the app on first start (OutOfMemoryError).
+             */
+            internal fun parseTsvRows(
+                lines: Sequence<String>,
+                kind: String,
+            ): Sequence<CoverCatalogEntity> =
+                sequence {
+                    val iterator = lines.iterator()
+                    if (!iterator.hasNext()) return@sequence
+                    val header =
+                        iterator
+                            .next()
+                            .trimEnd('\r')
+                            .split('\t')
+                            .map(String::trim)
+                    val titleAt = header.indexOf("title")
+                    val authorAt = header.indexOf("author")
+                    val coverAt = header.indexOf("cover_url")
+                    val narratorAt = header.indexOf("narrator") // optional, added later
+                    val descriptionAt = header.indexOf("description")
+                    val genreAt = header.indexOf("genre")
+                    if (titleAt < 0 || authorAt < 0 || coverAt < 0) return@sequence
+                    val needed = maxOf(titleAt, authorAt, coverAt)
+                    while (iterator.hasNext()) {
+                        val cols = iterator.next().trimEnd('\r').split('\t')
+                        if (cols.size <= needed) continue
+                        val title = cols[titleAt].trim()
+                        val author = cols[authorAt].trim()
+                        val cover = cols[coverAt].trim()
+                        if (title.isEmpty() || !cover.startsWith("https://")) continue
+                        yield(
+                            CoverCatalogEntity(
+                                kind = kind,
+                                title = title,
+                                author = author,
+                                titleKey = CoverMatchPolicy.normalize(title),
+                                authorKey = CoverMatchPolicy.normalize(author),
+                                coverUrl = normalizeCoverUrl(cover),
+                                narratorKey = cols.getOrNull(narratorAt)?.let(CoverMatchPolicy::normalize).orEmpty(),
+                                description =
+                                    cols
+                                        .getOrNull(descriptionAt)
+                                        ?.trim()
+                                        ?.take(MAX_DESCRIPTION)
+                                        .orEmpty(),
+                                genre =
+                                    cols
+                                        .getOrNull(genreAt)
+                                        ?.trim()
+                                        ?.take(MAX_GENRE)
+                                        .orEmpty(),
+                            ),
                         )
+                    }
                 }
-                return rows
-            }
         }
     }

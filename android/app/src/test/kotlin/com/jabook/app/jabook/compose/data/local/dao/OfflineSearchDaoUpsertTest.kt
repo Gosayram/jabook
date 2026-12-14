@@ -63,6 +63,21 @@ class OfflineSearchDaoUpsertTest {
         }
 
     @Test
+    fun `topics of forums turned off are deleted, others stay`() =
+        runBlocking {
+            dao.upsertTopics(
+                listOf(
+                    topic(magnet = null, cover = null, seeders = 1),
+                    topic(magnet = null, cover = null, seeders = 1).copy(topicId = "2", category = "Радиоспектакли"),
+                    topic(magnet = null, cover = null, seeders = 1).copy(topicId = "3", category = "Радиоспектакли"),
+                ),
+            )
+
+            assertEquals(2, dao.deleteTopicsInCategories(listOf("Радиоспектакли")))
+            assertEquals(listOf("6950791"), dao.getTopicIdsInCategories(listOf("Российская фантастика", "Радиоспектакли")))
+        }
+
+    @Test
     fun `a new magnet replaces the old one`() =
         runBlocking {
             dao.upsertTopics(listOf(topic(magnet = "magnet:?xt=urn:btih:OLD", cover = null, seeders = 1)))

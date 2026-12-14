@@ -631,13 +631,16 @@ public fun JabookTheme(
     val typography = createTypography(fontFamily)
 
     val view = LocalView.current
+    // Read here so a screen's request (player, onboarding over dark art) recomposes the theme and survives it.
+    val lightIconsRequest =
+        com.jabook.app.jabook.compose.designsystem.component.StatusBarIconsOverride.lightIcons
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
             // Edge-to-edge is enabled in Activity, so we just need to ensure
             // the system bars contrast matches the theme.
             WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !darkTheme
+                isAppearanceLightStatusBars = lightIconsRequest?.not() ?: !darkTheme
                 isAppearanceLightNavigationBars = !darkTheme
             }
         }

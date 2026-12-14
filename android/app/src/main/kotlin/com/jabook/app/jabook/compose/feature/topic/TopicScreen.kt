@@ -1103,6 +1103,8 @@ private fun TopicHeader(
                         .clickable(onClickLabel = stringResource(R.string.openCoverFullscreen)) { showFullCover = true },
                 contentScale = ContentScale.Crop,
                 cornerRadius = 12f,
+                // A poster link that does not load left an empty grey box; show the same book glyph as "no cover".
+                errorIcon = Icons.AutoMirrored.Filled.MenuBook,
             )
             if (showFullCover) {
                 com.jabook.app.jabook.compose.designsystem.component.ZoomableImageViewer(

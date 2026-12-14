@@ -156,5 +156,24 @@ class RemoteIndexSyncTest {
         assertThat(sha).isEqualTo(expected)
     }
 
+    private val forums = mapOf("2387" to "Российская фантастика", "574" to "Радиоспектакли", "r11" to "Rutor: аудиокниги")
+
+    @Test
+    fun `a forum choice keeps the chosen forums and drops the rest by name`() {
+        val choice = forumChoice(forums, setOf("2387", "r11"))
+
+        assertThat(choice.kept).containsExactly("2387", "r11")
+        assertThat(choice.droppedNames).containsExactly("Радиоспектакли")
+    }
+
+    @Test
+    fun `no choice, or one naming no forum of the snapshot, keeps everything and never empties the index`() {
+        assertThat(forumChoice(forums, emptySet()).droppedNames).isEmpty()
+        // The only chosen subforum was removed from the tracker: keep all rather than delete every topic.
+        val stale = forumChoice(forums, setOf("9999"))
+        assertThat(stale.kept).containsExactlyElementsIn(forums.keys)
+        assertThat(stale.droppedNames).isEmpty()
+    }
+
     private fun topic(id: String) = parseSnapshotLine("$id\t2387\t1\t0\t0\t0\t$hash\t")!!
 }

@@ -44,6 +44,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CloudQueue
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Schedule
@@ -617,8 +620,9 @@ private fun ListBookCard(
                 Spacer(modifier = Modifier.width(8.dp))
             }
 
-            // Cover image
-            Box {
+            // Cover image. Fixed to the cover size: a wider badge stretched the frame (blank strip beside the poster,
+            // title shifted right of the other rows).
+            Box(modifier = Modifier.size(coverSize)) {
                 val context = LocalContext.current
                 val placeholderColor = MaterialTheme.colorScheme.surfaceVariant
                 val errorColor = MaterialTheme.colorScheme.surfaceVariant // missing cover is normal, not an alarm
@@ -677,10 +681,11 @@ private fun ListBookCard(
                 } else if (actionsProvider.showDownloadStatus && book.showsDownloadBadge()) {
                     DownloadStatusBadge(
                         status = book.downloadStatus,
+                        compact = true,
                         modifier =
                             Modifier
                                 .align(Alignment.BottomEnd)
-                                .padding(4.dp),
+                                .padding(2.dp),
                     )
                 }
             }
@@ -837,6 +842,8 @@ private fun Book.showsDownloadBadge(): Boolean = downloadStatus != DownloadStatu
 private fun DownloadStatusBadge(
     status: DownloadStatus,
     modifier: Modifier = Modifier,
+    // List rows: an icon, since "Скачан" is wider than a list-size cover; the label stays for screen readers.
+    compact: Boolean = false,
 ) {
     val (labelRes, containerColor, contentColor) =
         when (status) {
@@ -861,6 +868,26 @@ private fun DownloadStatusBadge(
             DownloadStatus.DOWNLOADING ->
                 return
         }
+
+    if (compact) {
+        val icon =
+            when (status) {
+                DownloadStatus.DOWNLOADED -> androidx.compose.material.icons.Icons.Filled.DownloadDone
+                DownloadStatus.FAILED -> androidx.compose.material.icons.Icons.Filled.ErrorOutline
+                else -> androidx.compose.material.icons.Icons.Filled.CloudQueue
+            }
+        Icon(
+            imageVector = icon,
+            contentDescription = stringResource(labelRes),
+            tint = contentColor,
+            modifier =
+                modifier
+                    .background(containerColor, CircleShape)
+                    .padding(3.dp)
+                    .size(14.dp),
+        )
+        return
+    }
 
     // ponytail: DownloadStatusBadge labelSmallEmphasized ceiling — swap to EmphasizedTypography.labelSmall when card badge needs emphasis
     Text(

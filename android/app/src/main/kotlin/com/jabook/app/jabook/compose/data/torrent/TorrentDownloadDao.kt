@@ -183,13 +183,16 @@ public interface TorrentDownloadDao {
     /**
      * Returns all non-completed/non-error/non-stopped downloads regardless of
      * resume data, for re-adding on session init. STOPPED torrents were explicitly
-     * removed by the user and must NOT be silently re-added on restart.
+     * removed by the user and must NOT be silently re-added on restart. A fully downloaded ERROR row is re-added
+     * too: older builds marked idle seeding books ERROR by mistake, and re-adding a complete one only re-checks
+     * its files (a real file error marks it again).
      */
     @Query(
         """
         SELECT hash, name, state, progress, totalSize, downloadedSize, uploadedSize,
                savePath, files, errorMessage, addedTime, completedTime, pauseReason, topicId
         FROM torrent_downloads WHERE state NOT IN ('COMPLETED', 'ERROR', 'STOPPED')
+            OR (state = 'ERROR' AND progress >= 1.0)
         """,
     )
     public suspend fun getActiveDownloads(): List<TorrentDownloadRow>

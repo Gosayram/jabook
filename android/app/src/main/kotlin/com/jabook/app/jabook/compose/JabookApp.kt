@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -55,6 +56,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -337,7 +339,19 @@ public fun JabookApp(
                                             )
                                         }
                                     },
-                                    label = { Text(stringResource(destination.titleTextId)) },
+                                    label = {
+                                        // One line: at a large font scale "Библиотека" broke into "Библиотек / а" on a phone.
+                                        Text(
+                                            stringResource(destination.titleTextId),
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            autoSize =
+                                                androidx.compose.foundation.text.TextAutoSize.StepBased(
+                                                    minFontSize = 8.sp,
+                                                    maxFontSize = MaterialTheme.typography.labelMedium.fontSize,
+                                                ),
+                                        )
+                                    },
                                     selected = selected,
                                     onClick = { appState.navigateToTopLevelDestination(destination) },
                                     colors = navItemColors,
@@ -614,11 +628,15 @@ private fun festiveNavColors(): androidx.compose.material3.adaptive.navigationsu
             androidx.compose.material3.NavigationBarItemDefaults.colors(
                 indicatorColor = container,
                 selectedIconColor = content,
+                // The default (secondary) label clashed with the gold pill where there is no dynamic colour (cyan).
+                selectedTextColor = MaterialTheme.colorScheme.onSurface,
             ),
         navigationRailItemColors =
             androidx.compose.material3.NavigationRailItemDefaults.colors(
                 indicatorColor = container,
                 selectedIconColor = content,
+                // The default (secondary) label clashed with the gold pill where there is no dynamic colour (cyan).
+                selectedTextColor = MaterialTheme.colorScheme.onSurface,
             ),
     )
 }

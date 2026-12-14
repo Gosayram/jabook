@@ -40,6 +40,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
@@ -235,9 +236,20 @@ public class TorrentManager
          * Bring persisted active downloads back after a process restart. The session is
          * otherwise started only by a new add, so the list showed "Downloading, 0 B/s"
          * while nothing ran. The service initializes, restores and stops itself if idle.
+         * A finished book paused by the seeding rule counts too unless seeding is off: the session then watches the
+         * network and seeds now or when Wi-Fi returns. Without it, an app started on mobile data never noticed Wi-Fi
+         * (nor a change of the seeding setting) and the book stayed paused.
          */
-        public fun resumePersistedDownloads() {
-            if (!isInitialized) startDownloadService()
+        public suspend fun resumePersistedDownloads(persisted: List<TorrentDownload>) {
+            if (isInitialized) return
+            val seedWaiting =
+                persisted.any { it.pauseReason == PauseReason.SEEDING_NOT_ALLOWED } &&
+                    com.jabook.app.jabook.compose.data.network.SeedingMode
+                        .fromPreference(settingsRepository.userPreferences.first().seedingMode) !=
+                    com.jabook.app.jabook.compose.data.network.SeedingMode.OFF
+            // A finished book wrongly left ERROR by older builds: restore re-adds it (see getActiveDownloads).
+            val finishedInError = persisted.any { it.state == TorrentState.ERROR && it.progress >= 1f }
+            if (seedWaiting || finishedInError || persisted.any { it.isActive }) startDownloadService()
         }
 
         /**
@@ -445,7 +457,13 @@ public class TorrentManager
          * observer, and nothing would resume them when Wi-Fi returns.
          */
         public fun isWaitingForNetwork(downloads: Map<String, TorrentDownload>): Boolean =
-            pausedByNetwork && networkPausedTorrents.any { it in downloads }
+            (pausedByNetwork && networkPausedTorrents.any { it in downloads }) ||
+                // Seeding paused on mobile data: without this the host stopped, its network observer with it, and
+                // seeding never came back on Wi-Fi (seen on the S23 FE emulator).
+                (
+                    lastSeedingRule?.first == com.jabook.app.jabook.compose.data.network.SeedingMode.WIFI_ONLY &&
+                        seedingPausedTorrents.any { it in downloads }
+                )
 
         private fun observeNetworkConstraints(): Job =
             scope.launch {
@@ -475,7 +493,10 @@ public class TorrentManager
             }
 
         // Finished torrents this manager paused because seeding is not allowed now (resumed when it is again).
-        private val seedingPausedTorrents = mutableSetOf<String>()
+        // Read by the download host's observer thread via isWaitingForNetwork().
+        private val seedingPausedTorrents: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        @Volatile
         private var lastSeedingRule: Pair<com.jabook.app.jabook.compose.data.network.SeedingMode, NetworkType>? = null
 
         /**

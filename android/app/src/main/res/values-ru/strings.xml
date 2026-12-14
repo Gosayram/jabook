@@ -34,7 +34,8 @@
     <string name="sharedIndexSubtitle">Снимок от %1$s · %2$s</string>
     <string name="sharedIndexTapToCheck">нажмите, чтобы проверить обновления</string>
     <string name="sharedIndexChecking">проверяем обновления…</string>
-    <string name="sharedIndexUpdated">обновлено, изменилось тем: %1$d</string>
+    <string name="sharedIndexUpdated">обновлено тем: %1$d</string>
+    <string name="sharedIndexRemoved">убрано тем снятых разделов: %1$d</string>
     <string name="sharedIndexUpToDate">уже свежий</string>
     <string name="sharedIndexFailed">не удалось обновить, проверьте интернет</string>
     <string name="retry">Повторить</string>
@@ -2929,9 +2930,6 @@
     <string name="seeding_paused_state">Раздача (На паузе)</string>
     <string name="in_library">В библиотеке</string>
     <!-- Settings: Active Downloads -->
-    <string name="active_downloads">Активные загрузки</string>
-    <string name="downloading_count_speed">%1$d загружается • %2$s</string>
-    <string name="downloads_paused_or_queued">%1$d загрузок активно</string>
     <plurals name="downloads_active_plural">
         <item quantity="one">Активна %1$d загрузка</item>
         <item quantity="few">Активны %1$d загрузки</item>
@@ -3025,7 +3023,7 @@
     <string name="limitedModeActiveDescription">Вы используете ограниченный режим. USB/OTG-накопители, просмотр внешних папок и пользовательские расположения загрузок недоступны.</string>
     <string name="indexNotCreatedTitle">Индекс не создан</string>
     <string name="indexNotCreatedDescriptionShort">Поиск работает по индексу форумов. Создайте его один раз, он строится в фоне</string>
-    <string name="indexNotCreatedDescriptionLong">Поиск работает по общему индексу, он обновляется раз в день. После входа в RuTracker приложение докачает самые свежие раздачи.</string>
+    <string name="indexNotCreatedDescriptionLong">Поиск работает по общему индексу RuTracker и Rutor, он обновляется каждые 2 часа. После входа в RuTracker приложение докачает самые свежие раздачи.</string>
     <string name="startIndexing">Начать индексацию</string>
     <string name="indexStatusWithTopics">Индекс: %1$s</string>
     <string name="searchWorksOffline">Поиск работает офлайн</string>
@@ -3085,9 +3083,9 @@
     <string name="allForumsCount">Все форумы (%1$d)</string>
     <string name="selectedForumsCount">Выбрано форумов: %1$d</string>
     <string name="all">Все</string>
-    <string name="quickForumsCount">Быстро (%1$d)</string>
+    <string name="quickForumsCount">Популярные (%1$d)</string>
     <string name="forumId">Форум %1$s</string>
-    <string name="affectsOfflineIndexingOnly">Влияет только на офлайн-индексацию</string>
+    <string name="affectsOfflineIndexingOnly">В индекс скачиваются только отмеченные разделы. Остальные удаляются с телефона и не попадают в поиск.</string>
     <string name="indexingDepthWindow">Глубина быстрой индексации</string>
     <string name="indexingDepthWindowHint">Индексировать только темы за период; «Все» — полная индексация</string>
     <string name="indexingWindowDays">%1$d д</string>
@@ -3142,9 +3140,6 @@
     <string name="downloadsActiveTab">Активные</string>
     <string name="downloadsHistoryTab">История</string>
     <string name="streamingBufferLabel">Стриминг (%1$s)</string>
-    <string name="downloadsActiveSummary">Активные загрузки</string>
-    <string name="downloadsActiveStats">%1$d загружается • %2$s • %3$d в очереди</string>
-    <string name="downloadsPausedNoSpeed">%1$d загружается • На паузе • %2$d в очереди</string>
     <string name="no_active_downloads">Нет активных загрузок</string>
     <string name="storageUsedLabel">%1$s использовано • %2$s свободно</string>
     <string name="storageLegendAudiobooks">Аудиокниги</string>
@@ -3375,4 +3370,32 @@
     <string name="festiveColorsDesc">Ледяной акцент и золотые детали</string>
     <string name="anrTitle">Jabook перестал отвечать</string>
     <string name="anrSubtitle">В прошлый раз приложение зависло, и Android его закрыл. Ниже — где именно оно застряло.</string>
+    <!-- Сводка торрентов (строка в настройках, карточка в загрузках): только используемые режимы -->
+    <string name="torrentActivityDownloading">Идёт загрузка</string>
+    <string name="torrentActivitySeeding">Идёт раздача</string>
+    <string name="torrentActivityPaused">Загрузки на паузе</string>
+    <plurals name="torrentActivityDownloadingCount">
+        <item quantity="one">%1$d загружается</item>
+        <item quantity="few">%1$d загружаются</item>
+        <item quantity="many">%1$d загружаются</item>
+        <item quantity="other">%1$d загружаются</item>
+    </plurals>
+    <plurals name="torrentActivityQueuedCount">
+        <item quantity="one">%1$d в очереди</item>
+        <item quantity="few">%1$d в очереди</item>
+        <item quantity="many">%1$d в очереди</item>
+        <item quantity="other">%1$d в очереди</item>
+    </plurals>
+    <plurals name="torrentActivityPausedCount">
+        <item quantity="one">%1$d на паузе</item>
+        <item quantity="few">%1$d на паузе</item>
+        <item quantity="many">%1$d на паузе</item>
+        <item quantity="other">%1$d на паузе</item>
+    </plurals>
+    <plurals name="torrentActivitySeedingCount">
+        <item quantity="one">%1$d раздаётся</item>
+        <item quantity="few">%1$d раздаются</item>
+        <item quantity="many">%1$d раздаются</item>
+        <item quantity="other">%1$d раздаются</item>
+    </plurals>
 </resources>

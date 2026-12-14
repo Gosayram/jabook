@@ -1251,6 +1251,17 @@ public class TorrentSessionManager
                 // runs on statePersistenceScope, which survives stopSession().
                 pendingResumeDataLatch?.countDown()
 
+                // ONLY_IF_MODIFIED saves answer "not modified" through this alert when nothing changed (an idle
+                // seeding book). The stored BLOB is current; treating it as a failure marked finished books ERROR,
+                // so after a reboot they showed an error until tapped.
+                if (alert.error().value ==
+                    org.libtorrent4j.swig.libtorrent_errors.resume_data_not_modified
+                        .swigValue()
+                ) {
+                    resumeDataRetriesInFlight.remove(hash)
+                    return
+                }
+
                 val firstFailure = resumeDataRetriesInFlight.add(hash)
                 if (!firstFailure) {
                     // This failure came from the retry itself — no more retries,

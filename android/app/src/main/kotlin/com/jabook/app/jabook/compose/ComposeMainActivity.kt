@@ -30,6 +30,7 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.focusProperties
 import androidx.core.splashscreen.SplashScreen
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
@@ -134,6 +135,30 @@ public class ComposeMainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // A configuration change resets the application resources to the system language.
+        syncAppResourcesLocale()
+    }
+
+    /**
+     * Android 12 and older: AppCompat applies the in-app language to activities only, so strings read through the
+     * application context (player hints, snackbars from view models, workers, notifications) stayed in the system
+     * language after switching it in Settings. Copies this activity's locale to the application resources.
+     */
+    private fun syncAppResourcesLocale() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return
+        val appResources = applicationContext.resources
+        val locales = resources.configuration.locales
+        if (appResources.configuration.locales == locales) return
+        val config =
+            android.content.res
+                .Configuration(appResources.configuration)
+                .apply { setLocales(locales) }
+        @Suppress("DEPRECATION")
+        appResources.updateConfiguration(config, appResources.displayMetrics)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Handle splash screen transition
         // This must be called before super.onCreate()
@@ -146,6 +171,7 @@ public class ComposeMainActivity : AppCompatActivity() {
         // Enable edge-to-edge display (Android 15+ recommended pattern)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        syncAppResourcesLocale()
 
         // Handle initial intent only on fresh creation — on recreation
         // (rotation/process death) the original deep link must not re-fire
@@ -159,19 +185,30 @@ public class ComposeMainActivity : AppCompatActivity() {
             val windowSizeClass =
                 androidx.compose.material3.windowsizeclass
                     .calculateWindowSizeClass(this)
-            JabookApp(
-                windowSizeClass = windowSizeClass,
-                intent = deepLinkIntent,
-                onFirstMeaningfulContentDrawn = {
-                    if (!hasReportedFullyDrawn) {
-                        reportFullyDrawn()
-                        hasReportedFullyDrawn = true
-                    }
-                },
-                onPlayerScreenVisibilityChanged = { isVisible ->
-                    isPlayerScreenVisible = isVisible
-                },
-            )
+            // In touch mode nothing should take focus on its own: after a rotation recreated the activity the system
+            // focused the first field, the library search, which expands on focus (search open, keyboard up). A tap
+            // still focuses; keyboard and D-pad users (not in touch mode) keep the initial focus.
+            val rootView = androidx.compose.ui.platform.LocalView.current
+            androidx.compose.foundation.layout.Box(
+                modifier =
+                    androidx.compose.ui.Modifier.focusProperties {
+                        onEnter = { if (rootView.isInTouchMode) cancelFocusChange() }
+                    },
+            ) {
+                JabookApp(
+                    windowSizeClass = windowSizeClass,
+                    intent = deepLinkIntent,
+                    onFirstMeaningfulContentDrawn = {
+                        if (!hasReportedFullyDrawn) {
+                            reportFullyDrawn()
+                            hasReportedFullyDrawn = true
+                        }
+                    },
+                    onPlayerScreenVisibilityChanged = { isVisible ->
+                        isPlayerScreenVisible = isVisible
+                    },
+                )
+            }
         }
 
         // Splash watchdog: gates that never reach LibraryScreen (onboarding, permission
