@@ -439,7 +439,7 @@
     <string name="equalizer_preset_desc">Adjust speech timbre for your listening environment</string>
     <string name="equalizer_preset_flat">Flat</string>
     <string name="equalizer_preset_flat_raw">Flat (Raw)</string>
-    <string name="eq_recommendation_message">Recommend preset: %1$s</string>
+    <string name="eq_recommendation_message">Recommended preset: %1$s</string>
     <string name="eq_recommendation_apply">Apply</string>
     <string name="equalizer_preset_voice_clarity">Voice clarity</string>
     <string name="equalizer_preset_night">Night</string>

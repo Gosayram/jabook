@@ -746,7 +746,9 @@ public fun LibraryScreen(
                                                                 onQueryChange = { searchQuery = it },
                                                                 expanded = searchBarExpanded,
                                                                 onExpandedChange = { searchBarExpanded = it },
-                                                                docked = true,
+                                                                // Phone in landscape: the docked panel sat under the keyboard (typed text hidden);
+                                                                // full screen puts the field at the top.
+                                                                docked = !compactHeight,
                                                                 modifier =
                                                                     Modifier
                                                                         .fillMaxWidth()

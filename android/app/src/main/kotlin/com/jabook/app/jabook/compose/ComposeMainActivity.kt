@@ -30,6 +30,7 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.focusProperties
 import androidx.core.splashscreen.SplashScreen
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
@@ -184,19 +185,30 @@ public class ComposeMainActivity : AppCompatActivity() {
             val windowSizeClass =
                 androidx.compose.material3.windowsizeclass
                     .calculateWindowSizeClass(this)
-            JabookApp(
-                windowSizeClass = windowSizeClass,
-                intent = deepLinkIntent,
-                onFirstMeaningfulContentDrawn = {
-                    if (!hasReportedFullyDrawn) {
-                        reportFullyDrawn()
-                        hasReportedFullyDrawn = true
-                    }
-                },
-                onPlayerScreenVisibilityChanged = { isVisible ->
-                    isPlayerScreenVisible = isVisible
-                },
-            )
+            // In touch mode nothing should take focus on its own: after a rotation recreated the activity the system
+            // focused the first field, the library search, which expands on focus (search open, keyboard up). A tap
+            // still focuses; keyboard and D-pad users (not in touch mode) keep the initial focus.
+            val rootView = androidx.compose.ui.platform.LocalView.current
+            androidx.compose.foundation.layout.Box(
+                modifier =
+                    androidx.compose.ui.Modifier.focusProperties {
+                        onEnter = { if (rootView.isInTouchMode) cancelFocusChange() }
+                    },
+            ) {
+                JabookApp(
+                    windowSizeClass = windowSizeClass,
+                    intent = deepLinkIntent,
+                    onFirstMeaningfulContentDrawn = {
+                        if (!hasReportedFullyDrawn) {
+                            reportFullyDrawn()
+                            hasReportedFullyDrawn = true
+                        }
+                    },
+                    onPlayerScreenVisibilityChanged = { isVisible ->
+                        isPlayerScreenVisible = isVisible
+                    },
+                )
+            }
         }
 
         // Splash watchdog: gates that never reach LibraryScreen (onboarding, permission
