@@ -750,9 +750,6 @@
     <!-- Label for In Library indicator -->
     <string name="in_library">In Library</string>
     <!-- Settings: Active Downloads -->
-    <string name="active_downloads">Active Downloads</string>
-    <string name="downloading_count_speed">%1$d downloading • %2$s</string>
-    <string name="downloads_paused_or_queued">%1$d downloads active</string>
     <plurals name="downloads_active_plural">
         <item quantity="one">%1$d download active</item>
         <item quantity="other">%1$d downloads active</item>
@@ -3095,9 +3092,6 @@
     <string name="downloadsActiveTab">Active</string>
     <string name="downloadsHistoryTab">History</string>
     <string name="streamingBufferLabel">Streaming (%1$s)</string>
-    <string name="downloadsActiveSummary">Active downloads</string>
-    <string name="downloadsActiveStats">%1$d downloading • %2$s • %3$d queued</string>
-    <string name="downloadsPausedNoSpeed">%1$d downloading • Paused • %2$d queued</string>
     <string name="no_active_downloads">No active downloads</string>
     <string name="storageUsedLabel">%1$s used • %2$s free</string>
     <string name="storageLegendAudiobooks">Audiobooks</string>
@@ -3322,4 +3316,24 @@
     <string name="festiveColorsDesc">Ice-blue accent with gold details</string>
     <string name="anrTitle">Jabook stopped responding</string>
     <string name="anrSubtitle">Last time the app froze and Android closed it. The report below shows where it was stuck.</string>
+    <!-- Torrent activity summary (Settings row, Downloads card): only the modes in use -->
+    <string name="torrentActivityDownloading">Downloading</string>
+    <string name="torrentActivitySeeding">Sharing</string>
+    <string name="torrentActivityPaused">Downloads paused</string>
+    <plurals name="torrentActivityDownloadingCount">
+        <item quantity="one">%1$d downloading</item>
+        <item quantity="other">%1$d downloading</item>
+    </plurals>
+    <plurals name="torrentActivityQueuedCount">
+        <item quantity="one">%1$d queued</item>
+        <item quantity="other">%1$d queued</item>
+    </plurals>
+    <plurals name="torrentActivityPausedCount">
+        <item quantity="one">%1$d paused</item>
+        <item quantity="other">%1$d paused</item>
+    </plurals>
+    <plurals name="torrentActivitySeedingCount">
+        <item quantity="one">%1$d sharing</item>
+        <item quantity="other">%1$d sharing</item>
+    </plurals>
 </resources>

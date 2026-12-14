@@ -112,6 +112,8 @@ import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.compose.feature.indexing.ForumSelection
 import com.jabook.app.jabook.compose.feature.library.ListeningHeatmap
 import com.jabook.app.jabook.compose.feature.library.shareYearRecap
+import com.jabook.app.jabook.compose.feature.torrent.details
+import com.jabook.app.jabook.compose.feature.torrent.title
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -1965,49 +1967,45 @@ public fun SettingsScreen(
     }
 }
 
-/** Live download status under the profile; hidden when nothing is downloading. */
+/**
+ * Live torrent status under the profile, hidden when there are no torrents. The title follows the leading mode
+ * (downloading, sharing, paused) and the line lists only the modes in use; the bar shows real progress and only
+ * while something downloads (a seeding or paused book has nothing to fill).
+ */
 @Composable
 private fun ActiveDownloadsRow(
     viewModel: SettingsViewModel,
     onClick: () -> Unit,
 ) {
     val activeDownloads by viewModel.activeDownloads.collectAsStateWithLifecycle()
-
-    if (activeDownloads.isNotEmpty()) {
-        val totalSpeed = activeDownloads.sumOf { it.downloadSpeed }
-        val downloadCount =
-            activeDownloads.count {
-                it.state == com.jabook.app.jabook.compose.data.torrent.TorrentState.DOWNLOADING
-            }
-
-        SettingsItemWithContent(
-            title = stringResource(R.string.active_downloads),
-            subtitle =
-                if (downloadCount > 0) {
-                    stringResource(
-                        R.string.downloading_count_speed,
-                        downloadCount,
-                        UiFormatters.formatSpeedBytes(totalSpeed.toLong()),
-                    )
-                } else {
-                    pluralStringResource(
-                        R.plurals.downloads_active_plural,
-                        activeDownloads.size,
-                        activeDownloads.size,
-                    )
-                },
-            onClick = onClick,
-        ) {
-            androidx.compose.material3.LinearWavyProgressIndicator(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(top = 8.dp),
-            )
+    val summary =
+        remember(activeDownloads) {
+            com.jabook.app.jabook.compose.feature.torrent.TorrentActivitySummary
+                .of(activeDownloads)
         }
+    if (summary.isEmpty) return
 
-        HorizontalDivider()
+    SettingsItemWithContent(
+        title = summary.title(),
+        subtitle = summary.details(),
+        onClick = onClick,
+    ) {
+        if (summary.isDownloading) {
+            val progress = summary.progress
+            val barModifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            if (progress != null) {
+                androidx.compose.material3.LinearWavyProgressIndicator(progress = { progress }, modifier = barModifier)
+            } else {
+                // Size still unknown (fetching metadata): no fake percentage.
+                androidx.compose.material3.LinearWavyProgressIndicator(modifier = barModifier)
+            }
+        }
     }
+
+    HorizontalDivider()
 }
 
 @Composable

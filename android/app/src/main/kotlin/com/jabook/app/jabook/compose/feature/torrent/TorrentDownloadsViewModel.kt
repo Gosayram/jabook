@@ -68,9 +68,7 @@ public sealed interface TorrentDownloadsUiState {
         val completedDownloads: ImmutableList<TorrentDownload>,
         val errorDownloads: ImmutableList<TorrentDownload>,
         val historyItems: ImmutableList<DownloadHistoryItem>,
-        val downloadingCount: Int,
-        val totalDownloadSpeed: Long,
-        val queuedCount: Int,
+        val activity: TorrentActivitySummary,
         val audiobookStorageUsed: Long,
         val totalStorageUsed: Long,
         val availableStorage: Long,
@@ -161,12 +159,6 @@ public class TorrentDownloadsViewModel
                         // Seeding = fully downloaded and sharing: it belongs with completed books, not under "Downloading"
                         val completed = allDownloads.filter { it.state == TorrentState.COMPLETED || it.state == TorrentState.SEEDING }
                         val errors = allDownloads.filter { it.state == TorrentState.ERROR }
-                        val queued = allDownloads.filter { it.state == TorrentState.QUEUED }
-                        val downloading = allDownloads.filter { it.state == TorrentState.DOWNLOADING }
-
-                        // Calculate stats
-                        val totalDownloadSpeed = downloading.sumOf { it.downloadSpeed.toLong() }
-
                         // Calculate storage stats
                         val storageStats = calculateStorageStats(allDownloads)
 
@@ -176,9 +168,7 @@ public class TorrentDownloadsViewModel
                             completedDownloads = completed.toImmutableList(),
                             errorDownloads = errors.toImmutableList(),
                             historyItems = historyItems.take(50).toImmutableList(),
-                            downloadingCount = downloading.size,
-                            totalDownloadSpeed = totalDownloadSpeed,
-                            queuedCount = queued.size,
+                            activity = TorrentActivitySummary.of(allDownloads),
                             audiobookStorageUsed = storageStats.audiobookStorageUsed,
                             totalStorageUsed = storageStats.totalStorageUsed,
                             availableStorage = storageStats.availableStorage,

@@ -335,9 +335,10 @@ class TorrentDownloadsViewModelTest {
                 assertEquals(1, success.pausedDownloads.size) // paused
                 assertEquals(1, success.completedDownloads.size) // completed
                 assertEquals(1, success.errorDownloads.size) // error
-                assertEquals(1, success.queuedCount) // queued
-                assertEquals(1, success.downloadingCount)
-                assertEquals(100L, success.totalDownloadSpeed)
+                assertEquals(1, success.activity.queued) // queued
+                assertEquals(1, success.activity.downloading)
+                assertEquals(1, success.activity.paused)
+                assertEquals(100L, success.activity.downloadSpeed)
             }
         }
 

@@ -2929,9 +2929,6 @@
     <string name="seeding_paused_state">Раздача (На паузе)</string>
     <string name="in_library">В библиотеке</string>
     <!-- Settings: Active Downloads -->
-    <string name="active_downloads">Активные загрузки</string>
-    <string name="downloading_count_speed">%1$d загружается • %2$s</string>
-    <string name="downloads_paused_or_queued">%1$d загрузок активно</string>
     <plurals name="downloads_active_plural">
         <item quantity="one">Активна %1$d загрузка</item>
         <item quantity="few">Активны %1$d загрузки</item>
@@ -3142,9 +3139,6 @@
     <string name="downloadsActiveTab">Активные</string>
     <string name="downloadsHistoryTab">История</string>
     <string name="streamingBufferLabel">Стриминг (%1$s)</string>
-    <string name="downloadsActiveSummary">Активные загрузки</string>
-    <string name="downloadsActiveStats">%1$d загружается • %2$s • %3$d в очереди</string>
-    <string name="downloadsPausedNoSpeed">%1$d загружается • На паузе • %2$d в очереди</string>
     <string name="no_active_downloads">Нет активных загрузок</string>
     <string name="storageUsedLabel">%1$s использовано • %2$s свободно</string>
     <string name="storageLegendAudiobooks">Аудиокниги</string>
@@ -3375,4 +3369,32 @@
     <string name="festiveColorsDesc">Ледяной акцент и золотые детали</string>
     <string name="anrTitle">Jabook перестал отвечать</string>
     <string name="anrSubtitle">В прошлый раз приложение зависло, и Android его закрыл. Ниже — где именно оно застряло.</string>
+    <!-- Сводка торрентов (строка в настройках, карточка в загрузках): только используемые режимы -->
+    <string name="torrentActivityDownloading">Идёт загрузка</string>
+    <string name="torrentActivitySeeding">Идёт раздача</string>
+    <string name="torrentActivityPaused">Загрузки на паузе</string>
+    <plurals name="torrentActivityDownloadingCount">
+        <item quantity="one">%1$d загружается</item>
+        <item quantity="few">%1$d загружаются</item>
+        <item quantity="many">%1$d загружаются</item>
+        <item quantity="other">%1$d загружаются</item>
+    </plurals>
+    <plurals name="torrentActivityQueuedCount">
+        <item quantity="one">%1$d в очереди</item>
+        <item quantity="few">%1$d в очереди</item>
+        <item quantity="many">%1$d в очереди</item>
+        <item quantity="other">%1$d в очереди</item>
+    </plurals>
+    <plurals name="torrentActivityPausedCount">
+        <item quantity="one">%1$d на паузе</item>
+        <item quantity="few">%1$d на паузе</item>
+        <item quantity="many">%1$d на паузе</item>
+        <item quantity="other">%1$d на паузе</item>
+    </plurals>
+    <plurals name="torrentActivitySeedingCount">
+        <item quantity="one">%1$d раздаётся</item>
+        <item quantity="few">%1$d раздаются</item>
+        <item quantity="many">%1$d раздаются</item>
+        <item quantity="other">%1$d раздаются</item>
+    </plurals>
 </resources>

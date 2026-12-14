@@ -403,9 +403,7 @@ public fun TorrentDownloadsScreen(
                         completedDownloads = state.completedDownloads,
                         errorDownloads = state.errorDownloads,
                         historyItems = state.historyItems,
-                        downloadingCount = state.downloadingCount,
-                        totalDownloadSpeed = state.totalDownloadSpeed,
-                        queuedCount = state.queuedCount,
+                        activity = state.activity,
                         audiobookStorageUsed = state.audiobookStorageUsed,
                         totalStorageUsed = state.totalStorageUsed,
                         availableStorage = state.availableStorage,
@@ -432,9 +430,7 @@ private fun TorrentDownloadsList(
     completedDownloads: List<TorrentDownload>,
     errorDownloads: List<TorrentDownload>,
     historyItems: List<DownloadHistoryItem>,
-    downloadingCount: Int,
-    totalDownloadSpeed: Long,
-    queuedCount: Int,
+    activity: TorrentActivitySummary,
     audiobookStorageUsed: Long,
     totalStorageUsed: Long,
     availableStorage: Long,
@@ -454,12 +450,10 @@ private fun TorrentDownloadsList(
         verticalArrangement = Arrangement.spacedBy(itemSpacing),
     ) {
         // Active summary card
-        if (!showCompletedOnly && activeDownloads.isNotEmpty()) {
+        if (!showCompletedOnly && !activity.isEmpty) {
             item {
                 ActiveDownloadsSummaryCard(
-                    downloadingCount = downloadingCount,
-                    downloadSpeed = totalDownloadSpeed,
-                    queuedCount = queuedCount,
+                    activity = activity,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -560,14 +554,10 @@ private fun TorrentDownloadsList(
     }
 }
 
-/**
- * Active downloads summary card showing count and speed.
- */
+/** What the torrents are doing now: headline by the leading mode, then only the modes in use. */
 @Composable
 private fun ActiveDownloadsSummaryCard(
-    downloadingCount: Int,
-    downloadSpeed: Long,
-    queuedCount: Int,
+    activity: TorrentActivitySummary,
     modifier: Modifier = Modifier,
 ) {
     Card(
@@ -581,25 +571,13 @@ private fun ActiveDownloadsSummaryCard(
             modifier = Modifier.padding(16.dp),
         ) {
             Text(
-                text = stringResource(R.string.downloadsActiveSummary),
+                text = activity.title(),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text =
-                    if (downloadSpeed > 0) {
-                        stringResource(
-                            R.string.downloadsActiveStats,
-                            downloadingCount,
-                            UiFormatters.formatSpeedBytes(downloadSpeed, LocalContext.current.resources),
-                            queuedCount,
-                        )
-                    } else if (downloadingCount > 0 || queuedCount > 0) {
-                        stringResource(R.string.downloadsPausedNoSpeed, downloadingCount, queuedCount)
-                    } else {
-                        stringResource(R.string.no_active_downloads)
-                    },
+                text = activity.details(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

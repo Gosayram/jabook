@@ -153,9 +153,12 @@ public class SettingsViewModel
                 )
         public val activeDownloadsCount: StateFlow<Int> =
             activeDownloads
-                // Badge = work in progress; a seeding (already downloaded) book is not "active"
-                .map { list -> list.count { it.state != TorrentState.SEEDING } }
-                .stateIn(
+                // Badge = what still downloads: a paused or seeding book is not work in progress.
+                .map { list ->
+                    com.jabook.app.jabook.compose.feature.torrent.TorrentActivitySummary
+                        .of(list)
+                        .let { it.downloading + it.queued }
+                }.stateIn(
                     scope = viewModelScope,
                     started = SharingStarted.WhileSubscribed(5000),
                     initialValue = 0,
