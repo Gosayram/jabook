@@ -20,6 +20,8 @@ import com.jabook.app.jabook.compose.domain.model.Chapter
 private val GENERIC_CHAPTER_TITLE_PATTERN =
     Regex("""^(?:Chapter|Глава|Ch|Гл|Track|Трек|File|Audio)[ ._-]*(\d+)(.*)$""", RegexOption.IGNORE_CASE)
 
+private val SCANNER_PLACEHOLDER = Regex("""Chapter (\d+)""")
+
 private val AUDIO_EXTENSION = Regex("""\.(mp3|m4a|m4b|aac|ogg|opus|flac|wav|wma)$""", RegexOption.IGNORE_CASE)
 
 // "01 - ", "001. ", "3) " in front of a real title.
@@ -78,6 +80,9 @@ public object ChapterUtils {
         val raw = rawTitle?.trim().orEmpty()
         // The setting only controls rewriting of titles that carry words; a bare file code
         // ("gl01-01") is never useful, so it becomes "<prefix> N" either way.
+        // "Chapter 7" alone is the scanner's own stand-in for an untitled file, not a title: always in the UI language
+        // (with normalization off it showed as English "Chapter 1" in a Russian player).
+        SCANNER_PLACEHOLDER.matchEntire(raw)?.let { return "$localizedPrefix ${it.groupValues[1].toInt()}" }
         if (!normalizeEnabled && raw.hasWords()) return raw
         val cleaned = raw.replace(AUDIO_EXTENSION, "").replace('_', ' ').trim()
         GENERIC_CHAPTER_TITLE_PATTERN.find(cleaned)?.let { match ->

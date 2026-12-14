@@ -52,5 +52,7 @@ class ChapterUtilsDisplayTitleTest {
     fun `normalization off keeps worded titles raw but still replaces bare file codes`() {
         assertThat(ChapterUtils.displayTitle("01 - Пролог", 0, "Глава", normalizeEnabled = false)).isEqualTo("01 - Пролог")
         assertThat(ChapterUtils.displayTitle("gl01-01", 0, "Глава", normalizeEnabled = false)).isEqualTo("Глава 1")
+        // The scanner's English stand-in for an untitled file follows the UI language even with normalization off.
+        assertThat(ChapterUtils.displayTitle("Chapter 1", 0, "Глава", normalizeEnabled = false)).isEqualTo("Глава 1")
     }
 }

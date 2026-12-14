@@ -121,6 +121,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -770,6 +771,27 @@ public fun PlayerScreen(
 
     // Player content
 
+    // Over the cover backdrop the bar and the status bar take the colour readable on it: the theme's (dark in the light
+    // theme) was near-invisible on a dark cover.
+    val barContent =
+        (uiState as? PlayerState.Active)
+            ?.themeColors
+            ?.surfaceColor
+            ?.let { ContrastPolicy.preferredOnColor(it) }
+            ?: MaterialTheme.colorScheme.onSurface
+    val lightBarIcons = barContent.luminance() > 0.5f
+    val playerView = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(lightBarIcons) {
+        val controller =
+            (playerView.context as? android.app.Activity)?.window?.let {
+                androidx.core.view.WindowCompat
+                    .getInsetsController(it, playerView)
+            }
+        val previous = controller?.isAppearanceLightStatusBars
+        controller?.isAppearanceLightStatusBars = !lightBarIcons
+        onDispose { if (previous != null) controller.isAppearanceLightStatusBars = previous }
+    }
+
     // SupportingPaneScaffold for adaptive chapter display (library-default 360/412 widths, 24dp spacer)
     SupportingPaneScaffold(
         directive = scaffoldNavigator.scaffoldDirective,
@@ -810,7 +832,7 @@ public fun PlayerScreen(
                                 androidx.compose.material3.Text(
                                     text = stringResource(R.string.nowListening),
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                    color = barContent.copy(alpha = 0.85f),
                                 )
                             },
                             navigationIcon = {
@@ -842,6 +864,8 @@ public fun PlayerScreen(
                             colors =
                                 androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
                                     containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                    navigationIconContentColor = barContent,
+                                    actionIconContentColor = barContent,
                                 ),
                         )
                     },
@@ -856,7 +880,9 @@ public fun PlayerScreen(
                                     start = padding.calculateStartPadding(layoutDirection),
                                     top = if (drawsUnderTopBar) 0.dp else padding.calculateTopPadding(),
                                     end = padding.calculateEndPadding(layoutDirection),
-                                    bottom = padding.calculateBottomPadding(),
+                                    // The player pads its controls for the navigation bar itself; insetting here too
+                                    // left the light window background as a white strip under the dark backdrop.
+                                    bottom = if (drawsUnderTopBar) 0.dp else padding.calculateBottomPadding(),
                                 ).onPreviewKeyEvent { keyEvent ->
                                     if (keyEvent.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                                     val shouldIgnoreShortcuts =
