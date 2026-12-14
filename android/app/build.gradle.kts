@@ -777,6 +777,11 @@ detekt {
             "src/test/kotlin",
         ),
     )
+
+    // All Kotlin lives in src/main and src/test, so one variant covers it. Type resolution across all 8 variants
+    // compiled the app 8 times and ran the CI runner's Kotlin compiler out of memory.
+    ignoredBuildTypes = listOf("release")
+    ignoredFlavors = listOf("dev", "stage", "prod")
 }
 
 // JaCoCo configuration for test coverage
