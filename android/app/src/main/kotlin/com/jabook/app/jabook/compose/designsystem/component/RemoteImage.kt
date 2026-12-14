@@ -84,9 +84,12 @@ public fun RemoteImage(
     fallbackColor: Color = MaterialTheme.colorScheme.surfaceVariant,
     /** When true, shows a small centered progress indicator while loading. */
     showLoadingIndicator: Boolean = true,
+    /** Shown centered when the image fails to load (e.g. a book glyph for a cover), so it does not read as empty. */
+    errorIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
 ) {
     val context = LocalContext.current
     var isLoading by remember(src) { mutableStateOf(true) }
+    var failed by remember(src) { mutableStateOf(false) }
 
     // Build ImageRequest with proper error handling; remembered to avoid rebuilds on recomposition
     val imageRequest =
@@ -123,8 +126,19 @@ public fun RemoteImage(
             contentDescription = contentDescription,
             modifier = Modifier.matchParentSize(),
             contentScale = contentScale,
-            onState = { state -> isLoading = state is AsyncImagePainter.State.Loading },
+            onState = { state ->
+                isLoading = state is AsyncImagePainter.State.Loading
+                failed = state is AsyncImagePainter.State.Error
+            },
         )
+        if (errorIcon != null && failed) {
+            androidx.compose.material3.Icon(
+                imageVector = errorIcon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                modifier = Modifier.align(Alignment.Center).size(40.dp),
+            )
+        }
         if (showLoadingIndicator && isLoading) {
             CircularWavyProgressIndicator(
                 modifier =
