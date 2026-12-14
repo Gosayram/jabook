@@ -324,7 +324,7 @@ public class TorrentDownloadsViewModel
 
         init {
             viewModelScope.launch {
-                if (repository.getAll().any { it.isActive }) torrentManager.resumePersistedDownloads()
+                torrentManager.resumePersistedDownloads(repository.getAll())
             }
             // Check for initial magnet link
             try {
