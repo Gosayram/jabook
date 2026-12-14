@@ -14,24 +14,29 @@
 
 package com.jabook.app.jabook.compose.designsystem.component
 
-import android.app.Activity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.platform.LocalView
-import androidx.core.view.WindowCompat
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 
 /**
- * While in composition, the status-bar icons are light ([light] = true) or dark, whatever the app theme says; the
- * previous look comes back when the screen leaves. For screens drawn over full-bleed art (player backdrop, onboarding
- * picture), where the light theme's dark icons were unreadable.
+ * Status-bar icon colour asked for by the screen on show (null = follow the theme). The app theme applies it: a screen
+ * setting the window itself was undone whenever the theme recomposed (dark icons came back on the onboarding art).
+ */
+public object StatusBarIconsOverride {
+    /** True = light icons (for dark full-bleed art), false = dark icons, null = the theme decides. */
+    public var lightIcons: Boolean? by mutableStateOf(null)
+}
+
+/**
+ * While in composition, the status-bar icons are light ([light] = true) or dark whatever the app theme says; the theme's
+ * own choice comes back when the screen leaves. For screens drawn over full-bleed art (player backdrop, onboarding).
  */
 @Composable
 public fun StatusBarIcons(light: Boolean) {
-    val view = LocalView.current
     DisposableEffect(light) {
-        val controller = (view.context as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
-        val previous = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = !light
-        onDispose { if (previous != null) controller.isAppearanceLightStatusBars = previous }
+        StatusBarIconsOverride.lightIcons = light
+        onDispose { StatusBarIconsOverride.lightIcons = null }
     }
 }
