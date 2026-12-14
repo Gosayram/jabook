@@ -34,6 +34,8 @@ public object SpacingTokens {
     public val ContentPaddingCompact: Dp = 16.dp
     public val ContentPaddingMedium: Dp = 24.dp
     public val ContentPaddingExpanded: Dp = 24.dp
-    public val GridMinCellCompact: Dp = 150.dp
+
+    // 140, not 150: a 360 dp phone has 296 dp for the search grid (screen + grid padding), so 150 gave one huge card.
+    public val GridMinCellCompact: Dp = 140.dp
     public val GridMinCellExpanded: Dp = 168.dp
 }

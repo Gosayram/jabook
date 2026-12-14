@@ -628,11 +628,15 @@ private fun festiveNavColors(): androidx.compose.material3.adaptive.navigationsu
             androidx.compose.material3.NavigationBarItemDefaults.colors(
                 indicatorColor = container,
                 selectedIconColor = content,
+                // The default (secondary) label clashed with the gold pill where there is no dynamic colour (cyan).
+                selectedTextColor = MaterialTheme.colorScheme.onSurface,
             ),
         navigationRailItemColors =
             androidx.compose.material3.NavigationRailItemDefaults.colors(
                 indicatorColor = container,
                 selectedIconColor = content,
+                // The default (secondary) label clashed with the gold pill where there is no dynamic colour (cyan).
+                selectedTextColor = MaterialTheme.colorScheme.onSurface,
             ),
     )
 }

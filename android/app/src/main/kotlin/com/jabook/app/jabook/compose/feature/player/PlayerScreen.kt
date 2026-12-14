@@ -779,18 +779,8 @@ public fun PlayerScreen(
             ?.surfaceColor
             ?.let { ContrastPolicy.preferredOnColor(it) }
             ?: MaterialTheme.colorScheme.onSurface
-    val lightBarIcons = barContent.luminance() > 0.5f
-    val playerView = androidx.compose.ui.platform.LocalView.current
-    androidx.compose.runtime.DisposableEffect(lightBarIcons) {
-        val controller =
-            (playerView.context as? android.app.Activity)?.window?.let {
-                androidx.core.view.WindowCompat
-                    .getInsetsController(it, playerView)
-            }
-        val previous = controller?.isAppearanceLightStatusBars
-        controller?.isAppearanceLightStatusBars = !lightBarIcons
-        onDispose { if (previous != null) controller.isAppearanceLightStatusBars = previous }
-    }
+    com.jabook.app.jabook.compose.designsystem.component
+        .StatusBarIcons(light = barContent.luminance() > 0.5f)
 
     // SupportingPaneScaffold for adaptive chapter display (library-default 360/412 widths, 24dp spacer)
     SupportingPaneScaffold(

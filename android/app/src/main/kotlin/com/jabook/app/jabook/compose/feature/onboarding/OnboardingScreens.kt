@@ -91,6 +91,10 @@ public fun OnboardingScreen(
     // system animation scales at 0x — see ReducedMotionPolicy)
     val motionScheme = LocalJabookMotionScheme.current
     val reducedMotion = rememberReduceMotion()
+    // Welcome and features are drawn over dark full-screen art: the light theme's dark status icons vanished on it.
+    com.jabook.app.jabook.compose.designsystem.component.StatusBarIcons(
+        light = uiState.currentStep != OnboardingStep.PERMISSIONS,
+    )
 
     androidx.compose.animation.Crossfade(
         targetState = uiState.currentStep,
