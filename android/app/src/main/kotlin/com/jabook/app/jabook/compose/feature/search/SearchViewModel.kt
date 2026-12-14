@@ -173,14 +173,15 @@ public class SearchViewModel
         private val _indexCategories =
             MutableStateFlow<List<com.jabook.app.jabook.compose.data.local.dao.IndexCategoryCount>>(emptyList())
 
-        /** Categories of the offline index, largest first: the Search tab's entry into browsing. */
+        /** Categories of the offline index, most wanted genres first ([IndexCategoryOrder]): the Search tab's entry into browsing. */
         public val indexCategories: StateFlow<List<com.jabook.app.jabook.compose.data.local.dao.IndexCategoryCount>> =
             _indexCategories.asStateFlow()
 
         /** Reads the index's categories (once it has topics); cheap enough to repeat after an index update. */
         public fun loadIndexCategories() {
             viewModelScope.launch {
-                _indexCategories.value = runCatching { rutrackerRepository.getIndexCategories() }.getOrNull().orEmpty()
+                _indexCategories.value =
+                    IndexCategoryOrder.sort(runCatching { rutrackerRepository.getIndexCategories() }.getOrNull().orEmpty())
             }
         }
 
