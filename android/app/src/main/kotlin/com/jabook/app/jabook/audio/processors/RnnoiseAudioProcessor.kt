@@ -16,6 +16,7 @@ package com.jabook.app.jabook.audio.processors
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor.AudioFormat
+import androidx.media3.common.audio.AudioProcessor.StreamMetadata
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import com.jabook.app.jabook.util.LogUtils
@@ -115,7 +116,7 @@ public class RnnoiseAudioProcessor internal constructor(
         return if (supported) inputAudioFormat else AudioFormat.NOT_SET
     }
 
-    override fun onFlush() {
+    override fun onFlush(streamMetadata: StreamMetadata) {
         val newChannels = inputAudioFormat.channelCount
         if (!isActive) {
             releaseStates()

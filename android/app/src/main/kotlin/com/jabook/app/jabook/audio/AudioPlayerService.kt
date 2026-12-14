@@ -412,6 +412,12 @@ public class AudioPlayerService : MediaLibraryService() {
         )
         public fun getInstance(): AudioPlayerService? = instance
 
+        /** Whether the service is running; never creates or binds it. */
+        public fun isRunning(): Boolean = instance != null
+
+        /** Audio session of the active player, or 0 (global) when the service is not running. */
+        public fun activeAudioSessionId(): Int = instance?.getActivePlayer()?.audioSessionId ?: 0
+
         /**
          * Gets flavor suffix for non-prod builds.
          * Returns formatted flavor name (capitalized) or empty string for prod.

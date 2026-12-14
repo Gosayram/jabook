@@ -1068,7 +1068,6 @@ private fun IndexCategoriesSection(
             ) {
                 items(categories, key = { it.name }) { category ->
                     androidx.compose.material3.ListItem(
-                        headlineContent = { Text(category.name) },
                         trailingContent = {
                             Text(
                                 text = category.count.toString(),
@@ -1085,7 +1084,9 @@ private fun IndexCategoriesSection(
                                 showAll = false
                                 onCategoryClick(category.name)
                             },
-                    )
+                    ) {
+                        Text(category.name)
+                    }
                 }
             }
         }
