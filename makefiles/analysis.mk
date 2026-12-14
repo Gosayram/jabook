@@ -1,5 +1,5 @@
 # ============================================================================
-# APK Analysis & SDK Tools — apkanalyzer, lint, retrace, r8
+# APK Analysis & SDK Tools — apkanalyzer, lint, retrace
 # ============================================================================
 
 ## APK Analysis
@@ -125,29 +125,3 @@ retrace: ## Deobfuscate R8 stack trace (STACKTRACE=file.txt)
 	$(RETRACE) $$MAPPING_FILE "$(STACKTRACE)"; \
 	echo ""; \
 	echo "✅ Deobfuscation complete"
-
-.PHONY: r8-check
-r8-check: ## Verify R8 keep rules (proguard-rules.pro)
-	@echo "Checking R8 keep rules..."
-	@if [ ! -f "$(R8)" ]; then \
-		echo "❌ R8 tool not found at $(R8)"; \
-		exit 1; \
-	fi; \
-	RULES_FILE="$(RULES)"; \
-	if [ -z "$$RULES_FILE" ]; then \
-		RULES_FILE="android/app/proguard-rules.pro"; \
-	fi; \
-	if [ ! -f "$$RULES_FILE" ]; then \
-		echo "❌ Rules file not found: $$RULES_FILE"; exit 1; \
-	fi; \
-	echo "📋 Checking rules: $$RULES_FILE"; \
-	echo ""; \
-	echo "--- Rules content ---"; \
-	grep -v '^#' "$$RULES_FILE" | grep -v '^$$'; \
-	echo ""; \
-	echo "--- Syntax validation ---"; \
-	$(R8) --version 2>/dev/null; \
-	echo ""; \
-	echo "ℹ️  Full R8 validation requires a complete build (make build-prod)"; \
-	echo "   Mapping: build/app/outputs/mapping/prodRelease/mapping.txt"; \
-	echo "✅ Rules file looks valid"

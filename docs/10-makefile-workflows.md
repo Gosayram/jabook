@@ -20,18 +20,17 @@ make help
 | Запустить полный локальный набор unit-тестов | `make test` | Unit-тесты варианта `beta` |
 
 > [!IMPORTANT]
-> `make beta` форматирует код, компилирует `BetaDebug` и затем устанавливает уже существующий `beta/release` APK. Для первой beta-сборки сначала используйте `make build-beta` или `make build-signed-apk-beta`.
+> `make beta` форматирует код, компилирует `BetaDebug` и устанавливает подписанный `beta/release` через Gradle. Нужен настроенный сертификат (`android/key.properties`, см. `make sign-android`).
 
 ## Beta: рекомендуемые сценарии
 
 ### Локально проверить beta APK
 
 ```bash
-make build-beta
 make install-beta
 ```
 
-`build-beta` создаёт release APK, а `install-beta` устанавливает `app-beta-release.apk` через ADB. Для установки нужен подключённый и авторизованный Android-устройство или эмулятор.
+`install-beta` собирает подписанный beta release и ставит его через Gradle (`installBetaRelease`). Нужно подключённое и авторизованное Android-устройство или эмулятор.
 
 ### Собрать и запустить подписанную beta на устройстве
 
@@ -66,7 +65,7 @@ make sign-android
 | Только компиляция beta | `make compile-beta` | Проверка кода, специфичного для beta |
 | Все поддерживаемые компиляционные варианты | `make compile` | Перед широкой проверкой изменений |
 | Автоматическое форматирование Kotlin | `make fmt-kotlin` | До ревью или после ошибок ktlint/detekt |
-| Установка уже собранного dev APK | `make run` | Когда APK уже есть и нужен только install |
+| Обновить dev на эмуляторе, сохранив данные | `make emu-update` | Ставит dev поверх и перезапускает (`EMU_SERIAL=…` при нескольких эмуляторах) |
 
 ## Проверки качества
 
@@ -87,7 +86,7 @@ make sign-android
 | Быстрые unit-тесты без медленных групп | `make test-fast` |
 | Все unit-тесты beta | `make test` |
 | Строгий набор beta и prod, один worker | `make test-strict` или `make test-all` |
-| Аудио и загрузки | `make test-audio` |
+| Аудио и торрент-загрузки | `make test-audio` |
 | Плеер и UI плеера | `make test-player` |
 | Room, репозитории и миграции | `make test-storage` |
 | Отчёт покрытия | `make test-coverage` |
@@ -119,7 +118,7 @@ make run-beta-debug # Собрать beta и записывать подробн
 ```bash
 make version                         # Прочитать версию из .release-version
 make increment-build                 # Увеличить только build number
-make update-version NEW_VERSION=1.2.3 # Задать версию явно
+make update-version NEW_VERSION=1.2.3 # Задать версию, номер сборки сохраняется
 make android-lint                    # Запустить Android Lint
 make clean                           # Удалить build-артефакты
 ```

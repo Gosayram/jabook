@@ -496,13 +496,8 @@ public class AudioPlayerServiceInitializer(
             service.mediaLibrarySession = sessionBuilder.build()
             service.setNotificationProvider(notificationProvider)
 
-            // Reserve space for skip buttons in notification (prevents jumping when buttons change)
-            // Following Media3 official pattern from DemoPlaybackService
-            service.mediaLibrarySession?.sessionExtras =
-                Bundle().apply {
-                    putBoolean(androidx.media3.session.MediaConstants.EXTRAS_KEY_SLOT_RESERVATION_SEEK_TO_PREV, true)
-                    putBoolean(androidx.media3.session.MediaConstants.EXTRAS_KEY_SLOT_RESERVATION_SEEK_TO_NEXT, true)
-                }
+            // Skip-button space in the notification is reserved by the media button preferences' slots
+            // (MediaSessionLayoutHelper: SLOT_BACK / SLOT_FORWARD); Media3 deprecated the old slot-reservation extras.
 
             // Periodically update sessionExtras with dynamic state so Auto / WearOS
             // can read sleep timer remaining and playback speed without custom commands.
@@ -524,8 +519,6 @@ public class AudioPlayerServiceInitializer(
                         lastTimerActive = isTimerActive
                         service.mediaLibrarySession?.sessionExtras =
                             Bundle().apply {
-                                putBoolean(androidx.media3.session.MediaConstants.EXTRAS_KEY_SLOT_RESERVATION_SEEK_TO_PREV, true)
-                                putBoolean(androidx.media3.session.MediaConstants.EXTRAS_KEY_SLOT_RESERVATION_SEEK_TO_NEXT, true)
                                 putLong(AudioPlayerService.EXTRA_SLEEP_TIMER_REMAINING_MS, remaining * 1000L)
                                 putFloat(AudioPlayerService.EXTRA_PLAYBACK_SPEED, speed)
                                 putBoolean(AudioPlayerService.EXTRA_IS_SLEEP_TIMER_ACTIVE, isTimerActive)

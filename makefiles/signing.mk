@@ -1,5 +1,5 @@
 # ============================================================================
-# Signing Commands — key generation and Gradle signing configuration
+# Signing Commands — release keystore and android/key.properties
 # ============================================================================
 
 ## Signing
@@ -8,10 +8,7 @@
 sign-android: ## Generate signing keys and setup Android signing
 	@if [ -f "$(SIGNING_SCRIPT)" ]; then \
 		$(SIGNING_SCRIPT); \
-		echo "Android signing configured successfully"; \
-		echo "Patching Gradle configuration..."; \
-		scripts/patch-gradle-signing.sh; \
-		echo "Gradle configuration patched successfully"; \
+		echo "✅ Android signing configured (android/key.properties)"; \
 	else \
 		echo "Error: Signing script not found at $(SIGNING_SCRIPT)"; \
 		echo "Please create .key-generate.conf from .key-generate.example.conf"; \
@@ -32,15 +29,5 @@ use-existing-android-cert: ## Use existing Android certificate for signing
 		fi \
 	else \
 		echo "Error: Signing script not found at $(SIGNING_SCRIPT)"; \
-		exit 1; \
-	fi
-
-.PHONY: patch-gradle-signing
-patch-gradle-signing: ## Patch Gradle signing configuration
-	@if [ -f "scripts/patch-gradle-signing.sh" ]; then \
-		scripts/patch-gradle-signing.sh; \
-		echo "✅ Gradle configuration patched successfully"; \
-	else \
-		echo "Error: Patch script not found at scripts/patch-gradle-signing.sh"; \
 		exit 1; \
 	fi

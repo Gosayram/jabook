@@ -25,12 +25,12 @@ build-bundle-prod: ## Build prod App Bundle (AAB)
 	@echo "✅ Prod AAB built at: build/app/outputs/bundle/prodRelease"
 
 .PHONY: build-signed-apk
-build-signed-apk: use-existing-android-cert patch-gradle-signing ## Build signed prod APKs (split + universal)
+build-signed-apk: use-existing-android-cert ## Build signed prod APKs (split + universal)
 	@cd android && ./gradlew :app:assembleProdRelease
 	@echo "✅ Signed prod APKs built at: build/app/outputs/apk/prod/release/"
 
 .PHONY: build-signed-apk-beta
-build-signed-apk-beta: use-existing-android-cert patch-gradle-signing ## Build signed beta APKs (split + universal)
+build-signed-apk-beta: use-existing-android-cert ## Build signed beta APKs (split + universal)
 	@cd android && ./gradlew :app:assembleBetaRelease
 	@echo "✅ Signed beta APKs built at: build/app/outputs/apk/beta/release"
 

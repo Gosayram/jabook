@@ -475,7 +475,7 @@ public class TorrentManager
                     downloadsFlow
                         .map { map ->
                             map.keys +
-                                map.values.filter { it.state == TorrentState.SEEDING || it.state == TorrentState.FINISHED }.map {
+                                map.values.filter { it.state == TorrentState.SEEDING || it.state == TorrentState.COMPLETED }.map {
                                     "done:" +
                                         it.hash
                                 }
@@ -535,7 +535,6 @@ public class TorrentManager
                     downloads.values
                         .filter {
                             it.state == TorrentState.SEEDING ||
-                                it.state == TorrentState.FINISHED ||
                                 it.state == TorrentState.COMPLETED
                         }.map { it.hash }
                         .filter { it !in seedingPausedTorrents }

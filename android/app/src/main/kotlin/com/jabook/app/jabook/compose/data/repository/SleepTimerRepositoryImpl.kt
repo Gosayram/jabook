@@ -77,7 +77,7 @@ public class SleepTimerRepositoryImpl
             // A choice made before the stored one is read wins: only fill the value while it is still unset.
             scope.launch(dispatchers.io) { loadLastFixedDurationMinutes()?.let { _lastFixedDurationMinutes.compareAndSet(null, it) } }
             // Initialize MediaController for service access (the poll loop connects later if the service starts).
-            if (AudioPlayerService.getInstance() != null) initMediaController()
+            if (AudioPlayerService.isRunning()) initMediaController()
 
             // Poll service for timer state with adaptive polling interval.
             // Poll fast only while a timer is believed active; idle heartbeat is slow
@@ -141,7 +141,7 @@ public class SleepTimerRepositoryImpl
          */
         private suspend fun awaitController(): MediaController? {
             mediaController?.let { return it }
-            if (AudioPlayerService.getInstance() == null) return null
+            if (!AudioPlayerService.isRunning()) return null
             if (mediaControllerFuture == null) initMediaController()
             val future = mediaControllerFuture ?: return null
             return try {
@@ -180,7 +180,7 @@ public class SleepTimerRepositoryImpl
             if (controller == null) {
                 // Reconnect only to a running service: building a controller binds and so creates the service,
                 // and this loop runs for the whole process - it brought the player back every minute after a stop.
-                if (mediaControllerFuture == null && AudioPlayerService.getInstance() != null) {
+                if (mediaControllerFuture == null && AudioPlayerService.isRunning()) {
                     initMediaController()
                 }
                 if (_timerState.value !is SleepTimerState.Idle) {

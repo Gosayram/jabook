@@ -608,7 +608,7 @@ private fun SystemAudioEffectsItem() {
         subtitle = stringResource(R.string.system_audio_effects_desc),
         onClick = {
             // The session of the playing book, so the panel adjusts our sound; 0 (global) before playback starts.
-            val session = AudioPlayerService.getInstance()?.getActivePlayer()?.audioSessionId ?: 0
+            val session = AudioPlayerService.activeAudioSessionId()
             runCatching { context.startActivity(Intent(intent).putExtra(AudioEffect.EXTRA_AUDIO_SESSION, session)) }
         },
     )
