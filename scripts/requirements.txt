@@ -10,4 +10,4 @@ rich==15.0.0
 ruff==0.16.3
 shellingham==1.5.4
 typer==0.27.1
-urllib3==2.6.2
+urllib3==2.8.0
