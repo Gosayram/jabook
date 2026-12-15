@@ -63,7 +63,7 @@ okhttp = "5.5.0"
 retrofit = "3.0.0"
 jsoup = "1.23.2"
 # Linear-time regex (RE2) for matching attacker-controlled HTML — ReDoS guard.
-re2j = "1.8"
+re2j = "1.9"
 
 # Image Loading
 coil3 = "3.6.0"
