@@ -20,6 +20,7 @@ import com.jabook.app.jabook.compose.data.local.dao.OfflineSearchDao
 import com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity
 import com.jabook.app.jabook.compose.data.local.entity.toCachedTopicEntity
 import com.jabook.app.jabook.compose.data.network.MirrorManager
+import com.jabook.app.jabook.compose.data.network.RutrackerRequestGate
 import com.jabook.app.jabook.compose.data.remote.api.RutrackerApi
 import com.jabook.app.jabook.compose.data.remote.mapper.toDomain
 import com.jabook.app.jabook.compose.data.remote.model.SearchResult
@@ -86,6 +87,7 @@ public class ForumIndexer
         private val userPreferencesRepository: UserPreferencesRepository,
         private val authRepository: AuthRepository,
         private val loggerFactory: LoggerFactory,
+        private val requestGate: RutrackerRequestGate,
     ) {
         private val logger = loggerFactory.get("ForumIndexer")
 
@@ -151,18 +153,18 @@ public class ForumIndexer
 
         public companion object {
             private const val TOPICS_PER_PAGE = 50
-            private const val BASE_DELAY_MS = 300L
+            private const val BASE_DELAY_MS = 2_000L
 
             // Backfill pages are deeper history — pace them slower so long runs
             // don't trip Cloudflare's rate heuristics.
-            private const val BACKFILL_BASE_DELAY_MS = 600L
-            private const val JITTER_RANGE_MS = 150L // ±150ms random jitter
+            private const val BACKFILL_BASE_DELAY_MS = 3_000L
+            private const val JITTER_RANGE_MS = 500L // ±500ms random jitter
             internal const val MAX_PAGES_PER_FORUM = 100_000
 
             private const val INCREMENTAL_UPDATE_INTERVAL_HOURS = 24L
             private const val MAX_AGE_FOR_UPDATE_MS = INCREMENTAL_UPDATE_INTERVAL_HOURS * 60 * 60 * 1000
 
-            private const val MAX_CONCURRENT_FORUMS = 3
+            private const val MAX_CONCURRENT_FORUMS = 1
             private const val BATCH_SIZE_FOR_DB = 100
 
             // Fresh-first phase: newest pages crawled for every forum before any
@@ -243,7 +245,7 @@ public class ForumIndexer
             }
 
             /**
-             * Polite delay with jitter (±150ms around base).
+             * Polite delay with jitter (±500ms around base).
              * Avoids fixed-interval requests that look like bot behavior.
              */
             private suspend fun politeDelay(baseMs: Long = BASE_DELAY_MS) {
@@ -813,48 +815,6 @@ public class ForumIndexer
         }
 
         /**
-         * Incremental update: only update topics that are old or missing.
-         *
-         * @param forumIds Comma-separated list of forum IDs to check
-         * @param maxAgeMs Maximum age in milliseconds (topics older than this will be updated)
-         * @param onProgress Progress callback
-         * @return Number of topics updated
-         */
-        public suspend fun incrementalUpdate(
-            forumIds: String,
-            maxAgeMs: Long = MAX_AGE_FOR_UPDATE_MS,
-            onProgress: ((forumId: String, updated: Int, total: Int) -> Unit)? = null,
-        ): Int =
-            withContext(Dispatchers.IO) {
-                val currentIndexVersion = getCurrentIndexVersion()
-                val forumIdList = forumIds.split(",").map { it.trim() }.filter { it.isNotEmpty() }
-
-                var totalUpdated: Int = 0
-
-                logger.i { "Starting incremental update (max age: ${maxAgeMs / (1000 * 60 * 60)} hours)" }
-
-                for (forumId in forumIdList) {
-                    try {
-                        val updated =
-                            updateForumIncremental(
-                                forumId,
-                                maxAgeMs,
-                                currentIndexVersion,
-                                onProgress,
-                            )
-                        totalUpdated += updated
-                        logger.i { "Updated forum $forumId: $updated topics" }
-                    } catch (e: Exception) {
-                        if (e is kotlinx.coroutines.CancellationException) throw e
-                        logger.e({ "Failed to update forum $forumId" }, e)
-                    }
-                }
-
-                logger.i { "Incremental update completed. Updated: $totalUpdated topics" }
-                totalUpdated
-            }
-
-        /**
          * Index a single forum by fetching pages sequentially, flushing each
          * page's topics to the DB before advancing (fresh page-0 topics become
          * searchable within seconds).
@@ -908,6 +868,11 @@ public class ForumIndexer
             logger.i { "Starting indexing forum $forumId (version $indexVersion, phase $phase, pages $startPage..${pageLimit - 1})" }
 
             while (hasMorePages && page < pageLimit) {
+                // RuTracker throttled us: stop with the cursor kept instead of queueing more pages.
+                if (requestGate.isCoolingDown()) {
+                    rateLimited = true
+                    break
+                }
                 try {
                     val pageStartTime = System.currentTimeMillis()
                     val response =
@@ -1117,110 +1082,6 @@ public class ForumIndexer
                 rateLimited = rateLimited,
                 failure = failure,
             )
-        }
-
-        /**
-         * Incrementally update a single forum (only fetch new/updated topics).
-         *
-         * @param forumId Forum ID to update
-         * @param maxAgeMs Maximum age for topics to update
-         * @param currentIndexVersion Current index version
-         * @param onProgress Progress callback
-         * @return Number of topics updated
-         */
-        private suspend fun updateForumIncremental(
-            forumId: String,
-            maxAgeMs: Long,
-            currentIndexVersion: Int,
-            onProgress: ((forumId: String, updated: Int, total: Int) -> Unit)?,
-        ): Int {
-            var totalUpdated: Int = 0
-            var page: Int = 0
-            var hasMorePages: Boolean = true
-            val entitiesBuffer = mutableListOf<CachedTopicEntity>()
-
-            // Track IDs of topics found in this update to avoid duplicates if pages shift
-            val processedTopicIds = mutableSetOf<String>()
-
-            val forumStartTime = System.currentTimeMillis()
-            logger.i { "Starting incremental update for forum $forumId (max age: ${maxAgeMs / 1000}s)" }
-
-            while (hasMorePages && page < MAX_PAGES_PER_FORUM) {
-                try {
-                    val pageStartTime = System.currentTimeMillis()
-                    val response = retryWithBackoff { api.getForumPage(forumId, start = page * TOPICS_PER_PAGE) }
-                    val fetchTime = System.currentTimeMillis() - pageStartTime
-
-                    if (!response.isSuccessful) {
-                        logger.w { "Failed to fetch forum $forumId page $page: HTTP ${response.code()}" }
-                        // Adaptive backoff for rate-limit responses
-                        if (response.code() == 429 || response.code() == 503) {
-                            val retryAfter = indexingRetryAfterMs(parseRetryAfterMs(response.headers()))
-                            logger.i { "Rate-limited (${response.code()}), backing off..." }
-                            adaptiveBackoff(attempt = page, retryAfterMs = retryAfter)
-                            continue // Retry same page
-                        }
-                        break
-                    }
-
-                    val body = response.body() ?: break
-
-                    // Parse page
-                    val parseStartTime = System.currentTimeMillis()
-                    val pageResult = parser.parseForumPageWithPagination(body, forumId)
-                    val topics = pageResult.topics
-
-                    hasMorePages = pageResult.hasMorePages
-
-                    if (topics.isEmpty()) {
-                        hasMorePages = false
-                    } else {
-                        val validTopics = topics.filter { it.toDomain().isValid() }
-
-                        // Check which topics need update
-                        val now = System.currentTimeMillis()
-                        val existingIds = offlineSearchDao.getExistingTopicIds(validTopics.map { it.topicId }).toSet()
-                        val topicsToUpdate =
-                            validTopics.filter { topic ->
-                                val isNew = !existingIds.contains(topic.topicId)
-                                isNew // Only persist topics not already in DB
-                            }
-
-                        // Deduplicate against processed
-                        val uniqueTopics = topicsToUpdate.filter { !processedTopicIds.contains(it.topicId) }
-                        uniqueTopics.forEach { processedTopicIds.add(it.topicId) }
-
-                        val newEntities =
-                            uniqueTopics.map { it.toCachedTopicEntity(currentIndexVersion, it.registeredAtEpochSec) }
-                        entitiesBuffer.addAll(newEntities)
-                        totalUpdated += uniqueTopics.size
-
-                        if (entitiesBuffer.size >= BATCH_SIZE_FOR_DB) {
-                            offlineSearchDao.upsertTopics(entitiesBuffer)
-                            entitiesBuffer.clear()
-                        }
-
-                        // Stop incremental update if we encounter *only* topics that are already fresh?
-                        // This logic is complex. For now, we iterate until pagination ends or heuristics.
-                        // Assuming standard behavior: crawl all pages.
-
-                        politeDelay()
-                        page++
-                    }
-                } catch (e: Exception) {
-                    if (e is kotlinx.coroutines.CancellationException) throw e
-                    logger.e({ "Error updating forum $forumId page $page" }, e)
-                    hasMorePages = false
-                }
-            }
-
-            if (entitiesBuffer.isNotEmpty()) {
-                offlineSearchDao.upsertTopics(entitiesBuffer)
-            }
-
-            val duration = System.currentTimeMillis() - forumStartTime
-            logger.i { "Incremental update for $forumId completed: $totalUpdated topics updated in ${duration}ms" }
-            return totalUpdated
         }
 
         /**

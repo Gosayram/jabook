@@ -164,6 +164,7 @@ public object NetworkModule {
         rutrackerHeadersInterceptor: com.jabook.app.jabook.compose.data.network.RutrackerHeadersInterceptor,
         networkTelemetryEventListenerFactory: NetworkTelemetryEventListenerFactory,
         dohDns: com.jabook.app.jabook.compose.data.network.DnsOverHttpsDns,
+        requestGate: com.jabook.app.jabook.compose.data.network.RutrackerRequestGate,
     ): OkHttpClient {
         // DNS-over-HTTPS: bypass DNS blocks on some ISPs without VPN
         // Uses Google Public DNS over HTTPS; falls back to system DNS on failure
@@ -196,6 +197,7 @@ public object NetworkModule {
             .addInterceptor(authInterceptor) // Auto re-authentication
             .addInterceptor(dynamicBaseUrlInterceptor) // Dynamic base URL for mirrors
             .addInterceptor(dynamicTimeoutInterceptor) // Per-endpoint timeout override via @RequestTimeout
+            .addInterceptor(requestGate) // Spaces requests, pauses all traffic after a rate limit (per mirror attempt)
             .addInterceptor(loggingInterceptor) // Logging last for complete request/response
             .addInterceptor(com.jabook.app.jabook.crash.CrashBreadcrumbInterceptor) // Crash-report trail (no query strings)
             // Improved timeouts with better defaults
