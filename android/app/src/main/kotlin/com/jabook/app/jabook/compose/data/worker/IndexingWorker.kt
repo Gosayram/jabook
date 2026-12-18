@@ -39,7 +39,6 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -228,20 +227,19 @@ public class IndexingWorker
                         // runtime/security variant). Degrade to background rather than crash.
                         logger.w { "FGS start not allowed for indexing worker: ${e.message}" }
                     }
-                    val useSelectedForumIds = inputData.getBoolean(KEY_USE_SELECTED_FORUM_IDS, false)
-                    val selectedForumIds =
-                        if (useSelectedForumIds) {
-                            try {
-                                settingsRepository.userPreferences.first().selectedForumIds
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                logger.w { "Could not read selected forums; indexing all forums: ${e.message}" }
-                                null
-                            }
-                        } else {
-                            null
+                    // Settings unreadable: retry later. Defaults would mean every forum and the full history (days
+                    // window 0) — the heaviest possible crawl, run against the user's choice.
+                    val preferences =
+                        try {
+                            settingsRepository.readUserPreferencesStrict()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            logger.w { "Could not read settings; retrying later: ${e.javaClass.simpleName}: ${e.message}" }
+                            return@withContext Result.retry()
                         }
+                    val useSelectedForumIds = inputData.getBoolean(KEY_USE_SELECTED_FORUM_IDS, false)
+                    val selectedForumIds = if (useSelectedForumIds) preferences.selectedForumIds else null
                     val forumIds =
                         resolveForumIds(
                             inputForumIds = inputData.getString(KEY_FORUM_IDS),
@@ -252,19 +250,7 @@ public class IndexingWorker
                         logger.d { "Legacy preloadCovers input present; cover preloading was removed — ignored" }
                     }
                     val inputDaysWindow = inputData.getInt(KEY_INDEXING_DAYS_WINDOW, DAYS_WINDOW_ABSENT)
-                    val settingsDaysWindow =
-                        if (inputDaysWindow == DAYS_WINDOW_ABSENT) {
-                            try {
-                                settingsRepository.userPreferences.first().indexingDaysWindow
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                logger.w { "Could not read days window; using 0 (All): ${e.message}" }
-                                0
-                            }
-                        } else {
-                            0 // input wins; unused
-                        }
+                    val settingsDaysWindow = preferences.indexingDaysWindow
                     val daysWindow = resolveDaysWindow(inputDaysWindow, settingsDaysWindow)
 
                     // Daily snapshot first (no login needed): drops vanished topics and refreshes
@@ -273,9 +259,7 @@ public class IndexingWorker
                     val snapshotApplied =
                         try {
                             remoteIndexSync.sync(
-                                selectedForumSet(
-                                    runCatching { settingsRepository.userPreferences.first().selectedForumIds }.getOrNull(),
-                                ),
+                                selectedForumSet(preferences.selectedForumIds),
                             )
                         } catch (e: CancellationException) {
                             throw e

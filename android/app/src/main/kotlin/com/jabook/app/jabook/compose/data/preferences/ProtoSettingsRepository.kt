@@ -18,6 +18,7 @@ import androidx.datastore.core.DataStore
 import com.jabook.app.jabook.compose.core.theme.getAllAccentSwatches
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 import javax.inject.Inject
@@ -28,6 +29,12 @@ public interface SettingsRepository {
     public val userPreferences: Flow<UserPreferences>
     public val playerStateSnapshot: Flow<PlayerStateSnapshotPreference?>
     public val sleepTimerState: Flow<SleepTimerState>
+
+    /**
+     * One read that throws on a storage error instead of falling back to defaults ([userPreferences] does that for
+     * the UI): background work must not act on defaults it mistook for the user's settings.
+     */
+    public suspend fun readUserPreferencesStrict(): UserPreferences = userPreferences.first()
 
     public suspend fun updateThemeMode(themeMode: ThemeMode)
 
@@ -180,6 +187,8 @@ public class ProtoSettingsRepository
                         throw exception
                     }
                 }
+
+        override suspend fun readUserPreferencesStrict(): UserPreferences = dataStore.data.first()
 
         override val playerStateSnapshot: Flow<PlayerStateSnapshotPreference?> =
             userPreferences.map { preferences ->
