@@ -235,8 +235,9 @@ test-strict: ## Run unit tests for beta and prod, one flavor at a time (CI profi
 	@echo "Running strict unit tests (both flavors, one at a time, started tests logged)..."
 	@# --max-workers=1 also capped Robolectric to one test JVM: the beta suite alone ran past the 20-min test timeout on CI.
 	@# test.logStarted names the test that was running if the timeout still hits.
+	@# test.failFast=false: CI reports every failing test in one run instead of stopping at the first.
 	@(cd android && ./gradlew :app:testBetaDebugUnitTest :app:testProdDebugUnitTest \
-		--no-parallel -Ptest.logStarted=true); \
+		--no-parallel --continue -Ptest.logStarted=true -Ptest.failFast=false); \
 	EXIT_CODE=$$?; \
 	if [ $$EXIT_CODE -eq 0 ]; then \
 		echo "✅ Strict unit tests passed"; \
@@ -247,6 +248,11 @@ test-strict: ## Run unit tests for beta and prod, one flavor at a time (CI profi
 
 .PHONY: test-ci
 test-ci: test-strict ## CI unit test profile (alias of test-strict)
+
+.PHONY: test-one
+test-one: ## Run unit tests matching TEST (space-separated Gradle --tests patterns, beta), e.g. make test-one TEST='*QuoteParsingTest'
+	@if [ -z "$(TEST)" ]; then echo "Usage: make test-one TEST='<Gradle --tests pattern> ...'"; exit 1; fi
+	@cd android && ./gradlew :app:testBetaDebugUnitTest $(foreach t,$(TEST),--tests '$(t)') -Ptest.logStarted=true $(GRADLE_ARGS)
 
 .PHONY: test-audio
 test-audio: ## Run audio and torrent download unit tests (beta flavor)

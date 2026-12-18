@@ -499,7 +499,13 @@ tasks.withType<Test>().configureEach {
     // Robolectric's native runtime mounts a shared ZIP filesystem; parallel forks
     // can race there. maxParallelForks=2 verified stable (2026-08-30 experiment);
     // revert to 1 if flaky non-reproducible failures reappear.
-    maxParallelForks = 2
+    // -Ptest.forks=1 gives one test JVM with a readable class order (diagnosing order-dependent failures).
+    maxParallelForks =
+        providers
+            .gradleProperty("test.forks")
+            .map(String::toInt)
+            .orElse(2)
+            .get()
     forkEvery = 120
     // ponytail: Robolectric loads many classes; keep the single test JVM well provisioned.
     minHeapSize = "512m"
