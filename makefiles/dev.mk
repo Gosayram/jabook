@@ -231,10 +231,12 @@ test: ## Run ALL unit tests (developer profile: beta flavor only, ~5 min)
 	exit $$EXIT_CODE
 
 .PHONY: test-strict
-test-strict: ## Run unit tests with stricter execution limits (CI-friendly, all flavors)
-	@echo "Running strict unit tests (single worker, no parallel, both flavors)..."
+test-strict: ## Run unit tests for beta and prod, one flavor at a time (CI profile)
+	@echo "Running strict unit tests (both flavors, one at a time, started tests logged)..."
+	@# --max-workers=1 also capped Robolectric to one test JVM: the beta suite alone ran past the 20-min test timeout on CI.
+	@# test.logStarted names the test that was running if the timeout still hits.
 	@(cd android && ./gradlew :app:testBetaDebugUnitTest :app:testProdDebugUnitTest \
-		--max-workers=1 --no-parallel); \
+		--no-parallel -Ptest.logStarted=true); \
 	EXIT_CODE=$$?; \
 	if [ $$EXIT_CODE -eq 0 ]; then \
 		echo "✅ Strict unit tests passed"; \

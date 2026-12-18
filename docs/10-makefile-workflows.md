@@ -85,7 +85,7 @@ make sign-android
 |---|---|
 | Быстрые unit-тесты без медленных групп | `make test-fast` |
 | Все unit-тесты beta | `make test` |
-| Строгий набор beta и prod, один worker | `make test-strict` или `make test-all` |
+| Строгий набор beta и prod по очереди, с логом запущенных тестов | `make test-strict` или `make test-all` |
 | Аудио и торрент-загрузки | `make test-audio` |
 | Плеер и UI плеера | `make test-player` |
 | Room, репозитории и миграции | `make test-storage` |
