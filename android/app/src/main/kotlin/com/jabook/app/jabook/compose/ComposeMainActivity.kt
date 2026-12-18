@@ -26,8 +26,6 @@ import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.getValue
@@ -125,9 +123,6 @@ public class ComposeMainActivity : AppCompatActivity() {
         /** Splash must never pin the screen longer than this, whatever the UI gates do. */
         private const val SPLASH_WATCHDOG_TIMEOUT_MS = 2_500L
 
-        // A tap focuses on the up after its down; generous for a slow press, far shorter than a rotation.
-        private const val TOUCH_FOCUS_WINDOW_MS = 1_500L
-
         internal fun isAllowedJabookDeepLink(
             uri: Uri,
             isDebugBuild: Boolean = BuildConfig.DEBUG,
@@ -195,23 +190,28 @@ public class ComposeMainActivity : AppCompatActivity() {
                     .calculateWindowSizeClass(this)
             // In touch mode nothing should take focus on its own: after a rotation recreated the activity the system
             // focused the first field, the library search, which expands on focus (search open, keyboard up).
-            // Focus that follows a touch (a tap on a text field) is the user's and goes through: cancelling every
-            // entry left the Search tab's query field untappable. Keyboard and D-pad users keep the initial focus.
+            // Focus requested while a touch event is being dispatched (a tap on a text field) is the user's and goes
+            // through: cancelling every entry left the Search tab's query field untappable. A time window after the
+            // touch was not enough: the filters pane opened by a tap got its field auto-focused (keyboard up) a frame
+            // later. Keyboard and D-pad users keep the initial focus.
             val rootView = androidx.compose.ui.platform.LocalView.current
-            val lastTouchDown = androidx.compose.runtime.remember { longArrayOf(0L) }
+            val inTouchDispatch = androidx.compose.runtime.remember { booleanArrayOf(false) }
             androidx.compose.foundation.layout.Box(
                 modifier =
                     androidx.compose.ui.Modifier
                         .pointerInput(Unit) {
-                            awaitEachGesture {
-                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                                lastTouchDown[0] = android.os.SystemClock.uptimeMillis()
+                            // Initial runs before the children handle the event, Final after: in between = dispatching.
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent(PointerEventPass.Initial)
+                                    inTouchDispatch[0] = true
+                                    awaitPointerEvent(PointerEventPass.Final)
+                                    inTouchDispatch[0] = false
+                                }
                             }
                         }.focusProperties {
                             onEnter = {
-                                val afterTouch =
-                                    android.os.SystemClock.uptimeMillis() - lastTouchDown[0] < TOUCH_FOCUS_WINDOW_MS
-                                if (rootView.isInTouchMode && !afterTouch) cancelFocusChange()
+                                if (rootView.isInTouchMode && !inTouchDispatch[0]) cancelFocusChange()
                             }
                         },
             ) {
