@@ -26,11 +26,15 @@ import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.core.splashscreen.SplashScreen
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
@@ -121,6 +125,9 @@ public class ComposeMainActivity : AppCompatActivity() {
         /** Splash must never pin the screen longer than this, whatever the UI gates do. */
         private const val SPLASH_WATCHDOG_TIMEOUT_MS = 2_500L
 
+        // A tap focuses on the up after its down; generous for a slow press, far shorter than a rotation.
+        private const val TOUCH_FOCUS_WINDOW_MS = 1_500L
+
         internal fun isAllowedJabookDeepLink(
             uri: Uri,
             isDebugBuild: Boolean = BuildConfig.DEBUG,
@@ -187,14 +194,26 @@ public class ComposeMainActivity : AppCompatActivity() {
                 androidx.compose.material3.windowsizeclass
                     .calculateWindowSizeClass(this)
             // In touch mode nothing should take focus on its own: after a rotation recreated the activity the system
-            // focused the first field, the library search, which expands on focus (search open, keyboard up). A tap
-            // still focuses; keyboard and D-pad users (not in touch mode) keep the initial focus.
+            // focused the first field, the library search, which expands on focus (search open, keyboard up).
+            // Focus that follows a touch (a tap on a text field) is the user's and goes through: cancelling every
+            // entry left the Search tab's query field untappable. Keyboard and D-pad users keep the initial focus.
             val rootView = androidx.compose.ui.platform.LocalView.current
+            val lastTouchDown = androidx.compose.runtime.remember { longArrayOf(0L) }
             androidx.compose.foundation.layout.Box(
                 modifier =
-                    androidx.compose.ui.Modifier.focusProperties {
-                        onEnter = { if (rootView.isInTouchMode) cancelFocusChange() }
-                    },
+                    androidx.compose.ui.Modifier
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                lastTouchDown[0] = android.os.SystemClock.uptimeMillis()
+                            }
+                        }.focusProperties {
+                            onEnter = {
+                                val afterTouch =
+                                    android.os.SystemClock.uptimeMillis() - lastTouchDown[0] < TOUCH_FOCUS_WINDOW_MS
+                                if (rootView.isInTouchMode && !afterTouch) cancelFocusChange()
+                            }
+                        },
             ) {
                 JabookApp(
                     windowSizeClass = windowSizeClass,
@@ -445,16 +464,18 @@ public class ComposeMainActivity : AppCompatActivity() {
                         )
                     }
 
+                // MediaController calls must stay on the main thread (wrong-thread IllegalStateException otherwise);
+                // only the wait for the result goes to IO.
+                val playlistResultFuture =
+                    MediaControllerExtensions.setPlaylist(
+                        controller = controller,
+                        filePaths = urisAsPaths,
+                        initialTrackIndex = 0,
+                        initialPosition = 0L,
+                        groupPath = groupPath,
+                    )
                 val result =
                     withContext(Dispatchers.IO) {
-                        val playlistResultFuture =
-                            MediaControllerExtensions.setPlaylist(
-                                controller = controller,
-                                filePaths = urisAsPaths,
-                                initialTrackIndex = 0,
-                                initialPosition = 0L,
-                                groupPath = groupPath,
-                            )
                         playlistResultFuture.get(
                             MediaControllerConstants.DEFAULT_TIMEOUT_SECONDS.toLong(),
                             TimeUnit.SECONDS,
