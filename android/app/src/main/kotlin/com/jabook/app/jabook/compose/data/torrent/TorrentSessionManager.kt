@@ -133,6 +133,16 @@ public class TorrentSessionManager
         @Volatile
         private var pendingResumeDataLatch: CountDownLatch? = null
 
+        // The hashes stopSession() is waiting for: alerts from earlier pause/checkpoint requests must not open the
+        // latch before the shutdown saves are answered (and persisted).
+        @Volatile
+        private var pendingResumeHashes: MutableSet<String>? = null
+
+        /** Counts the stop wait down once per hash stopSession() asked for; other saves are ignored. */
+        private fun releaseStopWait(hash: String) {
+            if (pendingResumeHashes?.remove(hash) == true) pendingResumeDataLatch?.countDown()
+        }
+
         internal companion object {
             private const val LIBRARY_SYNC_TRIGGER_COOLDOWN_MS = 3_000L
             private const val SESSION_STATE_DIRECTORY = "torrent"
@@ -941,6 +951,7 @@ public class TorrentSessionManager
                     } else {
                         val newLatch = CountDownLatch(handles.size)
                         pendingResumeDataLatch = newLatch
+                        pendingResumeHashes = ConcurrentHashMap.newKeySet<String>().apply { handles.forEach { add(it.infoHash().toHex()) } }
                         handles.forEach { handle ->
                             try {
                                 // FLUSH_DISK_CACHE: process may die right after stop — unflushed
@@ -951,7 +962,7 @@ public class TorrentSessionManager
                                     ),
                                 )
                             } catch (e: Exception) {
-                                newLatch.countDown()
+                                releaseStopWait(handle.infoHash().toHex())
                                 logger.w {
                                     "Could not request resume data for ${handle.infoHash().toHex()}: ${e.message}"
                                 }
@@ -1008,6 +1019,7 @@ public class TorrentSessionManager
                         null
                     } finally {
                         pendingResumeDataLatch = null
+                        pendingResumeHashes = null
                     }
                 }
 
@@ -1160,18 +1172,20 @@ public class TorrentSessionManager
                 // Write on statePersistenceScope: it is NEVER cancelled (not even by
                 // stopSession()), so the BLOB always lands — while the libtorrent alert
                 // thread stays responsive instead of blocking on the DB write.
+                // The stop wait is released only after the BLOB is in the DB: the process may die right after stop.
                 statePersistenceScope.launch {
                     try {
                         torrentResumeDao.updateResumeData(hash, resumeBytes)
                         logger.d { "Resume data saved for $hash (${resumeBytes.size} bytes)" }
                     } catch (e: Exception) {
                         logger.e({ "Failed to persist resume data for $hash" }, e)
+                    } finally {
+                        releaseStopWait(hash)
                     }
                 }
             } catch (e: Exception) {
                 logger.e({ "Error handling SaveResumeDataAlert" }, e)
-            } finally {
-                pendingResumeDataLatch?.countDown()
+                runCatching { releaseStopWait(alert.handle().infoHash().toHex()) }
             }
         }
 
@@ -1249,9 +1263,9 @@ public class TorrentSessionManager
                 val handle = alert.handle()
                 if (!handle.isValid) return
                 val hash = handle.infoHash().toHex()
-                // Release the stop-wait latch on every failure path: the retry below
+                // Release the stop wait on every failure path: the retry below
                 // runs on statePersistenceScope, which survives stopSession().
-                pendingResumeDataLatch?.countDown()
+                releaseStopWait(hash)
 
                 // ONLY_IF_MODIFIED saves answer "not modified" through this alert when nothing changed (an idle
                 // seeding book). The stored BLOB is current; treating it as a failure marked finished books ERROR,
@@ -1299,7 +1313,7 @@ public class TorrentSessionManager
                 }
             } catch (e: Exception) {
                 logger.e({ "Error handling SaveResumeDataFailedAlert" }, e)
-                pendingResumeDataLatch?.countDown()
+                runCatching { releaseStopWait(alert.handle().infoHash().toHex()) }
             }
         }
 
