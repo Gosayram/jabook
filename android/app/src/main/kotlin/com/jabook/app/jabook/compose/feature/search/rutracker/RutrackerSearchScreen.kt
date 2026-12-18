@@ -202,11 +202,6 @@ public fun RutrackerSearchScreen(
         )
     }
 
-    // Filter state for modal
-    var tempMinSeeders by remember { mutableIntStateOf(filters.minSeeders ?: 0) }
-    var tempMinSizeMb by remember { mutableIntStateOf(filters.minSizeMb ?: 0) }
-    var tempMaxSizeMb by remember { mutableIntStateOf(filters.maxSizeMb ?: 0) }
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -282,10 +277,14 @@ public fun RutrackerSearchScreen(
 
                     // Filter button
                     IconButton(onClick = { showFilters = true }) {
-                        Icon(
-                            Icons.Filled.FilterList,
-                            contentDescription = stringResource(R.string.filters_and_sort),
-                        )
+                        androidx.compose.material3.BadgedBox(
+                            badge = { if (filters.isActive()) androidx.compose.material3.Badge() },
+                        ) {
+                            Icon(
+                                Icons.Filled.FilterList,
+                                contentDescription = stringResource(R.string.filters_and_sort),
+                            )
+                        }
                     }
                 },
             )
@@ -591,6 +590,8 @@ private fun FilterBottomSheet(
     var tempMinSeeders by remember { mutableIntStateOf(filters.minSeeders ?: 0) }
     var tempMinSizeMb by remember { mutableIntStateOf(filters.minSizeMb ?: 0) }
     var tempMaxSizeMb by remember { mutableIntStateOf(filters.maxSizeMb ?: 0) }
+    // min > max would silently return nothing
+    val sizeRangeInvalid = tempMinSizeMb > 0 && tempMaxSizeMb > 0 && tempMinSizeMb > tempMaxSizeMb
 
     JabookModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
         Column(
@@ -636,6 +637,13 @@ private fun FilterBottomSheet(
                 value = if (tempMaxSizeMb == 0) "" else tempMaxSizeMb.toString(),
                 onValueChange = { tempMaxSizeMb = it.toIntOrNull() ?: 0 },
                 label = { Text(stringResource(R.string.max_size_mb)) },
+                isError = sizeRangeInvalid,
+                supportingText =
+                    if (sizeRangeInvalid) {
+                        { Text(stringResource(R.string.sizeRangeInvalid)) }
+                    } else {
+                        null
+                    },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -674,6 +682,7 @@ private fun FilterBottomSheet(
                         )
                         onDismiss()
                     },
+                    enabled = !sizeRangeInvalid,
                     modifier = Modifier.weight(1f),
                 ) {
                     Text(stringResource(R.string.apply_filters))

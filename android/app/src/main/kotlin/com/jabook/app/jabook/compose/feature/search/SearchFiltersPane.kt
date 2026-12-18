@@ -21,19 +21,23 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -46,7 +50,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
@@ -64,6 +70,7 @@ import com.jabook.app.jabook.compose.domain.model.SearchFilters
  * @param filters Current filter values
  * @param onApplyFilters Callback when filters are applied
  * @param onReset Callback to reset filters
+ * @param onClose Closes the pane when it covers the whole screen (phones); null hides the button
  * @param modifier Modifier for the root composable
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,8 +80,10 @@ public fun SearchFiltersPane(
     onApplyFilters: (SearchFilters) -> Unit,
     onReset: () -> Unit,
     modifier: Modifier = Modifier,
+    onClose: (() -> Unit)? = null,
 ) {
     var minSeeders by remember(filters.minSeeders) { mutableStateOf(filters.minSeeders?.toString() ?: "") }
+    val focusManager = LocalFocusManager.current
     var selectedQuality by remember(filters.qualityFilter) { mutableStateOf(filters.qualityFilter) }
 
     // Size range in MB (0 to 10GB)
@@ -85,7 +94,8 @@ public fun SearchFiltersPane(
         mutableStateOf(start..end)
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    // imePadding: the keyboard covered Reset/Apply while typing the seeders count
+    Column(modifier = modifier.fillMaxSize().imePadding()) {
         // Header
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -105,6 +115,11 @@ public fun SearchFiltersPane(
                     text = stringResource(R.string.filters),
                     style = MaterialTheme.typography.titleLarge,
                 )
+                if (onClose != null) {
+                    IconButton(onClick = onClose) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close))
+                    }
+                }
             }
         }
 
@@ -129,7 +144,8 @@ public fun SearchFiltersPane(
                 onValueChange = { if (it.all { char -> char.isDigit() }) minSeeders = it },
                 label = { Text(stringResource(R.string.count)) },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -216,7 +232,8 @@ public fun SearchFiltersPane(
                     onApplyFilters(
                         SearchFilters(
                             minSeeders = minSeeders.toIntOrNull(),
-                            minSize = (sizeRange.start * 1024 * 1024).toLong(),
+                            // 0 = no lower bound; a stored 0 made the filter look active forever
+                            minSize = (sizeRange.start * 1024 * 1024).toLong().takeIf { it > 0 },
                             maxSize =
                                 if (sizeRange.endInclusive >= maxFileSizeMB) {
                                     null

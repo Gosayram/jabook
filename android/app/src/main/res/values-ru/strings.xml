@@ -1232,6 +1232,8 @@
     <string name="removeLibraryFolderMessage">Вы уверены, что хотите удалить эту папку из библиотеки? Это не удалит файлы, только прекратит сканирование этой папки.</string>
     <!-- Текст кнопки Удалить -->
     <string name="remove">Удалить</string>
+    <string name="removeFolderConfirmTitle">Убрать папку?</string>
+    <string name="removeFolderConfirmMessage">Папка %1$s больше не будет сканироваться, её книги пропадут из библиотеки. Файлы на устройстве не удаляются.</string>
     <!-- Сообщение об успехе при удалении папки библиотеки -->
     <string name="libraryFolderRemovedSuccessMessage">Папка библиотеки успешно удалена</string>
     <!-- Сообщение об ошибке при неудачном удалении папки библиотеки -->
@@ -2898,6 +2900,7 @@
     <string name="min_seeders">Мин. сидеров</string>
     <string name="min_size_mb">Мин. размер (МБ)</string>
     <string name="max_size_mb">Макс. размер (МБ)</string>
+    <string name="sizeRangeInvalid">Максимум должен быть не меньше минимума</string>
     <string name="sort_relevance">По релевантности</string>
     <string name="sort_seeders_desc">По сидерам (больше)</string>
     <string name="sort_size_desc">По размеру (больше)</string>

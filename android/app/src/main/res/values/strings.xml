@@ -1272,6 +1272,8 @@
     <string name="removeLibraryFolderMessage">Are you sure you want to remove this folder from the library? This will not delete the files, only stop scanning this folder.</string>
     <!-- Remove button text -->
     <string name="remove">Remove</string>
+    <string name="removeFolderConfirmTitle">Remove folder?</string>
+    <string name="removeFolderConfirmMessage">%1$s will no longer be scanned; its books leave the library. Files on the device are not deleted.</string>
     <!-- Success message when library folder is removed -->
     <string name="libraryFolderRemovedSuccessMessage">Library folder removed successfully</string>
     <!-- Error message when library folder removal fails -->
@@ -2890,6 +2892,7 @@
     <string name="min_seeders">Min Seeders</string>
     <string name="min_size_mb">Min Size (MB)</string>
     <string name="max_size_mb">Max Size (MB)</string>
+    <string name="sizeRangeInvalid">Max size must be at least the min size</string>
     <string name="sort_relevance">Relevance</string>
     <string name="sort_seeders_desc">Seeders (High to Low)</string>
     <string name="sort_size_desc">Size (Large to Small)</string>

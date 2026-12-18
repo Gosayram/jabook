@@ -12,7 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+)
 
 package com.jabook.app.jabook.compose.feature.auth
 
@@ -40,6 +43,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
@@ -138,7 +142,21 @@ public fun AuthScreen(
 
     Scaffold(
         snackbarHost = { JabookSnackbarHost(snackbarHostState) },
-        // No TopAppBar: keep top/horizontal insets (status bar), drop bottom (consumed by NavigationSuiteScaffold).
+        // Title-less bar just for the back arrow: the screen had no visible way out but the system gesture.
+        topBar = {
+            androidx.compose.material3.TopAppBar(
+                title = {},
+                navigationIcon = {
+                    androidx.compose.material3.IconButton(onClick = { currentOnNavigateBack() }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.backButton),
+                        )
+                    }
+                },
+            )
+        },
+        // Keep top/horizontal insets (status bar), drop bottom (consumed by NavigationSuiteScaffold).
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
     ) { paddingValues ->
         Column(

@@ -44,7 +44,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -97,6 +99,27 @@ public fun ScanSettingsScreen(
     val safeNavigateUp = dropUnlessResumed { navigationClickGuard.run(onNavigateUp) }
 
     val withAudioReadAccess = rememberWithAudioReadAccess()
+    // One tap on the small X used to drop the folder (and its books on rescan) with no undo
+    var pendingRemoval by remember { mutableStateOf<String?>(null) }
+    pendingRemoval?.let { path ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pendingRemoval = null },
+            title = { Text(stringResource(R.string.removeFolderConfirmTitle)) },
+            text = { Text(stringResource(R.string.removeFolderConfirmMessage, path)) },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    pendingRemoval = null
+                    persistedTreePermissionGuard.release(android.net.Uri.parse(path))
+                    viewModel.removeScanPath(path)
+                }) { Text(stringResource(R.string.remove)) }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { pendingRemoval = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
     val folderPickerLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.OpenDocumentTree(),
@@ -189,10 +212,7 @@ public fun ScanSettingsScreen(
                     ) { path ->
                         ScanPathItem(
                             path = path,
-                            onDelete = {
-                                persistedTreePermissionGuard.release(android.net.Uri.parse(path))
-                                viewModel.removeScanPath(path)
-                            },
+                            onDelete = { pendingRemoval = path },
                         )
                     }
                 }
