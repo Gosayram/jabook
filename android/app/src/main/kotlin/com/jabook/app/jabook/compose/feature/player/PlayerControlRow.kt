@@ -78,7 +78,8 @@ internal fun PlayerControlRow(
             is SleepTimerState.Active -> formatSleepTimerRemaining(sleepTimerState.remainingSeconds)
             SleepTimerState.EndOfChapter -> stringResource(R.string.endOfChapterLabel)
             is SleepTimerState.EndOfTrack -> stringResource(R.string.endOfTrackLabel)
-            SleepTimerState.Idle -> stringResource(R.string.sleepTimer)
+            // "Таймер сна" did not fit the button on a 360 dp phone and lost its second word without an ellipsis.
+            SleepTimerState.Idle -> stringResource(R.string.timerLabel)
         }
     val iconSize = if (isCompact) 24.dp else 26.dp
     Row(

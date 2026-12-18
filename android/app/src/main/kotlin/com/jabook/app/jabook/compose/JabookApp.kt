@@ -341,8 +341,10 @@ public fun JabookApp(
                                     },
                                     label = {
                                         // One line: at a large font scale "Библиотека" broke into "Библиотек / а" on a phone.
+                                        // The side padding keeps auto-sized labels off the screen edges on a 360 dp phone.
                                         Text(
                                             stringResource(destination.titleTextId),
+                                            modifier = Modifier.padding(horizontal = 4.dp),
                                             maxLines = 1,
                                             softWrap = false,
                                             autoSize =
