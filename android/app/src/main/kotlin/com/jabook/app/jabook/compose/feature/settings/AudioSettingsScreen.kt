@@ -19,7 +19,6 @@ import android.media.audiofx.AudioEffect
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -155,9 +154,10 @@ public fun AudioSettingsScreen(
                 title = stringResource(R.string.equalizer_preset_title),
                 subtitle = stringResource(R.string.equalizer_preset_desc),
             ) {
-                Row(
+                // Wrapped, not scrolled: inside a ListItem the scroll row got its full width and was clipped, never
+                // scrolled (10 of 13 presets unreachable, "Aggressive" cut off).
+                androidx.compose.foundation.layout.FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
                 ) {
                     EqualizerPreset.entries.forEach { preset ->
                         FilterChip(
@@ -313,9 +313,8 @@ private fun LevelChipRow(
     labels: Map<String, Int>,
     onSelect: (String) -> Unit,
 ) {
-    Row(
+    androidx.compose.foundation.layout.FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
     ) {
         options.forEach { option ->
             FilterChip(
