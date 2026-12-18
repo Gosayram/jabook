@@ -39,8 +39,17 @@ public data class RutrackerTitleParts(
             return if (halves.size == 2 && halves[0].isNotBlank() && halves[0].equals(halves[1], ignoreCase = true)) halves[0] else title
         }
 
-        /** Splits [raw]; titles without the bracket block come back whole in [title]. */
-        public fun parse(raw: String): RutrackerTitleParts {
+        /**
+         * Splits [raw]; titles without the bracket block come back whole in [title].
+         *
+         * @param knownAuthor the topic's author when [raw] may already have it stripped (search results). The head is
+         *   then split only if its first part IS that author: "Снайпер 1, Снайпер. Призрак Сталинграда – 1" has no
+         *   author left, and splitting at its inner dash showed the book as "1".
+         */
+        public fun parse(
+            raw: String,
+            knownAuthor: String? = null,
+        ): RutrackerTitleParts {
             val trimmed = raw.trim()
             // Index rows saved before brackets were kept: split at ", <year>" instead.
             val block = TRAILING_BLOCK.find(trimmed) ?: LEGACY_TAIL.find(trimmed)
@@ -53,7 +62,10 @@ public data class RutrackerTitleParts(
                     ?.map { it.trim() }
                     ?.filter { it.isNotEmpty() && !FORMAT_TOKEN.matches(it) }
                     .orEmpty()
-            val separator = AUTHOR_SEPARATOR.find(head)
+            val separator =
+                AUTHOR_SEPARATOR.find(head)?.takeIf { found ->
+                    knownAuthor.isNullOrBlank() || head.substring(0, found.range.first).trim().equals(knownAuthor.trim(), ignoreCase = true)
+                }
             return if (separator != null && separator.range.first > 0) {
                 RutrackerTitleParts(
                     author = head.substring(0, separator.range.first).trim(),

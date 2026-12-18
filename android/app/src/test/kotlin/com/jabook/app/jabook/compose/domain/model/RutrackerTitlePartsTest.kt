@@ -71,4 +71,21 @@ class RutrackerTitlePartsTest {
         // Different series and book names stay as they are.
         assertEquals("Метро, Книга 2", RutrackerTitleParts.parse("Метро, Книга 2").title)
     }
+
+    @Test
+    fun `title with the author already stripped keeps its inner dash`() {
+        // Search results arrive without the "Author - " prefix; the dash inside the title is not a separator.
+        val parts =
+            RutrackerTitleParts.parse(
+                "Снайпер 1, Снайпер. Призрак Сталинграда – 1 [Григорий Метелица, 2026, 96 kbps, MP3]",
+                knownAuthor = "Дамиров Рафаэль",
+            )
+        assertNull(parts.author)
+        assertEquals("Снайпер 1, Снайпер. Призрак Сталинграда – 1", parts.title)
+        // Still split when the prefix is that author.
+        assertEquals(
+            "Снайпер 1",
+            RutrackerTitleParts.parse("Дамиров Рафаэль - Снайпер 1 [2026]", knownAuthor = "Дамиров Рафаэль").title,
+        )
+    }
 }

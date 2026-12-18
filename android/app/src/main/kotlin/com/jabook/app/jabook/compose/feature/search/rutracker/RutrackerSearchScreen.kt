@@ -763,9 +763,9 @@ private fun SearchResultCard(
 
             // Content
             val titleParts =
-                androidx.compose.runtime.remember(result.title) {
+                androidx.compose.runtime.remember(result.title, result.author) {
                     com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
-                        .parse(result.title)
+                        .parse(result.title, knownAuthor = result.author)
                 }
             Column(
                 modifier = Modifier.weight(1f),

@@ -882,7 +882,7 @@ private fun OnlineSearchResults(
                     // "Author - Title [Narrator, 2024, MP3]": the card shows the title and narrator, not the whole line.
                     val parts =
                         com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
-                            .parse(result.title)
+                            .parse(result.title, knownAuthor = result.author)
                     val book =
                         Book(
                             id = result.topicId,
