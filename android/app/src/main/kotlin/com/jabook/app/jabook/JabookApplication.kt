@@ -464,7 +464,7 @@ public class JabookApplication :
                             com.jabook.app.jabook.compose.data.worker.IndexingWorker.KEY_USE_SELECTED_FORUM_IDS to true,
                         ),
                     ).setInitialDelay(6, java.util.concurrent.TimeUnit.HOURS)
-                    .addTag("periodic_indexing")
+                    .addTag(com.jabook.app.jabook.compose.data.worker.IndexingWorker.TAG_PERIODIC)
                     .build()
 
             androidx.work.WorkManager.getInstance(this).enqueueUniquePeriodicWork(

@@ -74,6 +74,9 @@ public class IndexingWorker
 
             // Work names
             public const val WORK_NAME_PERIODIC: String = "jabook_periodic_indexing"
+
+            /** Tag of the daily background run (see JabookApplication). */
+            public const val TAG_PERIODIC: String = "periodic_indexing"
             public const val WORK_NAME_ONE_TIME: String = "jabook_one_time_indexing"
             private const val NOTIFICATION_ID: Int = 3_104
             private const val NOTIFICATION_CHANNEL_ID: String = "indexing_work"
@@ -157,6 +160,17 @@ public class IndexingWorker
              * Depth window resolution: explicit input wins, otherwise the persisted
              * setting; never negative (negative input would re-crawl everything).
              */
+
+            /**
+             * Only a run the user started shows the ongoing "indexing" notification. The daily refresh and the
+             * snapshot fetch run quietly in the background: they popped the notification up for minutes at
+             * night on the charger and right after a reboot (an overdue daily run starts as soon as it may).
+             */
+            internal fun showsForegroundNotification(
+                snapshotOnly: Boolean,
+                tags: Set<String>,
+            ): Boolean = !snapshotOnly && TAG_PERIODIC !in tags
+
             internal fun resolveDaysWindow(
                 inputDaysWindow: Int,
                 settingsDaysWindow: Int,
@@ -191,10 +205,11 @@ public class IndexingWorker
                 var errorOccurred = false
                 var authExpired = false
                 val progressMutex = Mutex()
+                val showsNotification = showsForegroundNotification(inputData.getBoolean(KEY_SNAPSHOT_ONLY, false), tags)
 
                 try {
                     try {
-                        setForeground(getForegroundInfo())
+                        if (showsNotification) setForeground(getForegroundInfo())
                     } catch (e: Throwable) {
                         // Android 12+ FGS start may be denied (or an OEM throws another
                         // runtime/security variant). Degrade to background rather than crash.
@@ -318,7 +333,7 @@ public class IndexingWorker
                                 // Keep the foreground notification live with real progress —
                                 // otherwise it stays on the static "Preparing offline search"
                                 // text and looks stuck.
-                                updateNotification(percent, progress.detail.currentForumName)
+                                if (showsNotification) updateNotification(percent, progress.detail.currentForumName)
                             }
                             is IndexingProgress.Completed -> {
                                 progressMutex.withLock {
