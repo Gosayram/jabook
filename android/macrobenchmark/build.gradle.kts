@@ -4,7 +4,12 @@ plugins {
 
 android {
     namespace = "com.jabook.app.jabook.macrobenchmark"
-    compileSdk = 37
+    compileSdk {
+        version =
+            release(37) {
+                minorApiLevel = 2
+            }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
