@@ -223,6 +223,7 @@ public class IndexingWorker
                     try {
                         if (showsNotification) setForeground(getForegroundInfo())
                     } catch (e: Throwable) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         // Android 12+ FGS start may be denied (or an OEM throws another
                         // runtime/security variant). Degrade to background rather than crash.
                         logger.w { "FGS start not allowed for indexing worker: ${e.message}" }

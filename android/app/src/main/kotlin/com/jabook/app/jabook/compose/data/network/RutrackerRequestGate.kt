@@ -18,6 +18,7 @@ import okhttp3.Interceptor
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import java.io.IOException
 import java.io.InterruptedIOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -58,9 +59,12 @@ public class RutrackerRequestGate
                     .body("".toResponseBody(null))
                     .build()
             }
-            if (waitMs > 0) {
+            // Waits in slices: Call.cancel() (a cancelled coroutine) neither interrupts the thread nor ends a sleep.
+            val sendAtMs = monotonicNowMs() + waitMs
+            while (monotonicNowMs() < sendAtMs) {
+                if (chain.call().isCanceled()) throw IOException("Canceled while waiting for a RuTracker request slot")
                 try {
-                    Thread.sleep(waitMs)
+                    Thread.sleep(minOf(WAIT_SLICE_MS, sendAtMs - monotonicNowMs()).coerceAtLeast(1))
                 } catch (e: InterruptedException) {
                     Thread.currentThread().interrupt()
                     throw InterruptedIOException("Interrupted while waiting for a RuTracker request slot")
@@ -108,6 +112,7 @@ public class RutrackerRequestGate
 
         internal companion object {
             const val MIN_SPACING_MS: Long = 1_000L
+            private const val WAIT_SLICE_MS = 100L
             const val BASE_COOLDOWN_MS: Long = 60_000L
             const val MAX_COOLDOWN_MS: Long = 15 * 60_000L
 

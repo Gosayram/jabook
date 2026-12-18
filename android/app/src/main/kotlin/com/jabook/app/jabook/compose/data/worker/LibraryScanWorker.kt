@@ -113,6 +113,7 @@ public class LibraryScanWorker
                     try {
                         setForeground(getForegroundInfo())
                     } catch (e: Throwable) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         // Android 12+ FGS start may be denied (or an OEM throws another
                         // runtime/security variant); degrade to background rather than crash.
                         logger.w { "FGS start not allowed for library scan: ${e.message}" }
