@@ -24,6 +24,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -453,11 +454,15 @@ class SleepTimerManagerTest {
             val listener = listenerCaptor.lastValue
 
             listener.onIsPlayingChanged(true)
-            advanceUntilIdle()
+            // Not advanceUntilIdle(): the countdown reads Robolectric's SystemClock, which virtual time does not
+            // move, so its 500 ms tick loop never ends and the call spun forever (CI test task hit its 20-min timeout).
+            runCurrent()
 
             val pausedFlag = timerPrefs().getBoolean(SleepTimerPersistence.KEY_PAUSED, true)
             assertTrue(!pausedFlag)
             assertNotNull(manager.getSleepTimerRemainingSeconds())
+            manager.cancelSleepTimer()
+            creator.cancelSleepTimer()
         }
 
     @Test
