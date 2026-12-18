@@ -1408,9 +1408,16 @@ public class AudioPlayerController
         }
     }
 
+private const val BOOK_END_TOLERANCE_MS: Long = 500L
+
 // play() is a no-op on an unprepared/empty player (e.g. fresh after reconnect),
 // so prepare first — this resumes via pending load state.
 private fun MediaController.prepareAndPlay() {
     if (playbackState == Player.STATE_IDLE || mediaItemCount == 0) prepare()
+    // Finished book (ENDED, or paused at the very end of the last chapter by the completion check):
+    // play() alone did nothing and the button looked dead. Start the book over.
+    val atBookEnd =
+        currentMediaItemIndex == mediaItemCount - 1 && duration > 0 && currentPosition >= duration - BOOK_END_TOLERANCE_MS
+    if (playbackState == Player.STATE_ENDED || atBookEnd) seekTo(0, 0L)
     play()
 }
