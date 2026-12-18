@@ -85,6 +85,9 @@ internal class AudioServiceReleaseHandler(
         service.sleepTimerManager?.release()
         service.sleepTimerManager = null
 
+        service.mediaButtonHandler?.release()
+        service.mediaButtonHandler = null
+
         service.inactivityTimer?.release()
         service.inactivityTimer = null
 

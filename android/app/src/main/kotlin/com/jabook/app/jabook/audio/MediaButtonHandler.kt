@@ -21,6 +21,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -149,6 +150,17 @@ public class MediaButtonHandler
             }
 
             return true
+        }
+
+        /**
+         * Drops pending click/long-press windows. Called when the service is destroyed: a window still open then
+         * fired play/pause/skip up to 400 ms later into a released player. Later events are ignored.
+         */
+        public fun release() {
+            scope.cancel()
+            clickJob = null
+            longPressJob = null
+            clickCount = 0
         }
 
         private fun isRelevantKey(keyCode: Int): Boolean =
