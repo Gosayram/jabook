@@ -363,7 +363,13 @@ public fun SettingsScreen(
                             SegmentedButton(
                                 selected = protoSettings.playerCoverMode == mode,
                                 onClick = { viewModel.updatePlayerCoverMode(mode) },
-                                label = { Text(stringResource(labelRes)) },
+                                label = {
+                                    Text(
+                                        stringResource(labelRes),
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                },
                                 shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
                             )
                         }
@@ -383,7 +389,13 @@ public fun SettingsScreen(
                             SegmentedButton(
                                 selected = protoSettings.layoutMode == mode,
                                 onClick = { viewModel.updateLayoutMode(mode) },
-                                label = { Text(stringResource(labelRes)) },
+                                label = {
+                                    Text(
+                                        stringResource(labelRes),
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                },
                                 shape = SegmentedButtonDefaults.itemShape(index = index, count = 3),
                             )
                         }
@@ -428,7 +440,7 @@ public fun SettingsScreen(
                     onValueChange = { viewModel.updateAudioSettings(rewindSeconds = it.toInt()) },
                     valueRange = 5f..60f,
                     steps = 10,
-                    valueFormatter = { "${it.toInt()}s" },
+                    valueFormatter = { context.getString(R.string.secondsSuffix, it.toInt()) },
                     contentPadding = contentPadding,
                     itemSpacing = itemSpacing,
                     smallSpacing = smallSpacing,
@@ -440,7 +452,7 @@ public fun SettingsScreen(
                     onValueChange = { viewModel.updateAudioSettings(forwardSeconds = it.toInt()) },
                     valueRange = 5f..120f,
                     steps = 22,
-                    valueFormatter = { "${it.toInt()}s" },
+                    valueFormatter = { context.getString(R.string.secondsSuffix, it.toInt()) },
                     contentPadding = contentPadding,
                     itemSpacing = itemSpacing,
                     smallSpacing = smallSpacing,
@@ -658,7 +670,7 @@ public fun SettingsScreen(
                         onValueChange = { viewModel.updateAudioSettings(crossfadeDurationMs = it.toLong()) },
                         valueRange = 1000f..10000f,
                         steps = 8,
-                        valueFormatter = { "${(it / 1000).toInt()} s" },
+                        valueFormatter = { context.getString(R.string.secondsSuffix, (it / 1000).toInt()) },
                         contentPadding = contentPadding,
                         itemSpacing = itemSpacing,
                         smallSpacing = smallSpacing,
@@ -673,7 +685,7 @@ public fun SettingsScreen(
                     onValueChange = { viewModel.updateAudioSettings(crossfadeBetweenBooksMs = it.toLong()) },
                     valueRange = 0f..2000f,
                     steps = 19,
-                    valueFormatter = { "${(it.toInt() / 100) * 100} ms" },
+                    valueFormatter = { context.getString(R.string.millisecondsSuffix, (it.toInt() / 100) * 100) },
                     contentPadding = contentPadding,
                     itemSpacing = itemSpacing,
                     smallSpacing = smallSpacing,
@@ -697,7 +709,7 @@ public fun SettingsScreen(
                         onValueChange = { viewModel.updateAudioSettings(autoRewindSeconds = it.toInt()) },
                         valueRange = 1f..10f,
                         steps = 8,
-                        valueFormatter = { "${it.toInt()} s" },
+                        valueFormatter = { context.getString(R.string.secondsSuffix, it.toInt()) },
                         contentPadding = contentPadding,
                         itemSpacing = itemSpacing,
                         smallSpacing = smallSpacing,
@@ -736,7 +748,7 @@ public fun SettingsScreen(
                         onValueChange = { viewModel.updateAudioSettings(skipSilenceMinMs = it.toInt()) },
                         valueRange = 150f..300f,
                         steps = 14,
-                        valueFormatter = { "${it.toInt()} ms" },
+                        valueFormatter = { context.getString(R.string.millisecondsSuffix, it.toInt()) },
                         contentPadding = contentPadding,
                         itemSpacing = itemSpacing,
                         smallSpacing = smallSpacing,
@@ -1098,7 +1110,7 @@ public fun SettingsScreen(
                         onValueChange = { viewModel.updateMaxDownloadSpeed(it.toInt()) },
                         valueRange = 100f..10000f,
                         steps = 98,
-                        valueFormatter = { "${it.toInt()} KB/s" },
+                        valueFormatter = { context.getString(R.string.kilobytesPerSecondSuffix, it.toInt()) },
                         contentPadding = contentPadding,
                         itemSpacing = itemSpacing,
                         smallSpacing = smallSpacing,
@@ -1126,7 +1138,11 @@ public fun SettingsScreen(
 
                 SettingsItem(
                     title = stringResource(R.string.downloadsStorage),
-                    subtitle = stringResource(R.string.storageUsedFormat, UiFormatters.formatFileSize(torrentStorageSize)),
+                    subtitle =
+                        stringResource(
+                            R.string.storageUsedFormat,
+                            UiFormatters.formatFileSize(torrentStorageSize, androidx.compose.ui.platform.LocalContext.current.resources),
+                        ),
                 )
 
                 var showDeleteAllDialog by rememberSaveable { mutableStateOf(false) }
@@ -1258,7 +1274,12 @@ public fun SettingsScreen(
                 SettingsItem(
                     title = stringResource(R.string.totalCacheSize),
                     subtitle =
-                        cacheStats?.let { UiFormatters.formatFileSize(it.totalSize) }
+                        cacheStats?.let {
+                            UiFormatters.formatFileSize(
+                                it.totalSize,
+                                androidx.compose.ui.platform.LocalContext.current.resources,
+                            )
+                        }
                             ?: if (cacheOperation is CacheOperationState.Loading) {
                                 stringResource(R.string.calculating)
                             } else {
@@ -1284,7 +1305,7 @@ public fun SettingsScreen(
                         cacheStats?.let {
                             stringResource(
                                 R.string.freeUpCacheSize,
-                                UiFormatters.formatFileSize(it.totalSize),
+                                UiFormatters.formatFileSize(it.totalSize, androidx.compose.ui.platform.LocalContext.current.resources),
                             )
                         } ?: "",
                     onClick = {
@@ -1300,7 +1321,13 @@ public fun SettingsScreen(
                         text =
                             stringResource(
                                 R.string.clearCacheConfirmation,
-                                cacheStats?.let { UiFormatters.formatFileSize(it.totalSize) } ?: stringResource(R.string.unknown),
+                                cacheStats?.let {
+                                    UiFormatters.formatFileSize(
+                                        it.totalSize,
+                                        androidx.compose.ui.platform.LocalContext.current.resources,
+                                    )
+                                }
+                                    ?: stringResource(R.string.unknown),
                             ),
                         confirmLabel = stringResource(R.string.clearButton),
                         onConfirm = {

@@ -2252,7 +2252,7 @@
     <string name="removeFromFavorites">Удалить из избранного</string>
     <string name="errorWithMessage">Ошибка: %1$s</string>
     <!-- Строки экрана аутентификации -->
-    <string name="rutrackerAuth">Rutracker Auth</string>
+    <string name="rutrackerAuth">Вход в RuTracker</string>
     <string name="rutrackernl">mirror.example.com</string>
     <string name="username">Имя пользователя</string>
     <string name="password">Пароль</string>
@@ -2309,7 +2309,7 @@
     <!-- Введите номер главы -->
     <string name="searchChapterPlaceholder">Введите номер главы</string>
     <!-- Считать -->
-    <string name="count">Считать</string>
+    <string name="count">Количество</string>
     <!-- Удалить старое (>30 дней) -->
     <string name="deleteOld30Days">Удалить старое (&gt;30 дней)</string>
     <!-- История загрузки -->
@@ -2692,6 +2692,8 @@
     <!-- Подтверждение сброса настроек -->
     <!-- Суффикс секунд -->
     <string name="secondsSuffix">%d с</string>
+    <string name="millisecondsSuffix">%d мс</string>
+    <string name="kilobytesPerSecondSuffix">%d КБ/с</string>
     <!-- Описание кнопки вперед -->
     <string name="seekForwardDescription">Вперед на %d секунд</string>
     <!-- Описание кнопки назад -->
@@ -3179,9 +3181,9 @@
 
     <!-- Layout mode override -->
     <string name="layoutModeTitle">Режим макета</string>
-    <string name="layoutModeAdaptive">Системный</string>
-    <string name="layoutModeCompact">Компактный</string>
-    <string name="layoutModeExpanded">Расширенный</string>
+    <string name="layoutModeAdaptive">Авто</string>
+    <string name="layoutModeCompact">Узкий</string>
+    <string name="layoutModeExpanded">Широкий</string>
 
     <!-- Search Discovery V4 -->
     <string name="searchModeLocal">Библиотека</string>

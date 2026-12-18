@@ -111,19 +111,19 @@ public class DataManagementActivity : AppCompatActivity() {
                     getString(
                         R.string.cacheSizeLabel,
                         com.jabook.app.jabook.compose.core.util.UiFormatters
-                            .formatFileSize(cacheSize),
+                            .formatFileSize(cacheSize, resources),
                     )
                 dataSizeText.text =
                     getString(
                         R.string.dataSizeLabel,
                         com.jabook.app.jabook.compose.core.util.UiFormatters
-                            .formatFileSize(dataSize),
+                            .formatFileSize(dataSize, resources),
                     )
                 totalSizeText.text =
                     getString(
                         R.string.totalSizeLabel,
                         com.jabook.app.jabook.compose.core.util.UiFormatters
-                            .formatFileSize(cacheSize + dataSize),
+                            .formatFileSize(cacheSize + dataSize, resources),
                     )
             } else {
                 cacheSizeText.text = getString(R.string.cacheError)

@@ -2292,7 +2292,7 @@
     <string name="removeFromFavorites">Remove from favorites</string>
     <string name="errorWithMessage">Error: %1$s</string>
     <!-- Auth screen strings -->
-    <string name="rutrackerAuth">Rutracker Auth</string>
+    <string name="rutrackerAuth">RuTracker sign-in</string>
     <string name="username">Username</string>
     <string name="password">Password</string>
     <string name="rememberMe">Remember me</string>
@@ -2698,6 +2698,8 @@
     <!-- Confirmation for resetting all book settings -->
     <!-- Suffix for seconds -->
     <string name="secondsSuffix">%d s</string>
+    <string name="millisecondsSuffix">%d ms</string>
+    <string name="kilobytesPerSecondSuffix">%d KB/s</string>
     <!-- Description for seek forward button -->
     <string name="seekForwardDescription">Seek forward %d seconds</string>
     <!-- Description for seek backward button -->

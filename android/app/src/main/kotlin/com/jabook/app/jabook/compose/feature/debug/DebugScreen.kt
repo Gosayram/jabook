@@ -385,27 +385,47 @@ private fun CacheTab(
                 if (stats != null) {
                     DebugInfoRow(
                         label = stringResource(R.string.debugCacheTotalSize),
-                        value = UiFormatters.formatFileSize(stats.totalSize),
+                        value = UiFormatters.formatFileSize(stats.totalSize, androidx.compose.ui.platform.LocalContext.current.resources),
                     )
                     DebugInfoRow(
                         label = stringResource(R.string.debugCacheSearch),
-                        value = UiFormatters.formatFileSize(stats.searchCacheSize),
+                        value =
+                            UiFormatters.formatFileSize(
+                                stats.searchCacheSize,
+                                androidx.compose.ui.platform.LocalContext.current.resources,
+                            ),
                     )
                     DebugInfoRow(
                         label = stringResource(R.string.debugCacheTopics),
-                        value = UiFormatters.formatFileSize(stats.topicCacheSize),
+                        value =
+                            UiFormatters.formatFileSize(
+                                stats.topicCacheSize,
+                                androidx.compose.ui.platform.LocalContext.current.resources,
+                            ),
                     )
                     DebugInfoRow(
                         label = stringResource(R.string.debugCacheTempDownloads),
-                        value = UiFormatters.formatFileSize(stats.tempDownloadsSize),
+                        value =
+                            UiFormatters.formatFileSize(
+                                stats.tempDownloadsSize,
+                                androidx.compose.ui.platform.LocalContext.current.resources,
+                            ),
                     )
                     DebugInfoRow(
                         label = stringResource(R.string.debugCacheLogs),
-                        value = UiFormatters.formatFileSize(stats.logFilesSize),
+                        value =
+                            UiFormatters.formatFileSize(
+                                stats.logFilesSize,
+                                androidx.compose.ui.platform.LocalContext.current.resources,
+                            ),
                     )
                     DebugInfoRow(
                         label = stringResource(R.string.debugCacheImage),
-                        value = UiFormatters.formatFileSize(stats.imageCacheSize),
+                        value =
+                            UiFormatters.formatFileSize(
+                                stats.imageCacheSize,
+                                androidx.compose.ui.platform.LocalContext.current.resources,
+                            ),
                     )
                     DebugInfoRow(
                         label = stringResource(R.string.debugCacheCovers),
@@ -413,7 +433,10 @@ private fun CacheTab(
                             stringResource(
                                 R.string.debugCacheCoversValue,
                                 snapshot.coversCount,
-                                UiFormatters.formatFileSize(snapshot.coversBytes),
+                                UiFormatters.formatFileSize(
+                                    snapshot.coversBytes,
+                                    androidx.compose.ui.platform.LocalContext.current.resources,
+                                ),
                             ),
                     )
                     DebugInfoRow(

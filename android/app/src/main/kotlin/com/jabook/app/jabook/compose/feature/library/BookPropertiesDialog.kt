@@ -134,7 +134,7 @@ public fun BookPropertiesDialog(
                     if (size > 0) {
                         PropertyRow(
                             label = stringResource(R.string.size),
-                            value = UiFormatters.formatFileSize(size),
+                            value = UiFormatters.formatFileSize(size, androidx.compose.ui.platform.LocalContext.current.resources),
                         )
                     }
                 }
