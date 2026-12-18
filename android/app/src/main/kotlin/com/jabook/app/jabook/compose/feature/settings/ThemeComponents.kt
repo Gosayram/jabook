@@ -119,6 +119,8 @@ internal fun FontSelector(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            // Same width as the field (the menu was narrower than its anchor)
+            modifier = Modifier.exposedDropdownSize(),
         ) {
             fonts.forEach { font ->
                 DropdownMenuItem(
