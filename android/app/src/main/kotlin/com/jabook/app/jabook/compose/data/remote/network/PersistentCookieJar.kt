@@ -40,6 +40,7 @@ import kotlinx.serialization.json.Json
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -203,24 +204,44 @@ public class PersistentCookieJar
             } ?: cache.store(host, mergeCookies(emptyList(), cookies, nowMillis))
 
             // Persist to DataStore in the background — no need to block the OkHttp thread.
+            // Keys unavailable: skip persisting. Writing would decrypt nothing, merge only the new cookies and drop
+            // the stored session (and an encrypt failure removed the key outright).
+            if (aead == null) return
             scope.launch {
-                dataStore.edit { prefs ->
-                    val key = stringPreferencesKey(host)
-                    val existingCookies =
-                        prefs[key]
-                            ?.let { decrypt(it, host) }
-                            ?.split(COOKIE_SEPARATOR)
-                            ?.mapNotNull(::deserializeCookie)
-                            .orEmpty()
-                    val mergedCookies = mergeCookies(existingCookies, cookies, nowMillis)
-                    val encrypted =
-                        mergedCookies
-                            .takeIf { it.isNotEmpty() }
-                            ?.joinToString(COOKIE_SEPARATOR, transform = ::serializeCookie)
-                            ?.let { encrypt(it, host) }
-                    if (encrypted == null) prefs.remove(key) else prefs[key] = encrypted
-                    cache.store(host, mergedCookies)
+                // A disk write error must not crash the app from this fire-and-forget launch.
+                try {
+                    persistCookies(host, cookies, nowMillis)
+                } catch (e: IOException) {
+                    CrashDiagnostics.reportNonFatal(
+                        tag = "cookie_persist_failed",
+                        throwable = e,
+                        attributes = mapOf("component" to "PersistentCookieJar"),
+                    )
                 }
+            }
+        }
+
+        private suspend fun persistCookies(
+            host: String,
+            cookies: List<Cookie>,
+            nowMillis: Long,
+        ) {
+            dataStore.edit { prefs ->
+                val key = stringPreferencesKey(host)
+                val existingCookies =
+                    prefs[key]
+                        ?.let { decrypt(it, host) }
+                        ?.split(COOKIE_SEPARATOR)
+                        ?.mapNotNull(::deserializeCookie)
+                        .orEmpty()
+                val mergedCookies = mergeCookies(existingCookies, cookies, nowMillis)
+                val encrypted =
+                    mergedCookies
+                        .takeIf { it.isNotEmpty() }
+                        ?.joinToString(COOKIE_SEPARATOR, transform = ::serializeCookie)
+                        ?.let { encrypt(it, host) }
+                if (encrypted == null) prefs.remove(key) else prefs[key] = encrypted
+                cache.store(host, mergedCookies)
             }
         }
 

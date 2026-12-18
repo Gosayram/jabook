@@ -131,15 +131,23 @@ public class SecureCredentialStorage
         }
 
         private val dataStore: DataStore<Preferences> by lazy { SecureCredentialStorageFactories.dataStore(context) }
-        private val aeadOrNull: Aead? by lazy {
-            runCatching { SecureCredentialStorageFactories.aead(context) }
-                .onFailure {
-                    reportSecureStorageNonFatal(
-                        stage = "keyset_init_failed",
-                        throwable = it,
-                    )
-                }.getOrNull()
-        }
+
+        @Volatile
+        private var aead: Aead? = null
+
+        // Not a lazy: a Keystore hiccup (locked device, TEE busy) must not disable encryption for the whole process —
+        // the next call tries again. Tink's own advice: a master key that is unusable now may be recoverable later.
+        private fun aeadOrNull(): Aead? =
+            aead ?: synchronized(this) {
+                aead ?: runCatching { SecureCredentialStorageFactories.aead(context) }
+                    .onFailure {
+                        reportSecureStorageNonFatal(
+                            stage = "keyset_init_failed",
+                            throwable = it,
+                        )
+                    }.getOrNull()
+                    ?.also { aead = it }
+            }
 
         /**
          * Save user credentials securely.
@@ -194,6 +202,8 @@ public class SecureCredentialStorage
             if (encryptedUsername == null || encryptedPassword == null) {
                 return null
             }
+            // Keys unavailable right now: the ciphertext is still valid, so keep it (no logout) and try next time.
+            if (aeadOrNull() == null) return null
 
             return try {
                 val username = decrypt(encryptedUsername)
@@ -299,7 +309,7 @@ public class SecureCredentialStorage
         }
 
         private fun encrypt(plaintextBytes: ByteArray): String? {
-            val localAead = aeadOrNull ?: return null
+            val localAead = aeadOrNull() ?: return null
             return runCatching {
                 val encrypted = localAead.encrypt(plaintextBytes, CREDENTIALS_AAD)
                 android.util.Base64.encodeToString(encrypted, android.util.Base64.NO_WRAP)
@@ -316,7 +326,7 @@ public class SecureCredentialStorage
          * Falls back to legacy null-AAD decryption for rows written before AAD binding.
          */
         private fun decrypt(ciphertext: String): String {
-            val localAead = aeadOrNull ?: throw IllegalStateException("AEAD is not initialized")
+            val localAead = aeadOrNull() ?: throw IllegalStateException("AEAD is not initialized")
             val encrypted = android.util.Base64.decode(ciphertext, android.util.Base64.NO_WRAP)
             val decrypted =
                 try {
