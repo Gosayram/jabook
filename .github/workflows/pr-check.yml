@@ -10,9 +10,16 @@ on:
     # Store screenshots only: no tests, builds or scans for them.
     paths-ignore: ['screenshots/**']
 
+# A newer push to the same branch/PR supersedes the run in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint-and-compile:
     runs-on: ubuntu-latest
+    # Lint + Hilt + compile + both test suites + coverage; the test task itself stops at 20 min.
+    timeout-minutes: 75
     env:
       GRADLE_OPTS: >-
         -Dorg.gradle.configuration-cache.read-only=true

@@ -28,6 +28,8 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: write
+      # Reads the PR Check run of the released commit.
+      actions: read
     env:
       # SHA-256 of the release signing certificate (public data). An APK signed with another key does not install over
       # the users' app, so the release stops. Same key as the tester betas since 1.3.x.
@@ -124,9 +126,20 @@ jobs:
       - name: Lint Kotlin code
         run: make lint-kotlin
 
-      # A prod release never ships from a commit whose unit tests fail.
-      - name: Run unit tests
-        run: make test-ci
+      # The commit's push to main ran PR Check (lint, Hilt graph, both flavors' tests, coverage floor): it must be green.
+      - name: Require a green PR Check on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          CONCLUSION=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pr-check.yml --commit "$SHA" --event push \
+            --json conclusion --jq '[.[] | select(.conclusion != "")][0].conclusion // "none"')
+          [ "$CONCLUSION" = "success" ] || { echo "::error::PR Check on $SHA is '$CONCLUSION', not success"; exit 1; }
+          echo "✅ PR Check passed on $SHA"
+
+      # A prod release never ships from a commit whose unit tests fail; beta tests already ran in PR Check above.
+      - name: Run unit tests (prod flavor)
+        run: make test-ci TEST_TASKS=:app:testProdDebugUnitTest
 
       - name: Build prod APKs
         env:
@@ -139,7 +152,8 @@ jobs:
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
           shopt -s nullglob
           APKS=(build/app/outputs/apk/prod/release/app-prod-*-release.apk)
-          [ "${#APKS[@]}" -gt 0 ] || { echo "::error::no prod APKs were built"; exit 1; }
+          # 4 ABI splits (armeabi-v7a, arm64-v8a, x86, x86_64) + universal, see splits.abi in app/build.gradle.kts.
+          [ "${#APKS[@]}" -eq 5 ] || { echo "::error::expected 5 prod APKs, got ${#APKS[@]}: ${APKS[*]:-none}"; exit 1; }
           for apk in "${APKS[@]}"; do
             CERTS=$("${BUILD_TOOLS}apksigner" verify --print-certs "$apk")
             SIGNERS=$(grep -c "certificate SHA-256 digest:" <<<"$CERTS")
@@ -148,10 +162,14 @@ jobs:
               echo "::error::$apk is signed by $DIGEST ($SIGNERS signers), expected $RELEASE_CERT_SHA256"
               exit 1
             }
-            BADGING=$("${BUILD_TOOLS}aapt2" dump badging "$apk" | head -1)
+            FULL_BADGING=$("${BUILD_TOOLS}aapt2" dump badging "$apk")
+            BADGING=$(head -1 <<<"$FULL_BADGING")
             grep -q "name='${PACKAGE}' " <<<"$BADGING" || { echo "::error::$apk is not ${PACKAGE}: $BADGING"; exit 1; }
             grep -q "versionCode='${BUILD}' " <<<"$BADGING" || { echo "::error::$apk versionCode is not ${BUILD}: $BADGING"; exit 1; }
             grep -q "versionName='${VERSION}'" <<<"$BADGING" || { echo "::error::$apk versionName is not ${VERSION}: $BADGING"; exit 1; }
+            # A debuggable APK lets anyone attach a debugger and read the app's data.
+            if grep -q "^application-debuggable" <<<"$FULL_BADGING"; then echo "::error::$apk is debuggable"; exit 1; fi
+            grep -q "^minSdkVersion:'30'" <<<"$FULL_BADGING" || { echo "::error::$apk minSdk is not 30 (Android 11)"; exit 1; }
             echo "✅ $(basename "$apk"): signer ok, ${PACKAGE} ${VERSION} (${BUILD})"
           done
 
