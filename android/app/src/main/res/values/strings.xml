@@ -2591,6 +2591,10 @@
     <string name="webview">WebView</string>
     <!-- Wi-Fi Only -->
     <string name="wifiOnly">Download on Wi-Fi only</string>
+    <string name="localNetworkAccessTitle">Local network access</string>
+    <string name="localNetworkAccessSubtitle">Tap to allow: port forwarding on your router and peers on your home network speed up torrents</string>
+    <string name="localNetworkAccessGranted">Allowed: port forwarding on the router and home network peers are on</string>
+    <string name="localNetworkPermissionDeniedToast">Not allowed: torrents still download over the internet. You can allow it in app info → Permissions → Nearby devices.</string>
     <string name="autoLoadCoversOnCellular">Load Covers on Cellular</string>
     <string name="autoLoadCoversOnCellularDesc">Allow automatic cover downloads on mobile data</string>
     <string name="autoSwitchToWorkingMirrorOnError">Auto-switch mirror on error</string>

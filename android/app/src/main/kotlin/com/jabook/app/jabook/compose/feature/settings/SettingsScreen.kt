@@ -107,6 +107,7 @@ import com.jabook.app.jabook.compose.data.network.MirrorHealth
 import com.jabook.app.jabook.compose.data.permissions.PersistedTreeUriPermissionGuard
 import com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode
 import com.jabook.app.jabook.compose.data.preferences.autoSleepMinutes
+import com.jabook.app.jabook.compose.data.torrent.LocalNetworkAccess
 import com.jabook.app.jabook.compose.designsystem.component.ConfirmDialog
 import com.jabook.app.jabook.compose.designsystem.component.WavySlider
 import com.jabook.app.jabook.compose.feature.festive.snowy
@@ -996,6 +997,40 @@ public fun SettingsScreen(
                     itemSpacing = itemSpacing,
                     smallSpacing = smallSpacing,
                 )
+
+                // Android 17+: router port mapping and LAN peers need ACCESS_LOCAL_NETWORK, asked only from here.
+                if (LocalNetworkAccess.needsRuntimePermission) {
+                    var localNetworkGranted by remember { mutableStateOf(LocalNetworkAccess.isGranted(context)) }
+                    val localNetworkLauncher =
+                        androidx.activity.compose.rememberLauncherForActivityResult(
+                            contract =
+                                androidx.activity.result.contract.ActivityResultContracts
+                                    .RequestPermission(),
+                        ) { isGranted ->
+                            localNetworkGranted = isGranted
+                            viewModel.refreshLocalNetworkAccess()
+                            if (!isGranted) {
+                                android.widget.Toast
+                                    .makeText(
+                                        context,
+                                        context.getString(R.string.localNetworkPermissionDeniedToast),
+                                        android.widget.Toast.LENGTH_LONG,
+                                    ).show()
+                            }
+                        }
+                    SettingsItem(
+                        title = stringResource(R.string.localNetworkAccessTitle),
+                        subtitle =
+                            stringResource(
+                                if (localNetworkGranted) R.string.localNetworkAccessGranted else R.string.localNetworkAccessSubtitle,
+                            ),
+                        onClick = {
+                            if (!localNetworkGranted) {
+                                localNetworkLauncher.launch(android.Manifest.permission.ACCESS_LOCAL_NETWORK)
+                            }
+                        },
+                    )
+                }
 
                 // Seeding is its own choice, apart from where downloads may run.
                 val seedingMode =

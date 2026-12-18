@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- Required for libtorrent UDP sockets (DHT, trackers, NAT traversal) -->
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <!-- Android 17+ (targetSdk 37): LAN traffic (UPnP/NAT-PMP port mapping on the router, local peer discovery).
+         Runtime permission, asked only from Settings → Downloads; torrents work without it over the internet. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- Storage permissions for both internal and SD card access -->
     <!-- READ_EXTERNAL_STORAGE: Required for reading files from internal storage and SD card -->

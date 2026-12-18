@@ -371,6 +371,7 @@ public class TorrentSessionManager
                         } catch (_: NoSuchMethodError) {
                             // older libtorrent4j versions lack these flags — safe to skip
                         }
+                        localNetworkAccess(LocalNetworkAccess.isGranted(context))
                     }
 
                 val params = createSessionParams(settings)
@@ -793,6 +794,25 @@ public class TorrentSessionManager
                 root.delete()
             }
         }
+
+        /** Re-reads ACCESS_LOCAL_NETWORK (Android 17+) and turns port mapping and local discovery on or off. */
+        @Synchronized
+        public fun refreshLocalNetworkAccess() {
+            val current = session ?: return
+            try {
+                current.applySettings(SettingsPack().localNetworkAccess(LocalNetworkAccess.isGranted(context)))
+            } catch (e: Exception) {
+                logger.w({ "Failed to apply local network access" }, e)
+            }
+        }
+
+        // Without LAN access these only fail (EPERM / timeouts) on every retry, so they are off until it is granted.
+        private fun SettingsPack.localNetworkAccess(allowed: Boolean): SettingsPack =
+            apply {
+                setBoolean(settings_pack.bool_types.enable_upnp.swigValue(), allowed)
+                setBoolean(settings_pack.bool_types.enable_natpmp.swigValue(), allowed)
+                setBoolean(settings_pack.bool_types.enable_lsd.swigValue(), allowed)
+            }
 
         /** Session-wide upload cap (0 = unlimited), applied to the running session at once. */
         @Synchronized

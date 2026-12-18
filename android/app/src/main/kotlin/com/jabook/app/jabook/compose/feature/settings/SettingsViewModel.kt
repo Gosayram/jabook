@@ -624,6 +624,8 @@ public class SettingsViewModel
             }
         }
 
+        public fun refreshLocalNetworkAccess(): Unit = torrentManager.refreshLocalNetworkAccess()
+
         public fun deleteAllTorrents(deleteFiles: Boolean) {
             if (_cacheOperation.value == CacheOperationState.Clearing) return
             viewModelScope.launch {

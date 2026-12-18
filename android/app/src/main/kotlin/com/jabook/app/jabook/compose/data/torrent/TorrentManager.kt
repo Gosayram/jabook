@@ -301,6 +301,9 @@ public class TorrentManager
             fileIndex: Int,
         ): Long = session.getDownloadedBytes(hash, fileIndex)
 
+        /** After the user answered the ACCESS_LOCAL_NETWORK prompt (Android 17+). */
+        public fun refreshLocalNetworkAccess(): Unit = session.refreshLocalNetworkAccess()
+
         /**
          * Delete all torrents
          */
