@@ -40,6 +40,11 @@ public class EncodingDetector
         private val logger = loggerFactory.get("EncodingDetector")
 
         public companion object {
+            // Compiled once: scoring runs per tag of every scanned file.
+            private val WORD_SPLIT = Regex("\\s+|[.,;!?]")
+            private val LETTER_THEN_NUMERO = Regex("\\p{L}№")
+            private val NUMERO_THEN_LETTER = Regex("№\\p{L}")
+
             // Supported encodings for Russian text
             // CRITICAL: Order matters! windows-1252 MUST come before windows-1251
             // to avoid false positives (1252 files being detected as 1251)
@@ -224,7 +229,7 @@ public class EncodingDetector
 
             // IMPROVED: Check for proper word structure and title patterns
             val hasSpaces = text.contains(' ') || text.contains('.') || text.contains(',')
-            val words = text.split(Regex("\\s+|[.,;!?]"))
+            val words = text.split(WORD_SPLIT)
             val validWords = words.filter { it.length >= 2 }
 
             // If ALL-CAPS but has proper word structure, it's likely a valid title
@@ -249,7 +254,7 @@ public class EncodingDetector
                 score -= 0.3
             }
 
-            val containsBadNumber = text.contains(Regex("\\p{L}№")) || text.contains(Regex("№\\p{L}"))
+            val containsBadNumber = text.contains(LETTER_THEN_NUMERO) || text.contains(NUMERO_THEN_LETTER)
             if (containsBadNumber) {
                 score -= 0.4
             }

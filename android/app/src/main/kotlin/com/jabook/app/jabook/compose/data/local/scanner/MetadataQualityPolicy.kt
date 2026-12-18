@@ -31,6 +31,8 @@ internal object MetadataQualityPolicy {
     // positives on legit words like Spanish "Ñandú".
     private val CYRILLIC_MOJIBAKE = Regex("[ÐÑ][\u0080-\u00BF]")
 
+    private val LETTER_QUESTION_LETTER = Regex("""\p{L}\?\p{L}""")
+
     private val URLISH = Regex("""^(https?://|www\.)|://""")
 
     private val TRACK_FILE_NAME =
@@ -84,7 +86,7 @@ internal object MetadataQualityPolicy {
         // 2+ '?' or a '?' inside a word both indicate lossy encoding.
         val questionMarks = trimmed.count { it == '?' }
         if (questionMarks >= 2) return true
-        if (questionMarks > 0 && Regex("""\p{L}\?\p{L}""").containsMatchIn(trimmed)) return true
+        if (questionMarks > 0 && LETTER_QUESTION_LETTER.containsMatchIn(trimmed)) return true
 
         // Raw control characters mean a broken tag, not styled text.
         if (trimmed.any { it.code < 0x20 && it !in "\t\n\r" }) return true
