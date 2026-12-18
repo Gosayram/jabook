@@ -132,6 +132,23 @@ class FloatToInt16PcmProcessorTest {
     }
 
     @Test
+    fun `flush drops a split frame so audio after a seek stays aligned`() {
+        val processor = FloatToInt16PcmProcessor()
+        configureFloat(processor)
+
+        // 6 bytes: one whole frame plus 2 bytes of the next, carried over.
+        val first = ByteArray(6)
+        ByteBuffer.wrap(first).order(ByteOrder.LITTLE_ENDIAN).putFloat(0, 1.0f)
+        queueAndDrain(processor, ByteBuffer.wrap(first))
+        processor.flush(AudioProcessor.StreamMetadata.DEFAULT)
+
+        val out = queueAndDrain(processor, floatBuffer(0.5f))
+
+        assertEquals(1, out.size)
+        assertEquals((0.5f * 32767f).roundToInt(), out[0].toInt())
+    }
+
+    @Test
     fun `out-of-range samples are clamped`() {
         val processor = FloatToInt16PcmProcessor()
         configureFloat(processor)

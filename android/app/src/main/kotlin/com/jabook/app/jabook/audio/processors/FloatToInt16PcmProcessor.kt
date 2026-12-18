@@ -92,6 +92,15 @@ public class FloatToInt16PcmProcessor : BaseAudioProcessor() {
         carry = ByteArray(0)
     }
 
+    // A seek/track change flushes: split-frame bytes from the old position would misalign every new sample.
+    override fun onFlush(streamMetadata: AudioProcessor.StreamMetadata) {
+        carry = ByteArray(0)
+    }
+
+    override fun onReset() {
+        carry = ByteArray(0)
+    }
+
     private fun emitFrames(
         input: ByteBuffer,
         frames: Int,

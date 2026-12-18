@@ -1196,6 +1196,7 @@ internal class PlaylistManager(
                 player.seekTo(targetIndex, targetPosition)
                 delay(retryPlan.seekTargetDelayMs)
             } catch (e: Exception) {
+                e.rethrowCancellation()
                 LogUtils.e("AudioPlayerService", "Retry failed: ${e.message}")
             }
             val lastIndex = player.currentMediaItemIndex
