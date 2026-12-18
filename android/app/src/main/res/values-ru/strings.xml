@@ -2560,7 +2560,7 @@
     <string name="localNetworkAccessTitle">Доступ к локальной сети</string>
     <string name="localNetworkAccessSubtitle">Нажмите, чтобы разрешить: проброс порта на роутере и пиры в домашней сети ускоряют торренты</string>
     <string name="localNetworkAccessGranted">Разрешено: проброс порта на роутере и пиры в домашней сети включены</string>
-    <string name="localNetworkPermissionDeniedToast">Не разрешено: торренты всё равно качаются через интернет. Разрешить можно в сведениях о приложении → Разрешения → Устройства поблизости.</string>
+    <string name="localNetworkPermissionDeniedToast">Не разрешено. Включить позже: о приложении → Устройства поблизости</string>
     <string name="autoLoadCoversOnCellular">Загружать обложки по мобильной сети</string>
     <string name="autoLoadCoversOnCellularDesc">Разрешить автоматическую загрузку обложек через мобильный интернет</string>
     <!-- Автоматически переключаться на рабочем зеркале при ошибках -->
