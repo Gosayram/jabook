@@ -655,6 +655,9 @@ public class TorrentSessionManager
                 pendingAdds.remove(hash)
                 selectedFileIndicesByHash.remove(hash)
                 resumeDataRetriesInFlight.remove(hash)
+                // Publish the list without it before its row is deleted: the DB sync skips torrents
+                // missing from the list, so a sync that raced this removal cannot re-insert the row.
+                updateDownloads()
 
                 // Persist the terminal state so restoreActiveDownloads() on the next
                 // start doesn't silently re-add this torrent:
@@ -689,7 +692,6 @@ public class TorrentSessionManager
                     cleanup.invokeOnCompletion { pendingDeletions.remove(hash, cleanup) }
                 }
 
-                updateDownloads()
                 logger.i { "Removed torrent: $hash (deleteFiles=$deleteFiles)" }
             } catch (e: Exception) {
                 logger.e({ "Failed to remove torrent" }, e)

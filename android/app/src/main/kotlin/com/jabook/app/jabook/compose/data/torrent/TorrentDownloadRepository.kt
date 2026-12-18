@@ -57,9 +57,14 @@ public class TorrentDownloadRepository
          * Inserts rows for new torrents and updates the synced columns of existing ones
          * without touching resumeData, so libtorrent resume BLOBs survive progress writes.
          */
-        public suspend fun saveAll(downloads: List<TorrentDownload>) {
+        public suspend fun saveAll(
+            downloads: List<TorrentDownload>,
+            isLive: (String) -> Boolean = { true },
+        ) {
             try {
-                dao.upsertSyncFields(downloads.map { TorrentDownloadEntity.fromDomain(it) })
+                dao.upsertSyncFields(downloads.map { TorrentDownloadEntity.fromDomain(it) }, isLive)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.e({ "Failed to save torrents" }, e)
             }
@@ -82,6 +87,8 @@ public class TorrentDownloadRepository
         ) {
             try {
                 dao.updatePauseReason(hash, reason)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.e({ "Failed to save pause reason for $hash" }, e)
             }
@@ -91,6 +98,8 @@ public class TorrentDownloadRepository
         public suspend fun requeue(hash: String) {
             try {
                 dao.updateState(hash, TorrentState.QUEUED)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.e({ "Failed to requeue torrent: $hash" }, e)
             }
@@ -104,6 +113,8 @@ public class TorrentDownloadRepository
                 // Remove the resume row together with the torrent row (single transaction).
                 resumeDao.deleteTorrent(dao, hash)
                 logger.d { "Deleted torrent: $hash" }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logger.e({ "Failed to delete torrent: $hash" }, e)
             }
