@@ -530,9 +530,9 @@
     <string name="downloadProgressLabelText">Progress</string>
     <!-- Title for cache statistics section -->
     <string name="cacheStatisticsTitle">Cache Statistics</string>
-    <string name="debugCacheTotalSize">Total size</string>
+    <string name="debugCacheTotalSize">Cache folders total</string>
     <string name="debugCacheSearch">Search cache</string>
-    <string name="debugCacheTopics">Topic cache</string>
+    <string name="debugCacheTopics">Forum index (estimate, not cache)</string>
     <string name="debugCacheTempDownloads">Temp downloads</string>
     <string name="debugCacheLogs">Log files</string>
     <string name="debugCacheImage">Image cache (Coil disk)</string>

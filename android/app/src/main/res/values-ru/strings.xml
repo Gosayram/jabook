@@ -502,9 +502,9 @@
     <string name="downloadProgressLabelText">Прогресс</string>
     <!-- Заголовок раздела статистики кэша -->
     <string name="cacheStatisticsTitle">Статистика кэша</string>
-    <string name="debugCacheTotalSize">Общий размер</string>
+    <string name="debugCacheTotalSize">Всего в папках кэша</string>
     <string name="debugCacheSearch">Кэш поиска</string>
-    <string name="debugCacheTopics">Кэш тем</string>
+    <string name="debugCacheTopics">Индекс форума (оценка, не кэш)</string>
     <string name="debugCacheTempDownloads">Временные загрузки</string>
     <string name="debugCacheLogs">Файлы журналов</string>
     <string name="debugCacheImage">Кэш изображений (диск Coil)</string>
