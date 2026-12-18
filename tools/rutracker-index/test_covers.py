@@ -1,6 +1,9 @@
 """Run: python3 -m unittest discover -s tools/rutracker-index"""
 
+import email.message
 import unittest
+import urllib.error
+from unittest import mock
 
 from covers import CoverFinder, akniga_items, author_matches, knigavsluh_items, knigavuhe_items, narrator_of, pick_edition, raw_variants, split_title, titles_match
 
@@ -169,3 +172,34 @@ class FindTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ThrottleTest(unittest.TestCase):
+    def _error(self, code, **headers):
+        msg = email.message.Message()
+        for k, v in headers.items():
+            msg[k.replace("_", "-")] = v
+        return urllib.error.HTTPError("https://h.example/x", code, "x", msg, None)
+
+    def test_throttled_host_is_not_contacted_again(self):
+        finder = CoverFinder(min_interval=0)
+        with mock.patch("urllib.request.urlopen", side_effect=self._error(429)) as urlopen:
+            self.assertIsNone(finder._json("https://h.example/a"))
+            self.assertIsNone(finder._json("https://h.example/b"))
+            self.assertEqual(1, urlopen.call_count)
+            self.assertEqual("", finder._text("https://other.example/a"))
+            self.assertEqual(2, urlopen.call_count)
+
+    def test_plain_not_found_does_not_pause(self):
+        finder = CoverFinder(min_interval=0)
+        with mock.patch("urllib.request.urlopen", side_effect=self._error(404)) as urlopen:
+            finder._json("https://h.example/a")
+            finder._json("https://h.example/b")
+            self.assertEqual(2, urlopen.call_count)
+
+    def test_cloudflare_challenge_pauses(self):
+        finder = CoverFinder(min_interval=0)
+        with mock.patch("urllib.request.urlopen", side_effect=self._error(403, cf_mitigated="challenge")) as urlopen:
+            finder._json("https://h.example/a")
+            finder._json("https://h.example/b")
+            self.assertEqual(1, urlopen.call_count)
