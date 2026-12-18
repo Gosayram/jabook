@@ -467,14 +467,22 @@ public class JabookApplication :
                     .addTag(com.jabook.app.jabook.compose.data.worker.IndexingWorker.TAG_PERIODIC)
                     .build()
 
+            // UPDATE on every start bumped the work's generation each launch (could stop a run in progress);
+            // KEEP leaves the scheduled job alone unless its spec changed since the last enqueue.
+            val prefs = getSharedPreferences(WORK_PREFS, MODE_PRIVATE)
+            val worker = com.jabook.app.jabook.compose.data.worker.IndexingWorker
             androidx.work.WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-                com.jabook.app.jabook.compose.data.worker.IndexingWorker.WORK_NAME_PERIODIC,
-                androidx.work.ExistingPeriodicWorkPolicy.UPDATE,
+                worker.WORK_NAME_PERIODIC,
+                worker.periodicPolicy(prefs.getInt(KEY_PERIODIC_INDEXING_SPEC, 0)),
                 workRequest,
             )
+            prefs.edit().putInt(KEY_PERIODIC_INDEXING_SPEC, worker.PERIODIC_SPEC_VERSION).apply()
             LogUtils.d("JabookApplication", "Periodic indexing scheduled (daily, Wi-Fi + charging, selected forums)")
         } catch (e: Exception) {
             LogUtils.e("JabookApplication", "Failed to schedule periodic indexing", e)
         }
     }
 }
+
+private const val WORK_PREFS = "jabook_work"
+private const val KEY_PERIODIC_INDEXING_SPEC = "periodic_indexing_spec"

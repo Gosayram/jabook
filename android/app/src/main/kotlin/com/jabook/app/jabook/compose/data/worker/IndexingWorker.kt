@@ -77,6 +77,18 @@ public class IndexingWorker
 
             /** Tag of the daily background run (see JabookApplication). */
             public const val TAG_PERIODIC: String = "periodic_indexing"
+
+            /** Bump whenever the daily request changes (period, constraints, input, delay) so installs pick it up. */
+            public const val PERIODIC_SPEC_VERSION: Int = 2
+
+            /** Replace the scheduled daily run only when its spec changed; otherwise keep it (and any run in progress). */
+            public fun periodicPolicy(enqueuedSpecVersion: Int): androidx.work.ExistingPeriodicWorkPolicy =
+                if (enqueuedSpecVersion == PERIODIC_SPEC_VERSION) {
+                    androidx.work.ExistingPeriodicWorkPolicy.KEEP
+                } else {
+                    androidx.work.ExistingPeriodicWorkPolicy.UPDATE
+                }
+
             public const val WORK_NAME_ONE_TIME: String = "jabook_one_time_indexing"
             private const val NOTIFICATION_ID: Int = 3_104
             private const val NOTIFICATION_CHANNEL_ID: String = "indexing_work"
