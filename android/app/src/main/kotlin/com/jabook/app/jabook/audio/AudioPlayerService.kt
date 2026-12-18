@@ -507,41 +507,10 @@ public class AudioPlayerService : MediaLibraryService() {
             instance = this
             PlayerPerformanceLogger.log("Service", "super.onCreate() complete")
 
-            val helper = NotificationHelper(this)
-            notificationHelper = helper
-            val initialNotification =
-                try {
-                    helper.createMinimalNotification()
-                } catch (e: Exception) {
-                    LogUtils.w("AudioPlayerService", "Failed to create minimal notification, using fallback", e)
-                    helper.createFallbackNotification()
-                }
-            val foregroundStartResult =
-                foregroundNotificationCoordinator.startWithFallback(
-                    service = this,
-                    notificationId = NotificationHelper.NOTIFICATION_ID,
-                    primaryNotification = initialNotification,
-                    fallbackNotificationProvider = { helper.createFallbackNotification() },
-                    event = "service_on_create",
-                )
-            if (
-                foregroundStartResult == ForegroundStartResult.FAILED ||
-                foregroundStartResult == ForegroundStartResult.DENIED_BY_SYSTEM
-            ) {
-                // ponytail: Android 12/14+ FGS denial (or hard start failure) — no session
-                // will ever attach, the "initializing" notification would hang forever and
-                // the system kills the process ~10s later. Remove the notification if one
-                // partially landed and die quietly. FAILED is treated like DENIED_BY_SYSTEM
-                // (same as TorrentDownloadService) so a misclassified ISE cannot wedge us.
-                LogUtils.e("AudioPlayerService", "Foreground start not established ($foregroundStartResult), stopping")
-                androidx.core.app.ServiceCompat.stopForeground(
-                    this,
-                    androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE,
-                )
-                stopSelf()
-                return
-            }
-            LogUtils.d("AudioPlayerService", "startForeground() completed: $foregroundStartResult")
+            // No startForeground here: a bind (SystemUI media resumption after boot, Android Auto, the app's
+            // MediaController) must not post a player notification. A start command does it (onStartCommand);
+            // once playback has content Media3 runs the foreground state itself.
+            notificationHelper = NotificationHelper(this)
 
             // Set MediaSessionService.Listener for handling foreground service start exceptions
             // This is required for Android 12+ when system doesn't allow foreground service start
@@ -563,14 +532,6 @@ public class AudioPlayerService : MediaLibraryService() {
             PlayerPerformanceLogger.log("Service", "initialization complete")
             PlayerPerformanceLogger.summary()
             LogUtils.i("AudioPlayerService", "onCreate() completed successfully")
-            // Media3 owns the notification once playback has content. Until then, remove the
-            // mandatory bootstrap notification so its "Initializing" text cannot persist.
-            if (getActivePlayer().mediaItemCount == 0) {
-                androidx.core.app.ServiceCompat.stopForeground(
-                    this,
-                    androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE,
-                )
-            }
             // ponytail: the minimal "initializing" notification has no TTL — if no
             // controller ever attaches a playlist (timeout, init failure), kill the
             // service instead of hanging the banner forever.
@@ -603,10 +564,54 @@ public class AudioPlayerService : MediaLibraryService() {
         flags: Int,
         startId: Int,
     ): Int {
+        // Started (possibly via startForegroundService: quick-settings tile, media button): enter the foreground
+        // within the system's deadline. A plain bind never gets here.
+        if (intent != null && !bootstrapForeground()) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (intentHandler?.handleStartCommand(intent, flags, startId) == true) {
             return START_STICKY
         }
         return super.onStartCommand(intent, flags, startId)
+    }
+
+    /**
+     * Posts the minimal "initializing" notification as the foreground one, then drops it again while the player has
+     * nothing to show: Media3 posts the real notification once playback has content. False when Android refused the
+     * foreground start (Android 12+ background start ban): the caller stops the service.
+     */
+    private fun bootstrapForeground(): Boolean {
+        val helper = notificationHelper ?: NotificationHelper(this).also { notificationHelper = it }
+        val initialNotification =
+            try {
+                helper.createMinimalNotification()
+            } catch (e: Exception) {
+                LogUtils.w("AudioPlayerService", "Failed to create minimal notification, using fallback", e)
+                helper.createFallbackNotification()
+            }
+        val result =
+            foregroundNotificationCoordinator.startWithFallback(
+                service = this,
+                notificationId = NotificationHelper.NOTIFICATION_ID,
+                primaryNotification = initialNotification,
+                fallbackNotificationProvider = { helper.createFallbackNotification() },
+                event = "service_on_start_command",
+            )
+        if (result == ForegroundStartResult.FAILED || result == ForegroundStartResult.DENIED_BY_SYSTEM) {
+            // FAILED is treated like DENIED_BY_SYSTEM (same as TorrentDownloadService) so a misclassified ISE
+            // cannot leave a notification that never gets a session.
+            LogUtils.e("AudioPlayerService", "Foreground start not established ($result), stopping")
+            androidx.core.app.ServiceCompat
+                .stopForeground(this, androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE)
+            return false
+        }
+        LogUtils.d("AudioPlayerService", "startForeground() completed: $result")
+        if (isFullyInitializedFlag && getActivePlayer().mediaItemCount == 0) {
+            androidx.core.app.ServiceCompat
+                .stopForeground(this, androidx.core.app.ServiceCompat.STOP_FOREGROUND_REMOVE)
+        }
+        return true
     }
 
     public fun startTimer(
