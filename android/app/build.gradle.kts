@@ -225,7 +225,13 @@ val generateProtoLite =
 
 android {
     namespace = "com.jabook.app.jabook"
-    compileSdk = 37 // Android 16+ (required by material3-adaptive 1.3.0-alpha10)
+    // Latest stable platform, Android 17 QPR (37.2); material3-adaptive 1.3.0-alpha10 needs at least 37.
+    compileSdk {
+        version =
+            release(37) {
+                minorApiLevel = 2
+            }
+    }
     // NDK for the RNNoise noise-reduction library (src/main/cpp).
     ndkVersion = "28.2.13676358"
 
@@ -343,7 +349,7 @@ android {
     defaultConfig {
         applicationId = "com.jabook.app.jabook"
         minSdk = 30 // Android 11
-        targetSdk = 36 // Android 16
+        targetSdk = 37 // Android 17
 
         // Read version from .release-version file (format: version+build, e.g. "1.2.7+127")
         // ponytail: providers.fileContents is a proper config-cache input (tracks file content)

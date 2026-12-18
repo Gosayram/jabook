@@ -3,7 +3,7 @@
 androidGradlePlugin = "9.5.3"
 compileSdk = "37"
 minSdk = "30"
-targetSdk = "36"
+targetSdk = "37"
 
 # Kotlin
 kotlin = "2.4.10"

@@ -84,7 +84,7 @@ make build-dev | build-beta | build-prod
 
 - Flavors: `dev`, `stage`, `beta`, `prod`; `applicationIdSuffix` `.dev`, `.stage`, `.beta`, none for prod.
 - Flavor resources in `android/app/src/{flavor}/res/`; test resource/manifest changes across flavors.
-- SDK: minSdk 30 (Android 11), targetSdk 36, compileSdk 37.
+- SDK: minSdk 30 (Android 11), targetSdk 37, compileSdk 37.2.
 - App version: `.release-version` (`x.y.z+build`); `make version`, `make increment-build`, `make update-version NEW_VERSION=x.y.z` (keeps the build number).
 - Signed beta for testers: `make build-beta-and-copy` (bumps the build number, commits and pushes it, copies the APKs to `~/Downloads/Jabook/`).
 - Prod release: GitHub Actions → "Prod release" → Run workflow with a commit on `main` and its version (`.release-version`). It lints, tests, builds prod, checks the signing certificate, package and version, then tags that commit and publishes the release; a failed run publishes nothing. Pushing a tag by hand still runs the beta pipeline (`ci.yml`). Local signed prod APKs: `make build-and-copy`.
