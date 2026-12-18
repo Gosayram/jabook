@@ -254,7 +254,24 @@ public class JabookApplication :
                     // Coil has its own 50MB disk cache below — no HTTP cache duplication.
                     add(
                         OkHttpNetworkFetcherFactory(
-                            callFactory = { coverDownloadClient },
+                            // Image Accept ahead of the browser headers (they only fill a missing Accept).
+                            callFactory = {
+                                coverDownloadClient
+                                    .newBuilder()
+                                    .apply {
+                                        interceptors().add(0) { chain ->
+                                            chain.proceed(
+                                                chain
+                                                    .request()
+                                                    .newBuilder()
+                                                    .header(
+                                                        "Accept",
+                                                        com.jabook.app.jabook.compose.data.network.RutrackerHeadersInterceptor.IMAGE_ACCEPT,
+                                                    ).build(),
+                                            )
+                                        }
+                                    }.build()
+                            },
                             concurrentRequestStrategy = { coil3.network.DeDupeConcurrentRequestStrategy() },
                         ),
                     )
@@ -268,7 +285,9 @@ public class JabookApplication :
                         .maxSizePercent(context, percent = 0.25)
                         .build()
                 }.diskCache {
-                    val cacheDir = context.cacheDir.resolve("image_cache")
+                    // v2: the old cache held HTML pages stored as covers (image hosts' viewer pages, see IMAGE_ACCEPT).
+                    context.cacheDir.resolve("image_cache").deleteRecursively()
+                    val cacheDir = context.cacheDir.resolve("image_cache_v2")
                     cacheDir.mkdirs() // Ensure directory exists
                     DiskCache
                         .Builder()

@@ -255,7 +255,14 @@ public class SyncWorker
                             logger.w { "Skipping cover for ${book.title}: unsupported scheme '$uriScheme' in $coverUrl" }
                             continue
                         }
-                        val request = Request.Builder().url(coverUrl).build()
+                        val request =
+                            Request
+                                .Builder()
+                                .url(coverUrl)
+                                .header(
+                                    "Accept",
+                                    com.jabook.app.jabook.compose.data.network.RutrackerHeadersInterceptor.IMAGE_ACCEPT,
+                                ).build()
                         withContext(Dispatchers.IO) {
                             coverDownloadClient.newCall(request).execute().use { response ->
                                 check(response.isSuccessful) { "Cover request failed: HTTP ${response.code}" }

@@ -52,6 +52,12 @@ public class RutrackerHeadersInterceptor
         private val logger = loggerFactory.get("RutrackerHeaders")
 
         public companion object {
+            /**
+             * For image downloads (covers). With the page [ACCEPT] (text/html first) image hosts such as imageban.ru
+             * answer a direct image URL with a 302 to their HTML viewer page, which then fails to decode as a cover.
+             */
+            public const val IMAGE_ACCEPT: String = "image/avif,image/webp,image/apng,image/*,*/*;q=0.8"
+
             private const val ACCEPT =
                 "text/html,application/xhtml+xml,application/xml;q=0.9," +
                     "image/avif,image/webp,image/apng,*/*;q=0.8"
