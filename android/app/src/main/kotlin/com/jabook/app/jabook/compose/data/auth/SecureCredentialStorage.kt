@@ -29,6 +29,7 @@ import com.google.crypto.tink.Aead
 import com.google.crypto.tink.aead.AeadConfig
 import com.google.crypto.tink.aead.AesGcmKeyManager
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.domain.model.UserCredentials
 import com.jabook.app.jabook.crash.CrashDiagnostics
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -167,6 +168,7 @@ public class SecureCredentialStorage
                     prefs[KEY_PASSWORD] = encryptedPassword
                 }
             }.onFailure {
+                it.rethrowCancellation()
                 reportSecureStorageNonFatal(
                     stage = "save_failed",
                     throwable = it,
@@ -189,6 +191,7 @@ public class SecureCredentialStorage
                     )
                     return null
                 } catch (error: Exception) {
+                    error.rethrowCancellation()
                     reportSecureStorageNonFatal(
                         stage = "datastore_read_failed",
                         throwable = error,
@@ -219,6 +222,7 @@ public class SecureCredentialStorage
                     null
                 }
             } catch (e: Exception) {
+                e.rethrowCancellation()
                 reportSecureStorageNonFatal(
                     stage = "decrypt_failed",
                     throwable = e,
@@ -274,6 +278,7 @@ public class SecureCredentialStorage
                     prefs.remove(KEY_PASSWORD)
                 }
             }.onFailure {
+                it.rethrowCancellation()
                 reportSecureStorageNonFatal(
                     stage = "clear_failed",
                     throwable = it,

@@ -19,6 +19,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.storage.AtomicFileWriter
 import com.jabook.app.jabook.compose.data.worker.LibraryScanWorker
 import com.jabook.app.jabook.compose.data.worker.WorkConstraintsPolicy
@@ -581,6 +582,7 @@ public class TorrentSessionManager
                                 now = System.currentTimeMillis(),
                             )
                         } catch (e: Exception) {
+                            e.rethrowCancellation()
                             logger.e({ "Failed to persist pending torrent row for $hash" }, e)
                         }
                     }
@@ -694,6 +696,7 @@ public class TorrentSessionManager
                                 torrentDownloadDao.updateState(hash, TorrentState.STOPPED)
                             }
                         } catch (e: Exception) {
+                            e.rethrowCancellation()
                             logger.w({ "Failed to persist terminal state for $hash" }, e)
                         }
                     }
@@ -1150,10 +1153,12 @@ public class TorrentSessionManager
                                 logger.d { "Restored torrent via magnet URI fallback: ${row.hash}" }
                             }
                         } catch (e: Exception) {
+                            e.rethrowCancellation()
                             logger.e({ "Failed to restore torrent ${row.hash}" }, e)
                         }
                     }
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     logger.e({ "Failed to restore active downloads" }, e)
                 }
             }
@@ -1326,6 +1331,7 @@ public class TorrentSessionManager
                 try {
                     torrentDownloadDao.updateState(hash, TorrentState.ERROR)
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     logger.w({ "Failed to persist ERROR state for $hash" }, e)
                 }
             }
@@ -1378,6 +1384,7 @@ public class TorrentSessionManager
                                     try {
                                         torrentDownloadDao.updateState(hash, TorrentState.ERROR)
                                     } catch (e: Exception) {
+                                        e.rethrowCancellation()
                                         logger.w({ "Failed to persist ERROR state for $hash" }, e)
                                     }
                                 }
@@ -1581,6 +1588,7 @@ public class TorrentSessionManager
                     try {
                         torrentDownloadDao.updateState(hash, TorrentState.ERROR)
                     } catch (e: Exception) {
+                        e.rethrowCancellation()
                         logger.w({ "Failed to persist ERROR state for $hash" }, e)
                     }
                 }
@@ -1607,6 +1615,7 @@ public class TorrentSessionManager
                     try {
                         torrentDownloadDao.updateState(hash, TorrentState.ERROR)
                     } catch (e: Exception) {
+                        e.rethrowCancellation()
                         logger.w({ "Failed to persist ERROR state for $hash" }, e)
                     }
                 }

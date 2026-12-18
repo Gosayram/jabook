@@ -37,6 +37,7 @@ import com.jabook.app.jabook.audio.MediaControllerExtensions
 import com.jabook.app.jabook.audio.PlaylistItem
 import com.jabook.app.jabook.audio.processors.PitchCorrectionPolicy
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -906,6 +907,7 @@ public class AudioPlayerController
                 runCatching {
                     userPreferencesRepository.setPitchCorrectionEnabled(enabled)
                 }.onFailure { error ->
+                    error.rethrowCancellation()
                     logger.w(error) { "Failed to persist pitch correction preference" }
                 }
             }
@@ -1078,6 +1080,7 @@ public class AudioPlayerController
                     pendingLoadRequest = null
                     loadBookRetryAttempts = 0
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     logger.e({ "Error in loadBook" }, e)
                     if (isCurrentLoadRequest(request)) {
                         scheduleLoadBookRetry(request, "exception=${e::class.java.simpleName}")

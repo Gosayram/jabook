@@ -20,6 +20,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.jabook.app.jabook.audio.processors.AudioProcessingSettings
 import com.jabook.app.jabook.audio.processors.AudioProcessorFactory
 import com.jabook.app.jabook.audio.processors.LoudnessNormalizer
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.util.LogUtils
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -471,6 +472,7 @@ internal class PlayerConfigurator(
 
                         // MediaLibraryService automatically updates notification when Player state changes
                     } catch (e: Exception) {
+                        e.rethrowCancellation()
                         LogUtils.e(
                             "AudioPlayerService",
                             "Failed to restore playlist after player recreation",

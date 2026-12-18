@@ -17,6 +17,7 @@ package com.jabook.app.jabook.compose.feature.debug
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.cache.CacheManager
 import com.jabook.app.jabook.compose.data.cache.CacheStatistics
 import com.jabook.app.jabook.compose.data.cache.CacheType
@@ -157,6 +158,7 @@ public class DebugViewModel
                     debugLogService.shareLogs(activity)
                     _uiState.value = DebugUiState.Success
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     _uiState.value = DebugUiState.Error(e.message ?: "Failed to share logs")
                 }
             }
@@ -167,6 +169,7 @@ public class DebugViewModel
                 try {
                     debugLogService.clearOldLogFiles()
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     logger.e({ "Failed to clear old log files" }, e)
                 }
             }
@@ -179,6 +182,7 @@ public class DebugViewModel
                     refreshAuthDebugInfo()
                     _uiState.value = DebugUiState.Success
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     _uiState.value = DebugUiState.Error(e.message ?: "Failed to test mirrors")
                 }
             }
@@ -409,6 +413,7 @@ public class DebugViewModel
                     cacheManager.clearCacheType(CacheType.SEARCH)
                     loadCacheStats()
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     logger.e({ "Failed to clear cache" }, e)
                 }
             }
@@ -431,6 +436,7 @@ public class DebugViewModel
                             chaptersCount = chaptersCount,
                         )
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     logger.e({ "Failed to refresh DB inspector snapshot" }, e)
                 }
             }

@@ -30,6 +30,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.Cache
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.ComposeMainActivity
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.util.LogUtils
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +101,7 @@ public class DataManagementActivity : AppCompatActivity() {
                         Triple(calculateCacheSize(), calculateDataSize(), null as Exception?)
                     }
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     LogUtils.e("DataManagementActivity", "Error loading storage info", e)
                     Triple(0L, 0L, e)
                 }

@@ -18,6 +18,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.repository.FavoritesRepository
 import com.jabook.app.jabook.compose.domain.model.Book
 import com.jabook.app.jabook.compose.domain.model.FavoriteItem
@@ -181,7 +182,11 @@ public class SearchViewModel
         public fun loadIndexCategories() {
             viewModelScope.launch {
                 _indexCategories.value =
-                    IndexCategoryOrder.sort(runCatching { rutrackerRepository.getIndexCategories() }.getOrNull().orEmpty())
+                    IndexCategoryOrder.sort(
+                        runCatching {
+                            rutrackerRepository.getIndexCategories()
+                        }.onFailure { it.rethrowCancellation() }.getOrNull().orEmpty(),
+                    )
             }
         }
 

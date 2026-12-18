@@ -16,6 +16,7 @@ package com.jabook.app.jabook.compose.data.local.parser
 
 import android.media.MediaMetadataRetriever
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
@@ -47,6 +48,7 @@ public class Media3MetadataParser
                         runInterruptible { parseWithMediaMetadataRetriever(filePath) }
                     }
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     logger.e({ "Failed to parse: $filePath" }, e)
                     null
                 }

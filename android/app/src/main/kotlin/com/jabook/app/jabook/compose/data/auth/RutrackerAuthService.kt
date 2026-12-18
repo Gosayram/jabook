@@ -23,6 +23,7 @@ import com.jabook.app.jabook.compose.core.logger.logSuccess
 import com.jabook.app.jabook.compose.core.logger.logWarning
 import com.jabook.app.jabook.compose.core.logger.logWithDuration
 import com.jabook.app.jabook.compose.core.logger.startOperation
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.remote.RuTrackerError
 import com.jabook.app.jabook.compose.data.remote.api.RutrackerApi
 import com.jabook.app.jabook.compose.domain.model.CaptchaData
@@ -227,6 +228,7 @@ public class RutrackerAuthService
                     _lastAuthError = RuTrackerError.NoConnection().message
                     return@withContext AuthResult.Error(RuTrackerError.NoConnection().message)
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     val duration = System.currentTimeMillis() - startTime
                     val error = RuTrackerError.Unknown(e.message)
                     logger.logError(operationId, "Unexpected error: ${error.message}", e)
@@ -376,6 +378,7 @@ public class RutrackerAuthService
                 logger.logWithDuration(validationId, "Validation timeout", duration)
                 false
             } catch (e: Exception) {
+                e.rethrowCancellation()
                 val duration = System.currentTimeMillis() - startTime
                 logger.logError(validationId, "Validation exception", e)
                 logger.logWithDuration(validationId, "Validation exception", duration)
@@ -396,7 +399,8 @@ public class RutrackerAuthService
         public suspend fun fetchUsername(): String? =
             try {
                 fetchIndexAuthState().username
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                e.rethrowCancellation()
                 null
             }
     }

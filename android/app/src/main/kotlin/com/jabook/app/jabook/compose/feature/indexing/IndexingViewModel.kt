@@ -18,6 +18,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.indexing.ForumIndexer
 import com.jabook.app.jabook.compose.data.indexing.IndexProgress
 import com.jabook.app.jabook.compose.data.indexing.IndexingProgress
@@ -477,8 +478,10 @@ public class IndexingViewModel
                                 pauseRequested = false
                                 val cursors =
                                     runCatching { userPreferencesRepository.getIndexingPageCursors() }
-                                        .onFailure { logger.w { "Could not read indexing page cursors: ${it.message}" } }
-                                        .getOrDefault(emptyMap())
+                                        .onFailure {
+                                            it.rethrowCancellation()
+                                            logger.w { "Could not read indexing page cursors: ${it.message}" }
+                                        }.getOrDefault(emptyMap())
                                 if (cursors.isNotEmpty()) {
                                     logger.d { "Indexing paused with ${cursors.size} forum cursor(s); resumable" }
                                     _indexingProgress.value = IndexingProgress.Paused

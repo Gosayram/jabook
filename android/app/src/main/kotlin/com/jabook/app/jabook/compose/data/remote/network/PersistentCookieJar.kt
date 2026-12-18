@@ -26,6 +26,7 @@ import com.google.crypto.tink.Aead
 import com.google.crypto.tink.aead.AeadConfig
 import com.google.crypto.tink.aead.AesGcmKeyManager
 import com.google.crypto.tink.integration.android.AndroidKeysetManager
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.core.datastore.DataStoreCorruptionPolicy
 import com.jabook.app.jabook.crash.CrashDiagnostics
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -184,7 +185,8 @@ public class PersistentCookieJar
                             cache.store(key, cookies)
                         }
                     }
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    e.rethrowCancellation()
                     // Best-effort warm-up; cold start falls back to DataStore.
                 }
             }

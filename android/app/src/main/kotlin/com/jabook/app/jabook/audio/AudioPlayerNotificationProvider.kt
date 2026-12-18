@@ -30,6 +30,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.jabook.app.jabook.audio.AudioPlayerLibrarySessionCallback.Companion.CUSTOM_COMMAND_FORWARD
 import com.jabook.app.jabook.audio.AudioPlayerLibrarySessionCallback.Companion.CUSTOM_COMMAND_REWIND
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.util.LogUtils
 import kotlinx.coroutines.launch
 
@@ -107,6 +108,7 @@ public class AudioPlayerNotificationProvider(
                     cachedLockscreenPrivate = prefs.notificationLockscreenPrivate
                 }
             } catch (e: Exception) {
+                e.rethrowCancellation()
                 LogUtils.w("AudioPlayerNotificationProvider", "Failed to collect notification action slot preferences", e)
             }
         }

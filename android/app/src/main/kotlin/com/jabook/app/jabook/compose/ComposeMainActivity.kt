@@ -45,6 +45,7 @@ import com.jabook.app.jabook.audio.AudioPlayerService
 import com.jabook.app.jabook.audio.MediaControllerConstants
 import com.jabook.app.jabook.audio.MediaControllerExtensions
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.preferences.SettingsRepository
 import com.jabook.app.jabook.compose.data.torrent.MagnetUriValidationPolicy
 import dagger.hilt.android.AndroidEntryPoint
@@ -478,6 +479,7 @@ public class ComposeMainActivity : AppCompatActivity() {
                         ).show()
                 }
             } catch (t: Throwable) {
+                t.rethrowCancellation()
                 logger.e(t) { "Failed to handle external audio intent" }
                 Toast
                     .makeText(

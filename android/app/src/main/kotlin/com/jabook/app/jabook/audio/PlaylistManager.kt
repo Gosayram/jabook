@@ -856,6 +856,7 @@ internal class PlaylistManager(
                         }
                     }
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     LogUtils.e("AudioPlayerService", "Error loading remaining MediaItems asynchronously", e)
                     // Don't throw - player is already working with first item
                 }

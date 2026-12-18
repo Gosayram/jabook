@@ -24,6 +24,7 @@ import androidx.work.WorkManager
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.audio.domain.usecase.ListeningStatsUseCase
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.backup.BackupService
 import com.jabook.app.jabook.compose.data.backup.ImportStats
 import com.jabook.app.jabook.compose.data.cache.CacheManager
@@ -125,7 +126,7 @@ public class SettingsViewModel
                 if (authenticated != null) {
                     runCatching {
                         if (forumCatalog.namesById().isEmpty()) forumCatalog.refresh()
-                    }
+                    }.onFailure { it.rethrowCancellation() }
                 }
             }
         }
@@ -751,7 +752,10 @@ public class SettingsViewModel
                     if (success) {
                         if (type == null) {
                             runCatching { authRepository.clearSession() }
-                                .onFailure { logger.e(it) { "Failed to clear auth session" } }
+                                .onFailure {
+                                    it.rethrowCancellation()
+                                    logger.e(it) { "Failed to clear auth session" }
+                                }
                         }
                         loadCacheStatistics(markLoading = false) // Reload stats silently
                         _cacheOperation.value = CacheOperationState.Success

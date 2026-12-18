@@ -16,6 +16,7 @@ package com.jabook.app.jabook.compose.data.auth
 
 import android.webkit.CookieManager
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.remote.network.PersistentCookieJar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -112,6 +113,7 @@ public class CookiePersistenceManager
                         logger.d { "No cookies in WebView for $queryUrl" }
                     }
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     logger.e({ "Failed to sync from WebView" }, e)
                 }
             }

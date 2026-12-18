@@ -22,6 +22,7 @@ import android.os.PowerManager
 import com.jabook.app.jabook.audio.ForegroundServiceStartPolicy
 import com.jabook.app.jabook.audio.ForegroundStartOutcome
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.utils.loggingCoroutineExceptionHandler
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -166,6 +167,7 @@ public class TorrentDownloadService : Service() {
                 try {
                     torrentManager.shutdown(init?.await() ?: fallbackGeneration)
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     logger.e({ "Torrent shutdown failed" }, e)
                 }
             }

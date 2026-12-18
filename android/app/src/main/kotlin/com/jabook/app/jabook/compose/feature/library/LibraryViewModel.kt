@@ -23,6 +23,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.jabook.app.jabook.audio.domain.usecase.ListeningStatsUseCase
 import com.jabook.app.jabook.compose.core.SideEffect
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.core.util.runCatchingCancelable
 import com.jabook.app.jabook.compose.data.model.BookSortOrder
 import com.jabook.app.jabook.compose.data.model.LibraryViewMode
@@ -380,7 +381,7 @@ public class LibraryViewModel
                 deleteBookUseCase(bookId)
                 // Clean up rows/files not covered by the books-table FK cascade
                 favoritesRepository.removeFromFavorites(bookId)
-                runCatching { playbackPositionDao.deletePosition(bookId) }
+                runCatching { playbackPositionDao.deletePosition(bookId) }.onFailure { it.rethrowCancellation() }
                 // ponytail: covers are named "$bookId.$ext" with unknown ext — glob by prefix
                 // A scan of every cover file: off the main thread.
                 withContext(dispatchers.io) {

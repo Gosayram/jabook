@@ -16,6 +16,7 @@ package com.jabook.app.jabook.audio
 
 import android.content.Context
 import androidx.media3.exoplayer.ExoPlayer
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.util.LogUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -124,6 +125,7 @@ internal class MetadataManager(
                     retriever.release()
                 }
             } catch (e: Exception) {
+                e.rethrowCancellation()
                 LogUtils.e("AudioPlayerService", "Failed to extract artwork from $filePath", e)
                 null
             }
