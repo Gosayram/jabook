@@ -261,6 +261,24 @@ public class IncrementalScanPolicyTest {
     }
 
     @Test
+    public fun `empty library scans old files after an earlier empty scan`() {
+        // First scan found nothing (no audio permission) yet bumped the path timestamp;
+        // with an empty library the old-mtime files must still become books.
+        val files = listOf(makeFileScanInfo("01.mp3", directory = "/books/a", lastModified = 1_000L))
+
+        val result =
+            IncrementalScanPolicy.filterChangedFiles(
+                files,
+                lastScanTimestampMs = 10_000L,
+                knownDirectories = emptySet(),
+                graceWindowMs = 0L,
+            )
+
+        assertEquals(1, result.filesToScan.size)
+        assertEquals(0, result.skippedCount)
+    }
+
+    @Test
     public fun `known directory with fresh modification is still scanned`() {
         val scanTime = 10_000L
 

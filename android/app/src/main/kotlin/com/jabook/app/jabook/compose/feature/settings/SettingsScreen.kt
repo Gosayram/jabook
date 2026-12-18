@@ -192,6 +192,7 @@ public fun SettingsScreen(
                     ).show()
             }
         }
+    val withAudioReadAccess = rememberWithAudioReadAccess()
     val windowSizeClass = LocalWindowSizeClass.current
     val contentPadding = AdaptiveUtils.getContentPaddingOrDefault(windowSizeClass)
     val itemSpacing = AdaptiveUtils.getItemSpacingOrDefault(windowSizeClass)
@@ -883,7 +884,7 @@ public fun SettingsScreen(
                             scanProgress is ScanProgress.Completed ||
                             scanProgress is ScanProgress.Error
                         ) {
-                            { viewModel.scanLibrary() }
+                            { withAudioReadAccess { viewModel.scanLibrary() } }
                         } else {
                             null
                         },

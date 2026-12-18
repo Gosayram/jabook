@@ -96,12 +96,13 @@ public fun ScanSettingsScreen(
     val navigationClickGuard = remember { NavigationClickGuard() }
     val safeNavigateUp = dropUnlessResumed { navigationClickGuard.run(onNavigateUp) }
 
+    val withAudioReadAccess = rememberWithAudioReadAccess()
     val folderPickerLauncher =
         rememberLauncherForActivityResult(
             contract = ActivityResultContracts.OpenDocumentTree(),
         ) { uri ->
             if (uri != null && persistedTreePermissionGuard.take(uri)) {
-                viewModel.addScanPath(uri.toString())
+                withAudioReadAccess { viewModel.addScanPath(uri.toString()) }
             }
         }
 
