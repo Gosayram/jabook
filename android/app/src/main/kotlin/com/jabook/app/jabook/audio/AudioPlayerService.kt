@@ -567,8 +567,8 @@ public class AudioPlayerService : MediaLibraryService() {
         // Started (possibly via startForegroundService: quick-settings tile, media button): enter the foreground
         // within the system's deadline. A plain bind never gets here. Already foreground (Media3's own start-self intent
         // after it posted the player notification, or a notification button while playing): posting the "initializing"
-        // notification under the same id would replace the player notification.
-        if (intent != null && foregroundServiceType == ServiceInfo.FOREGROUND_SERVICE_TYPE_NONE && !bootstrapForeground()) {
+        // notification under the same id would replace the player notification. foregroundServiceType 0 = not foreground.
+        if (intent != null && foregroundServiceType == 0 && !bootstrapForeground()) {
             stopSelf(startId)
             return START_NOT_STICKY
         }

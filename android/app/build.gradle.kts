@@ -391,7 +391,9 @@ android {
         checkDependencies = true
         abortOnError = true
         warningsAsErrors = true
-        baseline = file("lint-baseline.xml")
+        // The baseline is a local, gitignored file. On a clean checkout (CI) AGP would create it and then abort
+        // the release build ("new baseline file was created"); without one, lintVital fails only on real fatal issues.
+        baseline = file("lint-baseline.xml").takeIf { it.exists() }
     }
 
     flavorDimensions += "default"
