@@ -123,6 +123,7 @@ public class TopicViewModel
         private val loadedComments = mutableListOf<com.jabook.app.jabook.compose.domain.model.RutrackerComment>()
         private var currentLoadedPage = 1
         private var nextPageToLoad: Int? = null // For reverse pagination: tracks next page to load (descending)
+        private var refreshGeneration = 0 // bumped by each refresh; load-more drops pages from an older one
 
         init {
             loadTopicDetails()
@@ -231,8 +232,8 @@ public class TopicViewModel
             val currentState = _uiState.value
             if (currentState !is TopicUiState.Success) return
 
-            val details = currentState.details
             val pageToLoad = nextPageToLoad ?: return // No more pages to load
+            val generation = refreshGeneration
             if (pageToLoad < 1) return // Already loaded all pages
             if (_isLoadingMoreComments.value) return // Already loading
 
@@ -241,6 +242,9 @@ public class TopicViewModel
                 try {
                     when (val result = rutrackerRepository.getTopicDetailsPage(topicId, pageToLoad)) {
                         is com.jabook.app.jabook.compose.domain.model.Result.Success -> {
+                            // A refresh replaced the list and the page cursor meanwhile: this page is stale.
+                            if (generation != refreshGeneration) return@launch
+                            val details = (_uiState.value as? TopicUiState.Success)?.details ?: return@launch
                             // Preload avatars for new comments
                             avatarPreloader.preloadAvatars(context, result.data.comments)
 
@@ -303,6 +307,7 @@ public class TopicViewModel
 
                             // Reset reverse-pagination tracking so loadMore stays consistent
                             // with the freshly replaced page-1 list.
+                            refreshGeneration++
                             loadedComments.clear()
                             loadedComments.addAll(result.data.comments.reversed())
                             currentLoadedPage = 1

@@ -339,7 +339,7 @@ public class SearchViewModel
             if (f.qualityFilter != com.jabook.app.jabook.compose.domain.model.QualityFilter.ALL) {
                 processing =
                     processing.filter { result ->
-                        val bitrate = extractBitrate(result)
+                        val bitrate = extractBitrate(result.title)
                         when (f.qualityFilter) {
                             com.jabook.app.jabook.compose.domain.model.QualityFilter.HIGH -> bitrate >= 256
                             com.jabook.app.jabook.compose.domain.model.QualityFilter.STANDARD -> bitrate >= 128
@@ -366,31 +366,6 @@ public class SearchViewModel
         private fun parseSize(sizeStr: String): Long =
             com.jabook.app.jabook.compose.core.util.UiFormatters
                 .parseSizeBytes(sizeStr) ?: 0L
-
-        /**
-         * Extracts bitrate in kbit/s from a search result for quality filtering.
-         * Falls back to 128 kbit/s (standard) when unknown.
-         */
-        private fun extractBitrate(result: RutrackerSearchResult): Int {
-            val title = result.title.lowercase()
-            // Try to find bitrate patterns like "128kbps", "320 kbit", "192 kbps"
-            val bitratePattern = Regex("(\\d{2,3})\\s*kbit")
-            val match = bitratePattern.find(title)
-            if (match != null) {
-                return match.groupValues[1].toIntOrNull() ?: 128
-            }
-            // Heuristic: FLAC/lossless = high quality
-            if (title.contains("flac") || title.contains("lossless") || title.contains("alac")) {
-                return 320
-            }
-            // Heuristic: AAC/M4B with bitrate
-            val aacPattern = Regex("(\\d{2,3})\\s*kbit")
-            val aacMatch = aacPattern.find(title)
-            if (aacMatch != null) {
-                return aacMatch.groupValues[1].toIntOrNull() ?: 128
-            }
-            return 128 // default standard
-        }
 
         /**
          * Save search to history.
@@ -458,10 +433,22 @@ public class SearchViewModel
             }
         }
 
-        private companion object {
+        internal companion object {
             /** Covers fetched right away for the top of the list; CoverLoader queues and rate-limits them. */
             const val EAGER_COVER_LOADS = 40
             const val POPULAR_LIMIT = 30
+
+            // "320 kbps", "128kbit/s", "192 kb/s"
+            private val BITRATE_PATTERN = Regex("(\\d{2,3})\\s*k(?:bit|bps|b/s)")
+
+            /** Bitrate in kbit/s from a search result title, for the quality filter; 128 (standard) when unknown. */
+            internal fun extractBitrate(rawTitle: String): Int {
+                val title = rawTitle.lowercase()
+                BITRATE_PATTERN.find(title)?.let { return it.groupValues[1].toIntOrNull() ?: 128 }
+                // Lossless reads as high quality.
+                if (title.contains("flac") || title.contains("lossless") || title.contains("alac")) return 320
+                return 128
+            }
         }
     }
 
