@@ -21,7 +21,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -430,7 +433,13 @@ public fun JabookApp(
                                 ) {
                                     JabookNavHost(
                                         appState = appState,
-                                        modifier = Modifier.fillMaxSize(),
+                                        // Landscape with 3-button nav puts the bar on the right: without this, Search's filter
+                                        // button and the Settings cards sat under it. The rail already covers the start side.
+                                        modifier =
+                                            Modifier.fillMaxSize().windowInsetsPadding(
+                                                androidx.compose.foundation.layout.WindowInsets.safeDrawing
+                                                    .only(androidx.compose.foundation.layout.WindowInsetsSides.End),
+                                            ),
                                         sharedTransitionScope = this@SharedTransitionLayout,
                                         onFirstMeaningfulContentDrawn = onFirstMeaningfulContentDrawn,
                                         onPlayerShortcut = { appState.navigateToPlayer(currentBook?.id) },
