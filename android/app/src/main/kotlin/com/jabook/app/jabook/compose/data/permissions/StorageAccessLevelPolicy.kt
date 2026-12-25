@@ -54,64 +54,11 @@ public enum class StorageAccessLevel {
 }
 
 /**
- * Describes a capability that may be restricted in limited storage mode.
- *
- * @property label User-visible description of the capability
- * @property supportedInLimitedMode Whether this capability works in limited mode
- */
-public data class StorageCapability(
-    public val label: String,
-    public val supportedInLimitedMode: Boolean,
-)
-
-/**
  * Policy object for storage access level decisions.
  *
- * Provides the canonical list of capabilities affected by storage mode
- * and the recommendation logic for UX presentation.
+ * Provides the recommendation logic for UX presentation.
  */
 public object StorageAccessLevelPolicy {
-    /**
-     * Ordered list of capabilities displayed to the user when explaining
-     * the difference between Full and Limited access modes.
-     *
-     * Items are listed in priority order for UX presentation.
-     */
-    public val capabilities: List<StorageCapability> =
-        listOf(
-            StorageCapability(
-                label = "Browse and play audiobooks from any folder",
-                supportedInLimitedMode = false,
-            ),
-            StorageCapability(
-                label = "USB/OTG external storage read/write",
-                supportedInLimitedMode = false,
-            ),
-            StorageCapability(
-                label = "Download torrents to any location",
-                supportedInLimitedMode = false,
-            ),
-            StorageCapability(
-                label = "Scan and import from external directories",
-                supportedInLimitedMode = false,
-            ),
-            StorageCapability(
-                label = "Transfer files between storage locations",
-                supportedInLimitedMode = false,
-            ),
-            StorageCapability(
-                label = "Play audiobooks from app storage",
-                supportedInLimitedMode = true,
-            ),
-        )
-
-    /**
-     * Capabilities that are NOT available in limited mode.
-     * Used to generate the "you will lose" warning in UX.
-     */
-    public val limitedModeRestrictions: List<StorageCapability>
-        get() = capabilities.filter { !it.supportedInLimitedMode }
-
     /**
      * Determines the effective storage access level based on permission state.
      *

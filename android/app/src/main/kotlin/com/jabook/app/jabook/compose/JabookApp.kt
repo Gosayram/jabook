@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
@@ -176,32 +177,6 @@ public fun JabookApp(
         return
     }
 
-    // Existing check for storage permission
-    if (!permissionUiState.hasStoragePermission && onboardingCompleted && !permissionSkipped) {
-        androidx.compose.runtime.LaunchedEffect(Unit) { onFirstMeaningfulContentDrawn() }
-        com.jabook.app.jabook.compose.feature.permissions.PermissionScreen(
-            onPermissionsGranted = { permissionViewModel.checkPermissions() },
-            onSkip = { permissionSkipped = true },
-        )
-        return
-    }
-
-    // Handle deep links when intent changes
-    androidx.compose.runtime.LaunchedEffect(intent) {
-        if (intent != null) {
-            // External launches carry FLAG_ACTIVITY_NEW_TASK, on which NavController.handleDeepLink
-            // finish()es and restarts the whole task (1–2 s blank window). The activity is singleTop
-            // and already received the intent, so navigate in place.
-            val inPlace =
-                android.content.Intent(intent).apply {
-                    flags = flags and
-                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK
-                            .inv()
-                }
-            appState.navController.handleDeepLink(inPlace)
-        }
-    }
-
     val darkTheme =
         when (uiState) {
             is MainActivityUiState.Loading -> androidx.compose.foundation.isSystemInDarkTheme()
@@ -238,6 +213,44 @@ public fun JabookApp(
     // Winter look: theme colors, snow and lights follow the season and the user's festive settings.
     val festiveViewModel: com.jabook.app.jabook.compose.feature.festive.FestiveViewModel = hiltViewModel()
     val festive by festiveViewModel.state.collectAsStateWithLifecycle()
+
+    // Existing check for storage permission
+    if (!permissionUiState.hasStoragePermission && onboardingCompleted && !permissionSkipped) {
+        androidx.compose.runtime.LaunchedEffect(Unit) { onFirstMeaningfulContentDrawn() }
+        JabookTheme(
+            darkTheme = darkTheme,
+            amoledMode = isAmoledMode,
+            dynamicColor = useDynamicColors,
+            accentSwatchIndex = accentSwatchIndex,
+            isBetaFlavor = isBetaFlavor,
+            selectedFont = selectedFont,
+            festive = festive.showColors,
+        ) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                com.jabook.app.jabook.compose.feature.permissions.PermissionScreen(
+                    onPermissionsGranted = { permissionViewModel.checkPermissions() },
+                    onSkip = { permissionSkipped = true },
+                )
+            }
+        }
+        return
+    }
+
+    // Handle deep links when intent changes
+    androidx.compose.runtime.LaunchedEffect(intent) {
+        if (intent != null) {
+            // External launches carry FLAG_ACTIVITY_NEW_TASK, on which NavController.handleDeepLink
+            // finish()es and restarts the whole task (1–2 s blank window). The activity is singleTop
+            // and already received the intent, so navigate in place.
+            val inPlace =
+                android.content.Intent(intent).apply {
+                    flags = flags and
+                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                            .inv()
+                }
+            appState.navController.handleDeepLink(inPlace)
+        }
+    }
 
     // Setup Lyricist for type-safe localization - REMOVED, using standard Android resources
     JabookTheme(
