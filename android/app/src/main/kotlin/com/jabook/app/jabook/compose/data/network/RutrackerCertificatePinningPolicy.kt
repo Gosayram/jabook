@@ -20,18 +20,19 @@ import okhttp3.CertificatePinner
 /**
  * Certificate pinning policy for RuTracker mirrors.
  *
- * We pin both:
+ * We pin:
  * - leaf certificate SPKI for each known mirror
- * - current intermediate (Google Trust Services WE1) SPKI as backup
+ * - Google Trust Services intermediates (WE1, WE6) and their root (GTS Root R4) as backups
  *
- * This keeps validation strict while reducing breakage during routine leaf renewals.
+ * The root pin keeps the app working through Cloudflare's leaf and intermediate rotations (on 2026-12-25 .org
+ * moved to a new leaf under WE6 and every request to it failed pinning).
  */
 public object RutrackerCertificatePinningPolicy {
-    // Leaf SPKI pins (captured on 2026-04-10), keyed by mirror TLD — NOT by
+    // Leaf SPKI pins (captured on 2026-12-25), keyed by mirror TLD — NOT by
     // list position: reordering RUTRACKER_DEFAULT_MIRRORS in .env must never
     // re-pair hosts with the wrong pin.
-    private const val PIN_LEAF_ORG: String = "sha256/q9Z3qXo6SZEcRaCl+/dSuiMZXX8dSrZDQC7+pZugV5U="
-    private const val PIN_LEAF_NET: String = "sha256/tOFeRzloarPYX5mQ9ksIypCp36vLupuTvOo8sF4Ka2I="
+    private const val PIN_LEAF_ORG: String = "sha256/LlZTLY3On/kEHZwNwghsVun8bi5mz51BkQ6cB/WFp2c="
+    private const val PIN_LEAF_NET: String = "sha256/Ou31Eqtt+SGLhSsnqVrXcnlCNrYf/XBX8kbJcLBsUuA="
 
     private val leafPinByTld: Map<String, String> =
         mapOf(
@@ -39,8 +40,13 @@ public object RutrackerCertificatePinningPolicy {
             "net" to PIN_LEAF_NET,
         )
 
-    // Google Trust Services WE1 intermediate SPKI pin (backup for renewals).
-    private const val PIN_INTERMEDIATE_WE1: String = "sha256/kIdp6NNEd8wsugYyyIYFsi1ylMCED3hZbSR8ZFsa/A4="
+    // Google Trust Services backups for renewals: WE1 and WE6 intermediates, GTS Root R4.
+    private val backupPins: Set<String> =
+        setOf(
+            "sha256/kIdp6NNEd8wsugYyyIYFsi1ylMCED3hZbSR8ZFsa/A4=",
+            "sha256/LALux7WpkARY21N7EPPZqijs9P2Bo+RQ97hpPADIcnI=",
+            "sha256/mEflZT5enoR1FuXLgYYGqnVEoZvmf9c2bVBpiOjYQ0c=",
+        )
 
     // Canonical mirrors, supplied at build time from .env — never hardcoded.
     // Hosts whose TLD has no captured leaf pin fall back to standard validation.
@@ -55,7 +61,7 @@ public object RutrackerCertificatePinningPolicy {
             .mapNotNull { host ->
                 val tld = host.substringAfterLast('.', "").lowercase()
                 val leaf = leafPinByTld[tld] ?: return@mapNotNull null
-                host to setOf(leaf, PIN_INTERMEDIATE_WE1)
+                host to (backupPins + leaf)
             }.toMap()
 
     public val pinnedHosts: Set<String> = hostPins.keys
