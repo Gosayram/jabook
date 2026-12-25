@@ -173,6 +173,7 @@ private class SiteCheckClient(
     private val onLoading: (Boolean) -> Unit,
     private val onPassed: (String) -> Unit,
 ) : WebViewClient() {
+    private var started = false
     private var failed = false
 
     override fun onPageStarted(
@@ -180,7 +181,7 @@ private class SiteCheckClient(
         url: String,
         favicon: Bitmap?,
     ) {
-        failed = false
+        started = true
         onLoading(true)
         if (!isAllowed(url)) view.stopLoading()
     }
@@ -206,8 +207,13 @@ private class SiteCheckClient(
         view: WebView,
         url: String,
     ) {
+        // A new WebView may report a finish before the page has started: it closed the dialog at once (Android 17)
+        if (!started) return
+        val isLoaded = !failed
+        started = false
+        failed = false
         onLoading(false)
-        if (!failed && WebViewViewModel.isSiteCheckPassed(url)) onPassed(url)
+        if (isLoaded && WebViewViewModel.isSiteCheckPassed(url)) onPassed(url)
     }
 
     // Frames are the check's own (challenges.cloudflare.com, about:blank)
