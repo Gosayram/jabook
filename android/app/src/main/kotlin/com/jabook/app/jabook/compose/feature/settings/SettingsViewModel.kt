@@ -647,21 +647,45 @@ public class SettingsViewModel
         public val backupState: StateFlow<BackupUiState> = _backupState.asStateFlow()
 
         /**
-         * Export app data to JSON backup file.
+         * Export app data to JSON backup file; the screen then saves it where the user picks, or shares it.
          */
-        public fun exportData() {
+        public fun exportData(share: Boolean) {
             if (_backupState.value is BackupUiState.Exporting || _backupState.value is BackupUiState.Importing) return
             viewModelScope.launch {
                 try {
                     _backupState.value = BackupUiState.Exporting
                     val uri = backupService.exportToFile()
-                    _backupState.value = BackupUiState.ExportReady(uri)
+                    _backupState.value = BackupUiState.ExportReady(uri, share)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     logger.e(e) { "Backup export failed" }
                     _backupState.value = BackupUiState.Error(context.getString(R.string.export_failed))
                 }
+            }
+        }
+
+        /** Copies the exported backup to the document the user created. */
+        public fun saveBackupTo(
+            source: Uri,
+            target: Uri,
+        ) {
+            viewModelScope.launch {
+                _backupState.value =
+                    try {
+                        withContext(Dispatchers.IO) {
+                            val resolver = context.contentResolver
+                            checkNotNull(resolver.openInputStream(source)).use { input ->
+                                checkNotNull(resolver.openOutputStream(target, "wt")).use { input.copyTo(it) }
+                            }
+                        }
+                        BackupUiState.ExportSaved
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logger.e(e) { "Saving the backup failed" }
+                        BackupUiState.Error(context.getString(R.string.export_failed))
+                    }
             }
         }
 
@@ -852,7 +876,10 @@ public sealed class BackupUiState {
 
     public data class ExportReady(
         val uri: Uri,
+        val share: Boolean,
     ) : BackupUiState()
+
+    public data object ExportSaved : BackupUiState()
 
     public data object Importing : BackupUiState()
 

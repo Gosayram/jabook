@@ -1196,10 +1196,28 @@ public fun SettingsScreen(
                         }
                     }
 
+                // Survives the picker covering (and possibly killing) the screen.
+                var exportedBackupUri by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
+                val exportFilePicker =
+                    androidx.activity.compose.rememberLauncherForActivityResult(
+                        contract =
+                            androidx.activity.result.contract.ActivityResultContracts
+                                .CreateDocument("application/json"),
+                    ) { target: android.net.Uri? ->
+                        val source = exportedBackupUri
+                        if (target != null && source != null) viewModel.saveBackupTo(source, target)
+                    }
+
                 SettingsItem(
                     title = stringResource(R.string.exportDataButton),
                     subtitle = stringResource(R.string.saveSettingsAndLibraryToBackupFile),
-                    onClick = { viewModel.exportData() },
+                    onClick = { viewModel.exportData(share = false) },
+                )
+
+                SettingsItem(
+                    title = stringResource(R.string.shareBackup),
+                    subtitle = stringResource(R.string.shareBackupDesc),
+                    onClick = { viewModel.exportData(share = true) },
                 )
 
                 SettingsItem(
@@ -1227,6 +1245,12 @@ public fun SettingsScreen(
                 LaunchedEffect(backupState) {
                     when (val state = backupState) {
                         is BackupUiState.ExportReady -> {
+                            viewModel.resetBackupState()
+                            if (!state.share) {
+                                exportedBackupUri = state.uri
+                                exportFilePicker.launch(state.uri.lastPathSegment?.substringAfterLast('/') ?: "jabook_backup.json")
+                                return@LaunchedEffect
+                            }
                             val intent =
                                 android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                     type = "application/json"
@@ -1241,13 +1265,18 @@ public fun SettingsScreen(
                             context.startActivity(
                                 android.content.Intent.createChooser(intent, context.getString(R.string.exportBackup)),
                             )
+                        }
+                        is BackupUiState.ExportSaved -> {
+                            android.widget.Toast
+                                .makeText(context, R.string.backupSaved, android.widget.Toast.LENGTH_LONG)
+                                .show()
                             viewModel.resetBackupState()
                         }
                         is BackupUiState.ImportComplete -> {
                             android.widget.Toast
                                 .makeText(
                                     context,
-                                    context.getString(R.string.importSuccessfulStats),
+                                    context.getString(R.string.importSuccessfulStats, state.stats.booksRestored),
                                     android.widget.Toast.LENGTH_LONG,
                                 ).show()
                             viewModel.resetBackupState()
@@ -1910,7 +1939,7 @@ public fun SettingsScreen(
                                 android.widget.Toast
                                     .makeText(
                                         context,
-                                        context.getString(R.string.mirrorAddedFormat),
+                                        context.getString(R.string.mirrorAddedFormat, domain),
                                         android.widget.Toast.LENGTH_SHORT,
                                     ).show()
                             } else if (domain in availableMirrors) {

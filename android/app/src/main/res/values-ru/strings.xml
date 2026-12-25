@@ -2415,7 +2415,6 @@
     <!-- Расчет... -->
     <string name="calculating">Расчет...</string>
     <!-- Требуется капча -->
-    <!-- Глава $номер -->
     <!-- Выберите тему приложения -->
     <string name="chooseAppTheme">Выберите тему приложения</string>
     <string name="dynamicColorsTitle">Динамические цвета (Material You)</string>
@@ -2476,8 +2475,10 @@
 
     <!-- Экспортировать резервную копию -->
     <string name="exportBackup">Экспортировать резервную копию</string>
-    <!-- Импорт выполнен успешно! $статистика -->
-    <string name="importSuccessfulStats">Импорт выполнен успешно! $статистика</string>
+    <string name="shareBackup">Поделиться резервной копией</string>
+    <string name="shareBackupDesc">Отправить файл резервной копии в другое приложение</string>
+    <string name="backupSaved">Резервная копия сохранена</string>
+    <string name="importSuccessfulStats">Импорт выполнен. Восстановлено книг: %1$d</string>
     <!-- В ходе выполнения -->
     <string name="inProgress">Слушаю</string>
     <!-- Внутреннее хранилище приложений (по умолчанию) -->
@@ -2592,8 +2593,6 @@
     <string name="playbackWillStopAutomatically">Воспроизведение остановится автоматически</string>
     <!-- Выберите тему приложения -->
     <string name="chooseAppThemeTitle">Выберите тему приложения</string>
-    <!-- Глава $номер -->
-    <string name="chapterNumberFormat">Глава $номер</string>
     <!-- Длительность: $it -->
     <string name="durationFormat">Длительность: %s</string>
     <!-- Добавить свое зеркало -->
@@ -2604,8 +2603,7 @@
     <string name="loadingEllipsis">Загрузка...</string>
     <!-- Загрузка -->
     <!-- Закрыть -->
-    <!-- Зеркало $domain добавлено -->
-    <string name="mirrorAddedFormat">Зеркало $domain добавлено</string>
+    <string name="mirrorAddedFormat">Зеркало %1$s добавлено</string>
     <!-- Играть -->
     <string name="play">Играть</string>
     <string name="torrentDetailsTitle">Детали торрента</string>
@@ -2622,7 +2620,6 @@
     <!-- О приложении -->
     <string name="aboutApp">О приложении</string>
     <string name="description">Описание</string>
-    <string name="errorMessageFormat">Ошибка: $message</string>
     <string name="pause">Пауза</string>
     <string name="searchBooksTitle">Поиск книг</string>
     <string name="previousChapterTitle">Предыдущая глава</string>

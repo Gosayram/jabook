@@ -2451,7 +2451,6 @@
     <!-- Calculating... -->
     <string name="calculating">Calculating...</string>
     <!-- Captcha required -->
-    <!-- Chapter $number -->
     <!-- Choose app theme -->
     <string name="chooseAppTheme">Choose app theme</string>
     <string name="dynamicColorsTitle">Dynamic colors (Material You)</string>
@@ -2512,8 +2511,10 @@
 
     <!-- Export Backup -->
     <string name="exportBackup">Export Backup</string>
-    <!-- Import successful! $stats -->
-    <string name="importSuccessfulStats">Import successful! $stats</string>
+    <string name="shareBackup">Share Backup</string>
+    <string name="shareBackupDesc">Send the backup file to another app</string>
+    <string name="backupSaved">Backup saved</string>
+    <string name="importSuccessfulStats">Import successful! Books restored: %1$d</string>
     <!-- In Progress -->
     <string name="inProgress">In Progress</string>
     <!-- Internal App Storage (Default) -->
@@ -2612,12 +2613,11 @@
     <string name="playbackTitle">Playback</string>
     <string name="playbackWillStopAutomatically">Playback will stop automatically</string>
     <string name="chooseAppThemeTitle">Choose app theme</string>
-    <string name="chapterNumberFormat">Chapter $number</string>
     <string name="durationFormat">Duration: %s</string>
     <string name="addCustomMirror">Add custom mirror</string>
     <string name="addAudiobooksToStart">Add audiobooks to start</string>
     <string name="loadingEllipsis">Loading...</string>
-    <string name="mirrorAddedFormat">Mirror $domain added</string>
+    <string name="mirrorAddedFormat">Mirror %1$s added</string>
     <string name="play">Play</string>
     <string name="torrentDetailsTitle">Torrent Details</string>
     <string name="backButton">Back</string>
@@ -2627,7 +2627,6 @@
     <string name="noAudiobooksFound">No audiobooks</string>
     <string name="aboutApp">About app</string>
     <string name="description">Description</string>
-    <string name="errorMessageFormat">Error: $message</string>
     <string name="pause">Pause</string>
     <string name="searchBooksTitle">Search books</string>
     <string name="previousChapterTitle">Previous chapter</string>
