@@ -13,6 +13,7 @@ answers 200 with an image content type, so the app gets a link that actually loa
 import html
 import json
 import re
+import sys
 import threading
 import time
 import urllib.error
@@ -20,6 +21,9 @@ import urllib.parse
 import urllib.request
 
 LIBRAUDIO_MEDIA = "https://s3-eu.libraudio.com/libraudio-media"
+# A host that throttles (429/503, or a Cloudflare challenge) is left alone for at least this long, or longer when its
+# Retry-After asks; requests to it fail locally meanwhile, so 16 workers never keep knocking on a host that said stop.
+THROTTLE_PAUSE_SEC = 900
 UA = "jabook-index/1.0 (+https://github.com/Gosayram/jabook; audiobook cover lookup)"
 _SPACE = re.compile(r"\s+")
 _BRACKETS = re.compile(r"[\[(][^\])]*[\])]")
@@ -172,6 +176,7 @@ class CoverFinder:
         self.min_interval = min_interval
         self.timeout = timeout
         self._next = {}
+        self._paused = {}  # host -> monotonic time until which it is not contacted
         self._lock = threading.Lock()
 
     def _request(self, url, method="GET"):
@@ -179,12 +184,30 @@ class CoverFinder:
         host = urllib.parse.urlsplit(url).hostname
         with self._lock:
             now = time.monotonic()
+            if self._paused.get(host, 0) > now:
+                raise urllib.error.URLError(f"{host} paused after throttling")
             slot = max(now, self._next.get(host, 0))
             self._next[host] = slot + self.min_interval
         if slot > now:
             time.sleep(slot - now)
         request = urllib.request.Request(url, method=method, headers={"User-Agent": UA})
-        return urllib.request.urlopen(request, timeout=self.timeout)
+        try:
+            return urllib.request.urlopen(request, timeout=self.timeout)
+        except urllib.error.HTTPError as exc:
+            self._note_throttle(host, exc)
+            raise
+
+    def _note_throttle(self, host, exc):
+        headers = exc.headers or {}
+        if exc.code not in (429, 503) and not (exc.code == 403 and headers.get("cf-mitigated")):
+            return
+        after = str(headers.get("Retry-After", "")).strip()
+        pause = max(THROTTLE_PAUSE_SEC, int(after) if after.isdigit() else 0)
+        with self._lock:
+            first = self._paused.get(host, 0) <= time.monotonic()
+            self._paused[host] = time.monotonic() + pause
+        if first:
+            print(f"  {host} throttled ({exc.code}), paused for {pause}s", file=sys.stderr)
 
     def _json(self, url):
         try:

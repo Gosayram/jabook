@@ -14,6 +14,10 @@
 
 package com.jabook.app.jabook.compose.feature.player
 
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,7 +31,9 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -37,8 +43,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -48,6 +60,7 @@ import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.util.UiFormatters
 import com.jabook.app.jabook.compose.domain.model.BookmarkItem
 import com.jabook.app.jabook.compose.domain.model.Chapter
+import com.jabook.app.jabook.util.LogUtils
 import kotlinx.collections.immutable.ImmutableList
 import kotlin.math.abs
 
@@ -62,6 +75,8 @@ public fun BookmarksSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     onAddBookmark: (() -> Unit)? = null,
+    // The sheet covers the screen's own snackbar: "Bookmark deleted · Undo" was invisible while it was open.
+    snackbarHost: @Composable () -> Unit = {},
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(16.dp),
@@ -137,6 +152,7 @@ public fun BookmarksSheet(
                 }
             }
         }
+        snackbarHost()
     }
 }
 
@@ -176,12 +192,17 @@ private fun BookmarkItemRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                imageVector = Icons.Filled.Bookmark,
-                contentDescription = null,
-                tint = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp),
-            )
+            val voiceNotePath = bookmark.noteAudioPath
+            if (voiceNotePath.isNullOrBlank()) {
+                Icon(
+                    imageVector = Icons.Filled.Bookmark,
+                    contentDescription = null,
+                    tint = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(24.dp),
+                )
+            } else {
+                VoiceNoteButton(voiceNotePath)
+            }
 
             Column(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -225,5 +246,63 @@ private fun BookmarkItemRow(
                 )
             }
         }
+    }
+}
+
+/** Plays a saved voice note. Taking audio focus pauses the book meanwhile and stops any other note. */
+@Composable
+private fun VoiceNoteButton(path: String) {
+    val context = LocalContext.current
+    var player by remember(path) { mutableStateOf<MediaPlayer?>(null) }
+    val audioManager = remember(context) { context.getSystemService(AudioManager::class.java) }
+    val focusRequest =
+        remember(path) {
+            AudioFocusRequest
+                .Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                .setOnAudioFocusChangeListener { change ->
+                    if (change < 0) {
+                        releaseBookmarkAudioPlayer(player)
+                        player = null
+                    }
+                }.build()
+        }
+
+    fun stop() {
+        releaseBookmarkAudioPlayer(player)
+        player = null
+        audioManager.abandonAudioFocusRequest(focusRequest)
+    }
+    DisposableEffect(path) { onDispose { if (player != null) stop() } }
+
+    IconButton(
+        onClick = {
+            if (player != null) {
+                stop()
+            } else if (audioManager.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                val newPlayer = MediaPlayer()
+                player = newPlayer
+                runCatching {
+                    newPlayer.setDataSource(path)
+                    newPlayer.setOnCompletionListener { stop() }
+                    newPlayer.setOnPreparedListener { if (player === it) it.start() }
+                    newPlayer.setOnErrorListener { _, _, _ ->
+                        stop()
+                        Toast.makeText(context, R.string.errorPlayingVoiceNote, Toast.LENGTH_SHORT).show()
+                        true
+                    }
+                    newPlayer.prepareAsync()
+                }.onFailure {
+                    LogUtils.e("BookmarksSheet", "Failed to play a voice note", it)
+                    stop()
+                    Toast.makeText(context, R.string.errorPlayingVoiceNote, Toast.LENGTH_SHORT).show()
+                }
+            }
+        },
+    ) {
+        Icon(
+            imageVector = if (player == null) Icons.Filled.Mic else Icons.Filled.Stop,
+            contentDescription = stringResource(if (player == null) R.string.playVoiceNote else R.string.stopPlayback),
+            tint = MaterialTheme.colorScheme.primary,
+        )
     }
 }

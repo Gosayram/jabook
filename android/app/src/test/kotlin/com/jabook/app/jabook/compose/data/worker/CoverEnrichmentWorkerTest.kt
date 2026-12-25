@@ -88,7 +88,8 @@ class CoverEnrichmentWorkerTest {
             val result = buildWorker().doWork()
 
             assertTrue(result is ListenableWorker.Result.Success)
-            verify(coverProvider, never()).lookup(any(), any())
+            // All three: a 2-arg call fills the default third argument with a raw value next to matchers.
+            verify(coverProvider, never()).lookup(any(), any(), anyOrNull())
             verify(userPreferencesRepository, never()).markCoverLookupAttempted(any())
         }
 

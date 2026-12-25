@@ -174,6 +174,7 @@ public class LufsAnalysisWorker
                 try {
                     setForeground(getForegroundInfo())
                 } catch (e: Throwable) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     logger.w { "FGS start not allowed for LUFS worker: ${e.message}" }
                 }
                 val lufsValue =

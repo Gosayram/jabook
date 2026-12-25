@@ -27,10 +27,17 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toSize
 import androidx.core.splashscreen.SplashScreen
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
@@ -45,6 +52,7 @@ import com.jabook.app.jabook.audio.AudioPlayerService
 import com.jabook.app.jabook.audio.MediaControllerConstants
 import com.jabook.app.jabook.audio.MediaControllerExtensions
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.preferences.SettingsRepository
 import com.jabook.app.jabook.compose.data.torrent.MagnetUriValidationPolicy
 import dagger.hilt.android.AndroidEntryPoint
@@ -182,18 +190,44 @@ public class ComposeMainActivity : AppCompatActivity() {
         observeAutoPipSettings()
 
         setContent {
+            // The size the content really got: right after a fold plus a rotation the system still reports the old
+            // window size, and with no later change the tablet layout stayed on a phone-sized window.
+            var contentSize by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(IntSize.Zero)
+            }
             val windowSizeClass =
-                androidx.compose.material3.windowsizeclass
-                    .calculateWindowSizeClass(this)
+                if (contentSize == IntSize.Zero) {
+                    calculateWindowSizeClass(this)
+                } else {
+                    with(LocalDensity.current) { WindowSizeClass.calculateFromSize(contentSize.toSize().toDpSize()) }
+                }
             // In touch mode nothing should take focus on its own: after a rotation recreated the activity the system
-            // focused the first field, the library search, which expands on focus (search open, keyboard up). A tap
-            // still focuses; keyboard and D-pad users (not in touch mode) keep the initial focus.
+            // focused the first field, the library search, which expands on focus (search open, keyboard up).
+            // Focus requested while a touch event is being dispatched (a tap on a text field) is the user's and goes
+            // through: cancelling every entry left the Search tab's query field untappable. A time window after the
+            // touch was not enough: the filters pane opened by a tap got its field auto-focused (keyboard up) a frame
+            // later. Keyboard and D-pad users keep the initial focus.
             val rootView = androidx.compose.ui.platform.LocalView.current
+            val inTouchDispatch = androidx.compose.runtime.remember { booleanArrayOf(false) }
             androidx.compose.foundation.layout.Box(
                 modifier =
-                    androidx.compose.ui.Modifier.focusProperties {
-                        onEnter = { if (rootView.isInTouchMode) cancelFocusChange() }
-                    },
+                    androidx.compose.ui.Modifier
+                        .onSizeChanged { contentSize = it }
+                        .pointerInput(Unit) {
+                            // Initial runs before the children handle the event, Final after: in between = dispatching.
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent(PointerEventPass.Initial)
+                                    inTouchDispatch[0] = true
+                                    awaitPointerEvent(PointerEventPass.Final)
+                                    inTouchDispatch[0] = false
+                                }
+                            }
+                        }.focusProperties {
+                            onEnter = {
+                                if (rootView.isInTouchMode && !inTouchDispatch[0]) cancelFocusChange()
+                            }
+                        },
             ) {
                 JabookApp(
                     windowSizeClass = windowSizeClass,
@@ -262,6 +296,7 @@ public class ComposeMainActivity : AppCompatActivity() {
                     handleMagnetLink(data)
                 } else {
                     logger.w { "Rejected invalid magnet URI: $data" }
+                    Toast.makeText(this, R.string.invalidMagnetLink, Toast.LENGTH_LONG).show()
                 }
             }
             "jabook" -> {
@@ -444,16 +479,18 @@ public class ComposeMainActivity : AppCompatActivity() {
                         )
                     }
 
+                // MediaController calls must stay on the main thread (wrong-thread IllegalStateException otherwise);
+                // only the wait for the result goes to IO.
+                val playlistResultFuture =
+                    MediaControllerExtensions.setPlaylist(
+                        controller = controller,
+                        filePaths = urisAsPaths,
+                        initialTrackIndex = 0,
+                        initialPosition = 0L,
+                        groupPath = groupPath,
+                    )
                 val result =
                     withContext(Dispatchers.IO) {
-                        val playlistResultFuture =
-                            MediaControllerExtensions.setPlaylist(
-                                controller = controller,
-                                filePaths = urisAsPaths,
-                                initialTrackIndex = 0,
-                                initialPosition = 0L,
-                                groupPath = groupPath,
-                            )
                         playlistResultFuture.get(
                             MediaControllerConstants.DEFAULT_TIMEOUT_SECONDS.toLong(),
                             TimeUnit.SECONDS,
@@ -478,6 +515,7 @@ public class ComposeMainActivity : AppCompatActivity() {
                         ).show()
                 }
             } catch (t: Throwable) {
+                t.rethrowCancellation()
                 logger.e(t) { "Failed to handle external audio intent" }
                 Toast
                     .makeText(

@@ -94,3 +94,14 @@ public object MagnetUriValidationPolicy {
         return bytes.joinToString("") { "%02x".format(it) }
     }
 }
+
+/** The release name from a magnet link's dn= parameter, decoded; null when absent. */
+internal fun magnetDisplayName(magnet: String): String? =
+    magnet
+        .substringAfter('?', "")
+        .split('&')
+        .firstOrNull { it.startsWith("dn=") }
+        ?.removePrefix("dn=")
+        ?.let { runCatching { java.net.URLDecoder.decode(it, Charsets.UTF_8.name()) }.getOrNull() }
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }

@@ -161,7 +161,7 @@ public fun PlayerOverflowMenuSheet(
         if (com.jabook.app.jabook.BuildConfig.DEBUG) {
             OverflowMenuItem(
                 icon = Icons.Default.BarChart,
-                titleRes = R.string.playerStatistics,
+                titleRes = R.string.statsForNerds,
                 onClick = {
                     onStatsClick()
                     onDismiss()

@@ -17,7 +17,6 @@ package com.jabook.app.jabook.compose.data.preferences
 import android.content.Context
 import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataMigration
-import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -68,9 +67,6 @@ public class LegacyPreferencesDataMigration
             private val LANGUAGE_CODE = stringPreferencesKey("language_code")
         }
 
-        private var legacyStore: DataStore<Preferences>? = null
-        private var legacyScope: CoroutineScope? = null
-
         private fun legacyFile(): File = context.preferencesDataStoreFile(LEGACY_STORE_NAME)
 
         override suspend fun shouldMigrate(currentData: UserPreferences): Boolean = legacyFile().exists()
@@ -87,15 +83,19 @@ public class LegacyPreferencesDataMigration
                     scope = scope,
                     produceFile = { file },
                 )
-            legacyStore = store
-            legacyScope = scope
-
-            // Corrupt/unreadable legacy file -> keep proto as-is; cleanUp removes the dead file.
+            // The legacy store lives only for this read. Left open until cleanUp() (which DataStore skips when the
+            // commit fails), a retry hit "multiple DataStores active for the same file", was taken for a corrupt
+            // file, and cleanUp() then deleted the user's settings. A corrupt file is handled by the corruption
+            // handler (empty preferences); any other read error propagates, so the migration retries and the file stays.
             val preferences: Preferences =
-                runCatching { store.data.first() }
-                    .onFailure { LogUtils.e("LegacyPrefsMigration", "Failed to read legacy preferences", it) }
-                    .getOrNull()
-                    ?: return currentData
+                try {
+                    store.data.first()
+                } catch (e: Exception) {
+                    LogUtils.e("LegacyPrefsMigration", "Failed to read legacy preferences", e)
+                    throw e
+                } finally {
+                    scope.cancel()
+                }
 
             return currentData
                 .toBuilder()
@@ -126,9 +126,6 @@ public class LegacyPreferencesDataMigration
 
         override suspend fun cleanUp() {
             try {
-                legacyScope?.cancel()
-                legacyStore = null
-                legacyScope = null
                 legacyFile().delete()
             } catch (e: Exception) {
                 if (e !is CorruptionException && e !is kotlinx.coroutines.CancellationException) {

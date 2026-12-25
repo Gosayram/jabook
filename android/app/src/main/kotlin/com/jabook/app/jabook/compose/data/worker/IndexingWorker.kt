@@ -39,7 +39,6 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -74,6 +73,21 @@ public class IndexingWorker
 
             // Work names
             public const val WORK_NAME_PERIODIC: String = "jabook_periodic_indexing"
+
+            /** Tag of the daily background run (see JabookApplication). */
+            public const val TAG_PERIODIC: String = "periodic_indexing"
+
+            /** Bump whenever the daily request changes (period, constraints, input, delay) so installs pick it up. */
+            public const val PERIODIC_SPEC_VERSION: Int = 2
+
+            /** Replace the scheduled daily run only when its spec changed; otherwise keep it (and any run in progress). */
+            public fun periodicPolicy(enqueuedSpecVersion: Int): androidx.work.ExistingPeriodicWorkPolicy =
+                if (enqueuedSpecVersion == PERIODIC_SPEC_VERSION) {
+                    androidx.work.ExistingPeriodicWorkPolicy.KEEP
+                } else {
+                    androidx.work.ExistingPeriodicWorkPolicy.UPDATE
+                }
+
             public const val WORK_NAME_ONE_TIME: String = "jabook_one_time_indexing"
             private const val NOTIFICATION_ID: Int = 3_104
             private const val NOTIFICATION_CHANNEL_ID: String = "indexing_work"
@@ -157,6 +171,17 @@ public class IndexingWorker
              * Depth window resolution: explicit input wins, otherwise the persisted
              * setting; never negative (negative input would re-crawl everything).
              */
+
+            /**
+             * Only a run the user started shows the ongoing "indexing" notification. The daily refresh and the
+             * snapshot fetch run quietly in the background: they popped the notification up for minutes at
+             * night on the charger and right after a reboot (an overdue daily run starts as soon as it may).
+             */
+            internal fun showsForegroundNotification(
+                snapshotOnly: Boolean,
+                tags: Set<String>,
+            ): Boolean = !snapshotOnly && TAG_PERIODIC !in tags
+
             internal fun resolveDaysWindow(
                 inputDaysWindow: Int,
                 settingsDaysWindow: Int,
@@ -191,29 +216,30 @@ public class IndexingWorker
                 var errorOccurred = false
                 var authExpired = false
                 val progressMutex = Mutex()
+                val showsNotification = showsForegroundNotification(inputData.getBoolean(KEY_SNAPSHOT_ONLY, false), tags)
 
                 try {
                     try {
-                        setForeground(getForegroundInfo())
+                        if (showsNotification) setForeground(getForegroundInfo())
                     } catch (e: Throwable) {
+                        if (e is kotlinx.coroutines.CancellationException) throw e
                         // Android 12+ FGS start may be denied (or an OEM throws another
                         // runtime/security variant). Degrade to background rather than crash.
                         logger.w { "FGS start not allowed for indexing worker: ${e.message}" }
                     }
-                    val useSelectedForumIds = inputData.getBoolean(KEY_USE_SELECTED_FORUM_IDS, false)
-                    val selectedForumIds =
-                        if (useSelectedForumIds) {
-                            try {
-                                settingsRepository.userPreferences.first().selectedForumIds
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                logger.w { "Could not read selected forums; indexing all forums: ${e.message}" }
-                                null
-                            }
-                        } else {
-                            null
+                    // Settings unreadable: retry later. Defaults would mean every forum and the full history (days
+                    // window 0) — the heaviest possible crawl, run against the user's choice.
+                    val preferences =
+                        try {
+                            settingsRepository.readUserPreferencesStrict()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            logger.w { "Could not read settings; retrying later: ${e.javaClass.simpleName}: ${e.message}" }
+                            return@withContext Result.retry()
                         }
+                    val useSelectedForumIds = inputData.getBoolean(KEY_USE_SELECTED_FORUM_IDS, false)
+                    val selectedForumIds = if (useSelectedForumIds) preferences.selectedForumIds else null
                     val forumIds =
                         resolveForumIds(
                             inputForumIds = inputData.getString(KEY_FORUM_IDS),
@@ -224,19 +250,7 @@ public class IndexingWorker
                         logger.d { "Legacy preloadCovers input present; cover preloading was removed — ignored" }
                     }
                     val inputDaysWindow = inputData.getInt(KEY_INDEXING_DAYS_WINDOW, DAYS_WINDOW_ABSENT)
-                    val settingsDaysWindow =
-                        if (inputDaysWindow == DAYS_WINDOW_ABSENT) {
-                            try {
-                                settingsRepository.userPreferences.first().indexingDaysWindow
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                logger.w { "Could not read days window; using 0 (All): ${e.message}" }
-                                0
-                            }
-                        } else {
-                            0 // input wins; unused
-                        }
+                    val settingsDaysWindow = preferences.indexingDaysWindow
                     val daysWindow = resolveDaysWindow(inputDaysWindow, settingsDaysWindow)
 
                     // Daily snapshot first (no login needed): drops vanished topics and refreshes
@@ -245,9 +259,7 @@ public class IndexingWorker
                     val snapshotApplied =
                         try {
                             remoteIndexSync.sync(
-                                selectedForumSet(
-                                    runCatching { settingsRepository.userPreferences.first().selectedForumIds }.getOrNull(),
-                                ),
+                                selectedForumSet(preferences.selectedForumIds),
                             )
                         } catch (e: CancellationException) {
                             throw e
@@ -318,7 +330,7 @@ public class IndexingWorker
                                 // Keep the foreground notification live with real progress —
                                 // otherwise it stays on the static "Preparing offline search"
                                 // text and looks stuck.
-                                updateNotification(percent, progress.detail.currentForumName)
+                                if (showsNotification) updateNotification(percent, progress.detail.currentForumName)
                             }
                             is IndexingProgress.Completed -> {
                                 progressMutex.withLock {

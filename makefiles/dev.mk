@@ -230,11 +230,17 @@ test: ## Run ALL unit tests (developer profile: beta flavor only, ~5 min)
 	fi; \
 	exit $$EXIT_CODE
 
+# Test tasks run by test-strict; the prod release passes only the prod one (main already ran both in PR Check).
+TEST_TASKS ?= :app:testBetaDebugUnitTest :app:testProdDebugUnitTest
+
 .PHONY: test-strict
-test-strict: ## Run unit tests with stricter execution limits (CI-friendly, all flavors)
-	@echo "Running strict unit tests (single worker, no parallel, both flavors)..."
-	@(cd android && ./gradlew :app:testBetaDebugUnitTest :app:testProdDebugUnitTest \
-		--max-workers=1 --no-parallel); \
+test-strict: ## Run unit tests (TEST_TASKS, default beta and prod), one flavor at a time (CI profile)
+	@echo "Running strict unit tests ($(TEST_TASKS), one at a time, started tests logged)..."
+	@# --max-workers=1 also capped Robolectric to one test JVM: the beta suite alone ran past the 20-min test timeout on CI.
+	@# test.logStarted names the test that was running if the timeout still hits.
+	@# test.failFast=false: CI reports every failing test in one run instead of stopping at the first.
+	@(cd android && ./gradlew $(TEST_TASKS) \
+		--no-parallel --continue -Ptest.logStarted=true -Ptest.failFast=false); \
 	EXIT_CODE=$$?; \
 	if [ $$EXIT_CODE -eq 0 ]; then \
 		echo "✅ Strict unit tests passed"; \
@@ -245,6 +251,11 @@ test-strict: ## Run unit tests with stricter execution limits (CI-friendly, all 
 
 .PHONY: test-ci
 test-ci: test-strict ## CI unit test profile (alias of test-strict)
+
+.PHONY: test-one
+test-one: ## Run unit tests matching TEST (space-separated Gradle --tests patterns, beta), e.g. make test-one TEST='*QuoteParsingTest'
+	@if [ -z "$(TEST)" ]; then echo "Usage: make test-one TEST='<Gradle --tests pattern> ...'"; exit 1; fi
+	@cd android && ./gradlew :app:testBetaDebugUnitTest $(foreach t,$(TEST),--tests '$(t)') -Ptest.logStarted=true $(GRADLE_ARGS)
 
 .PHONY: test-audio
 test-audio: ## Run audio and torrent download unit tests (beta flavor)

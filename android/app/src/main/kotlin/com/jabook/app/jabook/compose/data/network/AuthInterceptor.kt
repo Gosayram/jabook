@@ -65,14 +65,9 @@ public class AuthInterceptor
         }
 
         /**
-         * Cloudflare challenge detection — same markers as MirrorManager health checks
-         * (explicit cf-mitigated header or challenge-page body fragments).
+         * Cloudflare challenge detection by its documented `cf-mitigated` header. The body can't be sniffed here:
+         * BrotliInterceptor sits outside this interceptor, so the body is still br/gzip-compressed at this point.
          */
         private fun isCloudflareChallenge(response: Response): Boolean =
-            response.header("cf-mitigated")?.equals("challenge", ignoreCase = true) == true ||
-                runCatching { response.peekBody(8192).string() }.getOrDefault("").let { body ->
-                    body.contains("Just a moment", ignoreCase = true) ||
-                        body.contains("Checking your browser", ignoreCase = true) ||
-                        body.contains("cf-chl", ignoreCase = true)
-                }
+            response.header("cf-mitigated")?.equals("challenge", ignoreCase = true) == true
     }

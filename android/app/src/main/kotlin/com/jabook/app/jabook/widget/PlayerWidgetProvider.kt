@@ -39,6 +39,7 @@ import com.jabook.app.jabook.R
 import com.jabook.app.jabook.audio.AudioPlayerService
 import com.jabook.app.jabook.compose.ComposeMainActivity
 import com.jabook.app.jabook.compose.core.util.UiFormatters
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.local.JabookDatabase
 import com.jabook.app.jabook.util.LogUtils
 import com.jabook.app.jabook.utils.loggingCoroutineExceptionHandler
@@ -252,6 +253,7 @@ public class PlayerWidgetProvider : AppWidgetProvider() {
                     updateWidgetFromService(context, views, widgetSize, appWidgetManager, appWidgetId, gen)
                 }
             } catch (e: Exception) {
+                e.rethrowCancellation()
                 LogUtils.w(
                     "PlayerWidget",
                     WidgetObservabilityPolicy.providerMessage(
@@ -279,6 +281,7 @@ public class PlayerWidgetProvider : AppWidgetProvider() {
 
             // Note: Coil will update cover asynchronously and re-post the widget
         } catch (e: Exception) {
+            e.rethrowCancellation()
             LogUtils.e(
                 "PlayerWidget",
                 WidgetObservabilityPolicy.providerMessage(
@@ -1003,6 +1006,7 @@ public class PlayerWidgetProvider : AppWidgetProvider() {
             if (totalDuration <= 0L) return null
             Pair(totalPosition, totalDuration)
         } catch (e: Exception) {
+            e.rethrowCancellation()
             LogUtils.w("PlayerWidget", "Failed to query book progress", e)
             null
         }

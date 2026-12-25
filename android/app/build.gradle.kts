@@ -225,7 +225,13 @@ val generateProtoLite =
 
 android {
     namespace = "com.jabook.app.jabook"
-    compileSdk = 37 // Android 16+ (required by material3-adaptive 1.3.0-alpha10)
+    // Latest stable platform, Android 17 QPR (37.2); material3-adaptive 1.3.0-alpha10 needs at least 37.
+    compileSdk {
+        version =
+            release(37) {
+                minorApiLevel = 2
+            }
+    }
     // NDK for the RNNoise noise-reduction library (src/main/cpp).
     ndkVersion = "28.2.13676358"
 
@@ -343,7 +349,7 @@ android {
     defaultConfig {
         applicationId = "com.jabook.app.jabook"
         minSdk = 30 // Android 11
-        targetSdk = 36 // Android 16
+        targetSdk = 37 // Android 17
 
         // Read version from .release-version file (format: version+build, e.g. "1.2.7+127")
         // ponytail: providers.fileContents is a proper config-cache input (tracks file content)
@@ -391,7 +397,9 @@ android {
         checkDependencies = true
         abortOnError = true
         warningsAsErrors = true
-        baseline = file("lint-baseline.xml")
+        // The baseline is a local, gitignored file. On a clean checkout (CI) AGP would create it and then abort
+        // the release build ("new baseline file was created"); without one, lintVital fails only on real fatal issues.
+        baseline = file("lint-baseline.xml").takeIf { it.exists() }
     }
 
     flavorDimensions += "default"
@@ -499,7 +507,13 @@ tasks.withType<Test>().configureEach {
     // Robolectric's native runtime mounts a shared ZIP filesystem; parallel forks
     // can race there. maxParallelForks=2 verified stable (2026-08-30 experiment);
     // revert to 1 if flaky non-reproducible failures reappear.
-    maxParallelForks = 2
+    // -Ptest.forks=1 gives one test JVM with a readable class order (diagnosing order-dependent failures).
+    maxParallelForks =
+        providers
+            .gradleProperty("test.forks")
+            .map(String::toInt)
+            .orElse(2)
+            .get()
     forkEvery = 120
     // ponytail: Robolectric loads many classes; keep the single test JVM well provisioned.
     minHeapSize = "512m"

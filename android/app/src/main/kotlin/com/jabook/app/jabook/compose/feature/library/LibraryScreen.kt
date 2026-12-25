@@ -18,6 +18,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -303,6 +304,8 @@ public fun LibraryScreen(
     val selectedBookId: String? = navigator.currentDestination?.contentKey
 
     // Predictive back: animated detail-pane closure (adaptive-navigation 1.3.0)
+    // Before the pane handler, so an open book detail closes first.
+    BackHandler(enabled = showDiscovery) { showDiscovery = false }
     ThreePaneScaffoldPredictiveBackHandler(
         navigator,
         BackNavigationBehavior.PopUntilContentChange,
@@ -345,8 +348,11 @@ public fun LibraryScreen(
                 },
     ) {
         // Winter look: snowy hills behind the (transparent) library content, along the bottom edge.
-        com.jabook.app.jabook.compose.feature.festive
-            .FestiveHills(Modifier.align(Alignment.BottomCenter))
+        // Not under Discovery: its headings and captions have no card behind them and vanish on the light snow.
+        if (!showDiscovery) {
+            com.jabook.app.jabook.compose.feature.festive
+                .FestiveHills(Modifier.align(Alignment.BottomCenter))
+        }
         if (isCompact) {
             // Direct Scaffold on compact screens — skip ListDetailPaneScaffold to avoid double insets.
             // NavigationSuiteScaffold does not consume status-bar insets on this branch; the TopAppBar
@@ -624,8 +630,8 @@ public fun LibraryScreen(
                                                     onDismiss = { showOverflowMenu = false },
                                                     sortOrder = sortOrder,
                                                     viewMode = viewMode,
-                                                    showDiscovery = false,
-                                                    onToggleDiscovery = {},
+                                                    showDiscovery = showDiscovery,
+                                                    onToggleDiscovery = { showDiscovery = !showDiscovery },
                                                     onShowSortSheet = { showSortBottomSheet = true },
                                                     onViewModeChanged = viewModel::onViewModeChanged,
                                                 )
@@ -894,7 +900,7 @@ public fun LibraryScreen(
                         val shareIntent =
                             Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, "${book.title} — ${book.author}")
+                                putExtra(Intent.EXTRA_TEXT, listOf(book.title, book.author).filter { it.isNotBlank() }.joinToString(" — "))
                             }
                         context.startActivity(
                             Intent.createChooser(
@@ -1037,6 +1043,8 @@ private fun LibraryOverflowMenu(
 ) {
     // Library-only options: destinations live in the navigation bar, favorites is a filter chip,
     // the player is the mini player and the account is in Settings.
+    // Sorting and grid/list act on the book list, which Discovery hides: go back to it.
+    val leaveDiscovery = { if (showDiscovery) onToggleDiscovery() }
     val menuItems =
         listOf(
             AdaptiveMenuItem(
@@ -1045,6 +1053,7 @@ private fun LibraryOverflowMenu(
                 leadingIcon = Icons.AutoMirrored.Filled.Sort,
                 onClick = {
                     onDismiss()
+                    leaveDiscovery()
                     onShowSortSheet()
                 },
             ),
@@ -1054,6 +1063,7 @@ private fun LibraryOverflowMenu(
                 leadingIcon = if (viewMode.isGrid()) Icons.AutoMirrored.Filled.List else Icons.Filled.GridView,
                 onClick = {
                     onDismiss()
+                    leaveDiscovery()
                     onViewModeChanged(if (viewMode.isGrid()) LibraryViewMode.LIST_COMPACT else LibraryViewMode.GRID_COMPACT)
                 },
             ),

@@ -148,7 +148,7 @@ internal class MediaSessionLayoutHelper(
         val rewindButton =
             CommandButton
                 .Builder(seekBackIcon(rewindSeconds))
-                .setDisplayName("-${rewindSeconds}s")
+                .setDisplayName(context.getString(R.string.seekBackwardDescription, rewindSeconds))
                 .setPlayerCommand(Player.COMMAND_SEEK_BACK)
                 .setSlots(CommandButton.SLOT_BACK)
                 .build()
@@ -156,7 +156,7 @@ internal class MediaSessionLayoutHelper(
         val forwardButton =
             CommandButton
                 .Builder(seekForwardIcon(forwardSeconds))
-                .setDisplayName("+${forwardSeconds}s")
+                .setDisplayName(context.getString(R.string.seekForwardDescription, forwardSeconds))
                 .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
                 .setSlots(CommandButton.SLOT_FORWARD)
                 .build()

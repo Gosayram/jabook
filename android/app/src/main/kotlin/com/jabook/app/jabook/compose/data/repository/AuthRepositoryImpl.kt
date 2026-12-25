@@ -16,6 +16,7 @@ package com.jabook.app.jabook.compose.data.repository
 
 import com.jabook.app.jabook.compose.core.di.AppDispatchers
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.auth.CookiePersistenceManager
 import com.jabook.app.jabook.compose.data.auth.RutrackerAuthService
 import com.jabook.app.jabook.compose.data.auth.SecureCredentialStorage
@@ -110,7 +111,10 @@ public class AuthRepositoryImpl
             // ponytail: pre-existing detekt UnsafeCallOnNullableType; same behavior as name!!
             val value = name ?: return null
             runCatching { preferencesRepository.setAuthUsername(value) }
-                .onFailure { logger.e({ "Failed to persist auth username" }, it) }
+                .onFailure {
+                    it.rethrowCancellation()
+                    logger.e({ "Failed to persist auth username" }, it)
+                }
             return name
         }
 

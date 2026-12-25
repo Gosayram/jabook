@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
+import com.jabook.app.jabook.compose.data.network.MirrorDomainValidationPolicy
 import com.jabook.app.jabook.compose.data.network.MirrorHealth
 import com.jabook.app.jabook.ui.theme.MirrorHealthGreen
 import com.jabook.app.jabook.ui.theme.MirrorHealthGreenLight
@@ -209,16 +210,5 @@ internal fun AddMirrorDialog(
     )
 }
 
-internal fun extractDomain(input: String): String? {
-    val trimmed = input.trim()
-    if (trimmed.isBlank()) return null
-
-    val withoutProtocol = trimmed.removePrefix("https://").removePrefix("http://")
-    val domain = withoutProtocol.substringBefore("/")
-
-    return if (domain.contains(".") && !domain.contains(" ")) {
-        domain
-    } else {
-        null
-    }
-}
+/** The same rule [com.jabook.app.jabook.compose.data.network.MirrorManager] applies, so the dialog never accepts a rejected mirror. */
+internal fun extractDomain(input: String): String? = MirrorDomainValidationPolicy.validate(input).sanitizedDomain

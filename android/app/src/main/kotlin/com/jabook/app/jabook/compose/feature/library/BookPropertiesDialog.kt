@@ -99,10 +99,12 @@ public fun BookPropertiesDialog(
                     value = book.title,
                 )
 
-                PropertyRow(
-                    label = stringResource(R.string.author),
-                    value = book.author,
-                )
+                if (book.author.isNotBlank()) {
+                    PropertyRow(
+                        label = stringResource(R.string.author),
+                        value = book.author,
+                    )
+                }
 
                 // Date added
                 PropertyRow(
@@ -134,7 +136,7 @@ public fun BookPropertiesDialog(
                     if (size > 0) {
                         PropertyRow(
                             label = stringResource(R.string.size),
-                            value = UiFormatters.formatFileSize(size),
+                            value = UiFormatters.formatFileSize(size, androidx.compose.ui.platform.LocalContext.current.resources),
                         )
                     }
                 }

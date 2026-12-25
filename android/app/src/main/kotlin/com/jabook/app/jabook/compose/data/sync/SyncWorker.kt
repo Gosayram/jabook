@@ -18,6 +18,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.local.dao.BooksDao
 import com.jabook.app.jabook.compose.data.network.CoverDownloadNetworkPolicy
 import com.jabook.app.jabook.compose.data.network.NetworkMonitor
@@ -79,7 +80,7 @@ public class SyncWorker
 
                 // Refresh the forum display-name cache (best effort — never
                 // fails the sync; the table keeps its last good contents).
-                runCatching { forumCatalog.refresh() }
+                runCatching { forumCatalog.refresh() }.onFailure { it.rethrowCancellation() }
 
                 logger.i { "Sync completed successfully attempt=$attempt" }
                 Result.success()
@@ -254,7 +255,14 @@ public class SyncWorker
                             logger.w { "Skipping cover for ${book.title}: unsupported scheme '$uriScheme' in $coverUrl" }
                             continue
                         }
-                        val request = Request.Builder().url(coverUrl).build()
+                        val request =
+                            Request
+                                .Builder()
+                                .url(coverUrl)
+                                .header(
+                                    "Accept",
+                                    com.jabook.app.jabook.compose.data.network.RutrackerHeadersInterceptor.IMAGE_ACCEPT,
+                                ).build()
                         withContext(Dispatchers.IO) {
                             coverDownloadClient.newCall(request).execute().use { response ->
                                 check(response.isSuccessful) { "Cover request failed: HTTP ${response.code}" }

@@ -54,6 +54,29 @@ class MediaButtonHandlerTest {
     }
 
     @Test
+    fun `a click pending when the service is released never fires`() {
+        var fired = false
+        handler.onMediaButtonEvent(KeyEvent.KEYCODE_HEADSETHOOK, onSingleClick = {
+            fired = true
+        }, onDoubleClick = {}, onTripleClick = {}, onLongPress = {})
+        handler.onMediaButtonEvent(
+            KeyEvent.KEYCODE_HEADSETHOOK,
+            action = KeyEvent.ACTION_UP,
+            onSingleClick = { fired = true },
+            onDoubleClick = {},
+            onTripleClick = {},
+            onLongPress = {},
+        )
+
+        handler.release()
+        org.robolectric.Shadows
+            .shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofSeconds(1))
+
+        assertFalse(fired)
+    }
+
+    @Test
     fun `onMediaButtonEvent returns false for VOLUME_UP`() {
         val result =
             handler.onMediaButtonEvent(KeyEvent.KEYCODE_VOLUME_UP, onSingleClick = {

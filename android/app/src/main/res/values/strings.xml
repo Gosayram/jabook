@@ -530,9 +530,9 @@
     <string name="downloadProgressLabelText">Progress</string>
     <!-- Title for cache statistics section -->
     <string name="cacheStatisticsTitle">Cache Statistics</string>
-    <string name="debugCacheTotalSize">Total size</string>
+    <string name="debugCacheTotalSize">Cache folders total</string>
     <string name="debugCacheSearch">Search cache</string>
-    <string name="debugCacheTopics">Topic cache</string>
+    <string name="debugCacheTopics">Forum index (estimate, not cache)</string>
     <string name="debugCacheTempDownloads">Temp downloads</string>
     <string name="debugCacheLogs">Log files</string>
     <string name="debugCacheImage">Image cache (Coil disk)</string>
@@ -1272,6 +1272,8 @@
     <string name="removeLibraryFolderMessage">Are you sure you want to remove this folder from the library? This will not delete the files, only stop scanning this folder.</string>
     <!-- Remove button text -->
     <string name="remove">Remove</string>
+    <string name="removeFolderConfirmTitle">Remove folder?</string>
+    <string name="removeFolderConfirmMessage">%1$s will no longer be scanned; its books leave the library. Files on the device are not deleted.</string>
     <!-- Success message when library folder is removed -->
     <string name="libraryFolderRemovedSuccessMessage">Library folder removed successfully</string>
     <!-- Error message when library folder removal fails -->
@@ -1302,10 +1304,6 @@
         <item quantity="one">%d chapter</item>
         <item quantity="other">%d chapters</item>
     </plurals>
-    <!-- Title for delete confirmation dialog -->
-    <string name="deleteConfirmationTitle">Delete Audiobook?</string>
-    <!-- Message for delete confirmation dialog -->
-    <string name="deleteConfirmationMessage">Are you sure you want to delete this audiobook?</string>
     <!-- Warning message about permanent deletion -->
     <string name="deleteWarningMessage">Files will be permanently deleted and cannot be recovered.</string>
     <!-- Button to delete files physically -->
@@ -1315,7 +1313,10 @@
     <!-- Title for remove from library dialog -->
     <string name="removeFromLibraryTitle">Remove from Library?</string>
     <!-- Message for remove from library dialog -->
-    <string name="removeFromLibraryMessage">This will remove the audiobook from your library but will not delete the files. You can add it back by rescanning.</string>
+    <string name="removeFromLibraryMessage">Listening progress and bookmarks of this book will be deleted. The audio files stay on the device: a new library scan brings the book back.</string>
+    <string name="removeFromLibraryDeleteFiles">Also delete the audio files from the device</string>
+    <string name="removeFromLibraryWithFilesMessage">The book, its progress and bookmarks will be deleted together with the audio files. This cannot be undone.</string>
+    <string name="deleteBookFilesFailed">Some files could not be deleted. Check the file access permission. The book stays in the library.</string>
     <!-- Message shown while removing from library -->
     <string name="removingFromLibraryMessage">Removing...</string>
     <!-- Success message when removed from library -->
@@ -1820,6 +1821,7 @@
     <string name="addedLabel">Added</string>
     <!-- Error message when magnet URL is missing info hash -->
     <string name="invalidMagnetUrlMissingHash">Invalid magnet URL: missing info hash</string>
+    <string name="invalidMagnetLink">This magnet link is damaged or not supported</string>
     <!-- Error message when info hash has invalid length -->
     <string name="invalidInfoHashLength">Invalid info hash length</string>
     <!-- Error message when download fails to start with error details -->
@@ -2292,7 +2294,7 @@
     <string name="removeFromFavorites">Remove from favorites</string>
     <string name="errorWithMessage">Error: %1$s</string>
     <!-- Auth screen strings -->
-    <string name="rutrackerAuth">Rutracker Auth</string>
+    <string name="rutrackerAuth">RuTracker sign-in</string>
     <string name="username">Username</string>
     <string name="password">Password</string>
     <string name="rememberMe">Remember me</string>
@@ -2391,7 +2393,7 @@
     <!-- example mirror domain -->
     <string name="rutrackernl">mirror.example.com</string>
     <!-- Search books... -->
-    <string name="searchBooks">Search books, authors, narrators…</string>
+    <string name="searchBooks">Book, author, narrator…</string>
     <!-- $seeders -->
     <!-- Seeders -->
     <!-- Share logs -->
@@ -2449,7 +2451,6 @@
     <!-- Calculating... -->
     <string name="calculating">Calculating...</string>
     <!-- Captcha required -->
-    <!-- Chapter $number -->
     <!-- Choose app theme -->
     <string name="chooseAppTheme">Choose app theme</string>
     <string name="dynamicColorsTitle">Dynamic colors (Material You)</string>
@@ -2510,8 +2511,10 @@
 
     <!-- Export Backup -->
     <string name="exportBackup">Export Backup</string>
-    <!-- Import successful! $stats -->
-    <string name="importSuccessfulStats">Import successful! $stats</string>
+    <string name="shareBackup">Share Backup</string>
+    <string name="shareBackupDesc">Send the backup file to another app</string>
+    <string name="backupSaved">Backup saved</string>
+    <string name="importSuccessfulStats">Import successful! Books restored: %1$d</string>
     <!-- In Progress -->
     <string name="inProgress">In Progress</string>
     <!-- Internal App Storage (Default) -->
@@ -2555,8 +2558,10 @@
     <string name="playback">Playback</string>
     <!-- Privacy Policy -->
     <string name="privacyPolicy">Privacy Policy</string>
+    <string name="privacyPolicyDescription">What is stored on the device and what is sent</string>
+    <string name="sendDiagnostics">Send diagnostics</string>
+    <string name="sendDiagnosticsDescription">Crash reports and usage statistics, without book titles</string>
     <!-- Privacy Policy placeholder -->
-    <string name="privacyPolicyPlaceholder">Privacy Policy placeholder</string>
     <!-- Required to download torrents -->
     <string name="requiredToDownloadTorrents">Required to download torrents</string>
     <!-- Restore settings and library from backup -->
@@ -2591,6 +2596,10 @@
     <string name="webview">WebView</string>
     <!-- Wi-Fi Only -->
     <string name="wifiOnly">Download on Wi-Fi only</string>
+    <string name="localNetworkAccessTitle">Local network access</string>
+    <string name="localNetworkAccessSubtitle">Tap to allow: port forwarding on your router and peers on your home network speed up torrents</string>
+    <string name="localNetworkAccessGranted">Allowed: port forwarding on the router and home network peers are on</string>
+    <string name="localNetworkPermissionDeniedToast">Not allowed. To allow later: app info → Nearby devices</string>
     <string name="autoLoadCoversOnCellular">Load Covers on Cellular</string>
     <string name="autoLoadCoversOnCellularDesc">Allow automatic cover downloads on mobile data</string>
     <string name="autoSwitchToWorkingMirrorOnError">Auto-switch mirror on error</string>
@@ -2606,12 +2615,11 @@
     <string name="playbackTitle">Playback</string>
     <string name="playbackWillStopAutomatically">Playback will stop automatically</string>
     <string name="chooseAppThemeTitle">Choose app theme</string>
-    <string name="chapterNumberFormat">Chapter $number</string>
     <string name="durationFormat">Duration: %s</string>
     <string name="addCustomMirror">Add custom mirror</string>
     <string name="addAudiobooksToStart">Add audiobooks to start</string>
     <string name="loadingEllipsis">Loading...</string>
-    <string name="mirrorAddedFormat">Mirror $domain added</string>
+    <string name="mirrorAddedFormat">Mirror %1$s added</string>
     <string name="play">Play</string>
     <string name="torrentDetailsTitle">Torrent Details</string>
     <string name="backButton">Back</string>
@@ -2621,7 +2629,6 @@
     <string name="noAudiobooksFound">No audiobooks</string>
     <string name="aboutApp">About app</string>
     <string name="description">Description</string>
-    <string name="errorMessageFormat">Error: $message</string>
     <string name="pause">Pause</string>
     <string name="searchBooksTitle">Search books</string>
     <string name="previousChapterTitle">Previous chapter</string>
@@ -2683,7 +2690,6 @@
     <string name="viewModeGrid">Grid view</string>
     <string name="viewModeGrouped">Grouped view</string>
     <!-- Apache 2.0 Open Source License -->
-    <string name="apache20OpenSourceLicense">Apache 2.0 Open Source License</string>
     <!-- Compact list view -->
     <string name="compactListView">Compact list view</string>
     <!-- Seek backward 10s -->
@@ -2694,6 +2700,8 @@
     <!-- Confirmation for resetting all book settings -->
     <!-- Suffix for seconds -->
     <string name="secondsSuffix">%d s</string>
+    <string name="millisecondsSuffix">%d ms</string>
+    <string name="kilobytesPerSecondSuffix">%d KB/s</string>
     <!-- Description for seek forward button -->
     <string name="seekForwardDescription">Seek forward %d seconds</string>
     <!-- Description for seek backward button -->
@@ -2769,10 +2777,10 @@
     <string name="scan_status_discovery">Discovering files (%d)...</string>
     <string name="scan_status_parsing">Parsing: %1$s (%2$d/%3$d)</string>
     <string name="scan_status_saving">Saving to database...</string>
-    <string name="scan_status_complete">Scan complete. Added %1$d books.</string>
+    <string name="scan_status_complete">Scan complete. Found %1$d books.</string>
     <plurals name="scan_status_complete_plural">
-        <item quantity="one">Scan complete. Added %1$d book.</item>
-        <item quantity="other">Scan complete. Added %1$d books.</item>
+        <item quantity="one">Scan complete. Found %1$d book.</item>
+        <item quantity="other">Scan complete. Found %1$d books.</item>
     </plurals>
     <string name="scan_status_skipped_paths">Skipped %1$d unavailable path(s)</string>
     <string name="scan_status_error">Error: %1$s</string>
@@ -2884,6 +2892,7 @@
     <string name="min_seeders">Min Seeders</string>
     <string name="min_size_mb">Min Size (MB)</string>
     <string name="max_size_mb">Max Size (MB)</string>
+    <string name="sizeRangeInvalid">Max size must be at least the min size</string>
     <string name="sort_relevance">Relevance</string>
     <string name="sort_seeders_desc">Seeders (High to Low)</string>
     <string name="sort_size_desc">Size (Large to Small)</string>
@@ -3085,7 +3094,6 @@
     </plurals>
     <!-- Player overflow menu strings -->
     <string name="playerShare">Share</string>
-    <string name="playerStatistics">Statistics</string>
     <string name="playerOverflowMenu">More options</string>
     <string name="desktopSelectBookHint">Select a book to view details</string>
 
@@ -3262,6 +3270,8 @@
     <string name="cdSwitchAccount">Open account</string>
     <string name="webViewLoadFailed">Failed to load page</string>
     <string name="playbackErrorFallback">Playback error</string>
+    <string name="playbackErrorFileNotFound">Audio file not found. Check that the SD card or folder is available, then rescan the library.</string>
+    <string name="playbackErrorBadFile">The audio file is damaged or its format is not supported</string>
     <string name="statsBufferStreaming">%1$s (streaming)</string>
     <string name="statsBufferLocal">%1$s (local)</string>
     <string name="playerShareByFormat">%1$s by %2$s</string>

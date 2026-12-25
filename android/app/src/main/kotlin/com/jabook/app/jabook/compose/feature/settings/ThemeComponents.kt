@@ -101,7 +101,7 @@ internal fun FontSelector(
         modifier = modifier,
     ) {
         OutlinedTextField(
-            value = selectedFont.displayName,
+            value = fontLabel(selectedFont),
             onValueChange = {},
             readOnly = true,
             trailingIcon = {
@@ -119,10 +119,12 @@ internal fun FontSelector(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
+            // Same width as the field (the menu was narrower than its anchor)
+            modifier = Modifier.exposedDropdownSize(),
         ) {
             fonts.forEach { font ->
                 DropdownMenuItem(
-                    text = { Text(font.displayName) },
+                    text = { Text(fontLabel(font)) },
                     modifier = Modifier.semantics { if (selectedFont == font) selected = true },
                     onClick = {
                         onFontSelected(font)
@@ -214,3 +216,13 @@ internal fun AccentSwatchSelector(
         }
     }
 }
+
+// Font names stay as they are; only "System" is a word and is translated.
+@Composable
+private fun fontLabel(font: com.jabook.app.jabook.compose.data.model.AppFont): String =
+    if (font == com.jabook.app.jabook.compose.data.model.AppFont.SYSTEM) {
+        androidx.compose.ui.res
+            .stringResource(com.jabook.app.jabook.R.string.systemFont)
+    } else {
+        font.displayName
+    }

@@ -14,7 +14,6 @@
 
 package com.jabook.app.jabook.compose.di
 
-import android.content.Context
 import com.jabook.app.jabook.BuildConfig
 import com.jabook.app.jabook.compose.data.network.AuthInterceptor
 import com.jabook.app.jabook.compose.data.network.DynamicBaseUrlInterceptor
@@ -31,10 +30,8 @@ import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
-import okhttp3.Cache
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
 import okhttp3.MediaType.Companion.toMediaType
@@ -155,7 +152,6 @@ public object NetworkModule {
     @Provides
     @Singleton
     public fun provideOkHttpClient(
-        @ApplicationContext context: Context,
         cookieJar: PersistentCookieJar,
         authInterceptor: AuthInterceptor,
         loggingInterceptor: HttpLoggingInterceptor,
@@ -164,15 +160,15 @@ public object NetworkModule {
         rutrackerHeadersInterceptor: com.jabook.app.jabook.compose.data.network.RutrackerHeadersInterceptor,
         networkTelemetryEventListenerFactory: NetworkTelemetryEventListenerFactory,
         dohDns: com.jabook.app.jabook.compose.data.network.DnsOverHttpsDns,
+        requestGate: com.jabook.app.jabook.compose.data.network.RutrackerRequestGate,
     ): OkHttpClient {
         // DNS-over-HTTPS: bypass DNS blocks on some ISPs without VPN
         // Uses Google Public DNS over HTTPS; falls back to system DNS on failure
-        val apiCache = Cache(context.cacheDir.resolve("rutracker_http"), HTTP_CACHE_SIZE_BYTES)
-
+        // No HTTP cache: RuTracker pages carry no Cache-Control/Expires/ETag/Last-Modified, so OkHttp could never
+        // serve them — it only wrote every logged-in page (profile included) to disk.
         return OkHttpClient
             .Builder()
             .dns(dohDns)
-            .cache(apiCache)
             .connectionPool(ConnectionPool(3, 2, TimeUnit.MINUTES))
             .cookieJar(cookieJar)
             .certificatePinner(rutrackerCertificatePinner)
@@ -191,11 +187,13 @@ public object NetworkModule {
             // 4. DynamicBaseUrlInterceptor - Switches between RuTracker mirrors
             // 5. DynamicTimeoutInterceptor - Per-request timeout from @RequestTimeout annotation
             // 6. LoggingInterceptor - Last to log final request/response
+            .addInterceptor(com.jabook.app.jabook.compose.data.network.ResponseSizeCapInterceptor) // Body cap (outside Brotli)
             .addInterceptor(BrotliInterceptor) // Automatic Brotli decompression (MUST be first to add Accept-Encoding!)
             .addInterceptor(rutrackerHeadersInterceptor) // Add browser-like headers (NO Accept-Encoding - BrotliInterceptor handles it)
             .addInterceptor(authInterceptor) // Auto re-authentication
             .addInterceptor(dynamicBaseUrlInterceptor) // Dynamic base URL for mirrors
             .addInterceptor(dynamicTimeoutInterceptor) // Per-endpoint timeout override via @RequestTimeout
+            .addInterceptor(requestGate) // Spaces requests, pauses all traffic after a rate limit (per mirror attempt)
             .addInterceptor(loggingInterceptor) // Logging last for complete request/response
             .addInterceptor(com.jabook.app.jabook.crash.CrashBreadcrumbInterceptor) // Crash-report trail (no query strings)
             // Improved timeouts with better defaults
@@ -244,8 +242,6 @@ public object NetworkModule {
     ): com.jabook.app.jabook.compose.data.remote.cover.RemoteCoverProvider =
         com.jabook.app.jabook.compose.data.remote.cover
             .RemoteCoverProvider(okHttpClient, loggerFactory, catalogLookup = coverCatalog::lookup)
-
-    private const val HTTP_CACHE_SIZE_BYTES: Long = 10L * 1024L * 1024L
 
     /**
      * Provide Retrofit instance.

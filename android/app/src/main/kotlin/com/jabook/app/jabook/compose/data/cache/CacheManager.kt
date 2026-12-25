@@ -20,6 +20,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.Cache
 import coil3.SingletonImageLoader
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.local.JabookDatabase
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +93,7 @@ public class CacheManager
                         lastCleanup = getLastCleanupTimestamp(),
                     )
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     logger.e({ "Failed to get cache statistics" }, e)
                     CacheStatistics(
                         totalSize = 0L,
@@ -187,6 +189,7 @@ public class CacheManager
                     logger.d { "Topic cache cleared successfully" }
                     true
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     logger.e({ "Failed to clear topic cache" }, e)
                     false
                 }
@@ -241,6 +244,7 @@ public class CacheManager
                     // Estimate ~1KB per topic entity including mappings
                     count * 1024L
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     0L
                 }
             }

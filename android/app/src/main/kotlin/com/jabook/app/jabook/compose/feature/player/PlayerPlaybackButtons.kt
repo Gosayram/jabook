@@ -47,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -54,7 +55,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.feature.festive.snowy
 
@@ -249,6 +249,8 @@ private fun SeekIntervalIcon(
     forward: Boolean,
     contentDescription: String,
 ) {
+    // Part of a fixed-size icon: with a large system font the digits ran over the ring
+    val digitSize = with(LocalDensity.current) { 9.dp.toSp() }
     Box(contentAlignment = Alignment.Center, modifier = Modifier.semantics { this.contentDescription = contentDescription }) {
         Icon(
             imageVector = Icons.Filled.Replay,
@@ -257,7 +259,7 @@ private fun SeekIntervalIcon(
         )
         Text(
             text = seconds.toString(),
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.Bold),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = digitSize, fontWeight = FontWeight.Bold),
             modifier = Modifier.padding(top = 3.dp),
         )
     }

@@ -93,6 +93,22 @@ class LegacyPreferencesDataMigrationTest {
         }
 
     @Test
+    fun `a retried migration still reads the legacy values`() =
+        runTest {
+            seedLegacyStore()
+            val migration = LegacyPreferencesDataMigration(context)
+
+            // DataStore skips cleanUp() when the commit after migrate() fails, then retries migrate().
+            migration.migrate(UserPreferences.getDefaultInstance())
+            testScheduler.advanceUntilIdle()
+            val retried = migration.migrate(UserPreferences.getDefaultInstance())
+
+            assertEquals(ThemeMode.DARK, retried.themeMode)
+            assertEquals("en", retried.languageCode)
+            migration.cleanUp()
+        }
+
+    @Test
     fun `missing legacy file means no migration`() =
         runTest {
             context.preferencesDataStoreFile(LegacyPreferencesDataMigration.LEGACY_STORE_NAME).delete()

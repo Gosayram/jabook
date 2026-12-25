@@ -133,11 +133,17 @@ public interface TorrentDownloadDao {
     /**
      * Insert new downloads then update all live-synced columns.
      * Runs in a single transaction so callers never see a partial write.
+     * [isLive] is checked inside the transaction: a torrent removed after the caller took its snapshot
+     * is skipped, so a late write cannot bring back a row its removal just deleted.
      */
     @Transaction
-    public suspend fun upsertSyncFields(downloads: List<TorrentDownloadEntity>) {
-        insertAll(downloads)
-        downloads.forEach { e ->
+    public suspend fun upsertSyncFields(
+        downloads: List<TorrentDownloadEntity>,
+        isLive: (String) -> Boolean = { true },
+    ) {
+        val live = downloads.filter { isLive(it.hash) }
+        insertAll(live)
+        live.forEach { e ->
             updateSyncFields(
                 hash = e.hash,
                 name = e.name,

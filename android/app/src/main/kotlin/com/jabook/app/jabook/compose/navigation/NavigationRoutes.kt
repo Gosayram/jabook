@@ -128,3 +128,7 @@ public object ScanSettingsRoute
  */
 @Serializable
 public object AudioSettingsRoute
+
+/** The privacy policy, readable offline. */
+@Serializable
+public object PrivacyPolicyRoute

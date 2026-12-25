@@ -16,6 +16,7 @@ package com.jabook.app.jabook.audio.processors
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor.AudioFormat
+import androidx.media3.common.audio.AudioProcessor.StreamMetadata
 import androidx.media3.common.util.UnstableApi
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -124,7 +125,7 @@ class RnnoiseAudioProcessorTest {
     fun `flush restarts the states and reset releases them`() {
         val engine = FakeEngine()
         val p = processor(NoiseReductionLevel.Strong, engine)
-        p.flush()
+        p.flush(StreamMetadata.DEFAULT)
         assertThat(engine.created).isEqualTo(4)
         assertThat(engine.destroyed).isEqualTo(2)
 

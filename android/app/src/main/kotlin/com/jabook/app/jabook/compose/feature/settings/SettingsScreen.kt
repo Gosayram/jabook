@@ -107,6 +107,7 @@ import com.jabook.app.jabook.compose.data.network.MirrorHealth
 import com.jabook.app.jabook.compose.data.permissions.PersistedTreeUriPermissionGuard
 import com.jabook.app.jabook.compose.data.preferences.SkipSilenceMode
 import com.jabook.app.jabook.compose.data.preferences.autoSleepMinutes
+import com.jabook.app.jabook.compose.data.torrent.LocalNetworkAccess
 import com.jabook.app.jabook.compose.designsystem.component.ConfirmDialog
 import com.jabook.app.jabook.compose.designsystem.component.WavySlider
 import com.jabook.app.jabook.compose.feature.festive.snowy
@@ -115,6 +116,7 @@ import com.jabook.app.jabook.compose.feature.library.ListeningHeatmap
 import com.jabook.app.jabook.compose.feature.library.shareYearRecap
 import com.jabook.app.jabook.compose.feature.torrent.details
 import com.jabook.app.jabook.compose.feature.torrent.title
+import com.jabook.app.jabook.crash.CrashDiagnostics
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -122,7 +124,6 @@ private object GitHubUrls {
     public const val REPOSITORY = "https://github.com/Gosayram/jabook"
     public const val LICENSE = "$REPOSITORY/blob/main/LICENSE"
     public const val CHANGELOG = "$REPOSITORY/blob/main/CHANGELOG.md"
-    public const val APACHE_LICENSE = "https://www.apache.org/licenses/LICENSE-2.0"
     public const val TELEGRAM_CHANNEL = "https://t.me/jabook_audiobook"
 
     public fun releaseTag(version: String): String {
@@ -151,6 +152,7 @@ private object GitHubUrls {
 public fun SettingsScreen(
     onNavigateToAuth: () -> Unit,
     onNavigateToDebug: () -> Unit = {},
+    onNavigateToPrivacyPolicy: () -> Unit = {},
     onNavigateToScanSettings: () -> Unit = {},
     onNavigateToAudioSettings: () -> Unit = {},
     onNavigateToDownloads: () -> Unit = {},
@@ -191,6 +193,7 @@ public fun SettingsScreen(
                     ).show()
             }
         }
+    val withAudioReadAccess = rememberWithAudioReadAccess()
     val windowSizeClass = LocalWindowSizeClass.current
     val contentPadding = AdaptiveUtils.getContentPaddingOrDefault(windowSizeClass)
     val itemSpacing = AdaptiveUtils.getItemSpacingOrDefault(windowSizeClass)
@@ -209,6 +212,7 @@ public fun SettingsScreen(
     val safeNavigateToAuth = dropUnlessResumed { navigationClickGuard.run(onNavigateToAuth) }
     val safeNavigateToDebug = dropUnlessResumed { navigationClickGuard.run(onNavigateToDebug) }
     val safeNavigateToScanSettings = dropUnlessResumed { navigationClickGuard.run(onNavigateToScanSettings) }
+    val safeNavigateToPrivacyPolicy = dropUnlessResumed { navigationClickGuard.run(onNavigateToPrivacyPolicy) }
     val safeNavigateToAudioSettings = dropUnlessResumed { navigationClickGuard.run(onNavigateToAudioSettings) }
     val safeNavigateToDownloads = dropUnlessResumed { navigationClickGuard.run(onNavigateToDownloads) }
 
@@ -362,7 +366,13 @@ public fun SettingsScreen(
                             SegmentedButton(
                                 selected = protoSettings.playerCoverMode == mode,
                                 onClick = { viewModel.updatePlayerCoverMode(mode) },
-                                label = { Text(stringResource(labelRes)) },
+                                label = {
+                                    Text(
+                                        stringResource(labelRes),
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                },
                                 shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
                             )
                         }
@@ -382,7 +392,13 @@ public fun SettingsScreen(
                             SegmentedButton(
                                 selected = protoSettings.layoutMode == mode,
                                 onClick = { viewModel.updateLayoutMode(mode) },
-                                label = { Text(stringResource(labelRes)) },
+                                label = {
+                                    Text(
+                                        stringResource(labelRes),
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                },
                                 shape = SegmentedButtonDefaults.itemShape(index = index, count = 3),
                             )
                         }
@@ -427,7 +443,7 @@ public fun SettingsScreen(
                     onValueChange = { viewModel.updateAudioSettings(rewindSeconds = it.toInt()) },
                     valueRange = 5f..60f,
                     steps = 10,
-                    valueFormatter = { "${it.toInt()}s" },
+                    valueFormatter = { context.getString(R.string.secondsSuffix, it.toInt()) },
                     contentPadding = contentPadding,
                     itemSpacing = itemSpacing,
                     smallSpacing = smallSpacing,
@@ -439,7 +455,7 @@ public fun SettingsScreen(
                     onValueChange = { viewModel.updateAudioSettings(forwardSeconds = it.toInt()) },
                     valueRange = 5f..120f,
                     steps = 22,
-                    valueFormatter = { "${it.toInt()}s" },
+                    valueFormatter = { context.getString(R.string.secondsSuffix, it.toInt()) },
                     contentPadding = contentPadding,
                     itemSpacing = itemSpacing,
                     smallSpacing = smallSpacing,
@@ -657,7 +673,7 @@ public fun SettingsScreen(
                         onValueChange = { viewModel.updateAudioSettings(crossfadeDurationMs = it.toLong()) },
                         valueRange = 1000f..10000f,
                         steps = 8,
-                        valueFormatter = { "${(it / 1000).toInt()} s" },
+                        valueFormatter = { context.getString(R.string.secondsSuffix, (it / 1000).toInt()) },
                         contentPadding = contentPadding,
                         itemSpacing = itemSpacing,
                         smallSpacing = smallSpacing,
@@ -672,7 +688,7 @@ public fun SettingsScreen(
                     onValueChange = { viewModel.updateAudioSettings(crossfadeBetweenBooksMs = it.toLong()) },
                     valueRange = 0f..2000f,
                     steps = 19,
-                    valueFormatter = { "${(it.toInt() / 100) * 100} ms" },
+                    valueFormatter = { context.getString(R.string.millisecondsSuffix, (it.toInt() / 100) * 100) },
                     contentPadding = contentPadding,
                     itemSpacing = itemSpacing,
                     smallSpacing = smallSpacing,
@@ -696,7 +712,7 @@ public fun SettingsScreen(
                         onValueChange = { viewModel.updateAudioSettings(autoRewindSeconds = it.toInt()) },
                         valueRange = 1f..10f,
                         steps = 8,
-                        valueFormatter = { "${it.toInt()} s" },
+                        valueFormatter = { context.getString(R.string.secondsSuffix, it.toInt()) },
                         contentPadding = contentPadding,
                         itemSpacing = itemSpacing,
                         smallSpacing = smallSpacing,
@@ -735,7 +751,7 @@ public fun SettingsScreen(
                         onValueChange = { viewModel.updateAudioSettings(skipSilenceMinMs = it.toInt()) },
                         valueRange = 150f..300f,
                         steps = 14,
-                        valueFormatter = { "${it.toInt()} ms" },
+                        valueFormatter = { context.getString(R.string.millisecondsSuffix, it.toInt()) },
                         contentPadding = contentPadding,
                         itemSpacing = itemSpacing,
                         smallSpacing = smallSpacing,
@@ -870,7 +886,7 @@ public fun SettingsScreen(
                             scanProgress is ScanProgress.Completed ||
                             scanProgress is ScanProgress.Error
                         ) {
-                            { viewModel.scanLibrary() }
+                            { withAudioReadAccess { viewModel.scanLibrary() } }
                         } else {
                             null
                         },
@@ -997,6 +1013,40 @@ public fun SettingsScreen(
                     smallSpacing = smallSpacing,
                 )
 
+                // Android 17+: router port mapping and LAN peers need ACCESS_LOCAL_NETWORK, asked only from here.
+                if (LocalNetworkAccess.needsRuntimePermission) {
+                    var localNetworkGranted by remember { mutableStateOf(LocalNetworkAccess.isGranted(context)) }
+                    val localNetworkLauncher =
+                        androidx.activity.compose.rememberLauncherForActivityResult(
+                            contract =
+                                androidx.activity.result.contract.ActivityResultContracts
+                                    .RequestPermission(),
+                        ) { isGranted ->
+                            localNetworkGranted = isGranted
+                            viewModel.refreshLocalNetworkAccess()
+                            if (!isGranted) {
+                                android.widget.Toast
+                                    .makeText(
+                                        context,
+                                        context.getString(R.string.localNetworkPermissionDeniedToast),
+                                        android.widget.Toast.LENGTH_LONG,
+                                    ).show()
+                            }
+                        }
+                    SettingsItem(
+                        title = stringResource(R.string.localNetworkAccessTitle),
+                        subtitle =
+                            stringResource(
+                                if (localNetworkGranted) R.string.localNetworkAccessGranted else R.string.localNetworkAccessSubtitle,
+                            ),
+                        onClick = {
+                            if (!localNetworkGranted) {
+                                localNetworkLauncher.launch(android.Manifest.permission.ACCESS_LOCAL_NETWORK)
+                            }
+                        },
+                    )
+                }
+
                 // Seeding is its own choice, apart from where downloads may run.
                 val seedingMode =
                     com.jabook.app.jabook.compose.data.network.SeedingMode
@@ -1063,7 +1113,7 @@ public fun SettingsScreen(
                         onValueChange = { viewModel.updateMaxDownloadSpeed(it.toInt()) },
                         valueRange = 100f..10000f,
                         steps = 98,
-                        valueFormatter = { "${it.toInt()} KB/s" },
+                        valueFormatter = { context.getString(R.string.kilobytesPerSecondSuffix, it.toInt()) },
                         contentPadding = contentPadding,
                         itemSpacing = itemSpacing,
                         smallSpacing = smallSpacing,
@@ -1091,7 +1141,11 @@ public fun SettingsScreen(
 
                 SettingsItem(
                     title = stringResource(R.string.downloadsStorage),
-                    subtitle = stringResource(R.string.storageUsedFormat, UiFormatters.formatFileSize(torrentStorageSize)),
+                    subtitle =
+                        stringResource(
+                            R.string.storageUsedFormat,
+                            UiFormatters.formatFileSize(torrentStorageSize, androidx.compose.ui.platform.LocalContext.current.resources),
+                        ),
                 )
 
                 var showDeleteAllDialog by rememberSaveable { mutableStateOf(false) }
@@ -1144,10 +1198,28 @@ public fun SettingsScreen(
                         }
                     }
 
+                // Survives the picker covering (and possibly killing) the screen.
+                var exportedBackupUri by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
+                val exportFilePicker =
+                    androidx.activity.compose.rememberLauncherForActivityResult(
+                        contract =
+                            androidx.activity.result.contract.ActivityResultContracts
+                                .CreateDocument("application/json"),
+                    ) { target: android.net.Uri? ->
+                        val source = exportedBackupUri
+                        if (target != null && source != null) viewModel.saveBackupTo(source, target)
+                    }
+
                 SettingsItem(
                     title = stringResource(R.string.exportDataButton),
                     subtitle = stringResource(R.string.saveSettingsAndLibraryToBackupFile),
-                    onClick = { viewModel.exportData() },
+                    onClick = { viewModel.exportData(share = false) },
+                )
+
+                SettingsItem(
+                    title = stringResource(R.string.shareBackup),
+                    subtitle = stringResource(R.string.shareBackupDesc),
+                    onClick = { viewModel.exportData(share = true) },
                 )
 
                 SettingsItem(
@@ -1175,6 +1247,12 @@ public fun SettingsScreen(
                 LaunchedEffect(backupState) {
                     when (val state = backupState) {
                         is BackupUiState.ExportReady -> {
+                            viewModel.resetBackupState()
+                            if (!state.share) {
+                                exportedBackupUri = state.uri
+                                exportFilePicker.launch(state.uri.lastPathSegment?.substringAfterLast('/') ?: "jabook_backup.json")
+                                return@LaunchedEffect
+                            }
                             val intent =
                                 android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                                     type = "application/json"
@@ -1189,13 +1267,18 @@ public fun SettingsScreen(
                             context.startActivity(
                                 android.content.Intent.createChooser(intent, context.getString(R.string.exportBackup)),
                             )
+                        }
+                        is BackupUiState.ExportSaved -> {
+                            android.widget.Toast
+                                .makeText(context, R.string.backupSaved, android.widget.Toast.LENGTH_LONG)
+                                .show()
                             viewModel.resetBackupState()
                         }
                         is BackupUiState.ImportComplete -> {
                             android.widget.Toast
                                 .makeText(
                                     context,
-                                    context.getString(R.string.importSuccessfulStats),
+                                    context.getString(R.string.importSuccessfulStats, state.stats.booksRestored),
                                     android.widget.Toast.LENGTH_LONG,
                                 ).show()
                             viewModel.resetBackupState()
@@ -1223,7 +1306,12 @@ public fun SettingsScreen(
                 SettingsItem(
                     title = stringResource(R.string.totalCacheSize),
                     subtitle =
-                        cacheStats?.let { UiFormatters.formatFileSize(it.totalSize) }
+                        cacheStats?.let {
+                            UiFormatters.formatFileSize(
+                                it.totalSize,
+                                androidx.compose.ui.platform.LocalContext.current.resources,
+                            )
+                        }
                             ?: if (cacheOperation is CacheOperationState.Loading) {
                                 stringResource(R.string.calculating)
                             } else {
@@ -1249,7 +1337,7 @@ public fun SettingsScreen(
                         cacheStats?.let {
                             stringResource(
                                 R.string.freeUpCacheSize,
-                                UiFormatters.formatFileSize(it.totalSize),
+                                UiFormatters.formatFileSize(it.totalSize, androidx.compose.ui.platform.LocalContext.current.resources),
                             )
                         } ?: "",
                     onClick = {
@@ -1265,7 +1353,13 @@ public fun SettingsScreen(
                         text =
                             stringResource(
                                 R.string.clearCacheConfirmation,
-                                cacheStats?.let { UiFormatters.formatFileSize(it.totalSize) } ?: stringResource(R.string.unknown),
+                                cacheStats?.let {
+                                    UiFormatters.formatFileSize(
+                                        it.totalSize,
+                                        androidx.compose.ui.platform.LocalContext.current.resources,
+                                    )
+                                }
+                                    ?: stringResource(R.string.unknown),
                             ),
                         confirmLabel = stringResource(R.string.clearButton),
                         onConfirm = {
@@ -1847,7 +1941,7 @@ public fun SettingsScreen(
                                 android.widget.Toast
                                     .makeText(
                                         context,
-                                        context.getString(R.string.mirrorAddedFormat),
+                                        context.getString(R.string.mirrorAddedFormat, domain),
                                         android.widget.Toast.LENGTH_SHORT,
                                     ).show()
                             } else if (domain in availableMirrors) {
@@ -1946,17 +2040,26 @@ public fun SettingsScreen(
                     },
                 )
 
+                if (BuildConfig.HAS_GOOGLE_SERVICES) {
+                    var diagnosticsEnabled by remember { mutableStateOf(CrashDiagnostics.isCollectionEnabled()) }
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.sendDiagnostics),
+                        subtitle = stringResource(R.string.sendDiagnosticsDescription),
+                        checked = diagnosticsEnabled,
+                        onCheckedChange = {
+                            CrashDiagnostics.setCollectionEnabled(context, it)
+                            diagnosticsEnabled = it
+                        },
+                        contentPadding = contentPadding,
+                        itemSpacing = itemSpacing,
+                        smallSpacing = smallSpacing,
+                    )
+                }
+
                 SettingsItem(
                     title = stringResource(R.string.privacyPolicy),
-                    subtitle = stringResource(R.string.apache20OpenSourceLicense),
-                    onClick = {
-                        val intent =
-                            android.content.Intent(
-                                android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse(GitHubUrls.APACHE_LICENSE),
-                            )
-                        context.startActivity(intent)
-                    },
+                    subtitle = stringResource(R.string.privacyPolicyDescription),
+                    onClick = { safeNavigateToPrivacyPolicy() },
                 )
 
                 if (BuildConfig.DEBUG || BuildConfig.FLAVOR != "prod") {

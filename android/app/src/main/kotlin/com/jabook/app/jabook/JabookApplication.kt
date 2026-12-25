@@ -254,7 +254,24 @@ public class JabookApplication :
                     // Coil has its own 50MB disk cache below — no HTTP cache duplication.
                     add(
                         OkHttpNetworkFetcherFactory(
-                            callFactory = { coverDownloadClient },
+                            // Image Accept ahead of the browser headers (they only fill a missing Accept).
+                            callFactory = {
+                                coverDownloadClient
+                                    .newBuilder()
+                                    .apply {
+                                        interceptors().add(0) { chain ->
+                                            chain.proceed(
+                                                chain
+                                                    .request()
+                                                    .newBuilder()
+                                                    .header(
+                                                        "Accept",
+                                                        com.jabook.app.jabook.compose.data.network.RutrackerHeadersInterceptor.IMAGE_ACCEPT,
+                                                    ).build(),
+                                            )
+                                        }
+                                    }.build()
+                            },
                             concurrentRequestStrategy = { coil3.network.DeDupeConcurrentRequestStrategy() },
                         ),
                     )
@@ -268,7 +285,9 @@ public class JabookApplication :
                         .maxSizePercent(context, percent = 0.25)
                         .build()
                 }.diskCache {
-                    val cacheDir = context.cacheDir.resolve("image_cache")
+                    // v2: the old cache held HTML pages stored as covers (image hosts' viewer pages, see IMAGE_ACCEPT).
+                    context.cacheDir.resolve("image_cache").deleteRecursively()
+                    val cacheDir = context.cacheDir.resolve("image_cache_v2")
                     cacheDir.mkdirs() // Ensure directory exists
                     DiskCache
                         .Builder()
@@ -464,17 +483,25 @@ public class JabookApplication :
                             com.jabook.app.jabook.compose.data.worker.IndexingWorker.KEY_USE_SELECTED_FORUM_IDS to true,
                         ),
                     ).setInitialDelay(6, java.util.concurrent.TimeUnit.HOURS)
-                    .addTag("periodic_indexing")
+                    .addTag(com.jabook.app.jabook.compose.data.worker.IndexingWorker.TAG_PERIODIC)
                     .build()
 
+            // UPDATE on every start bumped the work's generation each launch (could stop a run in progress);
+            // KEEP leaves the scheduled job alone unless its spec changed since the last enqueue.
+            val prefs = getSharedPreferences(WORK_PREFS, MODE_PRIVATE)
+            val worker = com.jabook.app.jabook.compose.data.worker.IndexingWorker
             androidx.work.WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-                com.jabook.app.jabook.compose.data.worker.IndexingWorker.WORK_NAME_PERIODIC,
-                androidx.work.ExistingPeriodicWorkPolicy.UPDATE,
+                worker.WORK_NAME_PERIODIC,
+                worker.periodicPolicy(prefs.getInt(KEY_PERIODIC_INDEXING_SPEC, 0)),
                 workRequest,
             )
+            prefs.edit().putInt(KEY_PERIODIC_INDEXING_SPEC, worker.PERIODIC_SPEC_VERSION).apply()
             LogUtils.d("JabookApplication", "Periodic indexing scheduled (daily, Wi-Fi + charging, selected forums)")
         } catch (e: Exception) {
             LogUtils.e("JabookApplication", "Failed to schedule periodic indexing", e)
         }
     }
 }
+
+private const val WORK_PREFS = "jabook_work"
+private const val KEY_PERIODIC_INDEXING_SPEC = "periodic_indexing_spec"

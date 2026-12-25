@@ -78,8 +78,17 @@ public class ListeningSessionRepository
         public suspend fun getLatestActiveSession(): ListeningSessionEntity? = listeningSessionDao.getLatestActiveSession()
 
         /** Closes sessions left open by an unclean process termination. */
-        public suspend fun recoverOpenSessions(crashedAt: Long = System.currentTimeMillis()): Int =
-            listeningSessionDao.closeOpenSessionsAsCrashed(crashedAt)
+        public suspend fun recoverOpenSessions(): Int = listeningSessionDao.closeOpenSessions()
+
+        /** Saves what was heard so far in a still open session. */
+        public suspend fun checkpointSession(
+            sessionId: String,
+            positionEndMs: Long,
+            speedFactor: Float,
+            updatedAt: Long = System.currentTimeMillis(),
+        ) {
+            listeningSessionDao.checkpointSession(sessionId, positionEndMs, speedFactor, updatedAt)
+        }
 
         public fun observeDayStats(
             fromEpochMs: Long,

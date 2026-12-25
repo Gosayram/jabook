@@ -37,6 +37,7 @@ import com.jabook.app.jabook.audio.MediaControllerExtensions
 import com.jabook.app.jabook.audio.PlaylistItem
 import com.jabook.app.jabook.audio.processors.PitchCorrectionPolicy
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -364,7 +365,18 @@ public class AudioPlayerController
                     // Actual playback failures (decode/codec/IO) surface here — onError is
                     // session-level only and never fires for e.g. an undecodable file.
                     logger.e({ "Playback error: ${error.errorCodeName} - ${error.message}" }, error)
-                    _terminalPlaybackErrors.tryEmit(error.message ?: context.getString(R.string.playbackErrorFallback))
+                    _terminalPlaybackErrors.tryEmit(
+                        context.getString(
+                            when (error.errorCode) {
+                                PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> R.string.playbackErrorFileNotFound
+                                PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+                                PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+                                PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+                                -> R.string.playbackErrorBadFile
+                                else -> R.string.playbackErrorFallback
+                            },
+                        ),
+                    )
                 }
             }
 
@@ -374,7 +386,11 @@ public class AudioPlayerController
                     controller: MediaController,
                     sessionError: SessionError,
                 ) {
-                    _terminalPlaybackErrors.tryEmit(sessionError.message)
+                    // The service reports a failed track as ERROR_IO for Android Auto and other controllers;
+                    // here onPlayerError has already shown it, in the app language.
+                    if (sessionError.code != SessionError.ERROR_IO) {
+                        _terminalPlaybackErrors.tryEmit(sessionError.message)
+                    }
                 }
 
                 override fun onDisconnected(controller: MediaController) {
@@ -906,6 +922,7 @@ public class AudioPlayerController
                 runCatching {
                     userPreferencesRepository.setPitchCorrectionEnabled(enabled)
                 }.onFailure { error ->
+                    error.rethrowCancellation()
                     logger.w(error) { "Failed to persist pitch correction preference" }
                 }
             }
@@ -1078,6 +1095,7 @@ public class AudioPlayerController
                     pendingLoadRequest = null
                     loadBookRetryAttempts = 0
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     logger.e({ "Error in loadBook" }, e)
                     if (isCurrentLoadRequest(request)) {
                         scheduleLoadBookRetry(request, "exception=${e::class.java.simpleName}")
@@ -1405,9 +1423,16 @@ public class AudioPlayerController
         }
     }
 
+private const val BOOK_END_TOLERANCE_MS: Long = 500L
+
 // play() is a no-op on an unprepared/empty player (e.g. fresh after reconnect),
 // so prepare first — this resumes via pending load state.
 private fun MediaController.prepareAndPlay() {
     if (playbackState == Player.STATE_IDLE || mediaItemCount == 0) prepare()
+    // Finished book (ENDED, or paused at the very end of the last chapter by the completion check):
+    // play() alone did nothing and the button looked dead. Start the book over.
+    val atBookEnd =
+        currentMediaItemIndex == mediaItemCount - 1 && duration > 0 && currentPosition >= duration - BOOK_END_TOLERANCE_MS
+    if (playbackState == Player.STATE_ENDED || atBookEnd) seekTo(0, 0L)
     play()
 }

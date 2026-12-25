@@ -29,6 +29,7 @@ import com.jabook.app.jabook.compose.data.model.UserData
 import com.jabook.app.jabook.compose.data.repository.FavoritesRepository
 import com.jabook.app.jabook.compose.data.repository.UserPreferencesRepository
 import com.jabook.app.jabook.compose.domain.model.Book
+import com.jabook.app.jabook.compose.domain.usecase.library.DeleteBookFilesUseCase
 import com.jabook.app.jabook.compose.domain.usecase.library.DeleteBookUseCase
 import com.jabook.app.jabook.compose.domain.usecase.library.GetFavoriteBooksUseCase
 import com.jabook.app.jabook.compose.domain.usecase.library.GetInProgressBooksUseCase
@@ -37,6 +38,7 @@ import com.jabook.app.jabook.compose.domain.usecase.library.GetRecentlyPlayedBoo
 import com.jabook.app.jabook.compose.domain.usecase.library.SearchBooksUseCase
 import com.jabook.app.jabook.compose.domain.usecase.library.ToggleFavoriteUseCase
 import com.jabook.app.jabook.compose.domain.usecase.player.GetChaptersUseCase
+import com.jabook.app.jabook.compose.feature.player.controller.AudioPlayerController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,8 +56,10 @@ import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argThat
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.util.UUID
@@ -72,6 +76,9 @@ class LibraryViewModelTest {
     private val toggleFavoriteUseCase: ToggleFavoriteUseCase = mock()
     private val getChaptersUseCase: GetChaptersUseCase = mock()
     private val deleteBookUseCase: DeleteBookUseCase = mock()
+    private val deleteBookFilesUseCase: DeleteBookFilesUseCase = mock()
+    private val audioPlayerController: AudioPlayerController =
+        mock { on { currentBookId } doReturn MutableStateFlow<String?>(null) }
     private val favoritesRepository: FavoritesRepository = mock()
     private val workManager: WorkManager = mock()
     private val userPreferencesRepository: UserPreferencesRepository = mock()
@@ -178,6 +185,8 @@ class LibraryViewModelTest {
             toggleFavoriteUseCase,
             getChaptersUseCase,
             deleteBookUseCase,
+            deleteBookFilesUseCase,
+            audioPlayerController,
             favoritesRepository,
             workManager,
             userPreferencesRepository,
@@ -411,6 +420,18 @@ class LibraryViewModelTest {
                 verify(deleteBookUseCase).invoke("1")
                 cancelAndIgnoreRemainingEvents()
             }
+        }
+
+    @Test
+    fun `book stays in the library when its files cannot be deleted`() =
+        runTest(testDispatcher.scheduler) {
+            whenever(deleteBookFilesUseCase.invoke("1")).thenReturn(false)
+            viewModel = createViewModel()
+
+            viewModel.deleteBook("1", deleteFiles = true)
+            advanceUntilIdle()
+
+            verify(deleteBookUseCase, never()).invoke("1")
         }
 
     // --- Favorite toggle ---

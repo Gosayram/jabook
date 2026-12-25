@@ -23,6 +23,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.jabook.app.jabook.audio.domain.usecase.ListeningStatsUseCase
 import com.jabook.app.jabook.compose.core.SideEffect
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.core.util.runCatchingCancelable
 import com.jabook.app.jabook.compose.data.model.BookSortOrder
 import com.jabook.app.jabook.compose.data.model.LibraryViewMode
@@ -32,6 +33,7 @@ import com.jabook.app.jabook.compose.data.worker.LibraryScanWorker
 import com.jabook.app.jabook.compose.domain.model.Book
 import com.jabook.app.jabook.compose.domain.model.Chapter
 import com.jabook.app.jabook.compose.domain.model.toFavoriteItem
+import com.jabook.app.jabook.compose.domain.usecase.library.DeleteBookFilesUseCase
 import com.jabook.app.jabook.compose.domain.usecase.library.DeleteBookUseCase
 import com.jabook.app.jabook.compose.domain.usecase.library.GetFavoriteBooksUseCase
 import com.jabook.app.jabook.compose.domain.usecase.library.GetInProgressBooksUseCase
@@ -40,6 +42,7 @@ import com.jabook.app.jabook.compose.domain.usecase.library.GetRecentlyPlayedBoo
 import com.jabook.app.jabook.compose.domain.usecase.library.SearchBooksUseCase
 import com.jabook.app.jabook.compose.domain.usecase.library.ToggleFavoriteUseCase
 import com.jabook.app.jabook.compose.domain.usecase.player.GetChaptersUseCase
+import com.jabook.app.jabook.compose.feature.player.controller.AudioPlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -89,6 +92,8 @@ public class LibraryViewModel
         private val toggleFavoriteUseCase: ToggleFavoriteUseCase,
         private val getChaptersUseCase: GetChaptersUseCase,
         private val deleteBookUseCase: DeleteBookUseCase,
+        private val deleteBookFilesUseCase: DeleteBookFilesUseCase,
+        private val audioPlayerController: AudioPlayerController,
         private val favoritesRepository: FavoritesRepository,
         private val workManager: WorkManager,
         private val userPreferencesRepository: UserPreferencesRepository,
@@ -194,12 +199,12 @@ public class LibraryViewModel
                 )
 
         public val weeklyRecapState: StateFlow<WeeklyRecapState?> =
-            // Boundaries computed per subscription so the window tracks "now"
+            // Open upper bound: a fixed "now" left out every session started after the screen was opened.
             // instead of freezing at ViewModel construction.
             uiState
                 .flatMapLatest { state ->
                     val fromEpochMs = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(7)
-                    val toEpochMs = System.currentTimeMillis()
+                    val toEpochMs = Long.MAX_VALUE
                     listeningStatsUseCase
                         .observeSummary(
                             fromEpochMs = fromEpochMs,
@@ -232,7 +237,7 @@ public class LibraryViewModel
                     listeningStatsUseCase
                         .observeSummary(
                             fromEpochMs = resolveYearStartEpochMs(),
-                            toEpochMs = System.currentTimeMillis(),
+                            toEpochMs = Long.MAX_VALUE,
                         ).map { summary ->
                             val books = (state as? LibraryUiState.Success)?.books ?: return@map null
                             val yearStartEpochMs = resolveYearStartEpochMs()
@@ -256,7 +261,7 @@ public class LibraryViewModel
                                     java.time.LocalDate
                                         .now()
                                         .year,
-                                totalMinutesListened = (summary.totalContentTimeMs / 1000L / 60L).toInt().coerceAtLeast(0),
+                                totalMinutesListened = recapMinutes(summary.totalContentTimeMs),
                                 booksCompleted = completedBooks.coerceAtLeast(0),
                                 activeDays = summary.activeDays.coerceAtLeast(0),
                                 sessions = summary.totalSessions.coerceAtLeast(0),
@@ -373,14 +378,25 @@ public class LibraryViewModel
         }
 
         /**
-         * Delete a book.
+         * Delete a book, with [deleteFiles] also its audio files. When some file cannot be deleted
+         * the book stays in the library, so the user still sees it and can try again.
          */
-        public fun deleteBook(bookId: String) {
+        public fun deleteBook(
+            bookId: String,
+            deleteFiles: Boolean = false,
+        ) {
             viewModelScope.launch {
+                if (audioPlayerController.currentBookId.value == bookId) audioPlayerController.pause()
+                if (deleteFiles && !deleteBookFilesUseCase(bookId)) {
+                    _sideEffects.send(
+                        SideEffect.ShowSnackbar(application.getString(com.jabook.app.jabook.R.string.deleteBookFilesFailed)),
+                    )
+                    return@launch
+                }
                 deleteBookUseCase(bookId)
                 // Clean up rows/files not covered by the books-table FK cascade
                 favoritesRepository.removeFromFavorites(bookId)
-                runCatching { playbackPositionDao.deletePosition(bookId) }
+                runCatching { playbackPositionDao.deletePosition(bookId) }.onFailure { it.rethrowCancellation() }
                 // ponytail: covers are named "$bookId.$ext" with unknown ext — glob by prefix
                 // A scan of every cover file: off the main thread.
                 withContext(dispatchers.io) {

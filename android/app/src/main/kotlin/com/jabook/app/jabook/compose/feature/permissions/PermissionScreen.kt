@@ -60,7 +60,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.data.permissions.StorageAccessMode
-import com.jabook.app.jabook.compose.data.permissions.StorageCapability
 
 @Composable
 public fun PermissionScreen(
@@ -104,7 +103,6 @@ public fun PermissionScreen(
 
     if (showLimitedModeConfirmDialog) {
         LimitedModeConfirmDialog(
-            restrictions = uiState.limitedModeRestrictions,
             onConfirm = {
                 showLimitedModeConfirmDialog = false
                 viewModel.enableStorageFallbackMode()
@@ -266,7 +264,6 @@ public fun PermissionScreen(
  */
 @Composable
 private fun LimitedModeConfirmDialog(
-    restrictions: List<StorageCapability>,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -283,22 +280,10 @@ private fun LimitedModeConfirmDialog(
             Text(text = stringResource(R.string.limitedModeConfirmTitle))
         },
         text = {
-            Column {
-                Text(
-                    text = stringResource(R.string.limitedModeConfirmMessage),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                restrictions.forEach { capability ->
-                    Text(
-                        text = "• ${capability.label}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            Text(
+                text = stringResource(R.string.limitedModeConfirmMessage),
+                style = MaterialTheme.typography.bodyMedium,
+            )
         },
         confirmButton = {
             com.jabook.app.jabook.compose.designsystem.component.DialogConfirmButton(

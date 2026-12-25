@@ -17,6 +17,7 @@ package com.jabook.app.jabook.compose.data.local.scanner
 import android.content.Context
 import android.provider.MediaStore
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.local.parser.AudioMetadataParser
 import com.jabook.app.jabook.compose.data.model.ScanProgress
 import com.jabook.app.jabook.compose.domain.model.Result
@@ -78,6 +79,7 @@ public class MediaStoreBookScanner
                     // NOTE: Completed is emitted by HybridBookScanner after this returns.
                     Result.Success(scannedBooks)
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     logger.e(e) { "Scan failed" }
                     _scanProgress.value = ScanProgress.Error(e.message ?: "Unknown error")
                     Result.Error(
@@ -229,7 +231,9 @@ public class MediaStoreBookScanner
                             // First file was already parsed for book-level metadata — reuse it.
                             metadata?.title
                         } else {
-                            runCatching { metadataParser.parseMetadata(file.filePath)?.title }.getOrNull()
+                            runCatching { metadataParser.parseMetadata(file.filePath)?.title }
+                                .onFailure { it.rethrowCancellation() }
+                                .getOrNull()
                         }
                     val fileName =
                         File(file.displayName)

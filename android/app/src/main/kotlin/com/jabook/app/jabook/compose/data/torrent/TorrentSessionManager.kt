@@ -19,6 +19,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.storage.AtomicFileWriter
 import com.jabook.app.jabook.compose.data.worker.LibraryScanWorker
 import com.jabook.app.jabook.compose.data.worker.WorkConstraintsPolicy
@@ -109,6 +110,9 @@ public class TorrentSessionManager
         // Restored hashes the user had paused; handleAddTorrent keeps them paused.
         private val restoreAsPaused = ConcurrentHashMap.newKeySet<String>()
 
+        // Names to show until metadata arrives (magnet dn= or the stored row). Untrusted text: display only, never a path.
+        private val knownNames = ConcurrentHashMap<String, String>()
+
         // File selections stashed by addTorrent() until metadata arrives — priorities
         // cannot be applied earlier because a magnet has no file list. Cleared on
         // removal and on application so failed magnets don't leak entries.
@@ -132,6 +136,16 @@ public class TorrentSessionManager
         // @Volatile: set under the class monitor, counted down from the libtorrent alert thread.
         @Volatile
         private var pendingResumeDataLatch: CountDownLatch? = null
+
+        // The hashes stopSession() is waiting for: alerts from earlier pause/checkpoint requests must not open the
+        // latch before the shutdown saves are answered (and persisted).
+        @Volatile
+        private var pendingResumeHashes: MutableSet<String>? = null
+
+        /** Counts the stop wait down once per hash stopSession() asked for; other saves are ignored. */
+        private fun releaseStopWait(hash: String) {
+            if (pendingResumeHashes?.remove(hash) == true) pendingResumeDataLatch?.countDown()
+        }
 
         internal companion object {
             private const val LIBRARY_SYNC_TRIGGER_COOLDOWN_MS = 3_000L
@@ -360,6 +374,7 @@ public class TorrentSessionManager
                         } catch (_: NoSuchMethodError) {
                             // older libtorrent4j versions lack these flags — safe to skip
                         }
+                        localNetworkAccess(LocalNetworkAccess.isGranted(context))
                     }
 
                 val params = createSessionParams(settings)
@@ -482,6 +497,8 @@ public class TorrentSessionManager
                     topicIds[hash] = topicId
                 }
 
+                magnetDisplayName(magnetUri)?.let { knownNames[hash] = it }
+
                 // Stash the selection for applySelectedFilePriorities() — file
                 // priorities need metadata, which a magnet only gets later.
                 if (!selectedFileIndices.isNullOrEmpty()) {
@@ -571,6 +588,7 @@ public class TorrentSessionManager
                                 now = System.currentTimeMillis(),
                             )
                         } catch (e: Exception) {
+                            e.rethrowCancellation()
                             logger.e({ "Failed to persist pending torrent row for $hash" }, e)
                         }
                     }
@@ -629,11 +647,10 @@ public class TorrentSessionManager
             }
 
             try {
-                // Capture the save path, per-file paths and name BEFORE removing: after
+                // Capture the save path and per-file paths BEFORE removing: after
                 // session.remove(handle) the handle is invalid and its accessors throw.
                 var savePath: String? = null
                 var torrentFilePaths: List<String> = emptyList()
-                var torrentName: String? = null
                 if (deleteFiles) {
                     savePath = runCatching { handle.savePath() }.getOrNull()
                     val storage = runCatching { handle.torrentFile()?.files() }.getOrNull()
@@ -643,7 +660,6 @@ public class TorrentSessionManager
                                 .filterNot { storage.padFileAt(it) }
                                 .mapNotNull { index -> runCatching { storage.filePath(index) }.getOrNull() }
                     }
-                    torrentName = runCatching { handle.getName() }.getOrNull()
                 }
 
                 // Remove natively first: if that throws, the handle stays in the map so
@@ -652,9 +668,13 @@ public class TorrentSessionManager
 
                 torrents.remove(hash)
                 topicIds.remove(hash)
+                knownNames.remove(hash)
                 pendingAdds.remove(hash)
                 selectedFileIndicesByHash.remove(hash)
                 resumeDataRetriesInFlight.remove(hash)
+                // Publish the list without it before its row is deleted: the DB sync skips torrents
+                // missing from the list, so a sync that raced this removal cannot re-insert the row.
+                updateDownloads()
 
                 // Persist the terminal state so restoreActiveDownloads() on the next
                 // start doesn't silently re-add this torrent:
@@ -671,7 +691,7 @@ public class TorrentSessionManager
                         if (deleteFiles && filesRoot != null) {
                             // NEVER delete the save root itself — it is shared by all torrents
                             // (deleting it would wipe every other download in the directory).
-                            runCatching { deleteTorrentFiles(filesRoot, torrentFilePaths, torrentName) }
+                            runCatching { deleteTorrentFiles(filesRoot, torrentFilePaths) }
                                 .onFailure { logger.w({ "Failed to delete files for $hash" }, it) }
                         }
                         try {
@@ -681,6 +701,7 @@ public class TorrentSessionManager
                                 torrentDownloadDao.updateState(hash, TorrentState.STOPPED)
                             }
                         } catch (e: Exception) {
+                            e.rethrowCancellation()
                             logger.w({ "Failed to persist terminal state for $hash" }, e)
                         }
                     }
@@ -689,7 +710,6 @@ public class TorrentSessionManager
                     cleanup.invokeOnCompletion { pendingDeletions.remove(hash, cleanup) }
                 }
 
-                updateDownloads()
                 logger.i { "Removed torrent: $hash (deleteFiles=$deleteFiles)" }
             } catch (e: Exception) {
                 logger.e({ "Failed to remove torrent" }, e)
@@ -700,7 +720,7 @@ public class TorrentSessionManager
             statePersistenceScope.launch {
                 try {
                     val row = torrentDownloadDao.getByHash(hash)
-                    if (row != null) deleteTorrentFiles(row.savePath, row.files.map { it.path }, row.name)
+                    if (row != null) deleteTorrentFiles(row.savePath, row.files.map { it.path })
                     torrentResumeDao.deleteTorrent(torrentDownloadDao, hash)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -715,14 +735,14 @@ public class TorrentSessionManager
          *
          * The save root is shared by all torrents and is NEVER deleted: with known file
          * paths only the leaf files are removed (plus now-empty parent directories up
-         * to, but never including, the root); without metadata the fallback is the
-         * torrent's own name directory. Every resolved path is guarded against escape
+         * to, but never including, the root). Without metadata nothing was written yet,
+         * and the name is whatever the magnet link claims (it could be another book's
+         * folder), so nothing is deleted. Every resolved path is guarded against escape
          * (symlinks, "..", absolute paths) — it must resolve strictly under the root.
          */
         private fun deleteTorrentFiles(
             savePath: String,
             filePaths: List<String>,
-            torrentName: String?,
         ) {
             val root =
                 runCatching { File(savePath).canonicalFile }.getOrNull()
@@ -755,20 +775,6 @@ public class TorrentSessionManager
                         logger.w({ "Failed to delete torrent file ${resolved.path}" }, e)
                     }
                 }
-            } else if (!torrentName.isNullOrBlank()) {
-                // No metadata yet (magnet-only torrent): fall back to the torrent's
-                // own name directory under the save root.
-                val dir = File(root, torrentName)
-                val resolved = runCatching { dir.canonicalFile }.getOrNull() ?: return
-                if (resolved.path.startsWith(rootPrefix)) {
-                    try {
-                        fs.deleteRecursively(resolved.toOkioPath())
-                    } catch (e: Exception) {
-                        logger.w({ "Failed to delete torrent directory ${resolved.path}" }, e)
-                    }
-                } else {
-                    logger.w { "Refusing to delete path outside save root: ${resolved.path}" }
-                }
             }
 
             // The per-topic folder JaBook creates under JabookAudio ("<topicId>_<title>") is this
@@ -778,6 +784,25 @@ public class TorrentSessionManager
                 root.delete()
             }
         }
+
+        /** Re-reads ACCESS_LOCAL_NETWORK (Android 17+) and turns port mapping and local discovery on or off. */
+        @Synchronized
+        public fun refreshLocalNetworkAccess() {
+            val current = session ?: return
+            try {
+                current.applySettings(SettingsPack().localNetworkAccess(LocalNetworkAccess.isGranted(context)))
+            } catch (e: Exception) {
+                logger.w({ "Failed to apply local network access" }, e)
+            }
+        }
+
+        // Without LAN access these only fail (EPERM / timeouts) on every retry, so they are off until it is granted.
+        private fun SettingsPack.localNetworkAccess(allowed: Boolean): SettingsPack =
+            apply {
+                setBoolean(settings_pack.bool_types.enable_upnp.swigValue(), allowed)
+                setBoolean(settings_pack.bool_types.enable_natpmp.swigValue(), allowed)
+                setBoolean(settings_pack.bool_types.enable_lsd.swigValue(), allowed)
+            }
 
         /** Session-wide upload cap (0 = unlimited), applied to the running session at once. */
         @Synchronized
@@ -939,6 +964,7 @@ public class TorrentSessionManager
                     } else {
                         val newLatch = CountDownLatch(handles.size)
                         pendingResumeDataLatch = newLatch
+                        pendingResumeHashes = ConcurrentHashMap.newKeySet<String>().apply { handles.forEach { add(it.infoHash().toHex()) } }
                         handles.forEach { handle ->
                             try {
                                 // FLUSH_DISK_CACHE: process may die right after stop — unflushed
@@ -949,7 +975,7 @@ public class TorrentSessionManager
                                     ),
                                 )
                             } catch (e: Exception) {
-                                newLatch.countDown()
+                                releaseStopWait(handle.infoHash().toHex())
                                 logger.w {
                                     "Could not request resume data for ${handle.infoHash().toHex()}: ${e.message}"
                                 }
@@ -1006,6 +1032,7 @@ public class TorrentSessionManager
                         null
                     } finally {
                         pendingResumeDataLatch = null
+                        pendingResumeHashes = null
                     }
                 }
 
@@ -1096,6 +1123,7 @@ public class TorrentSessionManager
                         try {
                             if (torrents.containsKey(row.hash) || pendingAdds.contains(row.hash)) return@forEach
                             if (row.pauseReason == PauseReason.USER_PAUSED) restoreAsPaused.add(row.hash)
+                            if (row.name != row.hash) knownNames[row.hash] = row.name
                             val resumeBytes = resumeDataByHash[row.hash]
                             if (resumeBytes != null) {
                                 val byteVector = Vectors.bytes2byte_vector(resumeBytes)
@@ -1136,10 +1164,12 @@ public class TorrentSessionManager
                                 logger.d { "Restored torrent via magnet URI fallback: ${row.hash}" }
                             }
                         } catch (e: Exception) {
+                            e.rethrowCancellation()
                             logger.e({ "Failed to restore torrent ${row.hash}" }, e)
                         }
                     }
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     logger.e({ "Failed to restore active downloads" }, e)
                 }
             }
@@ -1158,18 +1188,20 @@ public class TorrentSessionManager
                 // Write on statePersistenceScope: it is NEVER cancelled (not even by
                 // stopSession()), so the BLOB always lands — while the libtorrent alert
                 // thread stays responsive instead of blocking on the DB write.
+                // The stop wait is released only after the BLOB is in the DB: the process may die right after stop.
                 statePersistenceScope.launch {
                     try {
                         torrentResumeDao.updateResumeData(hash, resumeBytes)
                         logger.d { "Resume data saved for $hash (${resumeBytes.size} bytes)" }
                     } catch (e: Exception) {
                         logger.e({ "Failed to persist resume data for $hash" }, e)
+                    } finally {
+                        releaseStopWait(hash)
                     }
                 }
             } catch (e: Exception) {
                 logger.e({ "Error handling SaveResumeDataAlert" }, e)
-            } finally {
-                pendingResumeDataLatch?.countDown()
+                runCatching { releaseStopWait(alert.handle().infoHash().toHex()) }
             }
         }
 
@@ -1247,9 +1279,9 @@ public class TorrentSessionManager
                 val handle = alert.handle()
                 if (!handle.isValid) return
                 val hash = handle.infoHash().toHex()
-                // Release the stop-wait latch on every failure path: the retry below
+                // Release the stop wait on every failure path: the retry below
                 // runs on statePersistenceScope, which survives stopSession().
-                pendingResumeDataLatch?.countDown()
+                releaseStopWait(hash)
 
                 // ONLY_IF_MODIFIED saves answer "not modified" through this alert when nothing changed (an idle
                 // seeding book). The stored BLOB is current; treating it as a failure marked finished books ERROR,
@@ -1297,7 +1329,7 @@ public class TorrentSessionManager
                 }
             } catch (e: Exception) {
                 logger.e({ "Error handling SaveResumeDataFailedAlert" }, e)
-                pendingResumeDataLatch?.countDown()
+                runCatching { releaseStopWait(alert.handle().infoHash().toHex()) }
             }
         }
 
@@ -1310,6 +1342,7 @@ public class TorrentSessionManager
                 try {
                     torrentDownloadDao.updateState(hash, TorrentState.ERROR)
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     logger.w({ "Failed to persist ERROR state for $hash" }, e)
                 }
             }
@@ -1362,6 +1395,7 @@ public class TorrentSessionManager
                                     try {
                                         torrentDownloadDao.updateState(hash, TorrentState.ERROR)
                                     } catch (e: Exception) {
+                                        e.rethrowCancellation()
                                         logger.w({ "Failed to persist ERROR state for $hash" }, e)
                                     }
                                 }
@@ -1565,6 +1599,7 @@ public class TorrentSessionManager
                     try {
                         torrentDownloadDao.updateState(hash, TorrentState.ERROR)
                     } catch (e: Exception) {
+                        e.rethrowCancellation()
                         logger.w({ "Failed to persist ERROR state for $hash" }, e)
                     }
                 }
@@ -1591,6 +1626,7 @@ public class TorrentSessionManager
                     try {
                         torrentDownloadDao.updateState(hash, TorrentState.ERROR)
                     } catch (e: Exception) {
+                        e.rethrowCancellation()
                         logger.w({ "Failed to persist ERROR state for $hash" }, e)
                     }
                 }
@@ -1691,7 +1727,7 @@ public class TorrentSessionManager
                                     logger.w { "Handle invalid for torrent $hash, skipping update" }
                                     null
                                 } else {
-                                    hash to stateBuilder.buildTorrentDownload(hash, handle, topicIds[hash])
+                                    hash to stateBuilder.buildTorrentDownload(hash, handle, topicIds[hash], knownNames[hash])
                                 }
                             } catch (e: Exception) {
                                 logger.e({ "Failed to create download info for torrent $hash" }, e)

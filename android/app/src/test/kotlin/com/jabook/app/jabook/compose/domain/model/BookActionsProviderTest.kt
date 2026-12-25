@@ -108,7 +108,7 @@ class BookActionsProviderTest {
                 onBookLongPress = {},
                 onToggleFavorite = { _, _ -> },
                 onShareBook = {},
-                onDeleteBook = {},
+                onDeleteBook = { _, _ -> },
                 onAddToPlaylist = {},
                 onShowBookInfo = {},
             )
@@ -184,7 +184,7 @@ class BookActionsProviderTest {
                 onBookLongPress = {},
                 onToggleFavorite = { _, _ -> },
                 onShareBook = { sharedBookId = it },
-                onDeleteBook = { deletedBookId = it },
+                onDeleteBook = { bookId, _ -> deletedBookId = bookId },
                 onAddToPlaylist = { addedToPlaylistBookId = it },
                 onShowBookInfo = { infoBookId = it },
             )
@@ -192,7 +192,7 @@ class BookActionsProviderTest {
         provider.onShareBook?.invoke("book1")
         assertEquals("book1", sharedBookId)
 
-        provider.onDeleteBook?.invoke("book2")
+        provider.onDeleteBook?.invoke("book2", false)
         assertEquals("book2", deletedBookId)
 
         provider.onAddToPlaylist?.invoke("book3")

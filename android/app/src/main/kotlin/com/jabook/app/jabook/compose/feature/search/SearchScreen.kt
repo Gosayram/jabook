@@ -399,10 +399,15 @@ public fun SearchScreen(
                                                 }
                                             },
                                         ) {
-                                            Icon(
-                                                Icons.Filled.FilterList,
-                                                contentDescription = stringResource(R.string.filters),
-                                            )
+                                            // Dot = filters are on (otherwise "why so few results?" has no answer on screen)
+                                            androidx.compose.material3.BadgedBox(
+                                                badge = { if (filters.isActive()) androidx.compose.material3.Badge() },
+                                            ) {
+                                                Icon(
+                                                    Icons.Filled.FilterList,
+                                                    contentDescription = stringResource(R.string.filters),
+                                                )
+                                            }
                                         }
                                     },
                                     colors =
@@ -618,6 +623,13 @@ public fun SearchScreen(
                         onReset = {
                             viewModel.updateFilters(SearchFilters())
                         },
+                        // Full-screen pane on phones had no way out but the system Back gesture
+                        onClose =
+                            if (scaffoldNavigator.canNavigateBack()) {
+                                { scope.launch { scaffoldNavigator.navigateBack() } }
+                            } else {
+                                null
+                            },
                     )
                 }
             },
@@ -870,7 +882,7 @@ private fun OnlineSearchResults(
                     // "Author - Title [Narrator, 2024, MP3]": the card shows the title and narrator, not the whole line.
                     val parts =
                         com.jabook.app.jabook.compose.domain.model.RutrackerTitleParts
-                            .parse(result.title)
+                            .parse(result.title, knownAuthor = result.author)
                     val book =
                         Book(
                             id = result.topicId,

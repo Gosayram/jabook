@@ -30,6 +30,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.cache.Cache
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.ComposeMainActivity
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.util.LogUtils
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +101,7 @@ public class DataManagementActivity : AppCompatActivity() {
                         Triple(calculateCacheSize(), calculateDataSize(), null as Exception?)
                     }
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     LogUtils.e("DataManagementActivity", "Error loading storage info", e)
                     Triple(0L, 0L, e)
                 }
@@ -109,19 +111,19 @@ public class DataManagementActivity : AppCompatActivity() {
                     getString(
                         R.string.cacheSizeLabel,
                         com.jabook.app.jabook.compose.core.util.UiFormatters
-                            .formatFileSize(cacheSize),
+                            .formatFileSize(cacheSize, resources),
                     )
                 dataSizeText.text =
                     getString(
                         R.string.dataSizeLabel,
                         com.jabook.app.jabook.compose.core.util.UiFormatters
-                            .formatFileSize(dataSize),
+                            .formatFileSize(dataSize, resources),
                     )
                 totalSizeText.text =
                     getString(
                         R.string.totalSizeLabel,
                         com.jabook.app.jabook.compose.core.util.UiFormatters
-                            .formatFileSize(cacheSize + dataSize),
+                            .formatFileSize(cacheSize + dataSize, resources),
                     )
             } else {
                 cacheSizeText.text = getString(R.string.cacheError)

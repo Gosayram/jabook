@@ -62,6 +62,10 @@ public class TorrentSessionAdapter
             delegate.setUploadRateLimit(bytesPerSecond)
         }
 
+        override fun refreshLocalNetworkAccess() {
+            delegate.refreshLocalNetworkAccess()
+        }
+
         override fun resumeTorrent(hash: String) {
             delegate.resumeTorrent(hash)
         }

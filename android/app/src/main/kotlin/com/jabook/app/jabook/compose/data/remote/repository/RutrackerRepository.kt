@@ -687,6 +687,8 @@ public class RutrackerRepository
                                 }
                             }
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         logger.logError(operationId, "Categories error", e)
                         Result.failure(RuTrackerError.Unknown(e.message))

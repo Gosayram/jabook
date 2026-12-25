@@ -301,6 +301,9 @@ public class TorrentManager
             fileIndex: Int,
         ): Long = session.getDownloadedBytes(hash, fileIndex)
 
+        /** After the user answered the ACCESS_LOCAL_NETWORK prompt (Android 17+). */
+        public fun refreshLocalNetworkAccess(): Unit = session.refreshLocalNetworkAccess()
+
         /**
          * Delete all torrents
          */
@@ -442,7 +445,8 @@ public class TorrentManager
                     .sample(DB_SYNC_THROTTLE_MS)
                     .collect { downloads ->
                         if (downloads.isEmpty()) return@collect
-                        repository.saveAll(downloads.values.toList())
+                        // A torrent removed since this sample (delete raced the write) must not be re-inserted.
+                        repository.saveAll(downloads.values.toList()) { hash -> hash in downloadsFlow.value }
                     }
             }
 

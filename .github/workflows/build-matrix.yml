@@ -10,17 +10,20 @@ on:
     # Store screenshots only: no tests, builds or scans for them.
     paths-ignore: ['screenshots/**']
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
+        # Debug only: release builds need signing credentials, which PRs from forks do not get (ci.yml and
+        # prod-release.yml build the signed ones).
         flavor: [dev, stage, beta]
-        build_type: [debug, release]
-        exclude:
-          # Release builds require signing credentials not available on PRs from forks
-          - build_type: release
     env:
       GRADLE_OPTS: >-
         -Dorg.gradle.configuration-cache.read-only=true
@@ -42,9 +45,6 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
 
-      - name: Make gradlew executable
-        run: chmod +x android/gradlew
-
       - name: Create .env from repository variables
         env:
           RUTRACKER_DEFAULT_MIRRORS: ${{ vars.RUTRACKER_DEFAULT_MIRRORS }}
@@ -52,31 +52,17 @@ jobs:
           RUTRACKER_COVER_CDN: ${{ vars.RUTRACKER_COVER_CDN }}
         run: ./scripts/write-ci-env.sh
 
-      - name: Capitalize build type
-        id: caps
-        run: |
-          FLAVOR="${{ matrix.flavor }}"
-          BUILD_TYPE="${{ matrix.build_type }}"
-          FLAVOR_CAP="${FLAVOR^}"
-          BUILD_CAP="${BUILD_TYPE^}"
-          echo "flavor_cap=${FLAVOR_CAP}" >> "$GITHUB_OUTPUT"
-          echo "build_cap=${BUILD_CAP}" >> "$GITHUB_OUTPUT"
-          echo "task=assemble${FLAVOR_CAP}${BUILD_CAP}" >> "$GITHUB_OUTPUT"
-
-      - name: Assemble ${{ matrix.flavor }} ${{ matrix.build_type }}
-        run: |
-          cd android
-          ./gradlew :app:${{ steps.caps.outputs.task }} \
-            --no-configuration-cache \
-            --parallel \
-            --build-cache \
-            -Pandroid.enableR8.fullMode=false
+      # Same make target as locally: make build-debug FLAVOR=stage (parallel and build cache come from gradle.properties).
+      - name: Assemble ${{ matrix.flavor }} debug
+        env:
+          FLAVOR: ${{ matrix.flavor }}
+        run: make build-debug FLAVOR="$FLAVOR"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: apk-${{ matrix.flavor }}-${{ matrix.build_type }}
+          name: apk-${{ matrix.flavor }}-debug
           # android/build.gradle.kts relocates build output to <repo>/build/<module>.
-          path: build/app/outputs/apk/${{ matrix.flavor }}/${{ matrix.build_type }}/**/*.apk
+          path: build/app/outputs/apk/${{ matrix.flavor }}/debug/**/*.apk
           retention-days: 7
           if-no-files-found: error

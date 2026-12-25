@@ -35,6 +35,7 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.util.LogUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
@@ -574,6 +575,7 @@ public class AudioPlayerLibrarySessionCallback(
                     }
                     result
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     LogUtils.e("AudioPlayerService", "Error in handleSetPlaylistCommand", e)
                     SetPlaylistCommandResultPolicy.exception(e)
                 }
@@ -1087,6 +1089,7 @@ public class AudioPlayerLibrarySessionCallback(
                         )
                     }
                 } catch (e: Exception) {
+                    e.rethrowCancellation()
                     LogUtils.e("LibrarySession", "Failed to load downloads", e)
                 }
             } else if (!isRootId(parentId)) {
@@ -1582,6 +1585,7 @@ public class AudioPlayerLibrarySessionCallback(
                     // Defensive: one malformed request item must never crash the service.
                     runCatching { resolveMediaItemsForAdd(item) }
                         .onFailure {
+                            it.rethrowCancellation()
                             LogUtils.w(
                                 "LibrarySession",
                                 "Failed to resolve media item ${item.mediaId}",

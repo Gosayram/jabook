@@ -14,6 +14,7 @@
 
 package com.jabook.app.jabook.compose.feature.torrent
 
+import com.jabook.app.jabook.compose.data.torrent.magnetDisplayName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

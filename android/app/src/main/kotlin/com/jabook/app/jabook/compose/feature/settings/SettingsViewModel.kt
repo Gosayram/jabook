@@ -24,6 +24,7 @@ import androidx.work.WorkManager
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.audio.domain.usecase.ListeningStatsUseCase
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.backup.BackupService
 import com.jabook.app.jabook.compose.data.backup.ImportStats
 import com.jabook.app.jabook.compose.data.cache.CacheManager
@@ -125,7 +126,7 @@ public class SettingsViewModel
                 if (authenticated != null) {
                     runCatching {
                         if (forumCatalog.namesById().isEmpty()) forumCatalog.refresh()
-                    }
+                    }.onFailure { it.rethrowCancellation() }
                 }
             }
         }
@@ -171,17 +172,17 @@ public class SettingsViewModel
             )
 
         public val weeklyRecapState: StateFlow<WeeklyRecapState?> =
-            // Boundaries computed per subscription so the window tracks "now"
+            // Open upper bound: a fixed "now" left out every session started after the screen was opened.
             getLibraryUseCase(com.jabook.app.jabook.compose.data.model.BookSortOrder.BY_ACTIVITY)
                 .flatMapLatest { books ->
                     listeningStatsUseCase
                         .observeSummary(
                             fromEpochMs = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(7),
-                            toEpochMs = System.currentTimeMillis(),
+                            toEpochMs = Long.MAX_VALUE,
                         ).combine(
                             listeningStatsUseCase.observePeakListeningHour(
                                 fromEpochMs = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(7),
-                                toEpochMs = System.currentTimeMillis(),
+                                toEpochMs = Long.MAX_VALUE,
                             ),
                         ) { summary, peakHour ->
                             val weeklyCompletedBooks =
@@ -211,7 +212,7 @@ public class SettingsViewModel
                     listeningStatsUseCase
                         .observeSummary(
                             fromEpochMs = resolveYearStartEpochMs(),
-                            toEpochMs = System.currentTimeMillis(),
+                            toEpochMs = Long.MAX_VALUE,
                         ).map { summary ->
                             val yearStartEpochMs = resolveYearStartEpochMs()
                             val completedBooks =
@@ -229,7 +230,7 @@ public class SettingsViewModel
                                     java.time.LocalDate
                                         .now()
                                         .year,
-                                totalMinutesListened = (summary.totalContentTimeMs / 1000L / 60L).toInt().coerceAtLeast(0),
+                                totalMinutesListened = recapMinutes(summary.totalContentTimeMs),
                                 booksCompleted = completedBooks.coerceAtLeast(0),
                                 activeDays = summary.activeDays.coerceAtLeast(0),
                                 sessions = summary.totalSessions.coerceAtLeast(0),
@@ -250,7 +251,7 @@ public class SettingsViewModel
             listeningStatsUseCase
                 .observeDayStats(
                     fromEpochMs = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(26 * 7),
-                    toEpochMs = System.currentTimeMillis(),
+                    toEpochMs = Long.MAX_VALUE,
                 ).map { dayStats ->
                     dayStats.associate { stat ->
                         java.time.LocalDate.parse(stat.day) to (stat.contentTimeMs / 60000L).toInt().coerceAtLeast(1)
@@ -623,6 +624,8 @@ public class SettingsViewModel
             }
         }
 
+        public fun refreshLocalNetworkAccess(): Unit = torrentManager.refreshLocalNetworkAccess()
+
         public fun deleteAllTorrents(deleteFiles: Boolean) {
             if (_cacheOperation.value == CacheOperationState.Clearing) return
             viewModelScope.launch {
@@ -644,21 +647,45 @@ public class SettingsViewModel
         public val backupState: StateFlow<BackupUiState> = _backupState.asStateFlow()
 
         /**
-         * Export app data to JSON backup file.
+         * Export app data to JSON backup file; the screen then saves it where the user picks, or shares it.
          */
-        public fun exportData() {
+        public fun exportData(share: Boolean) {
             if (_backupState.value is BackupUiState.Exporting || _backupState.value is BackupUiState.Importing) return
             viewModelScope.launch {
                 try {
                     _backupState.value = BackupUiState.Exporting
                     val uri = backupService.exportToFile()
-                    _backupState.value = BackupUiState.ExportReady(uri)
+                    _backupState.value = BackupUiState.ExportReady(uri, share)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     logger.e(e) { "Backup export failed" }
                     _backupState.value = BackupUiState.Error(context.getString(R.string.export_failed))
                 }
+            }
+        }
+
+        /** Copies the exported backup to the document the user created. */
+        public fun saveBackupTo(
+            source: Uri,
+            target: Uri,
+        ) {
+            viewModelScope.launch {
+                _backupState.value =
+                    try {
+                        withContext(Dispatchers.IO) {
+                            val resolver = context.contentResolver
+                            checkNotNull(resolver.openInputStream(source)).use { input ->
+                                checkNotNull(resolver.openOutputStream(target, "wt")).use { input.copyTo(it) }
+                            }
+                        }
+                        BackupUiState.ExportSaved
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logger.e(e) { "Saving the backup failed" }
+                        BackupUiState.Error(context.getString(R.string.export_failed))
+                    }
             }
         }
 
@@ -751,7 +778,10 @@ public class SettingsViewModel
                     if (success) {
                         if (type == null) {
                             runCatching { authRepository.clearSession() }
-                                .onFailure { logger.e(it) { "Failed to clear auth session" } }
+                                .onFailure {
+                                    it.rethrowCancellation()
+                                    logger.e(it) { "Failed to clear auth session" }
+                                }
                         }
                         loadCacheStatistics(markLoading = false) // Reload stats silently
                         _cacheOperation.value = CacheOperationState.Success
@@ -846,7 +876,10 @@ public sealed class BackupUiState {
 
     public data class ExportReady(
         val uri: Uri,
+        val share: Boolean,
     ) : BackupUiState()
+
+    public data object ExportSaved : BackupUiState()
 
     public data object Importing : BackupUiState()
 

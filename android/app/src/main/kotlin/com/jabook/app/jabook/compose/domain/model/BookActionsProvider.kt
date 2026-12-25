@@ -44,8 +44,8 @@ public data class BookActionsProvider(
     // Optional contextual actions
     /** Share book details/link */
     val onShareBook: ((String) -> Unit)? = null,
-    /** Delete book from library */
-    val onDeleteBook: ((String) -> Unit)? = null,
+    /** Delete book from library, optionally with its audio files */
+    val onDeleteBook: ((bookId: String, deleteFiles: Boolean) -> Unit)? = null,
     /** Add book to playlist */
     val onAddToPlaylist: ((String) -> Unit)? = null,
     /** Show detailed book information */

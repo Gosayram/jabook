@@ -489,6 +489,10 @@ quarto preview
 This project is licensed under Apache 2.0.  
 See [`LICENSE`](LICENSE).
 
+## Privacy
+
+Privacy policy: [English](android/app/src/main/res/raw/privacy_policy.md), [Русский](android/app/src/main/res/raw-ru/privacy_policy.md).
+
 ## Changelog
 
 Release history: [`CHANGELOG.md`](CHANGELOG.md)

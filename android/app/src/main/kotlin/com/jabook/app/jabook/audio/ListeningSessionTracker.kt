@@ -28,6 +28,9 @@ import java.util.concurrent.atomic.AtomicLong
  *
  * Stats credit gate: a finished session only counts (is persisted as finished)
  * once it passes [MinListenCreditPolicy]; sessions below the floor are discarded.
+ *
+ * Listened time is the time the player really played, not the difference of two positions: positions are per chapter
+ * file, so a sitting across chapters was dropped or miscounted, and a seek counted as listening.
  */
 internal class ListeningSessionTracker(
     private val repository: ListeningSessionRepository,
@@ -38,6 +41,8 @@ internal class ListeningSessionTracker(
     private val getCurrentSpeed: () -> Float,
     private val getCurrentChapterIndex: () -> Int,
     private val getCurrentDurationMs: () -> Long = { 0L },
+    private val getIsPlaying: () -> Boolean,
+    private val nowMs: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
     @Volatile
     private var activeSessionId: String? = null
@@ -58,6 +63,48 @@ internal class ListeningSessionTracker(
     private var activeSessionChapterIndex: Int = -1
     private val sessionGeneration: AtomicLong = AtomicLong(0L)
 
+    @Volatile
+    private var listenedMs: Long = 0L
+
+    @Volatile
+    private var playingSinceMs: Long? = null
+
+    @Volatile
+    private var checkpointedContentMs: Long = 0L
+
+    private fun contentHeardMs(speedFactor: Float): Long {
+        val runningMs = playingSinceMs?.let { nowMs() - it } ?: 0L
+        return ((listenedMs + runningMs) * speedFactor).toLong()
+    }
+
+    /** Called often while the service runs; writes about once per minute heard, so a killed process loses at most that. */
+    public fun checkpoint() {
+        val sessionId = activeSessionId ?: return
+        val speedFactor = getCurrentSpeed()
+        val contentHeardMs = contentHeardMs(speedFactor)
+        if (contentHeardMs - checkpointedContentMs < CHECKPOINT_INTERVAL_MS) return
+        checkpointedContentMs = contentHeardMs
+        val positionEndMs = activeSessionStartPositionMs + contentHeardMs
+        scope.launch(ioDispatcher) {
+            try {
+                repository.checkpointSession(sessionId, positionEndMs, speedFactor)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                LogUtils.e("ListeningSessionTracker", "Failed to checkpoint listening session", error)
+            }
+        }
+    }
+
+    /** Counts only real playback: buffering, a call holding the audio focus and a finished book do not add time. */
+    public fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (!isPlaying) {
+            playingSinceMs?.let { listenedMs += nowMs() - it }
+            playingSinceMs = null
+        } else if (playingSinceMs == null) {
+            playingSinceMs = nowMs()
+        }
+    }
+
     public fun onPlaybackStarted() {
         val bookId = getCurrentBookId()?.takeIf { it.isNotBlank() } ?: return
         pendingStopReason = null
@@ -75,6 +122,9 @@ internal class ListeningSessionTracker(
         val chapterIndex = getCurrentChapterIndex()
         isStartingSession = true
         activeBookId = bookId
+        listenedMs = 0L
+        checkpointedContentMs = 0L
+        playingSinceMs = if (getIsPlaying()) nowMs() else null
 
         scope.launch(ioDispatcher) {
             try {
@@ -129,8 +179,10 @@ internal class ListeningSessionTracker(
         // Capture player getters on the caller thread BEFORE launching: the save below
         // runs on IO after possible teardown, and Media3 getters on the wrong thread
         // are racy (IllegalStateException) — a throw there would leak the session row.
-        val positionEndMs = getCurrentPositionMs()
         val speedFactor = getCurrentSpeed()
+        // Stats read a session as (end - start) / speed, so the end is the start plus the content heard.
+        val contentHeardMs = contentHeardMs(speedFactor)
+        val positionEndMs = startPositionMs + contentHeardMs
         val durationMs = getCurrentDurationMs()
         activeSessionId = null
         activeBookId = null
@@ -144,7 +196,7 @@ internal class ListeningSessionTracker(
         scope.launch(ioDispatcher + kotlinx.coroutines.NonCancellable) {
             try {
                 if (MinListenCreditPolicy.shouldCredit(
-                        listenedMs = (positionEndMs - startPositionMs).coerceAtLeast(0L),
+                        listenedMs = contentHeardMs,
                         durationMs = durationMs,
                     )
                 ) {
@@ -164,5 +216,9 @@ internal class ListeningSessionTracker(
                 LogUtils.e("ListeningSessionTracker", "Failed to finish listening session reason=$reason", error)
             }
         }
+    }
+
+    private companion object {
+        private const val CHECKPOINT_INTERVAL_MS = 60_000L
     }
 }

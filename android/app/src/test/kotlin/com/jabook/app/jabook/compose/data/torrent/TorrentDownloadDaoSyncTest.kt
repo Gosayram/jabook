@@ -56,6 +56,18 @@ class TorrentDownloadDaoSyncTest {
         }
 
     @Test
+    fun `a sync that raced a removal does not bring the deleted row back`() =
+        runBlocking {
+            dao.upsertSyncFields(listOf(entity(topicId = null, addedTime = 1L, progress = 0.1f)))
+            dao.deleteByHash(HASH)
+
+            // The snapshot was taken before the removal; the torrent is no longer live when the write runs.
+            dao.upsertSyncFields(listOf(entity(topicId = null, addedTime = 1L, progress = 0.2f))) { false }
+
+            assertEquals(null, dao.getByHash(HASH))
+        }
+
+    @Test
     fun `user pause reason survives live syncs`() =
         runBlocking {
             dao.upsertSyncFields(listOf(entity(topicId = null, addedTime = 1L, progress = 0.1f)))

@@ -85,6 +85,13 @@ internal class PlayerSeriesAutoplayHandler(
     private companion object {
         private const val POSITION_AUTOPLAY_EVAL_BUCKET_MS: Long = 250L
         private const val AUTOPLAY_COUNTDOWN_SECONDS: Int = 10
+
+        // Compiled once: parseSeriesDescriptor runs for every library book at each book end.
+        private val SERIES_PATTERNS =
+            listOf(
+                Regex("""(?i)^(.*?)[\s\-–—:]*\b(?:book|книга|том|часть)\s*([0-9]{1,4})\b"""),
+                Regex("""(?i)^(.*?)[\s\-–—:]*[#№]\s*([0-9]{1,4})\b"""),
+            )
     }
 
     fun observeTrigger() {
@@ -214,12 +221,7 @@ internal class PlayerSeriesAutoplayHandler(
 
     private fun parseSeriesDescriptor(book: Book): SeriesDescriptor? {
         val normalizedTitle = book.title.trim()
-        val patterns =
-            listOf(
-                Regex("""(?i)^(.*?)[\s\-–—:]*\b(?:book|книга|том|часть)\s*([0-9]{1,4})\b"""),
-                Regex("""(?i)^(.*?)[\s\-–—:]*[#№]\s*([0-9]{1,4})\b"""),
-            )
-        for (pattern in patterns) {
+        for (pattern in SERIES_PATTERNS) {
             val match = pattern.find(normalizedTitle) ?: continue
             val rawKey =
                 match.groupValues

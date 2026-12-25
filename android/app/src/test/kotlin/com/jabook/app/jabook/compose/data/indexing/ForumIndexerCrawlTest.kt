@@ -17,6 +17,7 @@ package com.jabook.app.jabook.compose.data.indexing
 import com.jabook.app.jabook.compose.core.logger.NoOpLoggerFactory
 import com.jabook.app.jabook.compose.data.local.dao.OfflineSearchDao
 import com.jabook.app.jabook.compose.data.network.MirrorManager
+import com.jabook.app.jabook.compose.data.network.RutrackerRequestGate
 import com.jabook.app.jabook.compose.data.remote.api.RutrackerApi
 import com.jabook.app.jabook.compose.data.remote.model.SearchResult
 import com.jabook.app.jabook.compose.data.remote.parser.RutrackerParser
@@ -116,6 +117,7 @@ class ForumIndexerCrawlTest {
             userPreferencesRepository = preferences,
             authRepository = ReloginSucceeds,
             loggerFactory = NoOpLoggerFactory,
+            requestGate = RutrackerRequestGate(),
         )
     }
 

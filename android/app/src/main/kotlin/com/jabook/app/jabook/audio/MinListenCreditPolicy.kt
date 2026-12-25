@@ -39,7 +39,7 @@ internal object MinListenCreditPolicy {
     }
 
     /**
-     * @param listenedMs Time actually listened in this session (end - start position)
+     * @param listenedMs Content heard in this session
      * @param durationMs Chapter duration; `<= 0` means unknown
      */
     internal fun shouldCredit(

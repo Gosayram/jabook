@@ -65,6 +65,8 @@ class AudioEqualizerManagerTest {
             }
 
         manager.initialize()
+        // The default Flat attach sets no bands now; the preset collector (NIGHT) is what must reach the Equalizer.
+        shadowOf(Looper.getMainLooper()).idle()
         manager.release()
 
         verify(player).addListener(any<Player.Listener>())

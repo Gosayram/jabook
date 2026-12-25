@@ -204,6 +204,8 @@ internal fun <T> ConnectedChoiceRow(
                     androidx.compose.foundation.text.BasicText(
                         text = stringResource(label),
                         maxLines = 1,
+                        // Last resort when even the min size does not fit: an ellipsis, not a word cut mid-letter.
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         style = style.copy(color = androidx.compose.material3.LocalContentColor.current),
                         autoSize =
                             androidx.compose.foundation.text.TextAutoSize.StepBased(
@@ -220,8 +222,8 @@ internal fun <T> ConnectedChoiceRow(
 /** Below this per-button width a connected choice keeps only its label. */
 private val MIN_BUTTON_WIDTH_WITH_ICON = 128.dp
 
-/** Labels shrink down to this before they would be cut. */
-private val MIN_LABEL_FONT = 11.sp
+/** Labels shrink down to this before they would be cut (11 sp still cut "Системная" at font scale 1.3 on 360 dp). */
+private val MIN_LABEL_FONT = 8.sp
 
 private fun FestiveSeasonProfile.titleRes(): Int =
     when (this) {

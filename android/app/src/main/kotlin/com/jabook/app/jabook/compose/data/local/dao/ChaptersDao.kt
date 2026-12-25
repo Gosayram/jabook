@@ -164,4 +164,14 @@ public interface ChaptersDao {
      */
     @Query("SELECT COUNT(*) FROM chapters")
     public suspend fun getTotalChapterCount(): Int
+
+    /** Audio files of the book that no other book refers to. */
+    @Query(
+        """
+        SELECT DISTINCT file_url FROM chapters
+        WHERE book_id = :bookId AND file_url IS NOT NULL AND file_url NOT IN
+            (SELECT file_url FROM chapters WHERE book_id != :bookId AND file_url IS NOT NULL)
+        """,
+    )
+    public suspend fun getFilesUsedOnlyByBook(bookId: String): List<String>
 }

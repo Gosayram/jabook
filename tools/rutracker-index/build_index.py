@@ -164,6 +164,8 @@ def feed_titles(forum_ids):
             titles.update(parse_feed(fetch(FEED.format(forum_id), retries=2).decode("utf-8", "replace")))
         except (urllib.error.URLError, OSError, http.client.HTTPException) as exc:
             print(f"  feed {forum_id}: {exc!r}", file=sys.stderr)
+            if isinstance(exc, urllib.error.HTTPError) and exc.code in (429, 503):
+                break  # throttled: the remaining feeds wait for the next run, titles carry over meanwhile
         time.sleep(1)
     return titles
 

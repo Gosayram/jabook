@@ -502,9 +502,9 @@
     <string name="downloadProgressLabelText">Прогресс</string>
     <!-- Заголовок раздела статистики кэша -->
     <string name="cacheStatisticsTitle">Статистика кэша</string>
-    <string name="debugCacheTotalSize">Общий размер</string>
+    <string name="debugCacheTotalSize">Всего в папках кэша</string>
     <string name="debugCacheSearch">Кэш поиска</string>
-    <string name="debugCacheTopics">Кэш тем</string>
+    <string name="debugCacheTopics">Индекс форума (оценка, не кэш)</string>
     <string name="debugCacheTempDownloads">Временные загрузки</string>
     <string name="debugCacheLogs">Файлы журналов</string>
     <string name="debugCacheImage">Кэш изображений (диск Coil)</string>
@@ -1232,6 +1232,8 @@
     <string name="removeLibraryFolderMessage">Вы уверены, что хотите удалить эту папку из библиотеки? Это не удалит файлы, только прекратит сканирование этой папки.</string>
     <!-- Текст кнопки Удалить -->
     <string name="remove">Удалить</string>
+    <string name="removeFolderConfirmTitle">Убрать папку?</string>
+    <string name="removeFolderConfirmMessage">Папка %1$s больше не будет сканироваться, её книги пропадут из библиотеки. Файлы на устройстве не удаляются.</string>
     <!-- Сообщение об успехе при удалении папки библиотеки -->
     <string name="libraryFolderRemovedSuccessMessage">Папка библиотеки успешно удалена</string>
     <!-- Сообщение об ошибке при неудачном удалении папки библиотеки -->
@@ -1259,10 +1261,6 @@
         <item quantity="many">%d глав</item>
         <item quantity="other">%d главы</item>
     </plurals>
-    <!-- Заголовок диалога подтверждения удаления -->
-    <string name="deleteConfirmationTitle">Удалить аудиокнигу?</string>
-    <!-- Сообщение диалога подтверждения удаления -->
-    <string name="deleteConfirmationMessage">Вы уверены, что хотите удалить эту аудиокнигу?</string>
     <!-- Предупреждение о безвозвратном удалении -->
     <string name="deleteWarningMessage">Файлы будут безвозвратно удалены и не могут быть восстановлены.</string>
     <!-- Кнопка для физического удаления файлов -->
@@ -1272,7 +1270,10 @@
     <!-- Заголовок диалога удаления из библиотеки -->
     <string name="removeFromLibraryTitle">Удалить из библиотеки?</string>
     <!-- Сообщение диалога удаления из библиотеки -->
-    <string name="removeFromLibraryMessage">Это удалит аудиокнигу из вашей библиотеки, но не удалит файлы. Вы можете добавить её обратно, выполнив повторное сканирование.</string>
+    <string name="removeFromLibraryMessage">Прогресс прослушивания и закладки этой книги удалятся. Аудиофайлы останутся на устройстве: повторное сканирование вернёт книгу в библиотеку.</string>
+    <string name="removeFromLibraryDeleteFiles">Также удалить аудиофайлы с устройства</string>
+    <string name="removeFromLibraryWithFilesMessage">Книга, прогресс и закладки будут удалены вместе с аудиофайлами. Отменить это нельзя.</string>
+    <string name="deleteBookFilesFailed">Не удалось удалить часть файлов. Проверьте разрешение на доступ к файлам. Книга осталась в библиотеке.</string>
     <!-- Сообщение, показываемое при удалении из библиотеки -->
     <string name="removingFromLibraryMessage">Удаление...</string>
     <!-- Сообщение об успехе при удалении из библиотеки -->
@@ -1832,6 +1833,7 @@
     <string name="addedLabel">Добавлено</string>
     <!-- Сообщение об ошибке, когда в magnet URL отсутствует info hash -->
     <string name="invalidMagnetUrlMissingHash">Неверный magnet URL: отсутствует info hash</string>
+    <string name="invalidMagnetLink">Magnet-ссылка повреждена или не поддерживается</string>
     <!-- Сообщение об ошибке, когда info hash имеет неверную длину -->
     <string name="invalidInfoHashLength">Неверная длина info hash</string>
     <!-- Сообщение об ошибке при неудачном начале загрузки с деталями ошибки -->
@@ -2252,7 +2254,7 @@
     <string name="removeFromFavorites">Удалить из избранного</string>
     <string name="errorWithMessage">Ошибка: %1$s</string>
     <!-- Строки экрана аутентификации -->
-    <string name="rutrackerAuth">Rutracker Auth</string>
+    <string name="rutrackerAuth">Вход в RuTracker</string>
     <string name="rutrackernl">mirror.example.com</string>
     <string name="username">Имя пользователя</string>
     <string name="password">Пароль</string>
@@ -2309,7 +2311,7 @@
     <!-- Введите номер главы -->
     <string name="searchChapterPlaceholder">Введите номер главы</string>
     <!-- Считать -->
-    <string name="count">Считать</string>
+    <string name="count">Количество</string>
     <!-- Удалить старое (>30 дней) -->
     <string name="deleteOld30Days">Удалить старое (&gt;30 дней)</string>
     <!-- История загрузки -->
@@ -2349,7 +2351,7 @@
     <!-- Приоритетное меню -->
     <string name="priorityMenu">Приоритетное меню</string>
     <!-- Поиск книг... -->
-    <string name="searchBooks">Поиск книг, авторов, чтецов…</string>
+    <string name="searchBooks">Книга, автор, чтец…</string>
     <!-- Сиды -->
     <!-- Поделиться журналами -->
     <string name="shareLogs">Поделиться журналами</string>
@@ -2413,7 +2415,6 @@
     <!-- Расчет... -->
     <string name="calculating">Расчет...</string>
     <!-- Требуется капча -->
-    <!-- Глава $номер -->
     <!-- Выберите тему приложения -->
     <string name="chooseAppTheme">Выберите тему приложения</string>
     <string name="dynamicColorsTitle">Динамические цвета (Material You)</string>
@@ -2459,7 +2460,7 @@
     <!-- TalkBack описание для общей длительности -->
     <string name="totalDurationDescription">Общая длительность: %s</string>
     <!-- Темный -->
-    <string name="dark">Темный</string>
+    <string name="dark">Тёмная</string>
     <!-- Темная тема -->
     <string name="darkTheme">Темная тема</string>
     <!-- Данные: Ошибка -->
@@ -2474,8 +2475,10 @@
 
     <!-- Экспортировать резервную копию -->
     <string name="exportBackup">Экспортировать резервную копию</string>
-    <!-- Импорт выполнен успешно! $статистика -->
-    <string name="importSuccessfulStats">Импорт выполнен успешно! $статистика</string>
+    <string name="shareBackup">Поделиться резервной копией</string>
+    <string name="shareBackupDesc">Отправить файл резервной копии в другое приложение</string>
+    <string name="backupSaved">Резервная копия сохранена</string>
+    <string name="importSuccessfulStats">Импорт выполнен. Восстановлено книг: %1$d</string>
     <!-- В ходе выполнения -->
     <string name="inProgress">Слушаю</string>
     <!-- Внутреннее хранилище приложений (по умолчанию) -->
@@ -2491,7 +2494,7 @@
     <!-- Заполнитель экрана лицензии -->
     <string name="licenseScreenPlaceholder">Заполнитель экрана лицензии</string>
     <!-- Светлый -->
-    <string name="light">Светлый</string>
+    <string name="light">Светлая</string>
     <!-- Светлая тема -->
     <string name="lightTheme">Светлая тема</string>
     <!-- Ограничить скорость загрузки -->
@@ -2522,8 +2525,10 @@
     <string name="playback">Воспроизведение</string>
     <!-- политика конфиденциальности -->
     <string name="privacyPolicy">Политика конфиденциальности</string>
+    <string name="privacyPolicyDescription">Что хранится на устройстве и что отправляется</string>
+    <string name="sendDiagnostics">Отправлять диагностику</string>
+    <string name="sendDiagnosticsDescription">Отчёты о сбоях и статистика использования, без названий книг</string>
     <!-- Заполнитель Политики конфиденциальности -->
-    <string name="privacyPolicyPlaceholder">Заполнитель Политики конфиденциальности</string>
     <!-- Требуется для скачивания торрентов -->
     <string name="requiredToDownloadTorrents">Требуется для скачивания торрентов</string>
     <!-- Восстановление настроек и библиотеки из резервной копии -->
@@ -2557,6 +2562,10 @@
     <string name="webview">Веб-представление</string>
     <!-- Только Wi-Fi -->
     <string name="wifiOnly">Скачивать только по Wi-Fi</string>
+    <string name="localNetworkAccessTitle">Доступ к локальной сети</string>
+    <string name="localNetworkAccessSubtitle">Нажмите, чтобы разрешить: проброс порта на роутере и пиры в домашней сети ускоряют торренты</string>
+    <string name="localNetworkAccessGranted">Разрешено: проброс порта на роутере и пиры в домашней сети включены</string>
+    <string name="localNetworkPermissionDeniedToast">Не разрешено. Включить позже: о приложении → Устройства поблизости</string>
     <string name="autoLoadCoversOnCellular">Загружать обложки по мобильной сети</string>
     <string name="autoLoadCoversOnCellularDesc">Разрешить автоматическую загрузку обложек через мобильный интернет</string>
     <!-- Автоматически переключаться на рабочем зеркале при ошибках -->
@@ -2582,12 +2591,10 @@
     <string name="appearanceTitle">Внешний вид</string>
     <!-- Воспроизведение -->
     <string name="playbackTitle">Воспроизведение</string>
-    <!-- Воспроизведение автоматически останавливается -->
-    <string name="playbackWillStopAutomatically">Воспроизведение автоматически останавливается</string>
+    <!-- Воспроизведение остановится автоматически -->
+    <string name="playbackWillStopAutomatically">Воспроизведение остановится автоматически</string>
     <!-- Выберите тему приложения -->
     <string name="chooseAppThemeTitle">Выберите тему приложения</string>
-    <!-- Глава $номер -->
-    <string name="chapterNumberFormat">Глава $номер</string>
     <!-- Длительность: $it -->
     <string name="durationFormat">Длительность: %s</string>
     <!-- Добавить свое зеркало -->
@@ -2598,8 +2605,7 @@
     <string name="loadingEllipsis">Загрузка...</string>
     <!-- Загрузка -->
     <!-- Закрыть -->
-    <!-- Зеркало $domain добавлено -->
-    <string name="mirrorAddedFormat">Зеркало $domain добавлено</string>
+    <string name="mirrorAddedFormat">Зеркало %1$s добавлено</string>
     <!-- Играть -->
     <string name="play">Играть</string>
     <string name="torrentDetailsTitle">Детали торрента</string>
@@ -2616,7 +2622,6 @@
     <!-- О приложении -->
     <string name="aboutApp">О приложении</string>
     <string name="description">Описание</string>
-    <string name="errorMessageFormat">Ошибка: $message</string>
     <string name="pause">Пауза</string>
     <string name="searchBooksTitle">Поиск книг</string>
     <string name="previousChapterTitle">Предыдущая глава</string>
@@ -2677,7 +2682,6 @@
     <string name="viewModeGrid">Сетка</string>
     <string name="viewModeGrouped">Группировка</string>
     <!-- Лицензия с открытым исходным кодом Apache 2.0 -->
-    <string name="apache20OpenSourceLicense">Лицензия с открытым исходным кодом Apache 2.0</string>
     <!-- Компактный просмотр списка -->
     <string name="compactListView">Компактный просмотр списка</string>
     <!-- Прокрутить назад на 10 секунд -->
@@ -2688,6 +2692,8 @@
     <!-- Подтверждение сброса настроек -->
     <!-- Суффикс секунд -->
     <string name="secondsSuffix">%d с</string>
+    <string name="millisecondsSuffix">%d мс</string>
+    <string name="kilobytesPerSecondSuffix">%d КБ/с</string>
     <!-- Описание кнопки вперед -->
     <string name="seekForwardDescription">Вперед на %d секунд</string>
     <!-- Описание кнопки назад -->
@@ -2764,12 +2770,12 @@
     <string name="scan_status_parsing">Парсинг: %1$s (%2$d/%3$d)</string>
     <string name="scan_status_saving">Сохранение в базу данных...</string>
     <string name="scan_status_skipped_paths">Пропущено недоступных путей: %1$d</string>
-    <string name="scan_status_complete">Сканирование завершено. Добавлено книг: %1$d.</string>
+    <string name="scan_status_complete">Сканирование завершено. Найдено книг: %1$d.</string>
     <plurals name="scan_status_complete_plural">
-        <item quantity="one">Сканирование завершено. Добавлена %1$d книга.</item>
-        <item quantity="few">Сканирование завершено. Добавлены %1$d книги.</item>
-        <item quantity="many">Сканирование завершено. Добавлено %1$d книг.</item>
-        <item quantity="other">Сканирование завершено. Добавлены %1$d книги.</item>
+        <item quantity="one">Сканирование завершено. Найдена %1$d книга.</item>
+        <item quantity="few">Сканирование завершено. Найдены %1$d книги.</item>
+        <item quantity="many">Сканирование завершено. Найдено %1$d книг.</item>
+        <item quantity="other">Сканирование завершено. Найдены %1$d книги.</item>
     </plurals>
     <string name="scan_status_error">Ошибка: %1$s</string>
     <!-- Описание кнопки перемещения главы вверх -->
@@ -2820,7 +2826,7 @@
     <string name="weeklyRecapTitle">Ваша неделя</string>
     <string name="yearRecapTitle">Итоги %1$d года</string>
     <string name="yearRecapSubtitle">Ваш аудиокнижный год на одной карточке</string>
-    <string name="yearRecapShareHint">Прослушано %1$d минут. Поделитесь годовыми итогами.</string>
+    <string name="yearRecapShareHint">Прослушано %1$d мин. Поделитесь годовыми итогами.</string>
     <string name="yearRecapShareAction">Поделиться итогами года</string>
     <string name="yearRecapMinutesLabel">Минут прослушано</string>
     <string name="yearRecapBooksLabel">Книг завершено</string>
@@ -2892,6 +2898,7 @@
     <string name="min_seeders">Мин. сидеров</string>
     <string name="min_size_mb">Мин. размер (МБ)</string>
     <string name="max_size_mb">Макс. размер (МБ)</string>
+    <string name="sizeRangeInvalid">Максимум должен быть не меньше минимума</string>
     <string name="sort_relevance">По релевантности</string>
     <string name="sort_seeders_desc">По сидерам (больше)</string>
     <string name="sort_size_desc">По размеру (больше)</string>
@@ -3163,7 +3170,6 @@
     <string name="settingsDesktopModeDesc">Большой экран · список-детали</string>
     <string name="desktopSelectBookHint">Выберите книгу для просмотра деталей</string>
     <string name="playerShare">Поделиться</string>
-    <string name="playerStatistics">Статистика</string>
     <string name="playerOverflowMenu">Дополнительно</string>
 
     <!-- Device and Layout -->
@@ -3175,9 +3181,9 @@
 
     <!-- Layout mode override -->
     <string name="layoutModeTitle">Режим макета</string>
-    <string name="layoutModeAdaptive">Системный</string>
-    <string name="layoutModeCompact">Компактный</string>
-    <string name="layoutModeExpanded">Расширенный</string>
+    <string name="layoutModeAdaptive">Авто</string>
+    <string name="layoutModeCompact">Узкий</string>
+    <string name="layoutModeExpanded">Широкий</string>
 
     <!-- Search Discovery V4 -->
     <string name="searchModeLocal">Библиотека</string>
@@ -3233,7 +3239,7 @@
     <string name="greetingAfternoon">Добрый день</string>
     <string name="greetingEvening">Добрый вечер</string>
     <string name="greetingNight">Доброй ночи</string>
-    <string name="heatmapAccessibilityDescription">Прослушано %1$d минут за последние %2$d недель</string>
+    <string name="heatmapAccessibilityDescription">Прослушано за последние %2$d нед.: %1$d мин</string>
     <string name="speedChartAccessibilityDescription">Распределение скоростей: большинство книг прослушано на %1$.1fx</string>
     <string name="speedLegendFormat">%1$.1fx — %2$d мин</string>
     <!-- Listening mood labels -->
@@ -3313,6 +3319,8 @@
     <string name="cdSwitchAccount">Открыть аккаунт</string>
     <string name="webViewLoadFailed">Не удалось загрузить страницу</string>
     <string name="playbackErrorFallback">Ошибка воспроизведения</string>
+    <string name="playbackErrorFileNotFound">Аудиофайл не найден. Проверьте, доступна ли карта памяти или папка, и пересканируйте библиотеку.</string>
+    <string name="playbackErrorBadFile">Аудиофайл повреждён или его формат не поддерживается</string>
     <string name="statsBufferStreaming">%1$s (стрим)</string>
     <string name="statsBufferLocal">%1$s (локально)</string>
     <string name="playerShareByFormat">%1$s — %2$s</string>

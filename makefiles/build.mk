@@ -9,6 +9,12 @@ build-dev: ## Build dev debug APK
 	@cd android && ./gradlew :app:assembleDevDebug
 	@echo "✅ Dev debug APK built at: build/app/outputs/apk/dev/debug"
 
+FLAVOR ?= dev
+
+.PHONY: build-debug
+build-debug: ## Build the debug APK of FLAVOR (dev|stage|beta|prod), as the Build Matrix workflow does
+	@cd android && ./gradlew :app:assemble$(shell printf '%s' '$(FLAVOR)' | awk '{print toupper(substr($$0,1,1)) substr($$0,2)}')Debug
+
 .PHONY: build-beta
 build-beta: ## Build beta release APK
 	@cd android && ./gradlew :app:assembleBetaRelease

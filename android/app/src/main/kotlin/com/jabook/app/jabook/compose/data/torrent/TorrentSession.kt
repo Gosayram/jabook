@@ -72,6 +72,9 @@ public interface TorrentSession {
     /** Session-wide upload cap in bytes per second; 0 = unlimited. */
     public fun setUploadRateLimit(bytesPerSecond: Int) {}
 
+    /** Re-reads ACCESS_LOCAL_NETWORK (Android 17+) and turns port mapping and local discovery on or off. */
+    public fun refreshLocalNetworkAccess() {}
+
     /** Pause a single torrent. */
     public fun pauseTorrent(hash: String)
 

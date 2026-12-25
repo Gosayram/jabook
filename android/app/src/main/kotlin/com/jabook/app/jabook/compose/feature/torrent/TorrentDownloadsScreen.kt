@@ -87,6 +87,7 @@ import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.core.util.UiFormatters
 import com.jabook.app.jabook.compose.data.permissions.PersistedTreeUriPermissionGuard
 import com.jabook.app.jabook.compose.data.torrent.TorrentDownload
+import com.jabook.app.jabook.compose.data.torrent.magnetDisplayName
 import com.jabook.app.jabook.compose.designsystem.component.ConfirmDialog
 import com.jabook.app.jabook.compose.designsystem.component.DialogConfirmButton
 import com.jabook.app.jabook.compose.designsystem.component.DialogDismissButton
@@ -683,14 +684,3 @@ private fun SectionHeader(
                 .semantics { heading() },
     )
 }
-
-/** The release name from a magnet link's dn= parameter, decoded; null when absent. */
-internal fun magnetDisplayName(magnet: String): String? =
-    magnet
-        .substringAfter('?', "")
-        .split('&')
-        .firstOrNull { it.startsWith("dn=") }
-        ?.removePrefix("dn=")
-        ?.let { runCatching { java.net.URLDecoder.decode(it, Charsets.UTF_8.name()) }.getOrNull() }
-        ?.trim()
-        ?.takeIf { it.isNotEmpty() }

@@ -15,6 +15,7 @@
 package com.jabook.app.jabook.audio
 
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
+import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.utils.loggingCoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +90,7 @@ public class AutoSaveManager
                                 logger.v { "Auto-saved state: ${snapshot.mediaId}, position=${snapshot.positionMs}ms" }
                             }
                         } catch (e: Exception) {
+                            e.rethrowCancellation()
                             logger.e({ "Auto-save failed" }, e)
                         }
                     }

@@ -16,6 +16,7 @@ package com.jabook.app.jabook.audio.processors
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor.AudioFormat
+import androidx.media3.common.audio.AudioProcessor.StreamMetadata
 import androidx.media3.common.util.UnstableApi
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
@@ -40,7 +41,7 @@ class CrossfeedAudioProcessorTest {
     private fun run(input: ByteBuffer): List<Pair<Int, Int>> {
         val p = CrossfeedAudioProcessor()
         p.configure(AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
-        p.flush()
+        p.flush(StreamMetadata.DEFAULT)
         p.queueInput(input)
         val out = p.output
         val frames = mutableListOf<Pair<Int, Int>>()

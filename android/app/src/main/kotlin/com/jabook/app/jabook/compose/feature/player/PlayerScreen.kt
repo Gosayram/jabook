@@ -691,7 +691,12 @@ public fun PlayerScreen(
                             action = android.content.Intent.ACTION_SEND
                             putExtra(
                                 android.content.Intent.EXTRA_TEXT,
-                                context.getString(R.string.playerShareByFormat, state.book.title, state.book.author),
+                                // Local books often have no author: "Title by " read as broken
+                                if (state.book.author.isBlank()) {
+                                    state.book.title
+                                } else {
+                                    context.getString(R.string.playerShareByFormat, state.book.title, state.book.author)
+                                },
                             )
                             type = "text/plain"
                         }
@@ -747,22 +752,32 @@ public fun PlayerScreen(
                 },
                 onDeleteBookmark = { bookmarkId ->
                     val deleted = state.bookmarks.firstOrNull { it.id == bookmarkId }
-                    deleteBookmarkVoiceNotes(context.filesDir, bookmarkId)
                     viewModel.deleteBookmark(bookmarkId)
                     if (deleted != null) {
                         scope.launch {
-                            val result =
-                                snackbarHostState.showSnackbar(
-                                    message = context.getString(R.string.bookmarkDeleted),
-                                    actionLabel = context.getString(R.string.undoAction),
-                                    duration = androidx.compose.material3.SnackbarDuration.Long,
-                                )
-                            if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
-                                viewModel.restoreBookmark(deleted)
+                            var undone = false
+                            try {
+                                val result =
+                                    snackbarHostState.showSnackbar(
+                                        message = context.getString(R.string.bookmarkDeleted),
+                                        actionLabel = context.getString(R.string.undoAction),
+                                        duration = androidx.compose.material3.SnackbarDuration.Long,
+                                    )
+                                if (result == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                    undone = true
+                                    viewModel.restoreBookmark(deleted)
+                                }
+                            } finally {
+                                // Voice notes go only once Undo is off the table: deleting them up front made Undo
+                                // bring the bookmark back without its recording.
+                                if (!undone) deleteBookmarkVoiceNotes(context.filesDir, bookmarkId)
                             }
                         }
+                    } else {
+                        deleteBookmarkVoiceNotes(context.filesDir, bookmarkId)
                     }
                 },
+                snackbarHost = { JabookSnackbarHost(hostState = snackbarHostState) },
                 onDismiss = { showBookmarkSheet = false },
                 onAddBookmark = { viewModel.addBookmarkAtCurrentPosition() },
             )

@@ -112,7 +112,10 @@ public fun PremiumPlayerBackground(
                 coil3.request.ImageRequest
                     .Builder(LocalContext.current)
                     .data(coverImageModel)
-                    .size(512)
+                    // Modifier.blur needs API 31; below it a tiny decode stretched to the screen is the blur.
+                    // EXACT, or Coil serves the full-size cover already in its memory cache.
+                    .size(if (Build.VERSION.SDK_INT >= 31) 512 else 32)
+                    .precision(if (Build.VERSION.SDK_INT >= 31) coil3.size.Precision.INEXACT else coil3.size.Precision.EXACT)
                     .scale(coil3.size.Scale.FILL)
                     .build()
             AsyncImage(

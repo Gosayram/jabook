@@ -21,13 +21,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
@@ -40,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -172,32 +177,6 @@ public fun JabookApp(
         return
     }
 
-    // Existing check for storage permission
-    if (!permissionUiState.hasStoragePermission && onboardingCompleted && !permissionSkipped) {
-        androidx.compose.runtime.LaunchedEffect(Unit) { onFirstMeaningfulContentDrawn() }
-        com.jabook.app.jabook.compose.feature.permissions.PermissionScreen(
-            onPermissionsGranted = { permissionViewModel.checkPermissions() },
-            onSkip = { permissionSkipped = true },
-        )
-        return
-    }
-
-    // Handle deep links when intent changes
-    androidx.compose.runtime.LaunchedEffect(intent) {
-        if (intent != null) {
-            // External launches carry FLAG_ACTIVITY_NEW_TASK, on which NavController.handleDeepLink
-            // finish()es and restarts the whole task (1–2 s blank window). The activity is singleTop
-            // and already received the intent, so navigate in place.
-            val inPlace =
-                android.content.Intent(intent).apply {
-                    flags = flags and
-                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK
-                            .inv()
-                }
-            appState.navController.handleDeepLink(inPlace)
-        }
-    }
-
     val darkTheme =
         when (uiState) {
             is MainActivityUiState.Loading -> androidx.compose.foundation.isSystemInDarkTheme()
@@ -234,6 +213,44 @@ public fun JabookApp(
     // Winter look: theme colors, snow and lights follow the season and the user's festive settings.
     val festiveViewModel: com.jabook.app.jabook.compose.feature.festive.FestiveViewModel = hiltViewModel()
     val festive by festiveViewModel.state.collectAsStateWithLifecycle()
+
+    // Existing check for storage permission
+    if (!permissionUiState.hasStoragePermission && onboardingCompleted && !permissionSkipped) {
+        androidx.compose.runtime.LaunchedEffect(Unit) { onFirstMeaningfulContentDrawn() }
+        JabookTheme(
+            darkTheme = darkTheme,
+            amoledMode = isAmoledMode,
+            dynamicColor = useDynamicColors,
+            accentSwatchIndex = accentSwatchIndex,
+            isBetaFlavor = isBetaFlavor,
+            selectedFont = selectedFont,
+            festive = festive.showColors,
+        ) {
+            Surface(modifier = Modifier.fillMaxSize()) {
+                com.jabook.app.jabook.compose.feature.permissions.PermissionScreen(
+                    onPermissionsGranted = { permissionViewModel.checkPermissions() },
+                    onSkip = { permissionSkipped = true },
+                )
+            }
+        }
+        return
+    }
+
+    // Handle deep links when intent changes
+    androidx.compose.runtime.LaunchedEffect(intent) {
+        if (intent != null) {
+            // External launches carry FLAG_ACTIVITY_NEW_TASK, on which NavController.handleDeepLink
+            // finish()es and restarts the whole task (1–2 s blank window). The activity is singleTop
+            // and already received the intent, so navigate in place.
+            val inPlace =
+                android.content.Intent(intent).apply {
+                    flags = flags and
+                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                            .inv()
+                }
+            appState.navController.handleDeepLink(inPlace)
+        }
+    }
 
     // Setup Lyricist for type-safe localization - REMOVED, using standard Android resources
     JabookTheme(
@@ -310,7 +327,7 @@ public fun JabookApp(
                     // highlighted instead of none.
                     val currentTopLevel =
                         appState.topLevelDestinations.firstOrNull { currentDestination.isTopLevelDestinationInHierarchy(it) }
-                    var lastTopLevel by remember { mutableStateOf<TopLevelDestination?>(null) }
+                    var lastTopLevel by rememberSaveable { mutableStateOf<TopLevelDestination?>(null) }
                     if (currentTopLevel != null && currentTopLevel != lastTopLevel) {
                         androidx.compose.runtime.SideEffect { lastTopLevel = currentTopLevel }
                     }
@@ -341,8 +358,10 @@ public fun JabookApp(
                                     },
                                     label = {
                                         // One line: at a large font scale "Библиотека" broke into "Библиотек / а" on a phone.
+                                        // The side padding keeps auto-sized labels off the screen edges on a 360 dp phone.
                                         Text(
                                             stringResource(destination.titleTextId),
+                                            modifier = Modifier.padding(horizontal = 4.dp),
                                             maxLines = 1,
                                             softWrap = false,
                                             autoSize =
@@ -374,11 +393,7 @@ public fun JabookApp(
                                 // bottom bar took a third of the height there.
                                 androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType.NavigationRail
                             } else {
-                                androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
-                                    .calculateFromAdaptiveInfo(
-                                        androidx.compose.material3.adaptive
-                                            .currentWindowAdaptiveInfoV2(),
-                                    )
+                                androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType.NavigationBar
                             },
                         modifier =
                             Modifier
@@ -428,7 +443,13 @@ public fun JabookApp(
                                 ) {
                                     JabookNavHost(
                                         appState = appState,
-                                        modifier = Modifier.fillMaxSize(),
+                                        // Landscape with 3-button nav puts the bar on the right: without this, Search's filter
+                                        // button and the Settings cards sat under it. The rail already covers the start side.
+                                        modifier =
+                                            Modifier.fillMaxSize().windowInsetsPadding(
+                                                androidx.compose.foundation.layout.WindowInsets.safeDrawing
+                                                    .only(androidx.compose.foundation.layout.WindowInsetsSides.End),
+                                            ),
                                         sharedTransitionScope = this@SharedTransitionLayout,
                                         onFirstMeaningfulContentDrawn = onFirstMeaningfulContentDrawn,
                                         onPlayerShortcut = { appState.navigateToPlayer(currentBook?.id) },

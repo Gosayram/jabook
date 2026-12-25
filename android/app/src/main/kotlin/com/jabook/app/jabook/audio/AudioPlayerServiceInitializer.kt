@@ -508,6 +508,7 @@ public class AudioPlayerServiceInitializer(
                     var lastTimerActive = false
                     while (isActive) {
                         delay(5_000L)
+                        service.listeningSessionTracker.checkpoint()
                         // 0 when inactive — never a negative sentinel (Auto/Wear consumers read this).
                         val remaining = service.getSleepTimerRemainingSeconds() ?: 0
                         val speed = service.getPlaybackSpeed()

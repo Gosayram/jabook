@@ -15,6 +15,11 @@
 package com.jabook.app.jabook.compose.data.repository
 
 import com.jabook.app.jabook.compose.domain.model.SleepTimerState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import kotlin.test.assertEquals
 
@@ -65,4 +70,18 @@ class SleepTimerRepositoryImplTest {
         assertEquals(1_000L, SleepTimerRepositoryImpl.computePollDelayMs(active, SleepTimerState.Idle))
         assertEquals(60_000L, SleepTimerRepositoryImpl.computePollDelayMs(SleepTimerState.Idle, SleepTimerState.Idle))
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `awaitNextPoll wakes from the idle heartbeat when a timer starts`() =
+        runTest {
+            val state = MutableStateFlow<SleepTimerState>(SleepTimerState.Idle)
+            launch { state.value = SleepTimerState.EndOfChapter }
+
+            SleepTimerRepositoryImpl.awaitNextPoll(state, delayMs = 60_000L)
+            assertEquals(0L, currentTime)
+
+            SleepTimerRepositoryImpl.awaitNextPoll(state, delayMs = 1_000L)
+            assertEquals(1_000L, currentTime)
+        }
 }
