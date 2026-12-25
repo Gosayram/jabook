@@ -356,9 +356,7 @@ public fun JabookApp(
                     val currentTopLevel =
                         appState.topLevelDestinations.firstOrNull { currentDestination.isTopLevelDestinationInHierarchy(it) }
                     var lastTopLevel by rememberSaveable { mutableStateOf<TopLevelDestination?>(null) }
-                    if (currentTopLevel != null && currentTopLevel != lastTopLevel) {
-                        androidx.compose.runtime.SideEffect { lastTopLevel = currentTopLevel }
-                    }
+                    LaunchedEffect(currentTopLevel) { currentTopLevel?.let { lastTopLevel = it } }
                     val highlightedTopLevel = currentTopLevel ?: lastTopLevel
                     NavigationSuiteScaffold(
                         navigationSuiteItems = {
@@ -400,7 +398,11 @@ public fun JabookApp(
                                         )
                                     },
                                     selected = selected,
-                                    onClick = { appState.navigateToTopLevelDestination(destination) },
+                                    onClick = {
+                                        // A restored tab may open on a nested screen, never showing its root
+                                        lastTopLevel = destination
+                                        appState.navigateToTopLevelDestination(destination)
+                                    },
                                     colors = navItemColors,
                                 )
                             }
