@@ -380,11 +380,7 @@ public fun JabookApp(
                                 // bottom bar took a third of the height there.
                                 androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType.NavigationRail
                             } else {
-                                androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
-                                    .calculateFromAdaptiveInfo(
-                                        androidx.compose.material3.adaptive
-                                            .currentWindowAdaptiveInfoV2(),
-                                    )
+                                androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType.NavigationBar
                             },
                         modifier =
                             Modifier

@@ -27,12 +27,17 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.WindowSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toSize
 import androidx.core.splashscreen.SplashScreen
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
@@ -185,9 +190,17 @@ public class ComposeMainActivity : AppCompatActivity() {
         observeAutoPipSettings()
 
         setContent {
+            // The size the content really got: right after a fold plus a rotation the system still reports the old
+            // window size, and with no later change the tablet layout stayed on a phone-sized window.
+            var contentSize by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(IntSize.Zero)
+            }
             val windowSizeClass =
-                androidx.compose.material3.windowsizeclass
-                    .calculateWindowSizeClass(this)
+                if (contentSize == IntSize.Zero) {
+                    calculateWindowSizeClass(this)
+                } else {
+                    with(LocalDensity.current) { WindowSizeClass.calculateFromSize(contentSize.toSize().toDpSize()) }
+                }
             // In touch mode nothing should take focus on its own: after a rotation recreated the activity the system
             // focused the first field, the library search, which expands on focus (search open, keyboard up).
             // Focus requested while a touch event is being dispatched (a tap on a text field) is the user's and goes
@@ -199,6 +212,7 @@ public class ComposeMainActivity : AppCompatActivity() {
             androidx.compose.foundation.layout.Box(
                 modifier =
                     androidx.compose.ui.Modifier
+                        .onSizeChanged { contentSize = it }
                         .pointerInput(Unit) {
                             // Initial runs before the children handle the event, Final after: in between = dispatching.
                             awaitPointerEventScope {
