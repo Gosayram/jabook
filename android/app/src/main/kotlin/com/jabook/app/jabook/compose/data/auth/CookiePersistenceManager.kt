@@ -17,6 +17,7 @@ package com.jabook.app.jabook.compose.data.auth
 import android.webkit.CookieManager
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.core.util.rethrowCancellation
+import com.jabook.app.jabook.compose.data.network.MirrorManager
 import com.jabook.app.jabook.compose.data.remote.network.PersistentCookieJar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -118,13 +119,20 @@ public class CookiePersistenceManager
                 }
             }
 
-        /** Removes the only session cookie that the fallback flow can import. */
+        /**
+         * Removes the only session cookie that the fallback flow can import, on every mirror it may be left on.
+         * The site sets it for /forum/: clearing only "/" kept it, and the next WebView signed the user back in.
+         */
         public suspend fun clearWebViewSession(url: String): Unit =
             withContext(Dispatchers.IO) {
-                val host = url.toHttpUrl().host
                 val cookieManager = CookieManager.getInstance()
-                cookieManager.setCookie(url, "$RUTRACKER_SESSION_COOKIE=; Max-Age=0; Path=/; Secure; HttpOnly")
-                cookieManager.setCookie(url, "$RUTRACKER_SESSION_COOKIE=; Max-Age=0; Domain=$host; Path=/; Secure; HttpOnly")
+                for (host in MirrorManager.DEFAULT_MIRRORS + url.toHttpUrl().host) {
+                    for (path in listOf("/", "/forum/")) {
+                        val expired = "$RUTRACKER_SESSION_COOKIE=; Max-Age=0; Path=$path; Secure; HttpOnly"
+                        cookieManager.setCookie("https://$host$path", expired)
+                        cookieManager.setCookie("https://$host$path", "$expired; Domain=$host")
+                    }
+                }
                 cookieManager.flush()
             }
     }

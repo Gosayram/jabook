@@ -222,7 +222,10 @@ internal object ParsingValidators {
      * @return RuTrackerError if validation fails, null if valid
      */
     public fun validateTopicDetails(html: String): RuTrackerError? {
-        return validateContent(html) // Topic details use the same validation as general content
+        // Posts are there, so it is the topic itself: a guest's page always has "register" and a sign-in form in
+        // its header, and comments may quote any phrase the checks below look for.
+        if (isValidContent(html) && "post_body" in html && !isBlockedForRegion(html)) return null
+        return validateContent(html)
     }
 
     /**

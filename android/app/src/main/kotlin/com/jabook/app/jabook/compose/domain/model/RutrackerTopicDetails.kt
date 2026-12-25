@@ -95,7 +95,8 @@ public data class RutrackerTopicDetails(
         topicId.isNotBlank() &&
             title.isNotBlank() &&
             category.isNotBlank() &&
-            torrentUrl.isNotBlank()
+            // Guests get only the magnet link
+            (torrentUrl.isNotBlank() || !magnetUrl.isNullOrBlank())
 
     /**
      * Validates that the topic details have enough fields for a pagination page.
