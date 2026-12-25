@@ -252,9 +252,19 @@ public fun JabookApp(
                     .fromUri(target)
                     .build()
             if (navController.graph.hasDeepLink(request)) {
+                // Screens read their arguments once, so singleTop would leave another book, topic or magnet unopened.
+                val current = navController.currentBackStackEntry
+                val staleScreenId =
+                    current
+                        ?.destination
+                        ?.takeIf { it.hasDeepLink(request) && !showsDeepLinkTarget(target, current.arguments) }
+                        ?.id
                 navController.navigate(
                     request,
-                    androidx.navigation.navOptions { launchSingleTop = true },
+                    androidx.navigation.navOptions {
+                        launchSingleTop = staleScreenId == null
+                        staleScreenId?.let { popUpTo(it) { inclusive = true } }
+                    },
                 )
             }
         }
@@ -668,4 +678,20 @@ private fun festiveNavColors(): androidx.compose.material3.adaptive.navigationsu
                 selectedTextColor = MaterialTheme.colorScheme.onSurface,
             ),
     )
+}
+
+/** Whether a screen opened with [arguments] already shows [target] (`jabook://player/<bookId>`, `jabook://topic/<topicId>`). */
+internal fun showsDeepLinkTarget(
+    target: android.net.Uri,
+    arguments: android.os.Bundle?,
+): Boolean {
+    if (target.getQueryParameter("magnetLink") != null) return false
+    val id = target.pathSegments.firstOrNull() ?: return true
+    val argument =
+        when (target.host) {
+            "player" -> "bookId"
+            "topic" -> "topicId"
+            else -> return true
+        }
+    return arguments?.getString(argument) == id
 }
