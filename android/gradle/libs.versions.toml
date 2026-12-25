@@ -82,7 +82,7 @@ haze = "1.7.3"
 leanback = "1.2.0"
 
 # Firebase
-firebaseBom = "34.18.0"
+firebaseBom = "35.3.0"
 
 # Benchmark
 androidxBenchmark = "1.4.1"
