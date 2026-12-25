@@ -110,6 +110,9 @@ public class TorrentSessionManager
         // Restored hashes the user had paused; handleAddTorrent keeps them paused.
         private val restoreAsPaused = ConcurrentHashMap.newKeySet<String>()
 
+        // Names to show until metadata arrives (magnet dn= or the stored row). Untrusted text: display only, never a path.
+        private val knownNames = ConcurrentHashMap<String, String>()
+
         // File selections stashed by addTorrent() until metadata arrives — priorities
         // cannot be applied earlier because a magnet has no file list. Cleared on
         // removal and on application so failed magnets don't leak entries.
@@ -494,6 +497,8 @@ public class TorrentSessionManager
                     topicIds[hash] = topicId
                 }
 
+                magnetDisplayName(magnetUri)?.let { knownNames[hash] = it }
+
                 // Stash the selection for applySelectedFilePriorities() — file
                 // priorities need metadata, which a magnet only gets later.
                 if (!selectedFileIndices.isNullOrEmpty()) {
@@ -642,11 +647,10 @@ public class TorrentSessionManager
             }
 
             try {
-                // Capture the save path, per-file paths and name BEFORE removing: after
+                // Capture the save path and per-file paths BEFORE removing: after
                 // session.remove(handle) the handle is invalid and its accessors throw.
                 var savePath: String? = null
                 var torrentFilePaths: List<String> = emptyList()
-                var torrentName: String? = null
                 if (deleteFiles) {
                     savePath = runCatching { handle.savePath() }.getOrNull()
                     val storage = runCatching { handle.torrentFile()?.files() }.getOrNull()
@@ -656,7 +660,6 @@ public class TorrentSessionManager
                                 .filterNot { storage.padFileAt(it) }
                                 .mapNotNull { index -> runCatching { storage.filePath(index) }.getOrNull() }
                     }
-                    torrentName = runCatching { handle.getName() }.getOrNull()
                 }
 
                 // Remove natively first: if that throws, the handle stays in the map so
@@ -665,6 +668,7 @@ public class TorrentSessionManager
 
                 torrents.remove(hash)
                 topicIds.remove(hash)
+                knownNames.remove(hash)
                 pendingAdds.remove(hash)
                 selectedFileIndicesByHash.remove(hash)
                 resumeDataRetriesInFlight.remove(hash)
@@ -687,7 +691,7 @@ public class TorrentSessionManager
                         if (deleteFiles && filesRoot != null) {
                             // NEVER delete the save root itself — it is shared by all torrents
                             // (deleting it would wipe every other download in the directory).
-                            runCatching { deleteTorrentFiles(filesRoot, torrentFilePaths, torrentName) }
+                            runCatching { deleteTorrentFiles(filesRoot, torrentFilePaths) }
                                 .onFailure { logger.w({ "Failed to delete files for $hash" }, it) }
                         }
                         try {
@@ -716,7 +720,7 @@ public class TorrentSessionManager
             statePersistenceScope.launch {
                 try {
                     val row = torrentDownloadDao.getByHash(hash)
-                    if (row != null) deleteTorrentFiles(row.savePath, row.files.map { it.path }, row.name)
+                    if (row != null) deleteTorrentFiles(row.savePath, row.files.map { it.path })
                     torrentResumeDao.deleteTorrent(torrentDownloadDao, hash)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
@@ -731,14 +735,14 @@ public class TorrentSessionManager
          *
          * The save root is shared by all torrents and is NEVER deleted: with known file
          * paths only the leaf files are removed (plus now-empty parent directories up
-         * to, but never including, the root); without metadata the fallback is the
-         * torrent's own name directory. Every resolved path is guarded against escape
+         * to, but never including, the root). Without metadata nothing was written yet,
+         * and the name is whatever the magnet link claims (it could be another book's
+         * folder), so nothing is deleted. Every resolved path is guarded against escape
          * (symlinks, "..", absolute paths) — it must resolve strictly under the root.
          */
         private fun deleteTorrentFiles(
             savePath: String,
             filePaths: List<String>,
-            torrentName: String?,
         ) {
             val root =
                 runCatching { File(savePath).canonicalFile }.getOrNull()
@@ -770,20 +774,6 @@ public class TorrentSessionManager
                     } catch (e: Exception) {
                         logger.w({ "Failed to delete torrent file ${resolved.path}" }, e)
                     }
-                }
-            } else if (!torrentName.isNullOrBlank()) {
-                // No metadata yet (magnet-only torrent): fall back to the torrent's
-                // own name directory under the save root.
-                val dir = File(root, torrentName)
-                val resolved = runCatching { dir.canonicalFile }.getOrNull() ?: return
-                if (resolved.path.startsWith(rootPrefix)) {
-                    try {
-                        fs.deleteRecursively(resolved.toOkioPath())
-                    } catch (e: Exception) {
-                        logger.w({ "Failed to delete torrent directory ${resolved.path}" }, e)
-                    }
-                } else {
-                    logger.w { "Refusing to delete path outside save root: ${resolved.path}" }
                 }
             }
 
@@ -1133,6 +1123,7 @@ public class TorrentSessionManager
                         try {
                             if (torrents.containsKey(row.hash) || pendingAdds.contains(row.hash)) return@forEach
                             if (row.pauseReason == PauseReason.USER_PAUSED) restoreAsPaused.add(row.hash)
+                            if (row.name != row.hash) knownNames[row.hash] = row.name
                             val resumeBytes = resumeDataByHash[row.hash]
                             if (resumeBytes != null) {
                                 val byteVector = Vectors.bytes2byte_vector(resumeBytes)
@@ -1736,7 +1727,7 @@ public class TorrentSessionManager
                                     logger.w { "Handle invalid for torrent $hash, skipping update" }
                                     null
                                 } else {
-                                    hash to stateBuilder.buildTorrentDownload(hash, handle, topicIds[hash])
+                                    hash to stateBuilder.buildTorrentDownload(hash, handle, topicIds[hash], knownNames[hash])
                                 }
                             } catch (e: Exception) {
                                 logger.e({ "Failed to create download info for torrent $hash" }, e)

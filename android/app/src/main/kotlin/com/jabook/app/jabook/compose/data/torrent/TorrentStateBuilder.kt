@@ -39,6 +39,7 @@ public class TorrentStateBuilder
             hash: String,
             handle: TorrentHandle,
             topicId: String?,
+            knownName: String? = null,
         ): TorrentDownload {
             try {
                 // force: libtorrent4j caches status() per handle object, and the handle kept in the
@@ -46,14 +47,14 @@ public class TorrentStateBuilder
                 val status = handle.status(true)
                 val torrentInfo = handle.torrentFile()
 
-                // Get name with fallback: try status.name(), then torrentInfo.name(), then hash
+                // status.name() is the bare hash until a magnet's metadata arrives: show the name we know instead.
                 val name =
                     try {
                         val statusName = status.name()
-                        if (statusName.isNotBlank()) {
+                        if (statusName.isNotBlank() && !statusName.equals(hash, ignoreCase = true)) {
                             statusName
                         } else {
-                            torrentInfo?.name()?.takeIf { it.isNotBlank() } ?: hash
+                            torrentInfo?.name()?.takeIf { it.isNotBlank() } ?: knownName ?: hash
                         }
                     } catch (e: Exception) {
                         logger.w(e) { "Failed to get name for torrent $hash, using hash as fallback" }

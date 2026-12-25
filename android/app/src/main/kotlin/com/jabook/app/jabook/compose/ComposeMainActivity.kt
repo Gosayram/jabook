@@ -296,6 +296,7 @@ public class ComposeMainActivity : AppCompatActivity() {
                     handleMagnetLink(data)
                 } else {
                     logger.w { "Rejected invalid magnet URI: $data" }
+                    Toast.makeText(this, R.string.invalidMagnetLink, Toast.LENGTH_LONG).show()
                 }
             }
             "jabook" -> {
