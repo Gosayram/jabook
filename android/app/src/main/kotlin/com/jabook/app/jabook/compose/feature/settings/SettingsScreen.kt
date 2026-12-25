@@ -95,7 +95,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import com.jabook.app.jabook.BuildConfig
 import com.jabook.app.jabook.R
-import com.jabook.app.jabook.compose.core.constants.PlaybackSpeedConstants
+import com.jabook.app.jabook.audio.processors.SpeedDialPolicy
 import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
@@ -429,9 +429,25 @@ public fun SettingsScreen(
                     title = stringResource(R.string.playbackSpeed),
                     sliderValue = userPreferences?.playbackSpeed ?: 1.0f,
                     onValueChange = { viewModel.updatePlaybackSpeed(it) },
-                    valueRange = PlaybackSpeedConstants.MIN_SPEED..PlaybackSpeedConstants.MAX_SPEED,
-                    steps = PlaybackSpeedConstants.SLIDER_STEPS,
-                    valueFormatter = { PlaybackSpeedConstants.formatSpeed(it) },
+                    valueRange = SpeedDialPolicy.MIN_SPEED..SpeedDialPolicy.MAX_SPEED,
+                    steps = SpeedDialPolicy.TOTAL_STEPS - 2, // the slider does not count the two ends
+                    valueFormatter = UiFormatters::formatSpeedDisplay,
+                    contentPadding = contentPadding,
+                    itemSpacing = itemSpacing,
+                    smallSpacing = smallSpacing,
+                )
+
+                com.jabook.app.jabook.compose.feature.player.SpeedPresetsRow(
+                    currentSpeed = userPreferences?.playbackSpeed ?: 1.0f,
+                    onPresetClick = { viewModel.updatePlaybackSpeed(it) },
+                    modifier = Modifier.padding(horizontal = contentPadding, vertical = smallSpacing),
+                )
+
+                SettingsSwitchItem(
+                    title = stringResource(R.string.pitchCorrection),
+                    subtitle = stringResource(R.string.pitchCorrectionDesc),
+                    checked = userPreferences?.pitchCorrectionEnabled ?: true,
+                    onCheckedChange = { viewModel.updatePitchCorrection(it) },
                     contentPadding = contentPadding,
                     itemSpacing = itemSpacing,
                     smallSpacing = smallSpacing,

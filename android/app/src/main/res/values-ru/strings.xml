@@ -3414,4 +3414,10 @@
     <string name="siteCheckText">Сайт просит подтвердить, что вы не робот, или войти. Сделайте это ниже, и окно закроется само.</string>
     <string name="siteCheckNotice">RuTracker просит пройти проверку. Пока показаны сохранённые сведения о раздаче.</string>
     <string name="siteCheckOpen">Пройти проверку</string>
+    <string name="visualizerStyleTitle">Визуализатор в плеере</string>
+    <string name="visualizerStyleDesc">Вид анимации звука. Выбор включает её (нужно разрешение на микрофон)</string>
+    <string name="visualizerWave">Волна</string>
+    <string name="visualizerBars">Столбики</string>
+    <string name="visualizerCircle">Круг</string>
+    <string name="visualizerMinimal">Минимальный</string>
 </resources>

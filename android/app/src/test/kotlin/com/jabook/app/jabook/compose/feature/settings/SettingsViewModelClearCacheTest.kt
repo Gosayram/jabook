@@ -34,6 +34,7 @@ import com.jabook.app.jabook.compose.domain.model.AuthStatus
 import com.jabook.app.jabook.compose.domain.repository.AuthRepository
 import com.jabook.app.jabook.compose.domain.usecase.library.GetLibraryUseCase
 import com.jabook.app.jabook.compose.domain.usecase.library.UpdateBookSettingsUseCase
+import com.jabook.app.jabook.compose.feature.player.controller.AudioPlayerController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,6 +75,8 @@ class SettingsViewModelClearCacheTest {
     private val logger: Logger = mock()
     private val getLibraryUseCase: GetLibraryUseCase = mock()
     private val listeningStatsUseCase: ListeningStatsUseCase = mock()
+
+    private val audioPlayerController: AudioPlayerController = mock()
 
     private val testDispatcher = StandardTestDispatcher()
 
@@ -137,6 +140,7 @@ class SettingsViewModelClearCacheTest {
             loggerFactory = loggerFactory,
             getLibraryUseCase = getLibraryUseCase,
             listeningStatsUseCase = listeningStatsUseCase,
+            audioPlayerController = audioPlayerController,
         )
 
     @Test
@@ -180,5 +184,31 @@ class SettingsViewModelClearCacheTest {
 
             verify(authRepository, never()).clearSession()
             assertTrue(viewModel.cacheOperation.value is CacheOperationState.Error)
+        }
+
+    @Test
+    fun `speed set in settings is remembered for the open book, up to the player's limit`() =
+        runTest {
+            whenever(audioPlayerController.currentBookId).thenReturn(MutableStateFlow("book-1"))
+            val viewModel = createViewModel()
+
+            viewModel.updatePlaybackSpeed(9f)
+            advanceUntilIdle()
+
+            verify(userPreferencesRepository).setPlaybackSpeed(3.5f)
+            verify(booksRepository).updatePreferredPlaybackSpeed("book-1", 3.5f)
+        }
+
+    @Test
+    fun `speed set in settings with no open book is saved for all books only`() =
+        runTest {
+            whenever(audioPlayerController.currentBookId).thenReturn(MutableStateFlow(null))
+            val viewModel = createViewModel()
+
+            viewModel.updatePlaybackSpeed(1.5f)
+            advanceUntilIdle()
+
+            verify(userPreferencesRepository).setPlaybackSpeed(1.5f)
+            verify(booksRepository, never()).updatePreferredPlaybackSpeed(any(), any())
         }
 }

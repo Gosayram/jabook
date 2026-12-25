@@ -23,6 +23,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.work.WorkManager
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.audio.domain.usecase.ListeningStatsUseCase
+import com.jabook.app.jabook.audio.processors.SpeedDialPolicy
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.backup.BackupService
@@ -47,6 +48,7 @@ import com.jabook.app.jabook.compose.feature.library.ProductivePeriod
 import com.jabook.app.jabook.compose.feature.library.WeeklyRecapState
 import com.jabook.app.jabook.compose.feature.library.YearRecapState
 import com.jabook.app.jabook.compose.feature.library.recapMinutes
+import com.jabook.app.jabook.compose.feature.player.controller.AudioPlayerController
 import com.jabook.app.jabook.util.FileUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -97,6 +99,7 @@ public class SettingsViewModel
         private val loggerFactory: LoggerFactory,
         private val getLibraryUseCase: GetLibraryUseCase,
         private val listeningStatsUseCase: ListeningStatsUseCase,
+        private val audioPlayerController: AudioPlayerController,
     ) : ViewModel() {
         private val logger = loggerFactory.get("SettingsViewModel")
 
@@ -355,7 +358,23 @@ public class SettingsViewModel
 
         public fun updatePlaybackSpeed(speed: Float) {
             viewModelScope.launch {
-                userPreferencesRepository.setPlaybackSpeed(speed)
+                val stepped = SpeedDialPolicy.snapToStep(speed)
+                userPreferencesRepository.setPlaybackSpeed(stepped)
+                // As in the player: the open book remembers it too, or its old speed would come back on the next open
+                val bookId = audioPlayerController.currentBookId.value ?: return@launch
+                booksRepository.updatePreferredPlaybackSpeed(bookId, stepped)
+            }
+        }
+
+        public fun updatePitchCorrection(enabled: Boolean) {
+            viewModelScope.launch {
+                userPreferencesRepository.setPitchCorrectionEnabled(enabled)
+            }
+        }
+
+        public fun updateVisualizerMode(mode: Int) {
+            viewModelScope.launch {
+                settingsRepository.updateAudioVisualizerMode(mode)
             }
         }
 

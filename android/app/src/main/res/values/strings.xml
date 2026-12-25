@@ -3355,4 +3355,10 @@
     <string name="siteCheckText">The site asks you to confirm you are not a robot or to sign in. Do it below and this window will close by itself.</string>
     <string name="siteCheckNotice">RuTracker asks for a check. Saved details of this release are shown for now.</string>
     <string name="siteCheckOpen">Pass the check</string>
+    <string name="visualizerStyleTitle">Player visualizer</string>
+    <string name="visualizerStyleDesc">The style of the sound animation. Choosing one turns it on (needs the microphone permission)</string>
+    <string name="visualizerWave">Wave</string>
+    <string name="visualizerBars">Bars</string>
+    <string name="visualizerCircle">Circle</string>
+    <string name="visualizerMinimal">Minimal</string>
 </resources>

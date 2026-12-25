@@ -14,8 +14,13 @@
 
 package com.jabook.app.jabook.compose.feature.settings
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.media.audiofx.AudioEffect
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -48,6 +53,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -74,6 +80,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
@@ -84,6 +91,7 @@ import com.jabook.app.jabook.audio.processors.EqualizerPreset
 import com.jabook.app.jabook.audio.processors.NoiseGateLevel
 import com.jabook.app.jabook.audio.processors.NoiseReductionLevel
 import com.jabook.app.jabook.audio.processors.SpeechCompressorLevel
+import com.jabook.app.jabook.audio.processors.VolumeBoostLevel
 import com.jabook.app.jabook.audio.processors.labelRes
 import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.theme.LocalJabookMotionScheme
@@ -200,6 +208,45 @@ public fun AudioSettingsScreen(
                 itemSpacing = itemSpacing,
             )
 
+            val selectedVolumeBoost =
+                remember(protoSettings.volumeBoostLevel) {
+                    runCatching { VolumeBoostLevel.valueOf(protoSettings.volumeBoostLevel) }.getOrDefault(VolumeBoostLevel.Off)
+                }
+            SettingsItemWithContent(title = stringResource(R.string.volumeBoostTitle)) {
+                ChipRow(
+                    current = selectedVolumeBoost.name,
+                    options =
+                        listOf(
+                            VolumeBoostLevel.Off.name to stringResource(R.string.audio_level_off),
+                            VolumeBoostLevel.Boost50.name to stringResource(R.string.volumeBoostPercent, 50),
+                            VolumeBoostLevel.Boost100.name to stringResource(R.string.volumeBoostPercent, 100),
+                            VolumeBoostLevel.Boost200.name to stringResource(R.string.volumeBoostPercent, 200),
+                            VolumeBoostLevel.Auto.name to stringResource(R.string.autoLabel),
+                        ),
+                    onSelect = { viewModel.updateAudioSettings(volumeBoost = it) },
+                )
+            }
+
+            SettingsSwitchItem(
+                title = stringResource(R.string.speechEnhancerTitle),
+                subtitle = stringResource(R.string.speechEnhancerDescription),
+                checked = protoSettings.speechEnhancer,
+                onCheckedChange = { viewModel.updateAudioSettings(speechEnhancer = it) },
+                contentPadding = contentPadding,
+                itemSpacing = itemSpacing,
+                smallSpacing = smallSpacing,
+            )
+
+            SettingsSwitchItem(
+                title = stringResource(R.string.autoVolumeLevelingTitle),
+                subtitle = stringResource(R.string.autoVolumeLevelingDescription),
+                checked = protoSettings.autoVolumeLeveling,
+                onCheckedChange = { viewModel.updateAudioSettings(autoVolumeLeveling = it) },
+                contentPadding = contentPadding,
+                itemSpacing = itemSpacing,
+                smallSpacing = smallSpacing,
+            )
+
             val selectedDrcLevel =
                 remember(protoSettings.drcLevel) {
                     runCatching { DRCLevel.valueOf(protoSettings.drcLevel) }.getOrDefault(DRCLevel.Off)
@@ -299,6 +346,11 @@ public fun AudioSettingsScreen(
                 smallSpacing = smallSpacing,
             )
 
+            // The player draws the visualizer on wide screens only
+            if (windowSizeClass != null && windowSizeClass.widthSizeClass != WindowWidthSizeClass.Compact) {
+                VisualizerItem(mode = protoSettings.audioVisualizerMode, onSelect = viewModel::updateVisualizerMode)
+            }
+
             SystemAudioEffectsItem()
 
             Spacer(modifier = Modifier.padding(bottom = 24.dp))
@@ -313,15 +365,60 @@ private fun LevelChipRow(
     labels: Map<String, Int>,
     onSelect: (String) -> Unit,
 ) {
+    ChipRow(current, options.map { it to stringResource(labels.getValue(it)) }, onSelect)
+}
+
+/** The visualizer reads the played sound through the microphone permission, asked for on the first choice. */
+@Composable
+private fun VisualizerItem(
+    mode: Int,
+    onSelect: (Int) -> Unit,
+) {
+    val context = LocalContext.current
+    val permissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (!granted) Toast.makeText(context, R.string.audioVisualizerPermissionHint, Toast.LENGTH_LONG).show()
+        }
+    SettingsItemWithContent(
+        title = stringResource(R.string.visualizerStyleTitle),
+        subtitle = stringResource(R.string.visualizerStyleDesc),
+    ) {
+        ChipRow(
+            current = mode.toString(),
+            // The order is the stored value, see PlayerVisualizerSection
+            options =
+                listOf(
+                    R.string.visualizerWave,
+                    R.string.visualizerBars,
+                    R.string.visualizerCircle,
+                    R.string.visualizerMinimal,
+                ).mapIndexed { index, label -> index.toString() to stringResource(label) },
+            onSelect = {
+                onSelect(it.toInt())
+                val permission = Manifest.permission.RECORD_AUDIO
+                if (ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
+                    permissionLauncher.launch(permission)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ChipRow(
+    current: String,
+    options: List<Pair<String, String>>,
+    onSelect: (String) -> Unit,
+) {
     androidx.compose.foundation.layout.FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        options.forEach { option ->
+        options.forEach { (option, label) ->
             FilterChip(
                 selected = current == option,
                 onClick = { onSelect(option) },
                 label = {
-                    Text(stringResource(labels.getValue(option)))
+                    Text(label)
                 },
                 modifier =
                     Modifier.semantics {
