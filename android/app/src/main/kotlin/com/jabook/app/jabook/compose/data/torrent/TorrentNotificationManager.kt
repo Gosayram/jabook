@@ -70,7 +70,8 @@ public class TorrentNotificationManager
             } else if (download.state == TorrentState.DOWNLOADING ||
                 download.state == TorrentState.STREAMING ||
                 download.state == TorrentState.CHECKING ||
-                download.state == TorrentState.DOWNLOADING_METADATA
+                download.state == TorrentState.DOWNLOADING_METADATA ||
+                download.state == TorrentState.SEEDING
             ) {
                 builder.addAction(
                     android.R.drawable.ic_media_pause,
@@ -79,33 +80,17 @@ public class TorrentNotificationManager
                 )
             }
 
-            // Allow cancelling from notification
-            builder.addAction(
-                android.R.drawable.ic_menu_close_clear_cancel,
-                context.getString(R.string.cancel),
-                createActionIntent(TorrentActionReceiver.ACTION_CANCEL_TORRENT, download.hash),
-            )
-
-            // State-based styling
-            when (download.state) {
-                TorrentState.DOWNLOADING, TorrentState.STREAMING -> {
-                    builder.setColor(Color.GREEN)
-                }
-                TorrentState.PAUSED -> {
-                    builder.setColor(Color.YELLOW)
-                }
-                TorrentState.ERROR -> {
-                    builder
-                        .setColor(Color.RED)
-                        .setContentText(download.errorMessage ?: context.getString(R.string.error))
-                }
-                TorrentState.COMPLETED -> {
-                    builder
-                        .setColor(Color.BLUE)
-                        .setProgress(0, 0, false)
-                }
-                else -> {}
+            // Cancelling deletes the files, so never offer it for a finished book: one stray tap wiped it.
+            if (!download.isCompleted) {
+                builder.addAction(
+                    android.R.drawable.ic_menu_close_clear_cancel,
+                    context.getString(R.string.cancel),
+                    createActionIntent(TorrentActionReceiver.ACTION_CANCEL_TORRENT, download.hash),
+                )
             }
+
+            if (download.isCompleted) builder.setProgress(0, 0, false)
+            if (download.state == TorrentState.ERROR) builder.setColor(Color.RED)
 
             return builder.build()
         }
@@ -114,7 +99,8 @@ public class TorrentNotificationManager
          * Create summary notification for download group
          */
         public fun createSummaryNotification(downloads: List<TorrentDownload>): Notification {
-            val activeCount = downloads.count { it.isActive }
+            val activeCount = downloads.count { it.isActive && !it.isCompleted }
+            if (activeCount == 0) return createIdleSummary(downloads)
 
             val totalBytes = downloads.sumOf { it.totalSize }
             val downloadedBytes = downloads.sumOf { it.downloadedSize }
@@ -151,6 +137,23 @@ public class TorrentNotificationManager
                 ).build()
         }
 
+        /** Group header when nothing is downloading: finished torrents being shared, or all paused. */
+        private fun createIdleSummary(downloads: List<TorrentDownload>): Notification {
+            val seeding = downloads.any { it.state == TorrentState.SEEDING }
+            return NotificationCompat
+                .Builder(context, TorrentNotificationPoster.CHANNEL_ID_DOWNLOADS)
+                .setSmallIcon(R.drawable.ic_download)
+                .setContentTitle(
+                    context.getString(if (seeding) R.string.torrentActivitySeeding else R.string.torrentActivityPaused),
+                ).setContentText(context.getString(R.string.tap_to_manage_downloads))
+                .setOngoing(true)
+                .setGroupSummary(true)
+                .setGroup(NOTIFICATION_GROUP_DOWNLOADS)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setContentIntent(createOpenDownloadsIntent())
+                .build()
+        }
+
         /**
          * Update notification for download
          */
@@ -169,12 +172,20 @@ public class TorrentNotificationManager
         }
 
         private fun getProgressText(download: TorrentDownload): String =
-            buildString {
-                append("↓ ${formatSpeed(download.downloadSpeed.toLong())}")
-                append("  ↑ ${formatSpeed(download.uploadSpeed.toLong())}")
-                if (download.eta > 0L) {
-                    append("  ${formatETA(download.eta)}")
-                }
+            when (download.state) {
+                TorrentState.PAUSED -> context.getString(R.string.paused_state)
+                TorrentState.COMPLETED -> context.getString(R.string.completed_state)
+                TorrentState.SEEDING ->
+                    "${context.getString(R.string.seeding_state)}  ↑ ${formatSpeed(download.uploadSpeed.toLong())}"
+                TorrentState.ERROR -> download.errorMessage ?: context.getString(R.string.error)
+                else ->
+                    buildString {
+                        append("↓ ${formatSpeed(download.downloadSpeed.toLong())}")
+                        append("  ↑ ${formatSpeed(download.uploadSpeed.toLong())}")
+                        if (download.eta > 0L) {
+                            append("  ${formatETA(download.eta)}")
+                        }
+                    }
             }
 
         // Same 1024-based units as the app screens (Formatter is SI: 276 MB here vs 263,6 MB in the card).

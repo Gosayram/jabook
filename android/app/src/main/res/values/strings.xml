@@ -3103,8 +3103,6 @@
     <string name="streamingBufferLabel">Streaming (%1$s)</string>
     <string name="no_active_downloads">No active downloads</string>
     <string name="storageUsedLabel">%1$s used • %2$s free</string>
-    <string name="storageLegendAudiobooks">Audiobooks</string>
-    <string name="storageLegendDownloading">Downloading</string>
     <string name="downloadNarratedBy">Reads: %1$s</string>
     <string name="downloadChaptersProgress">%1$d/%2$d chapters</string>
     <string name="downloadsHistorySection">History (%1$d)</string>

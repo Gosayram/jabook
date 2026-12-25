@@ -148,6 +148,7 @@ public class TorrentDownloadService : Service() {
 
         serviceScope.cancel()
         releaseWakeLock()
+        stopForeground(STOP_FOREGROUND_REMOVE)
         notifications.cancelAll()
 
         // Run shutdown on a detached scope so it can complete even as the service
@@ -157,6 +158,9 @@ public class TorrentDownloadService : Service() {
         // manager, so capturing inside the coroutine could falsely match the NEW
         // lifecycle and tear down the fresh session. A generation mismatch makes
         // the stale shutdown skip teardown instead.
+        // Locals, or the coroutine keeps the destroyed service in memory until the session has stopped.
+        val torrentManager = torrentManager
+        val logger = logger
         val init = initGeneration
         val fallbackGeneration = torrentManager.currentGeneration
         shutdownScope?.cancel()

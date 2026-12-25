@@ -2927,7 +2927,7 @@
     <string name="paused_state">На паузе</string>
     <string name="completed_state">Завершено</string>
     <string name="error_state">Ошибка</string>
-    <string name="seeding_state">Раздается</string>
+    <string name="seeding_state">Раздаётся</string>
     <string name="streaming_state">Стриминг</string>
     <string name="checking_state">Проверка</string>
     <string name="metadata_state">Получение инфо</string>
@@ -3149,8 +3149,6 @@
     <string name="streamingBufferLabel">Стриминг (%1$s)</string>
     <string name="no_active_downloads">Нет активных загрузок</string>
     <string name="storageUsedLabel">%1$s использовано • %2$s свободно</string>
-    <string name="storageLegendAudiobooks">Аудиокниги</string>
-    <string name="storageLegendDownloading">Загрузка</string>
     <string name="downloadNarratedBy">Читает: %1$s</string>
     <string name="downloadChaptersProgress">%1$d/%2$d глав</string>
     <string name="downloadsHistorySection">История (%1$d)</string>

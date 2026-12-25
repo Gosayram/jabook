@@ -70,11 +70,13 @@ internal class TorrentNotificationPoster(
     fun update(downloads: Map<String, TorrentDownload>) {
         // The last download removed: its ongoing (undismissable) notification and the group summary must go too.
         if (downloads.isEmpty()) {
-            cancelAll()
+            cancelTorrentNotifications()
+            nm.notify(NOTIFICATION_ID_HOST, hostNotification())
             return
         }
-        nm.notify(NOTIFICATION_ID_SUMMARY, notificationManager.createSummaryNotification(downloads.values.toList()))
-        val currentIds = mutableSetOf(NOTIFICATION_ID_SUMMARY)
+        // The group summary replaces the host notification's text: a separate "service is running" one said nothing.
+        nm.notify(NOTIFICATION_ID_HOST, notificationManager.createSummaryNotification(downloads.values.toList()))
+        val currentIds = mutableSetOf<Int>()
         downloads.forEach { (hash, download) ->
             val id = TorrentNotificationIds.forHash(hash)
             nm.notify(id, notificationManager.createProgressNotification(download))
@@ -85,7 +87,14 @@ internal class TorrentNotificationPoster(
         postedIds.addAll(currentIds)
     }
 
+    /** Call when the hosting component is going away, after it has left the foreground. */
     fun cancelAll() {
+        cancelTorrentNotifications()
+        // An update posted right before the stop may land after the system has removed this one.
+        nm.cancel(NOTIFICATION_ID_HOST)
+    }
+
+    private fun cancelTorrentNotifications() {
         postedIds.forEach { nm.cancel(it) }
         postedIds.clear()
     }
@@ -93,6 +102,5 @@ internal class TorrentNotificationPoster(
     companion object {
         const val CHANNEL_ID_DOWNLOADS: String = "torrent_downloads"
         const val NOTIFICATION_ID_HOST: Int = 1000
-        private const val NOTIFICATION_ID_SUMMARY = 1001
     }
 }
