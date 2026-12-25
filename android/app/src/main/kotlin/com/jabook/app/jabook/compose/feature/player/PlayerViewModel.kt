@@ -265,6 +265,8 @@ public class PlayerViewModel
                 listeningSessionRepository = listeningSessionRepository,
                 playerController = playerController,
                 viewModelScope = viewModelScope,
+                resumePositionMs = { playbackBootstrapHandler.resolveInitialPositionMs(it) },
+                play = ::play,
             )
 
         public val resumeAfterLongPauseState: StateFlow<ResumeAfterLongPauseData?> =

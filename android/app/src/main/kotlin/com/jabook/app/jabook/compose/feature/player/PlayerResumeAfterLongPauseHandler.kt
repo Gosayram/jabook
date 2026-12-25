@@ -37,6 +37,8 @@ import kotlinx.coroutines.launch
  * @param listeningSessionRepository Repository for the last listening timestamp
  * @param playerController Controller for chapter restart actions
  * @param viewModelScope Coroutine scope for collectors
+ * @param resumePositionMs Where the book will resume; the controller itself is at 0 until the book is loaded
+ * @param play Starts playback of this book, loading it first if needed
  */
 internal class PlayerResumeAfterLongPauseHandler(
     private val bookId: String,
@@ -44,6 +46,8 @@ internal class PlayerResumeAfterLongPauseHandler(
     private val listeningSessionRepository: ListeningSessionRepository,
     private val playerController: AudioPlayerController,
     private val viewModelScope: CoroutineScope,
+    private val resumePositionMs: (PlayerState.Active) -> Long,
+    private val play: () -> Unit,
 ) {
     private var hasShownResumeAfterLongPause: Boolean = false
 
@@ -65,8 +69,9 @@ internal class PlayerResumeAfterLongPauseHandler(
                         .toInt()
                 if (daysAgo < 7) return@collect
                 hasShownResumeAfterLongPause = true
+                if (activeState.book.isCompleted) return@collect // nothing to continue: Play starts it over
                 val chapter = activeState.currentChapter
-                val positionFormatted = PlayerTimeFormatter.formatDuration(playerController.currentPosition.value)
+                val positionFormatted = PlayerTimeFormatter.formatDuration(resumePositionMs(activeState))
                 _resumeAfterLongPauseState.value =
                     PlayerViewModel.ResumeAfterLongPauseData(
                         chapterName = chapter?.title.orEmpty(),
@@ -84,6 +89,7 @@ internal class PlayerResumeAfterLongPauseHandler(
 
     fun continuePlayback() {
         _resumeAfterLongPauseState.value = null
+        play()
     }
 
     fun restartChapter() {
