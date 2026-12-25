@@ -59,6 +59,7 @@ class ListeningSessionTrackerTest {
                     getCurrentPositionMs = { 10_000L },
                     getCurrentSpeed = { 1.25f },
                     getCurrentChapterIndex = { 2 },
+                    getIsPlaying = { true },
                 )
 
             tracker.onPlaybackStarted()
@@ -87,22 +88,24 @@ class ListeningSessionTrackerTest {
                 ),
             ).thenReturn("session-1")
 
-            var positionMs = 0L
+            var nowMs = 0L
             val tracker =
                 ListeningSessionTracker(
                     repository = repository,
                     scope = scope,
                     ioDispatcher = dispatcher,
                     getCurrentBookId = { "book-1" },
-                    getCurrentPositionMs = { positionMs },
+                    getCurrentPositionMs = { 0L },
                     getCurrentSpeed = { 1.5f },
                     getCurrentChapterIndex = { 4 },
+                    getIsPlaying = { true },
+                    nowMs = { nowMs },
                     getCurrentDurationMs = { 600_000L },
                 )
 
             tracker.onPlaybackStarted()
             scope.advanceUntilIdle()
-            positionMs = 300_000L
+            nowMs = 200_000L // 1.5x: 300 s of the book
             tracker.onPlaybackStopped("pause")
             scope.advanceUntilIdle()
 
@@ -128,22 +131,24 @@ class ListeningSessionTrackerTest {
                 ),
             ).thenReturn("session-1")
 
-            var positionMs = 0L
+            var nowMs = 0L
             val tracker =
                 ListeningSessionTracker(
                     repository = repository,
                     scope = scope,
                     ioDispatcher = dispatcher,
                     getCurrentBookId = { "book-1" },
-                    getCurrentPositionMs = { positionMs },
+                    getCurrentPositionMs = { 0L },
                     getCurrentSpeed = { 1.5f },
                     getCurrentChapterIndex = { 4 },
+                    getIsPlaying = { true },
+                    nowMs = { nowMs },
                     getCurrentDurationMs = { 600_000L },
                 )
 
             tracker.onPlaybackStarted()
             scope.advanceUntilIdle()
-            positionMs = 20_000L
+            nowMs = 10_000L
             tracker.onPlaybackStopped("pause")
             scope.advanceUntilIdle()
 
@@ -170,7 +175,7 @@ class ListeningSessionTrackerTest {
                 ),
             ).thenReturn("session-1", "session-2", "session-3")
 
-            var positionMs = 0L
+            var nowMs = 0L
             var chapterIndex = 4
             val tracker =
                 ListeningSessionTracker(
@@ -178,23 +183,25 @@ class ListeningSessionTrackerTest {
                     scope = scope,
                     ioDispatcher = dispatcher,
                     getCurrentBookId = { "book-1" },
-                    getCurrentPositionMs = { positionMs },
+                    getCurrentPositionMs = { 0L },
                     getCurrentSpeed = { 1f },
                     getCurrentChapterIndex = { chapterIndex },
+                    getIsPlaying = { true },
+                    nowMs = { nowMs },
                     getCurrentDurationMs = { 600_000L },
                 )
 
             tracker.onPlaybackStarted()
             scope.advanceUntilIdle()
-            positionMs = 300_000L
+            nowMs = 300_000L
             tracker.onPlaybackStopped("pause")
             scope.advanceUntilIdle()
 
             // Second sitting of the same chapter is real listening time too.
-            positionMs = 300_000L
+            nowMs = 300_000L
             tracker.onPlaybackStarted()
             scope.advanceUntilIdle()
-            positionMs = 590_000L
+            nowMs = 590_000L
             tracker.onPlaybackStopped("pause")
             scope.advanceUntilIdle()
 
@@ -202,7 +209,7 @@ class ListeningSessionTrackerTest {
             chapterIndex = 5
             tracker.onPlaybackStarted()
             scope.advanceUntilIdle()
-            positionMs = 890_000L
+            nowMs = 890_000L
             tracker.onPlaybackStopped("pause")
             scope.advanceUntilIdle()
 
@@ -238,6 +245,7 @@ class ListeningSessionTrackerTest {
                     getCurrentPositionMs = { 45_000L },
                     getCurrentSpeed = { 1.5f },
                     getCurrentChapterIndex = { 4 },
+                    getIsPlaying = { true },
                 )
 
             tracker.onPlaybackStarted()
@@ -267,22 +275,24 @@ class ListeningSessionTrackerTest {
                 ),
             ).thenReturn("session-1")
             val serviceScope = kotlinx.coroutines.CoroutineScope(SupervisorJob() + dispatcher)
-            var positionMs = 0L
+            var nowMs = 0L
             val tracker =
                 ListeningSessionTracker(
                     repository = repository,
                     scope = serviceScope,
                     ioDispatcher = dispatcher,
                     getCurrentBookId = { "book-1" },
-                    getCurrentPositionMs = { positionMs },
+                    getCurrentPositionMs = { 0L },
                     getCurrentSpeed = { 1.5f },
                     getCurrentChapterIndex = { 4 },
+                    getIsPlaying = { true },
+                    nowMs = { nowMs },
                     getCurrentDurationMs = { 600_000L },
                 )
 
             tracker.onPlaybackStarted()
             advanceUntilIdle()
-            positionMs = 300_000L
+            nowMs = 200_000L
             tracker.onPlaybackStopped("on_destroy")
             serviceScope.cancel()
             advanceUntilIdle()
@@ -308,6 +318,7 @@ class ListeningSessionTrackerTest {
                     getCurrentPositionMs = { 1_000L },
                     getCurrentSpeed = { 1f },
                     getCurrentChapterIndex = { 0 },
+                    getIsPlaying = { true },
                 )
 
             tracker.onPlaybackStarted()
@@ -344,6 +355,7 @@ class ListeningSessionTrackerTest {
                     getCurrentPositionMs = { 10_000L },
                     getCurrentSpeed = { 1f },
                     getCurrentChapterIndex = { 0 },
+                    getIsPlaying = { true },
                 )
 
             tracker.onPlaybackStarted()
@@ -352,5 +364,45 @@ class ListeningSessionTrackerTest {
             scope.advanceUntilIdle()
 
             verify(repository).discardSession(sessionId = eq("session-book-a"))
+        }
+
+    @Test
+    fun `counts played time across chapters and skips pauses in playback`() =
+        runTest(dispatcher) {
+            whenever(repository.startSession(any(), any(), any(), any(), any())).thenReturn("session-1")
+            var nowMs = 0L
+            var positionMs = 590_000L
+            val tracker =
+                ListeningSessionTracker(
+                    repository = repository,
+                    scope = scope,
+                    ioDispatcher = dispatcher,
+                    getCurrentBookId = { "book-1" },
+                    getCurrentPositionMs = { positionMs },
+                    getCurrentSpeed = { 1f },
+                    getCurrentChapterIndex = { 0 },
+                    getCurrentDurationMs = { 600_000L },
+                    getIsPlaying = { true },
+                    nowMs = { nowMs },
+                )
+
+            tracker.onPlaybackStarted()
+            scope.advanceUntilIdle()
+            positionMs = 50_000L // the next chapter: its position starts from zero
+            nowMs = 60_000L
+            tracker.onIsPlayingChanged(false) // a call holds the audio focus
+            nowMs = 500_000L
+            tracker.onIsPlayingChanged(true)
+            nowMs = 540_000L
+            tracker.onPlaybackStopped("pause")
+            scope.advanceUntilIdle()
+
+            verify(repository).finishSession(
+                sessionId = eq("session-1"),
+                positionEndMs = eq(590_000L + 100_000L),
+                speedFactor = eq(1f),
+                chapterIndex = eq(0),
+                endedAt = any(),
+            )
         }
 }

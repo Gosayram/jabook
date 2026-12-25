@@ -172,17 +172,17 @@ public class SettingsViewModel
             )
 
         public val weeklyRecapState: StateFlow<WeeklyRecapState?> =
-            // Boundaries computed per subscription so the window tracks "now"
+            // Open upper bound: a fixed "now" left out every session started after the screen was opened.
             getLibraryUseCase(com.jabook.app.jabook.compose.data.model.BookSortOrder.BY_ACTIVITY)
                 .flatMapLatest { books ->
                     listeningStatsUseCase
                         .observeSummary(
                             fromEpochMs = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(7),
-                            toEpochMs = System.currentTimeMillis(),
+                            toEpochMs = Long.MAX_VALUE,
                         ).combine(
                             listeningStatsUseCase.observePeakListeningHour(
                                 fromEpochMs = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(7),
-                                toEpochMs = System.currentTimeMillis(),
+                                toEpochMs = Long.MAX_VALUE,
                             ),
                         ) { summary, peakHour ->
                             val weeklyCompletedBooks =
@@ -212,7 +212,7 @@ public class SettingsViewModel
                     listeningStatsUseCase
                         .observeSummary(
                             fromEpochMs = resolveYearStartEpochMs(),
-                            toEpochMs = System.currentTimeMillis(),
+                            toEpochMs = Long.MAX_VALUE,
                         ).map { summary ->
                             val yearStartEpochMs = resolveYearStartEpochMs()
                             val completedBooks =
@@ -230,7 +230,7 @@ public class SettingsViewModel
                                     java.time.LocalDate
                                         .now()
                                         .year,
-                                totalMinutesListened = (summary.totalContentTimeMs / 1000L / 60L).toInt().coerceAtLeast(0),
+                                totalMinutesListened = recapMinutes(summary.totalContentTimeMs),
                                 booksCompleted = completedBooks.coerceAtLeast(0),
                                 activeDays = summary.activeDays.coerceAtLeast(0),
                                 sessions = summary.totalSessions.coerceAtLeast(0),
@@ -251,7 +251,7 @@ public class SettingsViewModel
             listeningStatsUseCase
                 .observeDayStats(
                     fromEpochMs = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(26 * 7),
-                    toEpochMs = System.currentTimeMillis(),
+                    toEpochMs = Long.MAX_VALUE,
                 ).map { dayStats ->
                     dayStats.associate { stat ->
                         java.time.LocalDate.parse(stat.day) to (stat.contentTimeMs / 60000L).toInt().coerceAtLeast(1)

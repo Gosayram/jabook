@@ -279,6 +279,7 @@ public class AudioPlayerService : MediaLibraryService() {
             getCurrentSpeed = { getActivePlayer().playbackParameters.speed },
             getCurrentChapterIndex = { getActivePlayer().currentMediaItemIndex },
             getCurrentDurationMs = { getActivePlayer().duration },
+            getIsPlaying = { getActivePlayer().isPlaying },
         )
     }
 
@@ -639,6 +640,7 @@ public class AudioPlayerService : MediaLibraryService() {
         mediaSessionManager?.updatePlayer(player)
         playerConfigurator?.rebindListeners(player)
         sleepTimerManager?.onActivePlayerChanged()
+        listeningSessionTracker.onIsPlayingChanged(player.isPlaying)
         rebindAudioOutputPlayer(player)
         audioVisualizerManager?.initialize(player.audioSessionId)
         // Attach the system equalizer to the ACTIVE player's session — the injected
@@ -1149,6 +1151,7 @@ public class AudioPlayerService : MediaLibraryService() {
     }
 
     internal fun onPlaybackIsPlayingChanged(isPlaying: Boolean) {
+        listeningSessionTracker.onIsPlayingChanged(isPlaying)
         if (isPlaying) {
             startChapterNotificationUpdates()
         } else {

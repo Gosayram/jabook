@@ -195,12 +195,12 @@ public class LibraryViewModel
                 )
 
         public val weeklyRecapState: StateFlow<WeeklyRecapState?> =
-            // Boundaries computed per subscription so the window tracks "now"
+            // Open upper bound: a fixed "now" left out every session started after the screen was opened.
             // instead of freezing at ViewModel construction.
             uiState
                 .flatMapLatest { state ->
                     val fromEpochMs = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(7)
-                    val toEpochMs = System.currentTimeMillis()
+                    val toEpochMs = Long.MAX_VALUE
                     listeningStatsUseCase
                         .observeSummary(
                             fromEpochMs = fromEpochMs,
@@ -233,7 +233,7 @@ public class LibraryViewModel
                     listeningStatsUseCase
                         .observeSummary(
                             fromEpochMs = resolveYearStartEpochMs(),
-                            toEpochMs = System.currentTimeMillis(),
+                            toEpochMs = Long.MAX_VALUE,
                         ).map { summary ->
                             val books = (state as? LibraryUiState.Success)?.books ?: return@map null
                             val yearStartEpochMs = resolveYearStartEpochMs()
@@ -257,7 +257,7 @@ public class LibraryViewModel
                                     java.time.LocalDate
                                         .now()
                                         .year,
-                                totalMinutesListened = (summary.totalContentTimeMs / 1000L / 60L).toInt().coerceAtLeast(0),
+                                totalMinutesListened = recapMinutes(summary.totalContentTimeMs),
                                 booksCompleted = completedBooks.coerceAtLeast(0),
                                 activeDays = summary.activeDays.coerceAtLeast(0),
                                 sessions = summary.totalSessions.coerceAtLeast(0),
