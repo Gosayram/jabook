@@ -85,10 +85,8 @@ public open class AudioEqualizerManager
          */
         private var customBandGainsMb: IntArray = IntArray(0)
 
-        /** Flow of EQ presets combined with persisted custom band gains and boost headroom. */
-        private var currentBoostHeadroomMb: Int = 0
-
-        private val presetFlow: Flow<Triple<EqualizerPreset, IntArray, Int>> =
+        /** Flow of EQ presets combined with persisted custom band gains. */
+        private val presetFlow: Flow<Pair<EqualizerPreset, IntArray>> =
             combine(
                 settingsRepository.userPreferences,
                 settingsRepository.customEqBands,
@@ -96,12 +94,10 @@ public open class AudioEqualizerManager
                 val preset = mapPresetName(preferences.equalizerPreset)
                 val gains =
                     IntArray(EqualizerPreset.BAND_COUNT) { i -> bands.getOrElse(i) { 0 } }
-                val boostHeadroomMb =
-                    EqualizerPreset.calculateBoostHeadroomMb(preferences.volumeBoostLevel)
-                Triple(preset, gains, boostHeadroomMb)
+                Pair(preset, gains)
             }.distinctUntilChanged { a, b ->
                 // userPreferences emits on every unrelated setting change: re-apply only when the EQ input changed.
-                a.first == b.first && a.third == b.third && a.second.contentEquals(b.second)
+                a.first == b.first && a.second.contentEquals(b.second)
             }
 
         /** Player listener that re-attaches the Equalizer when audio session changes. */
@@ -127,10 +123,9 @@ public open class AudioEqualizerManager
             presetCollectionJob?.cancel()
             presetCollectionJob =
                 scope.launch {
-                    presetFlow.collectLatest { (preset, gains, boostHeadroomMb) ->
+                    presetFlow.collectLatest { (preset, gains) ->
                         currentPreset = preset
                         customBandGainsMb = gains
-                        currentBoostHeadroomMb = boostHeadroomMb
                         applyPreset(preset)
                     }
                 }
@@ -272,9 +267,9 @@ public open class AudioEqualizerManager
         private fun presetCurve(preset: EqualizerPreset): Pair<IntArray, Int>? {
             val isCustom = preset == EqualizerPreset.CUSTOM && customBandGainsMb.isNotEmpty()
             val gains = if (isCustom) customBandGainsMb else preset.bandGainsMb
-            val basePreamp = if (isCustom) EqualizerPreset.calculateSafePreamp(customBandGainsMb) else preset.effectivePreamp()
-            // Boost runs in the in-app chain before this post-AudioTrack effect: leave it room so it does not clip.
-            val preamp = basePreamp - currentBoostHeadroomMb
+            // The volume boost is not subtracted here: that cancelled it. Its own limiter keeps the peaks below 0 dBFS,
+            // and this preamp keeps the EQ from raising them.
+            val preamp = if (isCustom) EqualizerPreset.calculateSafePreamp(customBandGainsMb) else preset.effectivePreamp()
             return if (preamp == 0 && gains.all { it == 0 }) null else gains to preamp
         }
 
