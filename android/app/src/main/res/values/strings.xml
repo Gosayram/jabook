@@ -3266,6 +3266,7 @@
     <string name="cdSwitchAccount">Open account</string>
     <string name="webViewLoadFailed">Failed to load page</string>
     <string name="playbackErrorFallback">Playback error</string>
+    <string name="playbackErrorFileNotFound">Audio file not found. Check that the SD card or folder is available, then rescan the library.</string>
     <string name="statsBufferStreaming">%1$s (streaming)</string>
     <string name="statsBufferLocal">%1$s (local)</string>
     <string name="playerShareByFormat">%1$s by %2$s</string>

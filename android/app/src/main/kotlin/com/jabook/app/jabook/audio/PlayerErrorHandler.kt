@@ -191,62 +191,34 @@ internal class PlayerErrorHandler(
         scheduleNotificationUpdate()
     }
 
-    /** Attempts to skip to next track on error. Returns true if skip was initiated. */
-    private fun attemptSkipOnError(): Boolean =
-        if (skipCount < maxSkips) {
-            skipCount++
-            LogUtils.w(TAG, "Skipping track due to error ($skipCount/$maxSkips)")
-            handleFileNotFound()
-            true
-        } else {
+    /** Attempts to skip to the next playable track on error. Returns true if skip was initiated. */
+    private fun attemptSkipOnError(): Boolean {
+        if (skipCount >= maxSkips) {
             LogUtils.e(TAG, "Max skips reached ($maxSkips), stopping playback")
-            false
+            return false
         }
-
-    /** Skips to next track when current file is not found. */
-    fun handleFileNotFound() {
-        val player = getActivePlayer()
-        val currentIndex = player.currentMediaItemIndex
-        val totalTracks = getActualPlaylistSize()
-
-        if (totalTracks <= 1) {
-            LogUtils.w(TAG, "Cannot skip: only one track")
-            return
-        }
-        if (currentIndex >= totalTracks - 1) {
-            LogUtils.w(TAG, "Last track, cannot skip forward")
-            player.playWhenReady = false
-            return
-        }
-
-        val nextIndex = currentIndex + 1
-        if (nextIndex < totalTracks) {
-            LogUtils.w(TAG, "File not found at $currentIndex, skipping to $nextIndex")
-            try {
-                player.seekTo(nextIndex, 0L)
-                if (player.isPlaying || player.playWhenReady) player.playWhenReady = true
-            } catch (e: Exception) {
-                LogUtils.e(TAG, "Failed to skip to next track", e)
-            }
-        } else {
-            LogUtils.w(TAG, "No more tracks, pausing")
-            try {
-                player.playWhenReady = false
-            } catch (e: Exception) {
-                LogUtils.d(TAG, "Failed to pause (no tracks remaining)", e)
-            }
-        }
+        skipCount++
+        LogUtils.w(TAG, "Skipping track due to error ($skipCount/$maxSkips)")
+        val currentIndex = getActivePlayer().currentMediaItemIndex
+        return skipToNextAvailableTrack(currentIndex, currentIndex - 1)
     }
 
-    /** Skips to next available track when current is unavailable (file check). */
+    /**
+     * Skips to next available track when current is unavailable (file check).
+     *
+     * With no available track (SD card removed, folder deleted) the position is left alone: moving it would
+     * overwrite the listener's saved place in the book.
+     *
+     * @return true when the player moved to another track
+     */
     fun skipToNextAvailableTrack(
         currentIndex: Int,
         previousIndex: Int,
-    ) {
+    ): Boolean {
         val player = getActivePlayer()
         if (player.mediaItemCount <= 1) {
             LogUtils.w(TAG, "Cannot skip: only one track")
-            return
+            return false
         }
 
         val direction =
@@ -266,7 +238,7 @@ internal class PlayerErrorHandler(
                     direction == 1 && nextIndex + 1 < player.mediaItemCount -> nextIndex + 1
                     direction == 1 -> {
                         player.playWhenReady = false
-                        return
+                        return false
                     }
                     nextIndex - 1 >= 0 -> nextIndex - 1
                     else -> player.mediaItemCount - 1
@@ -288,8 +260,9 @@ internal class PlayerErrorHandler(
                     LogUtils.d(TAG, "Found available track at $nextIndex")
                     try {
                         player.seekTo(nextIndex, 0L)
-                        if (player.playWhenReady) player.playWhenReady = true
-                        return
+                        // After an error the player is idle: a seek alone never starts the next track.
+                        if (player.playbackState == Player.STATE_IDLE) player.prepare()
+                        return true
                     } catch (e: Exception) {
                         LogUtils.e(TAG, "Failed to seek", e)
                     }
@@ -303,6 +276,7 @@ internal class PlayerErrorHandler(
         } catch (e: Exception) {
             LogUtils.d(TAG, "Failed to pause (no available tracks)", e)
         }
+        return false
     }
 
     private companion object {

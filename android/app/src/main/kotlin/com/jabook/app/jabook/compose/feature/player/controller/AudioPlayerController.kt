@@ -365,7 +365,15 @@ public class AudioPlayerController
                     // Actual playback failures (decode/codec/IO) surface here — onError is
                     // session-level only and never fires for e.g. an undecodable file.
                     logger.e({ "Playback error: ${error.errorCodeName} - ${error.message}" }, error)
-                    _terminalPlaybackErrors.tryEmit(error.message ?: context.getString(R.string.playbackErrorFallback))
+                    _terminalPlaybackErrors.tryEmit(
+                        context.getString(
+                            if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) {
+                                R.string.playbackErrorFileNotFound
+                            } else {
+                                R.string.playbackErrorFallback
+                            },
+                        ),
+                    )
                 }
             }
 
@@ -375,7 +383,11 @@ public class AudioPlayerController
                     controller: MediaController,
                     sessionError: SessionError,
                 ) {
-                    _terminalPlaybackErrors.tryEmit(sessionError.message)
+                    // The service reports a failed track as ERROR_IO for Android Auto and other controllers;
+                    // here onPlayerError has already shown it, in the app language.
+                    if (sessionError.code != SessionError.ERROR_IO) {
+                        _terminalPlaybackErrors.tryEmit(sessionError.message)
+                    }
                 }
 
                 override fun onDisconnected(controller: MediaController) {
