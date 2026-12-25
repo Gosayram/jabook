@@ -25,6 +25,7 @@ import androidx.navigation.toRoute
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.data.network.MirrorManager
+import com.jabook.app.jabook.compose.data.preferences.SettingsRepository
 import com.jabook.app.jabook.compose.data.remote.RuTrackerError
 import com.jabook.app.jabook.compose.data.remote.api.RutrackerApi
 import com.jabook.app.jabook.compose.data.repository.RutrackerRepository
@@ -45,6 +46,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -90,6 +92,7 @@ public class TopicViewModel
         private val withAuthorisedCheckUseCase: WithAuthorisedCheckUseCase,
         private val avatarPreloader: AvatarPreloader,
         private val loggerFactory: LoggerFactory,
+        private val settingsRepository: SettingsRepository,
         @param:ApplicationContext private val context: Context,
         savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
@@ -157,8 +160,8 @@ public class TopicViewModel
                                     // Preload avatars for last page comments
                                     avatarPreloader.preloadAvatars(context, lastPageResult.data.comments)
 
-                                    // Add comments from last page (already newest to oldest on that page)
-                                    loadedComments.addAll(lastPageResult.data.comments)
+                                    // A page lists comments oldest first; the screen shows the newest first
+                                    loadedComments.addAll(lastPageResult.data.comments.reversed())
                                     currentLoadedPage = totalPages
                                     nextPageToLoad = totalPages - 1 // Next page to load is N-1
 
@@ -307,16 +310,27 @@ public class TopicViewModel
 
                             // Reset reverse-pagination tracking so loadMore stays consistent
                             // with the freshly replaced page-1 list.
+                            // The newest comments are on the last page, as in the first load.
+                            val totalPages = result.data.totalPages
+                            val newest =
+                                if (totalPages > 1) {
+                                    (
+                                        rutrackerRepository.getTopicDetailsPage(topicId, totalPages)
+                                            as? com.jabook.app.jabook.compose.domain.model.Result.Success
+                                    )?.data?.comments
+                                } else {
+                                    null
+                                }
                             refreshGeneration++
                             loadedComments.clear()
-                            loadedComments.addAll(result.data.comments.reversed())
-                            currentLoadedPage = 1
-                            nextPageToLoad = result.data.totalPages.takeIf { it > 1 }
+                            loadedComments.addAll((newest ?: result.data.comments).reversed())
+                            currentLoadedPage = if (newest != null) totalPages else 1
+                            nextPageToLoad = (if (newest != null) totalPages - 1 else totalPages).takeIf { totalPages > 1 }
 
                             _uiState.value =
                                 TopicUiState.Success(
                                     result.data.copy(
-                                        comments = result.data.comments.reversed(), // Sort comments newest first
+                                        comments = loadedComments.toList(),
                                     ),
                                     hasMorePages = nextPageToLoad != null,
                                 )
@@ -367,19 +381,23 @@ public class TopicViewModel
                         return@launch
                     }
 
-                    // Get default download path
+                    // The folder chosen in Settings, else Downloads/JabookAudio
+                    val chosenPath =
+                        settingsRepository.userPreferences
+                            .first()
+                            .downloadPath
                     val downloadsDir =
                         android.os.Environment.getExternalStoragePublicDirectory(
                             android.os.Environment.DIRECTORY_DOWNLOADS,
                         )
-                    if (downloadsDir == null || !downloadsDir.exists()) {
+                    if (chosenPath.isEmpty() && (downloadsDir == null || !downloadsDir.exists())) {
                         logger.e { "Downloads directory not available" }
                         emitMessage(context.getString(R.string.downloadsDirectoryNotAvailable))
                         return@launch
                     }
 
                     // Create base directory for JabookAudio if it doesn't exist
-                    val baseDir = File(downloadsDir, "JabookAudio")
+                    val baseDir = if (chosenPath.isEmpty()) File(downloadsDir, "JabookAudio") else File(chosenPath)
                     if (!baseDir.exists()) {
                         val created = baseDir.mkdirs()
                         if (!created && !baseDir.exists()) {

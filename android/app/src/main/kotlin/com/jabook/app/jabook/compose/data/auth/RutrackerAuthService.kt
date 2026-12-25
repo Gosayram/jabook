@@ -348,6 +348,8 @@ public class RutrackerAuthService
 
                 val showsLoginForm = document.select("input[$LOGIN_FORM_MARKER]").isNotEmpty()
                 logger.d { "Index auth check: loggedIn=false, showsLoginForm=$showsLoginForm" }
+                // Neither a user nor a login form: a maintenance or block page. Not a logout, keep the session.
+                if (!showsLoginForm) throw java.io.IOException("Index page shows neither a user nor a login form")
                 IndexAuthState(loggedIn = false, username = null)
             }
 

@@ -383,4 +383,5 @@ internal fun mergeCookies(
 
 private fun cookieIdentity(cookie: Cookie): Triple<String, String, String> = Triple(cookie.name, cookie.domain, cookie.path)
 
-private fun Cookie.hasExpiredAt(nowMillis: Long): Boolean = expiresAt != Long.MIN_VALUE && expiresAt <= nowMillis
+// Long.MIN_VALUE is OkHttp's "expired" (Max-Age <= 0, the server deletes the cookie), not "never expires".
+private fun Cookie.hasExpiredAt(nowMillis: Long): Boolean = expiresAt <= nowMillis

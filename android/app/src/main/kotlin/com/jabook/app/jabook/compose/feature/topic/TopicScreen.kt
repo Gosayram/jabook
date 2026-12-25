@@ -294,12 +294,14 @@ private fun TopicDetailsContent(
     // Auto-load more comments when the outer list is scrolled to the bottom.
     // Comments are flattened into this list (a nested LazyColumn inside an item would
     // be measured with infinite max height and crash — see ExpandableComments).
-    LaunchedEffect(listState, commentsExpanded, isLoadingMoreComments, hasMorePages) {
+    // isLoadingMoreComments is not a key: a failed load at the bottom of the list would restart this and load again,
+    // endlessly while offline. The ViewModel ignores calls while it is loading.
+    LaunchedEffect(listState, commentsExpanded, hasMorePages) {
         snapshotFlow { listState.canScrollForward to listState.isScrollInProgress }
             .distinctUntilChanged()
             .filter { (canScrollForward, isScrolling) -> !canScrollForward && !isScrolling }
             .collect {
-                if (commentsExpanded && hasMorePages && !isLoadingMoreComments) {
+                if (commentsExpanded && hasMorePages) {
                     viewModel.loadMoreComments()
                 }
             }

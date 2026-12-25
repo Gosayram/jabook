@@ -43,6 +43,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.any
 import org.mockito.kotlin.anyOrNull
+import org.mockito.kotlin.doReturn
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
@@ -63,6 +64,14 @@ class TopicViewModelTest {
     private val avatarPreloader: AvatarPreloader = mock()
     private val loggerFactory: com.jabook.app.jabook.compose.core.logger.LoggerFactory = mock()
     private val context: Context = mock()
+    private val settingsRepository: com.jabook.app.jabook.compose.data.preferences.SettingsRepository =
+        mock {
+            on { userPreferences } doReturn
+                kotlinx.coroutines.flow.flowOf(
+                    com.jabook.app.jabook.compose.data.preferences.UserPreferences
+                        .getDefaultInstance(),
+                )
+        }
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(mapOf("topicId" to "12345"))
 
     private lateinit var viewModel: TopicViewModel
@@ -129,6 +138,7 @@ class TopicViewModelTest {
                     withAuthorisedCheckUseCase,
                     avatarPreloader,
                     loggerFactory,
+                    settingsRepository,
                     context,
                     savedStateHandle,
                 )
@@ -215,6 +225,7 @@ class TopicViewModelTest {
                     withAuthorisedCheckUseCase,
                     avatarPreloader,
                     loggerFactory,
+                    settingsRepository,
                     context,
                     savedStateHandle,
                 )
@@ -333,6 +344,7 @@ class TopicViewModelTest {
                     withAuthorisedCheckUseCase,
                     avatarPreloader,
                     loggerFactory,
+                    settingsRepository,
                     context,
                     savedStateHandle,
                 )
@@ -365,6 +377,7 @@ class TopicViewModelTest {
                     withAuthorisedCheckUseCase,
                     avatarPreloader,
                     loggerFactory,
+                    settingsRepository,
                     context,
                     savedStateHandle,
                 )
@@ -412,6 +425,7 @@ class TopicViewModelTest {
                     withAuthorisedCheckUseCase,
                     avatarPreloader,
                     loggerFactory,
+                    settingsRepository,
                     context,
                     savedStateHandle,
                 )

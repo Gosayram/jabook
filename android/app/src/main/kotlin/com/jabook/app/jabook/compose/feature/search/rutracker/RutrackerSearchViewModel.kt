@@ -250,6 +250,11 @@ public class RutrackerSearchViewModel
 
         // Category browse (offline index): which category and query are shown, how far the pages went.
         private var categoryCategory: String? = null
+        private var initialRequestConsumed = false
+
+        /** True once: the screen opens its initial query or category only the first time it is shown. */
+        public fun consumeInitialRequest(): Boolean = !initialRequestConsumed.also { initialRequestConsumed = true }
+
         private var categoryQuery: String = ""
         private var categoryExhausted = false
         private var categoryLoadingMore = false

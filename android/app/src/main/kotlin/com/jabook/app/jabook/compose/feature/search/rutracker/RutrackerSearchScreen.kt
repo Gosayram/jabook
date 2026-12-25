@@ -159,8 +159,9 @@ public fun RutrackerSearchScreen(
         indexCheckCompleted = true
     }
 
-    // ponytail: one-shot init — re-fire after process recreation is harmless (cached results)
+    // Once per ViewModel: coming back from a topic must not replace the user's new query with the initial one.
     LaunchedEffect(Unit) {
+        if (!viewModel.consumeInitialRequest()) return@LaunchedEffect
         // A category opens as an offline browse of the index (the query, if any, searches inside it).
         if (category != null) {
             viewModel.openCategory(category, initialQuery.orEmpty())
