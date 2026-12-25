@@ -35,9 +35,7 @@ import kotlinx.coroutines.flow.stateIn
 internal data class RestoredBootstrapSnapshot(
     val positionMs: Long,
     val chapterIndex: Int,
-    val playbackSpeed: Float,
     val sleepTimerMode: String,
-    val hasRestoredSpeed: Boolean = false,
 )
 
 private data class PlayerPlaybackBundle(

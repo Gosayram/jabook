@@ -71,7 +71,7 @@ class PlayerPlaybackBootstrapHandlerTest {
     private fun saved(
         chapterIndex: Int,
         positionMs: Long,
-    ) = RestoredBootstrapSnapshot(positionMs, chapterIndex, 1f, PlayerStateSnapshotPolicy.MODE_IDLE)
+    ) = RestoredBootstrapSnapshot(positionMs, chapterIndex, PlayerStateSnapshotPolicy.MODE_IDLE)
 
     @Test
     fun `unbound controller resumes from the saved position`() {

@@ -17,7 +17,7 @@ package com.jabook.app.jabook.compose.feature.player
 import android.content.Context
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.audio.HoldToBoostPolicy
-import com.jabook.app.jabook.audio.processors.SpeedMemoryHierarchy
+import com.jabook.app.jabook.audio.processors.SpeedDialPolicy
 import com.jabook.app.jabook.compose.core.logger.Logger
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.core.util.runCatchingCancelable
@@ -26,7 +26,6 @@ import com.jabook.app.jabook.compose.data.repository.BooksRepository
 import com.jabook.app.jabook.compose.data.repository.UserPreferencesRepository
 import com.jabook.app.jabook.compose.feature.player.controller.AudioPlayerController
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -50,7 +49,6 @@ private fun resolveHoldToBoostSpeed(configuredSpeed: Float): Float =
  * @param settingsRepository DataStore-backed settings (hold-to-boost speed)
  * @param userPreferencesRepository Repository for the global speed preference
  * @param booksRepository Repository for per-book speed memory
- * @param uiState Current player UI state
  * @param viewModelScope Coroutine scope for async operations
  * @param loggerFactory Logger factory
  * @param dispatchIntent Callback for dispatching intents (speed changes, error reports)
@@ -61,7 +59,6 @@ internal class PlayerSpeedHandler(
     private val settingsRepository: ProtoSettingsRepository,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val booksRepository: BooksRepository,
-    private val uiState: StateFlow<PlayerState>,
     private val viewModelScope: CoroutineScope,
     loggerFactory: LoggerFactory,
     private val context: Context,
@@ -74,7 +71,7 @@ internal class PlayerSpeedHandler(
         speed: Float,
         rememberForBook: Boolean,
     ) {
-        val clampedSpeed = speed.coerceIn(0.5f, 3.5f)
+        val clampedSpeed = speed.coerceIn(SpeedDialPolicy.MIN_SPEED, SpeedDialPolicy.MAX_SPEED)
         viewModelScope.launch {
             runCatchingCancelable { playerController.setPlaybackSpeed(clampedSpeed) }
                 .onFailure { error ->
@@ -85,17 +82,7 @@ internal class PlayerSpeedHandler(
         if (!rememberForBook) return
         viewModelScope.launch {
             runCatchingCancelable {
-                val activeState = uiState.value as? PlayerState.Active
-                val listenedMs = playerController.currentPosition.value
-                if (
-                    SpeedMemoryHierarchy.shouldRecordBookSpeed(
-                        listenedMs = listenedMs,
-                        previousSpeed = null,
-                        newSpeed = clampedSpeed,
-                    )
-                ) {
-                    booksRepository.updatePreferredPlaybackSpeed(bookId = bookId, speed = clampedSpeed)
-                }
+                booksRepository.updatePreferredPlaybackSpeed(bookId = bookId, speed = clampedSpeed)
             }.onFailure { error ->
                 logger.w(error) { "Failed to persist per-book playback speed preference" }
             }

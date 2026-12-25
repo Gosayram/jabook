@@ -401,7 +401,6 @@ public class PlayerViewModel
                 settingsRepository = settingsRepository,
                 userPreferencesRepository = userPreferencesRepository,
                 booksRepository = booksRepository,
-                uiState = uiState,
                 viewModelScope = viewModelScope,
                 loggerFactory = loggerFactory,
                 context = context,
@@ -417,7 +416,11 @@ public class PlayerViewModel
                 restoredBootstrapSnapshot = restoredBootstrapSnapshot,
                 viewModelScope = viewModelScope,
                 loggerFactory = loggerFactory,
-                applyPlaybackSpeed = { speed -> speedHandler.applyPlaybackSpeed(speed = speed, rememberForBook = false) },
+                applyPlaybackSpeed = { speed ->
+                    speedHandler.applyPlaybackSpeed(speed = speed, rememberForBook = false)
+                    // Settings show the last used speed: without this they differ from the book that plays
+                    viewModelScope.launch { userPreferencesRepository.setPlaybackSpeed(speed) }
+                },
             )
 
         private val intentDispatcher =
@@ -799,7 +802,6 @@ public class PlayerViewModel
                 bookId = bookId,
                 savedStateHandle = savedStateHandle,
                 settingsRepository = settingsRepository,
-                userPreferencesRepository = userPreferencesRepository,
                 sleepTimerRepository = sleepTimerRepository,
                 playbackPositionRepository = playbackPositionRepository,
                 sleepTimerState = sleepTimerState,
@@ -816,7 +818,6 @@ public class PlayerViewModel
         init {
             stateRestoreHandler.restoreFromSavedState()
             stateRestoreHandler.restoreFromDataStore()
-            stateRestoreHandler.restorePlaybackSpeedFromSnapshotIfNeeded()
             stateRestoreHandler.restoreSleepTimerModeFromSnapshotIfNeeded()
             sessionHintsHandler.observeSleepTimerResumeHint()
             sessionHintsHandler.observePhoneCallBookmarkHint()

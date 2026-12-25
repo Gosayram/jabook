@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
  * @param playerController Controller receiving the loaded book
  * @param userPreferencesRepository Repository for the global speed preference
  * @param booksRepository Repository for per-book speed resolution
- * @param restoredBootstrapSnapshot Bootstrap snapshot for restored-speed detection
+ * @param restoredBootstrapSnapshot Bootstrap snapshot with the position to start from
  * @param viewModelScope Coroutine scope for async operations
  * @param loggerFactory Logger factory
  * @param applyPlaybackSpeed Callback applying a resolved speed to the player
@@ -123,22 +123,19 @@ internal class PlayerPlaybackBootstrapHandler(
         )
 
         if (resolveHierarchicalSpeed) {
-            val shouldSkipHierarchicalSpeedApply = restoredBootstrapSnapshot.value?.hasRestoredSpeed ?: false
-            if (!shouldSkipHierarchicalSpeedApply) {
-                viewModelScope.launch {
-                    runCatchingCancelable {
-                        val globalSpeed = userPreferencesRepository.userData.first().playbackSpeed
-                        val resolvedSpeed =
-                            booksRepository.resolvePreferredPlaybackSpeed(
-                                bookId = bookId,
-                                globalSpeed = globalSpeed,
-                            )
-                        if (SpeedMemoryHierarchy.hasMeaningfulSpeedDelta(globalSpeed, resolvedSpeed)) {
-                            applyPlaybackSpeed(resolvedSpeed)
-                        }
-                    }.onFailure { error ->
-                        logger.w(error) { "Failed to resolve hierarchical playback speed for book" }
+            viewModelScope.launch {
+                runCatchingCancelable {
+                    val globalSpeed = userPreferencesRepository.userData.first().playbackSpeed
+                    val resolvedSpeed =
+                        booksRepository.resolvePreferredPlaybackSpeed(
+                            bookId = bookId,
+                            globalSpeed = globalSpeed,
+                        )
+                    if (SpeedMemoryHierarchy.hasMeaningfulSpeedDelta(globalSpeed, resolvedSpeed)) {
+                        applyPlaybackSpeed(resolvedSpeed)
                     }
+                }.onFailure { error ->
+                    logger.w(error) { "Failed to resolve hierarchical playback speed for book" }
                 }
             }
         }

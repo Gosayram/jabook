@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -586,15 +587,17 @@ public class AudioPlayerController
                 }
             }
 
-            // Observe playback speed and pitch correction
+            // Observe playback speed and pitch correction; a new connection gets them too
             scope.launch {
                 kotlinx.coroutines.flow
                     .combine(
                         userPreferencesRepository.userData,
                         _pitchCorrectionEnabled,
-                    ) { userData, pitchCorrection ->
-                        Pair(userData.playbackSpeed, pitchCorrection)
-                    }.collect { (speed, pitchCorrection) ->
+                        _connectionState,
+                    ) { userData, pitchCorrection, connection ->
+                        Triple(userData.playbackSpeed, pitchCorrection, connection)
+                    }.distinctUntilChanged() // other settings must not reset the speed, e.g. during a hold-to-boost
+                    .collect { (speed, pitchCorrection) ->
                         mediaController?.applyPlaybackParameters(
                             speed = speed,
                             pitchCorrectionEnabled = pitchCorrection,
