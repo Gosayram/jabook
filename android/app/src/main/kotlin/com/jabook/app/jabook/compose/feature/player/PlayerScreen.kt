@@ -135,6 +135,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -632,6 +633,7 @@ public fun PlayerScreen(
         val state = uiState as PlayerState.Active
         JabookModalBottomSheet(
             onDismissRequest = { showChapterSheet = false },
+            scrollable = false,
         ) {
             PlayerChapterPane(
                 chapters = state.chapters,
@@ -741,7 +743,13 @@ public fun PlayerScreen(
         val state = uiState as PlayerState.Active
         JabookModalBottomSheet(
             onDismissRequest = { showBookmarkSheet = false },
-            title = stringResource(R.string.bookmarks),
+            scrollable = false,
+            title =
+                if (state.bookmarks.isEmpty()) {
+                    stringResource(R.string.bookmarks)
+                } else {
+                    pluralStringResource(R.plurals.bookmarkCount, state.bookmarks.size, state.bookmarks.size)
+                },
         ) {
             BookmarksSheet(
                 bookmarks = state.bookmarks,

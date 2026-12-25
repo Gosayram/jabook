@@ -16,7 +16,6 @@
 
 package com.jabook.app.jabook.compose.feature.player
 
-import android.app.TimePickerDialog
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,7 +49,19 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDialog
+import androidx.compose.material3.TimePickerDialogDefaults
+import androidx.compose.material3.TimePickerDisplayMode
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -100,8 +111,24 @@ public fun SleepTimerSheet(
         modifier = modifier,
         title = stringResource(R.string.sleepTimerTitle),
     ) {
-        val context = LocalContext.current
         val hapticFeedback = LocalHapticFeedback.current
+        var showTimePicker by rememberSaveable { mutableStateOf(false) }
+        if (showTimePicker) {
+            StopAtTimeDialog(
+                onDismiss = { showTimePicker = false },
+                onConfirm = { hour, minute ->
+                    onStartTimer(
+                        SleepTimerSchedulePolicy.minutesUntil(
+                            targetHour = hour,
+                            targetMinute = minute,
+                            now = LocalDateTime.now(),
+                        ),
+                    )
+                    HapticManager.performTap(hapticFeedback)
+                    onDismiss()
+                },
+            )
+        }
         Column(
             modifier =
                 Modifier
@@ -203,24 +230,7 @@ public fun SleepTimerSheet(
                                 onClickLabel = stringResource(R.string.stopAtSpecificTime),
                                 role = Role.Button,
                             ) {
-                                val now = LocalDateTime.now()
-                                TimePickerDialog(
-                                    context,
-                                    { _, hourOfDay, minute ->
-                                        val minutesUntilStop =
-                                            SleepTimerSchedulePolicy.minutesUntil(
-                                                targetHour = hourOfDay,
-                                                targetMinute = minute,
-                                                now = LocalDateTime.now(),
-                                            )
-                                        onStartTimer(minutesUntilStop)
-                                        HapticManager.performTap(hapticFeedback)
-                                        onDismiss()
-                                    },
-                                    now.hour,
-                                    now.minute,
-                                    DateFormat.is24HourFormat(context),
-                                ).show()
+                                showTimePicker = true
                             },
                     ) {
                         Text(stringResource(R.string.stopAtSpecificTime))
@@ -486,5 +496,39 @@ private fun ActiveTimerContent(
         ) {
             Text(stringResource(R.string.cancelTimer))
         }
+    }
+}
+
+/** Clock dialog in the app theme (the platform one is grey and ignores it). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StopAtTimeDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (hour: Int, minute: Int) -> Unit,
+) {
+    val now = remember { LocalDateTime.now() }
+    val state =
+        rememberTimePickerState(
+            initialHour = now.hour,
+            initialMinute = now.minute,
+            is24Hour = DateFormat.is24HourFormat(LocalContext.current),
+        )
+    var typing by rememberSaveable { mutableStateOf(false) }
+    val displayMode = if (typing) TimePickerDisplayMode.Input else TimePickerDisplayMode.Picker
+    TimePickerDialog(
+        onDismissRequest = onDismiss,
+        title = { TimePickerDialogDefaults.Title(displayMode) },
+        modeToggleButton = {
+            TimePickerDialogDefaults.DisplayModeToggle(
+                onDisplayModeChange = { typing = !typing },
+                displayMode = displayMode,
+            )
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(state.hour, state.minute) }) { Text(stringResource(R.string.done)) }
+        },
+    ) {
+        if (typing) TimeInput(state) else TimePicker(state)
     }
 }

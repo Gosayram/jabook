@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -66,6 +67,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -333,7 +335,9 @@ private fun ChapterListItem(
                             } else {
                                 MaterialTheme.colorScheme.onPrimaryContainer
                             },
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        // Same width for every digit, or the chapter names below each other do not line up.
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp).widthIn(min = 18.dp),
                     )
                 }
 
@@ -396,7 +400,7 @@ private fun ChapterListItem(
                 Spacer(modifier = Modifier.height(6.dp))
                 LinearWavyProgressIndicator(
                     progress = { chapter.progress },
-                    modifier = Modifier.fillMaxWidth().padding(start = 44.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 46.dp),
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
