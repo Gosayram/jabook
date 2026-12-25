@@ -14,13 +14,14 @@
 
 package com.jabook.app.jabook.compose.feature.player
 
-import android.graphics.drawable.ColorDrawable
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,13 +49,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.painter.ColorPainter
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -64,8 +64,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import coil3.request.error
-import coil3.request.placeholder
 import coil3.request.transformations
 import coil3.transform.RoundedCornersTransformation
 import com.jabook.app.jabook.R
@@ -199,15 +197,12 @@ public fun MiniPlayer(
             val context = LocalContext.current
             val displayDensity = context.resources.displayMetrics.density
             val cornerRadiusPx = 8f * displayDensity // 8dp rounded corners for mini player
-            val surfaceVariantArgb = MaterialTheme.colorScheme.surfaceVariant.toArgb()
             val imageRequest =
-                remember(coverUrl, context, surfaceVariantArgb) {
+                remember(coverUrl, context) {
                     ImageRequest
                         .Builder(context)
                         .data(coverUrl)
                         .crossfade(true)
-                        .placeholder(ColorDrawable(surfaceVariantArgb))
-                        .error(ColorDrawable(surfaceVariantArgb))
                         .transformations(RoundedCornersTransformation(cornerRadiusPx))
                         .build()
                 }
@@ -237,14 +232,30 @@ public fun MiniPlayer(
                     } else {
                         Modifier.size(48.dp)
                     }
-                AsyncImage(
-                    model = imageRequest,
-                    contentDescription = null,
-                    modifier = coverModifier,
-                    contentScale = ContentScale.Crop,
-                    placeholder = ColorPainter(MaterialTheme.colorScheme.surfaceVariant),
-                    error = ColorPainter(MaterialTheme.colorScheme.surfaceVariant),
-                )
+                // Initials under the image, as in the full player: a book without a cover showed an empty grey square.
+                Box(
+                    modifier =
+                        coverModifier
+                            .clip(
+                                androidx.compose.foundation.shape
+                                    .RoundedCornerShape(8.dp),
+                            ).background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = remember(title) { coverInitials(title) },
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        // Decorative: the title is read out right next to it.
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
+                    AsyncImage(
+                        model = imageRequest,
+                        contentDescription = null,
+                        modifier = Modifier.matchParentSize(),
+                        contentScale = ContentScale.Crop,
+                    )
+                }
 
                 Spacer(modifier = Modifier.width(12.dp))
 

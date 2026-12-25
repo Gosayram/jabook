@@ -152,15 +152,7 @@ internal fun PlayerCoverSection(
                     },
         )
     } else {
-        val coverInitials =
-            remember(state.book.title) {
-                state.book.title
-                    .trim()
-                    .split(Regex("\\s+"))
-                    .take(2)
-                    .mapNotNull { it.firstOrNull()?.uppercaseChar() }
-                    .joinToString("")
-            }
+        val coverInitials = remember(state.book.title) { coverInitials(state.book.title) }
         // imageModifier carries the shared-element morph, swipe gestures and pause scale from the caller.
         Box(
             modifier =
@@ -220,3 +212,12 @@ internal fun PlayerCoverSection(
         }
     }
 }
+
+/** Up to two first letters of the title, shown where a book has no cover. */
+internal fun coverInitials(title: String): String =
+    title
+        .trim()
+        .split(Regex("\\s+"))
+        .take(2)
+        .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+        .joinToString("")
