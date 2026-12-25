@@ -83,6 +83,7 @@ import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.core.util.UiFormatters
+import com.jabook.app.jabook.compose.core.util.rememberNotificationPermissionRequest
 import com.jabook.app.jabook.compose.data.permissions.PersistedTreeUriPermissionGuard
 import com.jabook.app.jabook.compose.data.torrent.TorrentDownload
 import com.jabook.app.jabook.compose.data.torrent.magnetDisplayName
@@ -138,6 +139,7 @@ public fun TorrentDownloadsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val showCompletedOnly by viewModel.showCompletedOnly.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val requestNotificationPermission = rememberNotificationPermissionRequest()
 
     LaunchedEffect(viewModel) {
         viewModel.snackbarEvent.collect(snackbarHostState::showSnackbar)
@@ -217,7 +219,10 @@ public fun TorrentDownloadsScreen(
                 }
             },
             confirmButton = {
-                DialogConfirmButton(text = stringResource(R.string.add_button), onClick = { viewModel.confirmAddTorrent() })
+                DialogConfirmButton(
+                    text = stringResource(R.string.add_button),
+                    onClick = { requestNotificationPermission { viewModel.confirmAddTorrent() } },
+                )
             },
             dismissButton = { DialogDismissButton(onClick = { viewModel.cancelAddTorrent() }) },
         )

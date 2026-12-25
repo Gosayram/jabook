@@ -2532,7 +2532,7 @@
     <string name="sendDiagnosticsDescription">Отчёты о сбоях и статистика использования, без названий книг</string>
     <!-- Заполнитель Политики конфиденциальности -->
     <!-- Требуется для скачивания торрентов -->
-    <string name="requiredToDownloadTorrents">Требуется для скачивания торрентов</string>
+    <string name="requiredToDownloadTorrents">Войдите, чтобы скачивать с RuTracker</string>
     <!-- Восстановление настроек и библиотеки из резервной копии -->
     <string name="restoreSettingsAndLibraryFromBackup">Восстановление настроек и библиотеки из резервной копии</string>
     <!-- Сохраните настройки и библиотеку в файл резервной копии. -->
@@ -2654,6 +2654,7 @@
     <string name="deleteAction">Удалить</string>
     <string name="files">Файлы</string>
     <string name="formatFormat">Формат: %s</string>
+    <string name="torrentAlreadyInDownloads">Уже есть в загрузках</string>
     <string name="mirrorAlreadyAddedError">Это зеркало уже добавлено</string>
     <!-- Раздел отладки - RuTracker -->
     <string name="rutrackerTab">RuTracker</string>

@@ -490,7 +490,7 @@ public class TorrentSessionManager
                 // Check if already added
                 if (torrents.containsKey(hash)) {
                     logger.w { "Torrent already added: $hash" }
-                    return Result.failure(IllegalStateException("Torrent already added"))
+                    return Result.failure(TorrentAlreadyAddedException())
                 }
 
                 // Store topicId if provided
@@ -1879,3 +1879,6 @@ private fun org.libtorrent4j.TorrentHandle.resumeManaged() {
     setFlags(org.libtorrent4j.TorrentFlags.AUTO_MANAGED)
     resume()
 }
+
+/** The torrent is in the download list already; not an error for the user. */
+public class TorrentAlreadyAddedException : IllegalStateException("Torrent already added")

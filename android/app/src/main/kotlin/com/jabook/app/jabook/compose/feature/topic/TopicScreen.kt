@@ -113,6 +113,7 @@ import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.HtmlToAnnotatedString
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
+import com.jabook.app.jabook.compose.core.util.rememberNotificationPermissionRequest
 import com.jabook.app.jabook.compose.designsystem.component.ErrorScreen
 import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
 import com.jabook.app.jabook.compose.designsystem.component.LoadingScreen
@@ -289,6 +290,7 @@ private fun TopicDetailsContent(
     val itemSpacing = AdaptiveUtils.getItemSpacingOrDefault(windowSizeClass)
 
     var showDownloadMenu by rememberSaveable { mutableStateOf(false) }
+    val requestNotificationPermission = rememberNotificationPermissionRequest()
     val listState = rememberLazyListState()
 
     // Auto-load more comments when the outer list is scrolled to the bottom.
@@ -351,10 +353,12 @@ private fun TopicDetailsContent(
                                     )
                                 },
                                 onClick = {
-                                    viewModel.downloadTorrentRelease(
-                                        details.magnetUrl,
-                                        details.torrentUrl,
-                                    )
+                                    requestNotificationPermission {
+                                        viewModel.downloadTorrentRelease(
+                                            details.magnetUrl,
+                                            details.torrentUrl,
+                                        )
+                                    }
                                     showDownloadMenu = false
                                 },
                             )
@@ -371,7 +375,7 @@ private fun TopicDetailsContent(
                                     )
                                 },
                                 onClick = {
-                                    viewModel.downloadViaMagnet()
+                                    requestNotificationPermission { viewModel.downloadViaMagnet() }
                                     showDownloadMenu = false
                                 },
                             )

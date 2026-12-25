@@ -30,6 +30,7 @@ import com.jabook.app.jabook.compose.data.remote.RuTrackerError
 import com.jabook.app.jabook.compose.data.remote.api.RutrackerApi
 import com.jabook.app.jabook.compose.data.repository.RutrackerRepository
 import com.jabook.app.jabook.compose.data.torrent.MagnetUriValidationPolicy
+import com.jabook.app.jabook.compose.data.torrent.TorrentAlreadyAddedException
 import com.jabook.app.jabook.compose.data.torrent.TorrentManager
 import com.jabook.app.jabook.compose.domain.model.AuthStatus
 import com.jabook.app.jabook.compose.domain.model.RutrackerTopicDetails
@@ -460,6 +461,8 @@ public class TopicViewModel
                             val hash = result.getOrNull()
                             logger.i { "Torrent download started: $hash" }
                             emitMessage(context.getString(R.string.downloadStarted))
+                        } else if (result.exceptionOrNull() is TorrentAlreadyAddedException) {
+                            emitMessage(context.getString(R.string.torrentAlreadyInDownloads))
                         } else {
                             val exception = result.exceptionOrNull()
                             val error = exception?.message ?: context.getString(R.string.unknownError)

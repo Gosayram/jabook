@@ -2565,7 +2565,7 @@
     <string name="sendDiagnosticsDescription">Crash reports and usage statistics, without book titles</string>
     <!-- Privacy Policy placeholder -->
     <!-- Required to download torrents -->
-    <string name="requiredToDownloadTorrents">Required to download torrents</string>
+    <string name="requiredToDownloadTorrents">Sign in to download from RuTracker</string>
     <!-- Restore settings and library from backup -->
     <string name="restoreSettingsAndLibraryFromBackup">Restore settings and library from backup</string>
 
@@ -2661,6 +2661,7 @@
     <string name="deleteAction">Delete</string>
     <string name="files">Files</string>
     <string name="formatFormat">Format: %s</string>
+    <string name="torrentAlreadyInDownloads">Already in your downloads</string>
     <string name="mirrorAlreadyAddedError">This mirror is already added</string>
 
     <!-- Debug Section - RuTracker -->
