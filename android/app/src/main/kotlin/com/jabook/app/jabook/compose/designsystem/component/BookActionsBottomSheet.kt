@@ -168,7 +168,7 @@ public fun BookActionsBottomSheet(
                         },
                 ) {
                     Text(
-                        stringResource(R.string.delete),
+                        stringResource(R.string.removeFromLibraryButton),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -193,8 +193,8 @@ public fun BookActionsBottomSheet(
 
     if (showDeleteConfirmation && onDeleteBook != null) {
         ConfirmDialog(
-            title = stringResource(R.string.deleteConfirmationTitle),
-            text = stringResource(R.string.deleteConfirmationMessage),
+            title = stringResource(R.string.removeFromLibraryTitle),
+            text = stringResource(R.string.removeFromLibraryMessage),
             confirmLabel = stringResource(R.string.deleteButton),
             destructive = true,
             onConfirm = {

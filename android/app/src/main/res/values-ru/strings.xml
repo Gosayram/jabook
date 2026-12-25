@@ -1261,10 +1261,6 @@
         <item quantity="many">%d глав</item>
         <item quantity="other">%d главы</item>
     </plurals>
-    <!-- Заголовок диалога подтверждения удаления -->
-    <string name="deleteConfirmationTitle">Удалить аудиокнигу?</string>
-    <!-- Сообщение диалога подтверждения удаления -->
-    <string name="deleteConfirmationMessage">Вы уверены, что хотите удалить эту аудиокнигу?</string>
     <!-- Предупреждение о безвозвратном удалении -->
     <string name="deleteWarningMessage">Файлы будут безвозвратно удалены и не могут быть восстановлены.</string>
     <!-- Кнопка для физического удаления файлов -->
@@ -1274,7 +1270,7 @@
     <!-- Заголовок диалога удаления из библиотеки -->
     <string name="removeFromLibraryTitle">Удалить из библиотеки?</string>
     <!-- Сообщение диалога удаления из библиотеки -->
-    <string name="removeFromLibraryMessage">Это удалит аудиокнигу из вашей библиотеки, но не удалит файлы. Вы можете добавить её обратно, выполнив повторное сканирование.</string>
+    <string name="removeFromLibraryMessage">Прогресс прослушивания и закладки этой книги удалятся. Аудиофайлы останутся на устройстве: повторное сканирование вернёт книгу в библиотеку.</string>
     <!-- Сообщение, показываемое при удалении из библиотеки -->
     <string name="removingFromLibraryMessage">Удаление...</string>
     <!-- Сообщение об успехе при удалении из библиотеки -->
@@ -2770,12 +2766,12 @@
     <string name="scan_status_parsing">Парсинг: %1$s (%2$d/%3$d)</string>
     <string name="scan_status_saving">Сохранение в базу данных...</string>
     <string name="scan_status_skipped_paths">Пропущено недоступных путей: %1$d</string>
-    <string name="scan_status_complete">Сканирование завершено. Добавлено книг: %1$d.</string>
+    <string name="scan_status_complete">Сканирование завершено. Найдено книг: %1$d.</string>
     <plurals name="scan_status_complete_plural">
-        <item quantity="one">Сканирование завершено. Добавлена %1$d книга.</item>
-        <item quantity="few">Сканирование завершено. Добавлены %1$d книги.</item>
-        <item quantity="many">Сканирование завершено. Добавлено %1$d книг.</item>
-        <item quantity="other">Сканирование завершено. Добавлены %1$d книги.</item>
+        <item quantity="one">Сканирование завершено. Найдена %1$d книга.</item>
+        <item quantity="few">Сканирование завершено. Найдены %1$d книги.</item>
+        <item quantity="many">Сканирование завершено. Найдено %1$d книг.</item>
+        <item quantity="other">Сканирование завершено. Найдены %1$d книги.</item>
     </plurals>
     <string name="scan_status_error">Ошибка: %1$s</string>
     <!-- Описание кнопки перемещения главы вверх -->
@@ -3170,7 +3166,6 @@
     <string name="settingsDesktopModeDesc">Большой экран · список-детали</string>
     <string name="desktopSelectBookHint">Выберите книгу для просмотра деталей</string>
     <string name="playerShare">Поделиться</string>
-    <string name="playerStatistics">Статистика</string>
     <string name="playerOverflowMenu">Дополнительно</string>
 
     <!-- Device and Layout -->

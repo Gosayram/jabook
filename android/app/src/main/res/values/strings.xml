@@ -1304,10 +1304,6 @@
         <item quantity="one">%d chapter</item>
         <item quantity="other">%d chapters</item>
     </plurals>
-    <!-- Title for delete confirmation dialog -->
-    <string name="deleteConfirmationTitle">Delete Audiobook?</string>
-    <!-- Message for delete confirmation dialog -->
-    <string name="deleteConfirmationMessage">Are you sure you want to delete this audiobook?</string>
     <!-- Warning message about permanent deletion -->
     <string name="deleteWarningMessage">Files will be permanently deleted and cannot be recovered.</string>
     <!-- Button to delete files physically -->
@@ -1317,7 +1313,7 @@
     <!-- Title for remove from library dialog -->
     <string name="removeFromLibraryTitle">Remove from Library?</string>
     <!-- Message for remove from library dialog -->
-    <string name="removeFromLibraryMessage">This will remove the audiobook from your library but will not delete the files. You can add it back by rescanning.</string>
+    <string name="removeFromLibraryMessage">Listening progress and bookmarks of this book will be deleted. The audio files stay on the device: a new library scan brings the book back.</string>
     <!-- Message shown while removing from library -->
     <string name="removingFromLibraryMessage">Removing...</string>
     <!-- Success message when removed from library -->
@@ -2777,10 +2773,10 @@
     <string name="scan_status_discovery">Discovering files (%d)...</string>
     <string name="scan_status_parsing">Parsing: %1$s (%2$d/%3$d)</string>
     <string name="scan_status_saving">Saving to database...</string>
-    <string name="scan_status_complete">Scan complete. Added %1$d books.</string>
+    <string name="scan_status_complete">Scan complete. Found %1$d books.</string>
     <plurals name="scan_status_complete_plural">
-        <item quantity="one">Scan complete. Added %1$d book.</item>
-        <item quantity="other">Scan complete. Added %1$d books.</item>
+        <item quantity="one">Scan complete. Found %1$d book.</item>
+        <item quantity="other">Scan complete. Found %1$d books.</item>
     </plurals>
     <string name="scan_status_skipped_paths">Skipped %1$d unavailable path(s)</string>
     <string name="scan_status_error">Error: %1$s</string>
@@ -3094,7 +3090,6 @@
     </plurals>
     <!-- Player overflow menu strings -->
     <string name="playerShare">Share</string>
-    <string name="playerStatistics">Statistics</string>
     <string name="playerOverflowMenu">More options</string>
     <string name="desktopSelectBookHint">Select a book to view details</string>
 
