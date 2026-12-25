@@ -17,6 +17,7 @@ package com.jabook.app.jabook.compose.feature.player
 import android.media.MediaPlayer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -59,7 +60,7 @@ import java.util.UUID
 
 private val bookmarkNoteSheetLogger by lazy { LoggerFactoryImpl().get("BookmarkNoteSheet") }
 
-private fun releaseBookmarkAudioPlayer(player: MediaPlayer?) {
+internal fun releaseBookmarkAudioPlayer(player: MediaPlayer?) {
     player?.runCatching {
         stop()
         reset()
@@ -142,7 +143,8 @@ internal fun BookmarkNoteSheet(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(
+            // The two labels do not fit side by side on a phone: a Row squeezed the second one to a letter per line
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
             ) {
@@ -207,7 +209,7 @@ internal fun BookmarkNoteSheet(
                 }
 
                 FilledTonalButton(
-                    enabled = !audioPath.isNullOrBlank(),
+                    enabled = !audioPath.isNullOrBlank() && !isRecordingBookmark,
                     onClick = {
                         val path = audioPath ?: return@FilledTonalButton
                         if (bookmarkPlayer.value != null) {
