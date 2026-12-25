@@ -894,7 +894,7 @@ public fun LibraryScreen(
                         val shareIntent =
                             Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, "${book.title} — ${book.author}")
+                                putExtra(Intent.EXTRA_TEXT, listOf(book.title, book.author).filter { it.isNotBlank() }.joinToString(" — "))
                             }
                         context.startActivity(
                             Intent.createChooser(

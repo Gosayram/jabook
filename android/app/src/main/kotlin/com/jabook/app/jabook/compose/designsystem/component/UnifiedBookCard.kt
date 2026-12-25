@@ -264,10 +264,10 @@ private fun GridBookCard(
     val isFavorite = actionsProvider.isFavorite(book.id)
 
     // Glassmorphic Card Style
-    // ponytail: surface at 0.6f glassmorphic; fallback to surfaceContainer token when spec requires opaque (cards/page.md 12dp)
+    // 0.9f: at 0.6f the seasonal scene behind the card showed through the title
     val glassColors =
         CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
         )
     val glassBorder =
         BorderStroke(
@@ -576,10 +576,10 @@ private fun ListBookCard(
         }
 
     // Glassmorphic Card Style
-    // ponytail: surface at 0.6f glassmorphic; fallback to surfaceContainer token when spec requires opaque (cards/page.md 12dp)
+    // 0.9f: at 0.6f the seasonal scene behind the card showed through the title
     val glassColors =
         CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
         )
     val glassBorder =
         BorderStroke(

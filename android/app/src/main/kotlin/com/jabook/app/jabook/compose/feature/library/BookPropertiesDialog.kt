@@ -99,10 +99,12 @@ public fun BookPropertiesDialog(
                     value = book.title,
                 )
 
-                PropertyRow(
-                    label = stringResource(R.string.author),
-                    value = book.author,
-                )
+                if (book.author.isNotBlank()) {
+                    PropertyRow(
+                        label = stringResource(R.string.author),
+                        value = book.author,
+                    )
+                }
 
                 // Date added
                 PropertyRow(
