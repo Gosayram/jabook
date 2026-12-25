@@ -426,6 +426,7 @@ class LibraryViewModelTest {
     fun `book stays in the library when its files cannot be deleted`() =
         runTest(testDispatcher.scheduler) {
             whenever(deleteBookFilesUseCase.invoke("1")).thenReturn(false)
+            whenever(application.getString(any())).thenReturn("not deleted")
             viewModel = createViewModel()
 
             viewModel.deleteBook("1", deleteFiles = true)

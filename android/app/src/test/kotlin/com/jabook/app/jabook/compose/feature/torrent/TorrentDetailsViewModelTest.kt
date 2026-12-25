@@ -83,6 +83,7 @@ class TorrentDetailsViewModelTest {
         whenever(loggerFactory.get(any<String>())).thenReturn(NoOpLogger)
         whenever(context.getString(any<Int>())).thenReturn("message")
         whenever(torrentManager.downloadsFlow).thenReturn(downloadsFlow)
+        whenever(torrentDownloadRepository.getAllFlow()).thenReturn(MutableStateFlow(emptyList()))
         whenever(streamingMonitor.isBuffering).thenReturn(MutableStateFlow(false))
         whenever(streamingMonitor.monitoredHash).thenReturn(MutableStateFlow<String?>(null))
         downloadsFlow.value = mapOf("hash1" to downloadHash1)

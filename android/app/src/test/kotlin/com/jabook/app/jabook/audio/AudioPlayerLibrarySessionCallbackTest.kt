@@ -479,7 +479,8 @@ class AudioPlayerLibrarySessionCallbackTest {
             val result = callback.onPlaybackResumption(session, controller, true).get(1, TimeUnit.SECONDS)
 
             assertEquals(listOf("chapter-1", "chapter-2"), result.mediaItems.map { it.mediaId })
-            assertEquals(bookFile.nameWithoutExtension, result.mediaItems[0].mediaMetadata.title)
+            // Every chapter keeps the book's title, not the file name
+            assertEquals("Current chapter", result.mediaItems[0].mediaMetadata.title)
             assertEquals("Current chapter", result.mediaItems[1].mediaMetadata.title)
         }
 

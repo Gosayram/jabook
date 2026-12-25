@@ -120,15 +120,15 @@ class PlayerReducerTest {
         val state = activeStateTemplate().copy(playbackSpeed = 1.0f)
 
         val tooLow = PlayerReducer.reduce(state, PlayerIntent.SetPlaybackSpeed(speed = 0.1f), currentPositionMs = 0L) as PlayerState.Active
-        val tooHigh = PlayerReducer.reduce(state, PlayerIntent.SetPlaybackSpeed(speed = 3.5f), currentPositionMs = 0L) as PlayerState.Active
+        val tooHigh = PlayerReducer.reduce(state, PlayerIntent.SetPlaybackSpeed(speed = 9.0f), currentPositionMs = 0L) as PlayerState.Active
 
         assertEquals(0.5f, tooLow.playbackSpeed)
-        assertEquals(2.0f, tooHigh.playbackSpeed)
+        assertEquals(3.5f, tooHigh.playbackSpeed)
     }
 
     @Test
     fun `reduce keeps state when playback speed is already clamped target`() {
-        val state = activeStateTemplate().copy(playbackSpeed = 2.0f)
+        val state = activeStateTemplate().copy(playbackSpeed = 3.5f)
 
         val reduced = PlayerReducer.reduce(state, PlayerIntent.SetPlaybackSpeed(speed = 9.0f), currentPositionMs = 0L)
 

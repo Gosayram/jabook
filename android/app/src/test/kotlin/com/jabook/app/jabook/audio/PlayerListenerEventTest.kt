@@ -384,6 +384,11 @@ class PlayerListenerEventTest {
             )
         whenever(player.currentMediaItemIndex).thenReturn(0)
         whenever(player.currentMediaItem).thenReturn(null)
+        whenever(player.mediaItemCount).thenReturn(5)
+        val nextTrack =
+            androidx.media3.common.MediaItem
+                .fromUri("https://example.org/2.mp3")
+        whenever(player.getMediaItemAt(1)).thenReturn(nextTrack)
         whenever(player.playWhenReady).thenReturn(true)
         val testScope = TestScope(UnconfinedTestDispatcher())
 
