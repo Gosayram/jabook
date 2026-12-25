@@ -14,6 +14,7 @@
 
 package com.jabook.app.jabook.compose.data.torrent
 
+import android.app.Notification
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.jabook.app.jabook.R
@@ -32,6 +33,16 @@ class TorrentNotificationManagerTest {
         assertEquals(listOf(R.string.pause, R.string.cancel).map(context::getString), actionsOf(TorrentState.DOWNLOADING, 0.5f))
         assertEquals(listOf(context.getString(R.string.pause)), actionsOf(TorrentState.SEEDING, 1f))
         assertEquals(emptyList<String>(), actionsOf(TorrentState.COMPLETED, 1f))
+    }
+
+    @Test
+    fun `a torrent without metadata says so instead of zero files and zero speed`() {
+        val extras =
+            manager
+                .createProgressNotification(TorrentDownload(hash = "a", name = "Book", state = TorrentState.DOWNLOADING_METADATA))
+                .extras
+        assertEquals(context.getString(R.string.metadata_state), extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertEquals(null, extras.getCharSequence(Notification.EXTRA_SUB_TEXT))
     }
 
     private fun actionsOf(

@@ -51,14 +51,22 @@ public class TorrentNotificationManager
                     .setSmallIcon(R.drawable.ic_download)
                     .setContentTitle(download.name)
                     .setContentText(getProgressText(download))
-                    .setSubText(context.getString(R.string.torrentNotificationFiles, download.completedFiles, download.totalFiles))
-                    .setProgress(100, (download.progress * 100).toInt(), false)
+                    .setProgress(100, (download.progress * 100).toInt(), download.state == TorrentState.DOWNLOADING_METADATA)
                     .setOngoing(download.isActive)
                     .setOnlyAlertOnce(true)
                     .setPriority(NotificationCompat.PRIORITY_LOW)
                     .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-                    .setGroup(NOTIFICATION_GROUP_DOWNLOADS)
                     .setContentIntent(createOpenDownloadsIntent())
+
+            // Cancelling the summary cancels the whole group, and a paused card must outlive it (it has Resume).
+            if (download.state != TorrentState.PAUSED) builder.setGroup(NOTIFICATION_GROUP_DOWNLOADS)
+
+            // Unknown until the torrent's metadata arrives: "0/0" said nothing.
+            if (download.totalFiles > 0) {
+                builder.setSubText(
+                    context.getString(R.string.torrentNotificationFiles, download.completedFiles, download.totalFiles),
+                )
+            }
 
             // Add actions
             if (download.state == TorrentState.PAUSED) {
@@ -177,6 +185,8 @@ public class TorrentNotificationManager
                 TorrentState.COMPLETED -> context.getString(R.string.completed_state)
                 TorrentState.SEEDING ->
                     "${context.getString(R.string.seeding_state)}  ↑ ${formatSpeed(download.uploadSpeed.toLong())}"
+                TorrentState.DOWNLOADING_METADATA -> context.getString(R.string.metadata_state)
+                TorrentState.CHECKING -> context.getString(R.string.checking_state)
                 TorrentState.ERROR -> download.errorMessage ?: context.getString(R.string.error)
                 else ->
                     buildString {

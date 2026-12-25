@@ -14,6 +14,7 @@
 
 package com.jabook.app.jabook.compose.data.torrent
 
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -165,6 +166,8 @@ public class TorrentManager
             deleteFiles: Boolean = false,
         ) {
             session.removeTorrent(hash, deleteFiles)
+            // A paused torrent's card outlives the service that posted it.
+            context.getSystemService(NotificationManager::class.java)?.cancel(TorrentNotificationIds.forHash(hash))
 
             // Stop service if no active downloads
             if (downloadsFlow.value.isEmpty()) {
