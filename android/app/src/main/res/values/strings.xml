@@ -147,6 +147,8 @@
     <string name="timeoutError">Request took too long. Please check your connection and try again.</string>
     <!-- Server error message -->
     <string name="serverError">Server is temporarily unavailable. Please try again later or choose another mirror.</string>
+    <string name="siteRefusedRequest">RuTracker refused the request. Sign in, try again later or choose another mirror.</string>
+    <string name="failedToLoadData">Could not load the data</string>
     <!-- Title for recent searches section -->
     <string name="recentSearches">Recent Searches</string>
     <!-- Title for search examples section -->
@@ -2884,8 +2886,6 @@
     <string name="recently_indexed_title">Recently indexed</string>
     <string name="recently_indexed_subtitle">by index date, not release date</string>
 
-    <!-- Filters and Sorting -->
-    <string name="filters_and_sort">Filters &amp; Sort</string>
     <string name="apply_filters">Apply</string>
     <string name="reset_filters">Reset</string>
     <string name="filter_by">Filter by:</string>
@@ -2975,7 +2975,7 @@
     <string name="downloadsStorage">Downloads Storage</string>
     <string name="storageUsedFormat">%s used</string>
     <!-- Placeholder description for login screen -->
-    <string name="login_description_placeholder">Sign in to access your library</string>
+    <string name="login_description_placeholder">Sign in to download releases from RuTracker</string>
     <!-- Separator text 'or' -->
     <string name="or">Or</string>
 

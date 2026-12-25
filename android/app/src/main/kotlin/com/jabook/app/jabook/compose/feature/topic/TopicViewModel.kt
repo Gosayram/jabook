@@ -35,6 +35,7 @@ import com.jabook.app.jabook.compose.domain.model.AuthStatus
 import com.jabook.app.jabook.compose.domain.model.RutrackerTopicDetails
 import com.jabook.app.jabook.compose.domain.repository.AuthRepository
 import com.jabook.app.jabook.compose.domain.usecase.auth.WithAuthorisedCheckUseCase
+import com.jabook.app.jabook.compose.feature.userMessageRes
 import com.jabook.app.jabook.compose.navigation.TopicRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -205,7 +206,7 @@ public class TopicViewModel
                         }
                     }
                     is com.jabook.app.jabook.compose.domain.model.Result.Error -> {
-                        _uiState.value = TopicUiState.Error(result.error.message)
+                        _uiState.value = TopicUiState.Error(context.getString(result.error.userMessageRes()))
                     }
                     is com.jabook.app.jabook.compose.domain.model.Result.Loading -> {
                         _uiState.value = TopicUiState.Loading
@@ -277,7 +278,7 @@ public class TopicViewModel
                                 )
                         }
                         is com.jabook.app.jabook.compose.domain.model.Result.Error -> {
-                            emitMessage(result.error.message)
+                            emitMessage(context.getString(result.error.userMessageRes()))
                         }
                         is com.jabook.app.jabook.compose.domain.model.Result.Loading -> {
                             // Ignore
@@ -337,9 +338,9 @@ public class TopicViewModel
                         }
                         is com.jabook.app.jabook.compose.domain.model.Result.Error -> {
                             if (!silent) {
-                                _uiState.value = TopicUiState.Error(result.error.message)
+                                _uiState.value = TopicUiState.Error(context.getString(result.error.userMessageRes()))
                             } else {
-                                emitMessage(result.error.message)
+                                emitMessage(context.getString(result.error.userMessageRes()))
                             }
                         }
                         is com.jabook.app.jabook.compose.domain.model.Result.Loading -> {

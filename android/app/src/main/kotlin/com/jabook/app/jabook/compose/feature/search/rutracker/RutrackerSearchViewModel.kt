@@ -14,14 +14,17 @@
 
 package com.jabook.app.jabook.compose.feature.search.rutracker
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.data.remote.api.RutrackerApi
 import com.jabook.app.jabook.compose.data.repository.BooksRepository
 import com.jabook.app.jabook.compose.data.repository.RutrackerRepository
 import com.jabook.app.jabook.compose.domain.model.AppError
 import com.jabook.app.jabook.compose.domain.model.RutrackerSearchResult
+import com.jabook.app.jabook.compose.feature.userMessageRes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -199,9 +202,7 @@ public class RutrackerSearchViewModel
                                     val currentState = _searchState.value
                                     if (currentState !is SearchState.Success) {
                                         _searchState.value =
-                                            SearchState.Error(
-                                                result.error.message,
-                                            )
+                                            SearchState.Error(result.error.userMessageRes())
                                     } else {
                                         logger.d { "Keeping current Success state despite error" }
                                     }
@@ -213,7 +214,7 @@ public class RutrackerSearchViewModel
                         throw e
                     } catch (e: Exception) {
                         logger.e(e) { "Search flow failed for query '$query'" }
-                        _searchState.value = SearchState.Error(null) // UI shows the localized fallback; details are logged above
+                        _searchState.value = SearchState.Error(R.string.unknownError)
                     }
                     // Flow completed without a fresh network result (e.g. offline
                     // cache-only emission) — don't leave the user on an eternal spinner.
@@ -487,7 +488,7 @@ public sealed class SearchState {
 
     /** Search failed */
     public data class Error(
-        val message: String?, // Nullable - UI should use stringResource(R.string.unknownError) as fallback
+        @param:StringRes val messageRes: Int,
     ) : SearchState()
 }
 

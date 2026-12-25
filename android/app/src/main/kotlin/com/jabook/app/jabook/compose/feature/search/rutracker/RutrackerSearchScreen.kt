@@ -76,6 +76,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -231,48 +233,29 @@ public fun RutrackerSearchScreen(
                             expanded = showSortMenu,
                             onDismissRequest = { showSortMenu = false },
                         ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sort_relevance)) },
-                                onClick = {
-                                    viewModel.updateSortOrder(RutrackerSortOrder.RELEVANCE)
-                                    showSortMenu = false
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sort_seeders_desc)) },
-                                onClick = {
-                                    viewModel.updateSortOrder(RutrackerSortOrder.SEEDERS_DESC)
-                                    showSortMenu = false
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sort_size_desc)) },
-                                onClick = {
-                                    viewModel.updateSortOrder(RutrackerSortOrder.SIZE_DESC)
-                                    showSortMenu = false
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sort_size_asc)) },
-                                onClick = {
-                                    viewModel.updateSortOrder(RutrackerSortOrder.SIZE_ASC)
-                                    showSortMenu = false
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sort_title_asc)) },
-                                onClick = {
-                                    viewModel.updateSortOrder(RutrackerSortOrder.TITLE_ASC)
-                                    showSortMenu = false
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sort_title_desc)) },
-                                onClick = {
-                                    viewModel.updateSortOrder(RutrackerSortOrder.TITLE_DESC)
-                                    showSortMenu = false
-                                },
-                            )
+                            listOf(
+                                RutrackerSortOrder.RELEVANCE to R.string.sort_relevance,
+                                RutrackerSortOrder.SEEDERS_DESC to R.string.sort_seeders_desc,
+                                RutrackerSortOrder.SIZE_DESC to R.string.sort_size_desc,
+                                RutrackerSortOrder.SIZE_ASC to R.string.sort_size_asc,
+                                RutrackerSortOrder.TITLE_ASC to R.string.sort_title_asc,
+                                RutrackerSortOrder.TITLE_DESC to R.string.sort_title_desc,
+                            ).forEach { (order, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(label)) },
+                                    onClick = {
+                                        viewModel.updateSortOrder(order)
+                                        showSortMenu = false
+                                    },
+                                    modifier = Modifier.semantics { selected = order == sortOrder },
+                                    trailingIcon =
+                                        if (order == sortOrder) {
+                                            { Icon(Icons.Filled.Check, contentDescription = null) }
+                                        } else {
+                                            null
+                                        },
+                                )
+                            }
                         }
                     }
 
@@ -283,7 +266,7 @@ public fun RutrackerSearchScreen(
                         ) {
                             Icon(
                                 Icons.Filled.FilterList,
-                                contentDescription = stringResource(R.string.filters_and_sort),
+                                contentDescription = stringResource(R.string.filters),
                             )
                         }
                     }
@@ -555,7 +538,7 @@ public fun RutrackerSearchScreen(
 
                 is SearchState.Error -> {
                     ErrorScreen(
-                        message = state.message ?: stringResource(R.string.unknownError),
+                        message = stringResource(state.messageRes),
                         onRetry = { submit() },
                     )
                 }
@@ -603,7 +586,7 @@ private fun FilterBottomSheet(
                     .padding(16.dp),
         ) {
             Text(
-                stringResource(R.string.filters_and_sort),
+                stringResource(R.string.filters),
                 style = MaterialTheme.typography.titleLarge,
             )
 

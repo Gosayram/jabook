@@ -14,6 +14,7 @@
 
 package com.jabook.app.jabook.compose.feature.search.rutracker
 
+import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.logger.NoOpLoggerFactory
 import com.jabook.app.jabook.compose.data.repository.BooksRepository
 import com.jabook.app.jabook.compose.data.repository.RutrackerRepository
@@ -74,7 +75,7 @@ class RutrackerSearchViewModelTest {
 
             val state = viewModel.searchState.value
             assertTrue(state is SearchState.Error)
-            assertEquals("HTTP error 400", (state as SearchState.Error).message)
+            assertEquals(R.string.serverError, (state as SearchState.Error).messageRes)
         }
 
     @Test

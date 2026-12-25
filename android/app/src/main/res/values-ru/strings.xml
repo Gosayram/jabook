@@ -149,6 +149,8 @@
     <string name="timeoutError">Запрос занял слишком много времени. Проверьте соединение и попробуйте снова.</string>
     <!-- Сообщение об ошибке сервера -->
     <string name="serverError">Сервер временно недоступен. Попробуйте позже или выберите другое зеркало.</string>
+    <string name="siteRefusedRequest">RuTracker отклонил запрос. Войдите в аккаунт, попробуйте позже или выберите другое зеркало.</string>
+    <string name="failedToLoadData">Не удалось загрузить данные</string>
     <!-- Заголовок раздела недавних поисков -->
     <string name="recentSearches">Недавние поиски</string>
     <!-- Заголовок раздела примеров поиска -->
@@ -2885,13 +2887,11 @@
     </plurals>
     <!-- Поиск в RuTracker-->
     <string name="search_rutracker">Поиск в RuTracker</string>
-    <string name="search_query">Поиск запроса</string>
+    <string name="search_query">Поисковый запрос</string>
     <string name="enter_search_query">Введите поисковый запрос чтобы начать</string>
     <string name="recently_indexed_title">Недавно проиндексировано</string>
     <string name="recently_indexed_subtitle">по дате индексации, не релиза</string>
 
-    <!-- Фильтры и сортировка -->
-    <string name="filters_and_sort">Фильтры и сортировка</string>
     <string name="apply_filters">Применить</string>
     <string name="reset_filters">Сбросить</string>
     <string name="filter_by">Фильтр:</string>
@@ -2997,7 +2997,7 @@
     <string name="downloadsStorage">Хранилище загрузок</string>
     <string name="storageUsedFormat">Занято %s</string>
     <!-- Описание-заполнитель для экрана входа -->
-    <string name="login_description_placeholder">Войдите, чтобы получить доступ к библиотеке</string>
+    <string name="login_description_placeholder">Войдите, чтобы скачивать раздачи с RuTracker</string>
     <!-- Разделительный текст 'или' -->
     <string name="or">Или</string>
 
