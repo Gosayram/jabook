@@ -48,6 +48,8 @@ public object PlayerIntentGuardPolicy {
     public fun shouldStartEndOfTrack(currentState: SleepTimerState): Boolean = currentState !is SleepTimerState.EndOfTrack
 
     private const val SAME_TIMER_EPSILON_SECONDS: Int = 2
-    private const val MIN_PLAYBACK_SPEED: Float = 0.5f
-    private const val MAX_PLAYBACK_SPEED: Float = 2.0f
+
+    // Same bounds as the speed sheet: a 2.0 cap here showed "3x" in the sheet while playback stayed at 2x.
+    private const val MIN_PLAYBACK_SPEED: Float = com.jabook.app.jabook.audio.processors.SpeedDialPolicy.MIN_SPEED
+    private const val MAX_PLAYBACK_SPEED: Float = com.jabook.app.jabook.audio.processors.SpeedDialPolicy.MAX_SPEED
 }

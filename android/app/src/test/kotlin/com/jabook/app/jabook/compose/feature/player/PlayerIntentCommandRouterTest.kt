@@ -187,7 +187,7 @@ class PlayerIntentCommandRouterTest {
                 currentPositionMs = 0L,
             )
 
-        assertEquals(PlayerCommand.SetPlaybackSpeed(2.0f, isTemporary = true), command)
+        assertEquals(PlayerCommand.SetPlaybackSpeed(3.5f, isTemporary = true), command)
     }
 
     @Test
