@@ -77,6 +77,7 @@ public fun ColorScheme.festive(dark: Boolean): ColorScheme =
             // AMOLED keeps its black; other dark themes get the winter-night blue.
             background = if (background == Color.Black) background else Color(0xFF0B1220),
             surface = if (surface == Color.Black) surface else Color(0xFF0B1220),
+            surfaceVariant = if (surface == Color.Black) surfaceVariant else Color(0xFF1A2740),
             surfaceContainerLowest = if (surface == Color.Black) surfaceContainerLowest else Color(0xFF080E1A),
             surfaceContainerLow = if (surface == Color.Black) surfaceContainerLow else Color(0xFF0F1828),
             surfaceContainer = if (surface == Color.Black) surfaceContainer else Color(0xFF111B2D),

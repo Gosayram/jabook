@@ -238,7 +238,7 @@ private fun AudioSettingSwitch(
                     onValueChange = onCheckedChange,
                     role = Role.Switch,
                 ),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {

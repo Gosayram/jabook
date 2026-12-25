@@ -650,7 +650,7 @@ private fun ListBookCard(
                 AsyncImage(
                     model = imageRequest,
                     contentDescription = book.title,
-                    modifier = imageModifier.then(Modifier.size(coverSize)),
+                    modifier = imageModifier.then(Modifier.size(coverSize).clip(RoundedCornerShape(12.dp))),
                     contentScale = ContentScale.Crop,
                     onError = { coverFailed = true },
                     onSuccess = { coverFailed = false },
