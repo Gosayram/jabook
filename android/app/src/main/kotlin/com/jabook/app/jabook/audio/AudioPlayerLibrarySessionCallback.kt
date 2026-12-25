@@ -1319,8 +1319,7 @@ public class AudioPlayerLibrarySessionCallback(
                         val metadataBuilder = MediaMetadata.Builder()
 
                         // Use filename as default title
-                        var title = file.nameWithoutExtension
-                        metadataBuilder.setTitle(title)
+                        metadataBuilder.setTitle(file.nameWithoutExtension)
 
                         // If this is the current item, add extra metadata if available
                         if (index == resumeIndex) {
@@ -1351,26 +1350,26 @@ public class AudioPlayerLibrarySessionCallback(
                                     "Added completion extras: ${completionPercentage * 100}%",
                                 )
                             }
+                        }
 
-                            // Add metadata if available
-                            persistedState.metadata?.get("artist")?.let {
-                                if (it.isNotEmpty()) metadataBuilder.setArtist(it)
-                            }
-                            persistedState.metadata?.get("title")?.let {
-                                if (it.isNotEmpty()) {
-                                    metadataBuilder.setTitle(it)
-                                    title = it
-                                }
-                            }
-
-                            // Add artwork
-                            persistedState.metadata?.get("coverPath")?.let { coverPath ->
-                                if (coverPath.isNotEmpty()) {
-                                    val artworkFile = File(coverPath)
-                                    if (artworkFile.exists()) {
-                                        metadataBuilder.setArtworkUri(ArtworkContentProvider.uriFor(service, artworkFile))
-                                    }
-                                }
+                        // Every chapter carries the book's title, author and cover (same shape as the app's own
+                        // queue): with only the current one filled in, the next chapter showed a bare file name.
+                        val artist = persistedState.metadata?.get("artist")?.takeIf { it.isNotEmpty() }
+                        artist?.let(metadataBuilder::setArtist)
+                        persistedState.metadata?.get("title")?.takeIf { it.isNotEmpty() }?.let {
+                            metadataBuilder.setTitle(it).setDisplayTitle(it)
+                        }
+                        val chapterTitle =
+                            com.jabook.app.jabook.compose.core.util.ChapterUtils.displayTitle(
+                                item.title ?: file.nameWithoutExtension,
+                                index,
+                                service.getString(com.jabook.app.jabook.R.string.chapter_prefix),
+                            )
+                        metadataBuilder.setSubtitle(listOfNotNull(chapterTitle, artist).joinToString(" · "))
+                        persistedState.metadata?.get("coverPath")?.takeIf { it.isNotEmpty() }?.let { coverPath ->
+                            val artworkFile = File(coverPath)
+                            if (artworkFile.exists()) {
+                                metadataBuilder.setArtworkUri(ArtworkContentProvider.uriFor(service, artworkFile))
                             }
                         }
 
