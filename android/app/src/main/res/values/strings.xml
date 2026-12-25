@@ -2439,7 +2439,7 @@
     <!-- Appearance -->
     <string name="appearance">Appearance</string>
     <!-- Automatically play next chapter when current ends -->
-    <string name="automaticallyPlayNextChapterWhenCurrentEnds">Auto-play next chapter on completion</string>
+    <string name="automaticallyPlayNextChapterWhenCurrentEnds">When a chapter ends, start the next one right away</string>
     <!-- Auto-play next chapter -->
     <string name="autoplayNextChapter">Auto-play next chapter</string>
     <!-- Backup of Jabook settings and data -->

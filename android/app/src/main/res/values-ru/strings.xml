@@ -2401,7 +2401,7 @@
     <!-- Оформление (внешний вид приложения) -->
     <string name="appearance">Оформление</string>
     <!-- Автоматически воспроизводить следующую главу, когда текущая заканчивается -->
-    <string name="automaticallyPlayNextChapterWhenCurrentEnds">Автовоспроизведение следующей главы</string>
+    <string name="automaticallyPlayNextChapterWhenCurrentEnds">Когда глава закончится, сразу начинать следующую</string>
     <!-- Автоматическое воспроизведение следующей главы -->
     <string name="autoplayNextChapter">Автоматическое воспроизведение следующей главы</string>
     <!-- Резервное копирование настроек и данных Jabook -->
