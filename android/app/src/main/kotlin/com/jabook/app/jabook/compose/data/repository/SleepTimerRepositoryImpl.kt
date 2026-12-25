@@ -33,6 +33,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -88,7 +89,7 @@ public class SleepTimerRepositoryImpl
                     val newState = updateTimerState()
                     val delayMs = computePollDelayMs(lastState, newState)
                     lastState = newState
-                    delay(delayMs)
+                    awaitNextPoll(_timerState, delayMs)
                 }
             }
         }
@@ -398,6 +399,21 @@ public class SleepTimerRepositoryImpl
                     lastState !is SleepTimerState.Idle -> ACTIVE_POLL_MS
                     else -> IDLE_POLL_MS
                 }
+
+            /**
+             * Waits for the next poll. A timer started from the app ends the idle heartbeat at once: otherwise the
+             * countdown stood still, and an expired timer looked active, for up to a minute.
+             */
+            internal suspend fun awaitNextPoll(
+                state: StateFlow<SleepTimerState>,
+                delayMs: Long,
+            ) {
+                if (state.value is SleepTimerState.Idle) {
+                    withTimeoutOrNull(delayMs) { state.first { it !is SleepTimerState.Idle } }
+                } else {
+                    delay(delayMs)
+                }
+            }
 
             private const val PREFS_NAME: String = "sleep_timer_repository"
             private const val KEY_LAST_FIXED_DURATION_MINUTES: String = "last_fixed_duration_minutes"

@@ -464,6 +464,7 @@ private fun ActiveTimerContent(
         Text(
             text = stringResource(R.string.playbackWillStopAutomatically),
             style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (!detailsText.isNullOrBlank()) {
