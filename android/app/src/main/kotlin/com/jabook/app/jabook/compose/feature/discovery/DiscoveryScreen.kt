@@ -40,14 +40,11 @@ import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.Work
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.carousel.HorizontalMultiBrowseCarousel
-import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
@@ -57,6 +54,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -65,11 +63,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.theme.SurfaceElevationTokens
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.ContrastPolicy
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
+import com.jabook.app.jabook.compose.core.util.rememberCoverModel
 import com.jabook.app.jabook.compose.domain.model.Book
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -145,7 +145,6 @@ public fun DiscoveryScreen(
                 title = stringResource(R.string.discoveryTrending),
                 books = uiState.trending,
                 onBookClick = onBookClick,
-                useCarousel = true,
             )
         }
         item {
@@ -218,13 +217,11 @@ private fun GreetingHeader() {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DiscoveryShelf(
     title: String,
     books: List<Book>,
     onBookClick: (Book) -> Unit,
-    useCarousel: Boolean = false,
 ) {
     Text(
         text = title,
@@ -234,32 +231,16 @@ private fun DiscoveryShelf(
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .semantics { heading() },
     )
-    if (useCarousel) {
-        HorizontalMultiBrowseCarousel(
-            state = rememberCarouselState(itemCount = { books.size }),
-            preferredItemWidth = 148.dp,
-            itemSpacing = 10.dp,
-            contentPadding = PaddingValues(horizontal = 16.dp),
-        ) { index ->
-            val book = books[index]
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp),
+    ) {
+        items(books, key = { it.id }, contentType = { "discovery_book" }) { book ->
             DiscoveryBookCard(
                 book = book,
                 onClick = { onBookClick(book) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.width(148.dp),
             )
-        }
-    } else {
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-        ) {
-            items(books, key = { it.id }, contentType = { "discovery_book" }) { book ->
-                DiscoveryBookCard(
-                    book = book,
-                    onClick = { onBookClick(book) },
-                    modifier = Modifier.width(148.dp),
-                )
-            }
         }
     }
     Spacer(modifier = Modifier.height(10.dp))
@@ -279,16 +260,21 @@ private fun DiscoveryBookCard(
                 Modifier
                     .fillMaxWidth()
                     .height(180.dp)
-                    .background(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = RoundedCornerShape(10.dp),
-                    ),
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = book.title.take(1).ifBlank { "?" },
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            // Covers the letter once loaded; without a cover the letter stays.
+            AsyncImage(
+                model = rememberCoverModel(book),
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop,
             )
         }
         Spacer(modifier = Modifier.height(6.dp))
