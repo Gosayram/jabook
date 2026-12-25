@@ -1818,6 +1818,7 @@
     <string name="addedLabel">Added</string>
     <!-- Error message when magnet URL is missing info hash -->
     <string name="invalidMagnetUrlMissingHash">Invalid magnet URL: missing info hash</string>
+    <string name="invalidMagnetLink">This magnet link is damaged or not supported</string>
     <!-- Error message when info hash has invalid length -->
     <string name="invalidInfoHashLength">Invalid info hash length</string>
     <!-- Error message when download fails to start with error details -->
@@ -3267,6 +3268,7 @@
     <string name="webViewLoadFailed">Failed to load page</string>
     <string name="playbackErrorFallback">Playback error</string>
     <string name="playbackErrorFileNotFound">Audio file not found. Check that the SD card or folder is available, then rescan the library.</string>
+    <string name="playbackErrorBadFile">The audio file is damaged or its format is not supported</string>
     <string name="statsBufferStreaming">%1$s (streaming)</string>
     <string name="statsBufferLocal">%1$s (local)</string>
     <string name="playerShareByFormat">%1$s by %2$s</string>

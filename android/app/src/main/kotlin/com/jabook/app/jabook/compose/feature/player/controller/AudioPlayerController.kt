@@ -367,10 +367,13 @@ public class AudioPlayerController
                     logger.e({ "Playback error: ${error.errorCodeName} - ${error.message}" }, error)
                     _terminalPlaybackErrors.tryEmit(
                         context.getString(
-                            if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) {
-                                R.string.playbackErrorFileNotFound
-                            } else {
-                                R.string.playbackErrorFallback
+                            when (error.errorCode) {
+                                PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND -> R.string.playbackErrorFileNotFound
+                                PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+                                PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+                                PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+                                -> R.string.playbackErrorBadFile
+                                else -> R.string.playbackErrorFallback
                             },
                         ),
                     )

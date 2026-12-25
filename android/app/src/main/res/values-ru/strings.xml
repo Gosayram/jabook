@@ -1830,6 +1830,7 @@
     <string name="addedLabel">Добавлено</string>
     <!-- Сообщение об ошибке, когда в magnet URL отсутствует info hash -->
     <string name="invalidMagnetUrlMissingHash">Неверный magnet URL: отсутствует info hash</string>
+    <string name="invalidMagnetLink">Magnet-ссылка повреждена или не поддерживается</string>
     <!-- Сообщение об ошибке, когда info hash имеет неверную длину -->
     <string name="invalidInfoHashLength">Неверная длина info hash</string>
     <!-- Сообщение об ошибке при неудачном начале загрузки с деталями ошибки -->
@@ -3316,6 +3317,7 @@
     <string name="webViewLoadFailed">Не удалось загрузить страницу</string>
     <string name="playbackErrorFallback">Ошибка воспроизведения</string>
     <string name="playbackErrorFileNotFound">Аудиофайл не найден. Проверьте, доступна ли карта памяти или папка, и пересканируйте библиотеку.</string>
+    <string name="playbackErrorBadFile">Аудиофайл повреждён или его формат не поддерживается</string>
     <string name="statsBufferStreaming">%1$s (стрим)</string>
     <string name="statsBufferLocal">%1$s (локально)</string>
     <string name="playerShareByFormat">%1$s — %2$s</string>

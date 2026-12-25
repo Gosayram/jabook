@@ -65,6 +65,19 @@ class PlaybackErrorPolicyTest {
     }
 
     @Test
+    fun `unrecognized file with skip budget resolves to skip track`() {
+        val resolution =
+            PlaybackErrorPolicy.resolve(
+                errorCode = PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED,
+                hasRetriesLeft = false,
+                canSkipTrack = true,
+                fallbackMessage = null,
+            )
+
+        assertEquals(PlaybackRecoveryAction.SKIP_TRACK, resolution.action)
+    }
+
+    @Test
     fun `unknown error falls back to message and no recovery action`() {
         val resolution =
             PlaybackErrorPolicy.resolve(
