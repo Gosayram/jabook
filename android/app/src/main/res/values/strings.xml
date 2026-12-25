@@ -2558,8 +2558,10 @@
     <string name="playback">Playback</string>
     <!-- Privacy Policy -->
     <string name="privacyPolicy">Privacy Policy</string>
+    <string name="privacyPolicyDescription">What is stored on the device and what is sent</string>
+    <string name="sendDiagnostics">Send diagnostics</string>
+    <string name="sendDiagnosticsDescription">Crash reports and usage statistics, without book titles</string>
     <!-- Privacy Policy placeholder -->
-    <string name="privacyPolicyPlaceholder">Privacy Policy placeholder</string>
     <!-- Required to download torrents -->
     <string name="requiredToDownloadTorrents">Required to download torrents</string>
     <!-- Restore settings and library from backup -->
@@ -2688,7 +2690,6 @@
     <string name="viewModeGrid">Grid view</string>
     <string name="viewModeGrouped">Grouped view</string>
     <!-- Apache 2.0 Open Source License -->
-    <string name="apache20OpenSourceLicense">Apache 2.0 Open Source License</string>
     <!-- Compact list view -->
     <string name="compactListView">Compact list view</string>
     <!-- Seek backward 10s -->

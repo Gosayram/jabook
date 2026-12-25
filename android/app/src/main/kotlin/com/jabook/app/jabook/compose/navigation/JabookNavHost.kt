@@ -330,6 +330,11 @@ public fun JabookNavHost(
                 ),
         ) {
             SettingsScreen(
+                onNavigateToPrivacyPolicy = {
+                    navController.navigate(PrivacyPolicyRoute) {
+                        launchSingleTop = true
+                    }
+                },
                 onNavigateToAuth = {
                     navController.navigate(com.jabook.app.jabook.compose.feature.auth.AuthRoute) {
                         launchSingleTop = true
@@ -370,6 +375,14 @@ public fun JabookNavHost(
         // Audio Settings Screen
         composable<AudioSettingsRoute> {
             com.jabook.app.jabook.compose.feature.settings.AudioSettingsScreen(
+                onNavigateUp = {
+                    navController.navigateUp()
+                },
+            )
+        }
+
+        composable<PrivacyPolicyRoute> {
+            com.jabook.app.jabook.compose.feature.settings.PrivacyPolicyScreen(
                 onNavigateUp = {
                     navController.navigateUp()
                 },

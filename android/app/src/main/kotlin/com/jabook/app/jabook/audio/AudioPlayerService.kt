@@ -338,12 +338,10 @@ public class AudioPlayerService : MediaLibraryService() {
     internal val playbackContextHelper =
         PlaybackContextHelper(
             getActivePlayer = { getActivePlayer() },
-            getCurrentMetadata = { currentMetadata },
             getPlaylistManager = { playlistManager },
             isSleepTimerEndOfChapter = { isSleepTimerEndOfChapter() },
             isSleepTimerEndOfTrack = { isSleepTimerEndOfTrack() },
             isSleepTimerActive = { isSleepTimerActive() },
-            getCurrentBookId = { currentGroupPath },
             isAudioOffloaded = { isAudioVisualizerStateBridgeInitialized() && audioVisualizerStateBridge.isAudioOffloaded.value },
         )
 

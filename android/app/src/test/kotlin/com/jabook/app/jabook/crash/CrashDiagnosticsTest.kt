@@ -41,16 +41,26 @@ class CrashDiagnosticsTest {
     @Test
     fun `setPlaybackContext stores expected crash keys`() {
         CrashDiagnostics.setPlaybackContext(
-            bookTitle = "Book 1",
             playerState = "3",
             playbackSpeed = 1.5f,
             sleepMode = "chapter_end",
         )
 
-        assertEquals("Book 1", fakeSink.keys["current_book"])
         assertEquals("3", fakeSink.keys["player_state"])
         assertEquals("1.5", fakeSink.keys["playback_speed"])
         assertEquals("chapter_end", fakeSink.keys["sleep_mode"])
+    }
+
+    @Test
+    fun `reports never say which book is played`() {
+        val attributes = mapOf("book_id" to "1", "book_title" to "Book 1", "path" to "/books/Book 1", "stage" to "scan")
+
+        CrashDiagnostics.reportNonFatal(tag = "t", throwable = IllegalStateException(), attributes = attributes)
+        CrashDiagnostics.reportUncaughtException(threadName = "main", throwable = IllegalStateException(), attributes = attributes)
+
+        assertEquals("scan", fakeSink.keys["nf_stage"])
+        assertEquals("scan", fakeSink.keys["ue_stage"])
+        assertEquals(emptyList<String>(), fakeSink.keys.keys.filter { "book" in it || "path" in it })
     }
 
     @Test

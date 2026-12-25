@@ -59,6 +59,11 @@
     <!-- WAKE_LOCK: Prevents device from sleeping during audio playback (API 21+) -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
+    <!-- Firebase Analytics adds these; the app has no ads (see res/raw/privacy_policy.md) -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_AD_ID" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_ADSERVICES_ATTRIBUTION" tools:node="remove" />
+
 
     <!-- FOREGROUND_SERVICE: Required for foreground services (Android 9+, API 28+) -->
     <!-- Note: On Android 9+ (API 28+), foreground services require this permission -->
@@ -125,6 +130,10 @@
         android:manageSpaceActivity=".DataManagementActivity"
         tools:targetApi="34"
         tools:ignore="NamespaceTypo,MissingClass">
+        <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_ssaid_collection_enabled" android:value="false" />
+        <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false" />
+
 
         <!-- Android Auto support - enables audiobook playback in cars -->
         <!-- Users can browse library, control playback with steering wheel, use voice commands -->

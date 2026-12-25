@@ -25,7 +25,6 @@ import com.jabook.app.jabook.util.LogUtils
  * Consolidates crash context, actual track index updates, and book completion reset logic.
  *
  * @param getActivePlayer provider for active ExoPlayer instance
- * @param getCurrentMetadata provider for current track metadata map
  * @param getPlaylistManager provider for PlaylistManager (nullable)
  * @param isSleepTimerEndOfChapter check if sleep timer is set to end of chapter
  * @param isSleepTimerEndOfTrack check if sleep timer is set to end of track
@@ -33,12 +32,10 @@ import com.jabook.app.jabook.util.LogUtils
  */
 internal class PlaybackContextHelper(
     private val getActivePlayer: () -> ExoPlayer,
-    private val getCurrentMetadata: () -> Map<String, String>?,
     private val getPlaylistManager: () -> PlaylistManager?,
     private val isSleepTimerEndOfChapter: () -> Boolean,
     private val isSleepTimerEndOfTrack: () -> Boolean,
     private val isSleepTimerActive: () -> Boolean,
-    private val getCurrentBookId: () -> String? = { null },
     private val isAudioOffloaded: () -> Boolean = { false },
 ) {
     /** Updates the actual track index from onMediaItemTransition events. */
@@ -51,13 +48,6 @@ internal class PlaybackContextHelper(
     /** Updates crash diagnostics with current playback context. */
     fun updateCrashPlaybackContext() {
         val player = getActivePlayer()
-        val metadata = getCurrentMetadata()
-        val effectiveTitle =
-            metadata?.get("title")
-                ?: metadata?.get("bookTitle")
-                ?: metadata?.get("album")
-                ?: player.mediaMetadata.albumTitle?.toString()
-                ?: player.mediaMetadata.title?.toString()
         val sleepMode =
             when {
                 isSleepTimerEndOfChapter() -> "chapter_end"
@@ -66,14 +56,12 @@ internal class PlaybackContextHelper(
                 else -> "none"
             }
         CrashDiagnostics.setPlaybackContext(
-            bookTitle = effectiveTitle,
             playerState = player.playbackState.toString(),
             playbackSpeed = player.playbackParameters.speed,
             sleepMode = sleepMode,
         )
         // ponytail: crash enrichment for audio-session diagnostics; values read from already-wired providers
         CrashDiagnostics.setCustomKey("audio_session_id", player.audioSessionId.toString())
-        CrashDiagnostics.setCustomKey("current_book_id", getCurrentBookId())
         CrashDiagnostics.setCustomKey("current_chapter_index", getPlaylistManager()?.actualTrackIndex?.toString() ?: "unknown")
         CrashDiagnostics.setCustomKey("is_offloaded", isAudioOffloaded().toString())
         CrashDiagnostics.setCustomKey("is_playing", player.isPlaying.toString())

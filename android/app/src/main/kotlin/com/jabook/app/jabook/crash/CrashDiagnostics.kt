@@ -14,6 +14,8 @@
 
 package com.jabook.app.jabook.crash
 
+import android.content.Context
+import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import com.jabook.app.jabook.BuildConfig
 
@@ -44,8 +46,30 @@ public object CrashDiagnostics {
     internal var sinkFactory: () -> CrashDiagnosticsSink = { FirebaseCrashDiagnosticsSink() }
     internal var isEnabledOverride: Boolean? = null
 
+    /** What the user listens to and where it is stored stays on the device (see res/raw/privacy_policy.md). */
+    private val PRIVATE_ATTRIBUTES = setOf("book_id", "book_title", "path")
+
+    /** Firebase keeps this choice itself and applies it on every start. */
+    public fun isCollectionEnabled(): Boolean =
+        runCatching { FirebaseCrashlytics.getInstance().isCrashlyticsCollectionEnabled }.getOrDefault(false)
+
+    public fun setCollectionEnabled(
+        context: Context,
+        enabled: Boolean,
+    ) {
+        safeRun {
+            val crashlytics = FirebaseCrashlytics.getInstance()
+            crashlytics.setCrashlyticsCollectionEnabled(enabled)
+            val analytics = FirebaseAnalytics.getInstance(context)
+            analytics.setAnalyticsCollectionEnabled(enabled)
+            if (!enabled) {
+                crashlytics.deleteUnsentReports()
+                analytics.resetAnalyticsData()
+            }
+        }
+    }
+
     public fun setPlaybackContext(
-        bookTitle: String?,
         playerState: String?,
         playbackSpeed: Float?,
         sleepMode: String?,
@@ -53,7 +77,6 @@ public object CrashDiagnostics {
         if (!isEnabled()) return
         safeRun {
             val sink = sinkFactory()
-            sink.setCustomKey("current_book", sanitize(bookTitle))
             sink.setCustomKey("player_state", sanitize(playerState))
             sink.setCustomKey("playback_speed", playbackSpeed?.toString() ?: "unknown")
             sink.setCustomKey("sleep_mode", sanitize(sleepMode))
@@ -104,7 +127,6 @@ public object CrashDiagnostics {
      */
     public fun playerAction(
         action: String,
-        bookId: String,
         positionMs: Long,
     ) {
         CrashBreadcrumbs.add("PLAYER $action pos=${positionMs}ms")
@@ -112,8 +134,7 @@ public object CrashDiagnostics {
         safeRun {
             val sink = sinkFactory()
             sink.setCustomKey("last_player_action", sanitize(action))
-            sink.setCustomKey("last_book_id", sanitize(bookId))
-            sink.log("PLAYER[$action] book=${bookId.take(20)} pos=${positionMs}ms")
+            sink.log("PLAYER[$action] pos=${positionMs}ms")
         }
     }
 
@@ -160,7 +181,9 @@ public object CrashDiagnostics {
         safeRun {
             val sink = sinkFactory()
             sink.setCustomKey("uncaught_thread_name", sanitize(threadName))
-            attributes.entries
+            attributes
+                .filterKeys { it !in PRIVATE_ATTRIBUTES }
+                .entries
                 .sortedBy { it.key }
                 .take(MAX_EXTRA_ATTRIBUTES)
                 .forEach { (key, value) ->
@@ -182,7 +205,9 @@ public object CrashDiagnostics {
         safeRun {
             val sink = sinkFactory()
             sink.setCustomKey("non_fatal_tag", sanitize(tag))
-            attributes.entries
+            attributes
+                .filterKeys { it !in PRIVATE_ATTRIBUTES }
+                .entries
                 .sortedBy { it.key }
                 .take(MAX_EXTRA_ATTRIBUTES)
                 .forEach { (key, value) ->

@@ -2525,8 +2525,10 @@
     <string name="playback">Воспроизведение</string>
     <!-- политика конфиденциальности -->
     <string name="privacyPolicy">Политика конфиденциальности</string>
+    <string name="privacyPolicyDescription">Что хранится на устройстве и что отправляется</string>
+    <string name="sendDiagnostics">Отправлять диагностику</string>
+    <string name="sendDiagnosticsDescription">Отчёты о сбоях и статистика использования, без названий книг</string>
     <!-- Заполнитель Политики конфиденциальности -->
-    <string name="privacyPolicyPlaceholder">Заполнитель Политики конфиденциальности</string>
     <!-- Требуется для скачивания торрентов -->
     <string name="requiredToDownloadTorrents">Требуется для скачивания торрентов</string>
     <!-- Восстановление настроек и библиотеки из резервной копии -->
@@ -2680,7 +2682,6 @@
     <string name="viewModeGrid">Сетка</string>
     <string name="viewModeGrouped">Группировка</string>
     <!-- Лицензия с открытым исходным кодом Apache 2.0 -->
-    <string name="apache20OpenSourceLicense">Лицензия с открытым исходным кодом Apache 2.0</string>
     <!-- Компактный просмотр списка -->
     <string name="compactListView">Компактный просмотр списка</string>
     <!-- Прокрутить назад на 10 секунд -->

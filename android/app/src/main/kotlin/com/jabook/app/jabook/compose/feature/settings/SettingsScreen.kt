@@ -116,6 +116,7 @@ import com.jabook.app.jabook.compose.feature.library.ListeningHeatmap
 import com.jabook.app.jabook.compose.feature.library.shareYearRecap
 import com.jabook.app.jabook.compose.feature.torrent.details
 import com.jabook.app.jabook.compose.feature.torrent.title
+import com.jabook.app.jabook.crash.CrashDiagnostics
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -123,7 +124,6 @@ private object GitHubUrls {
     public const val REPOSITORY = "https://github.com/Gosayram/jabook"
     public const val LICENSE = "$REPOSITORY/blob/main/LICENSE"
     public const val CHANGELOG = "$REPOSITORY/blob/main/CHANGELOG.md"
-    public const val APACHE_LICENSE = "https://www.apache.org/licenses/LICENSE-2.0"
     public const val TELEGRAM_CHANNEL = "https://t.me/jabook_audiobook"
 
     public fun releaseTag(version: String): String {
@@ -152,6 +152,7 @@ private object GitHubUrls {
 public fun SettingsScreen(
     onNavigateToAuth: () -> Unit,
     onNavigateToDebug: () -> Unit = {},
+    onNavigateToPrivacyPolicy: () -> Unit = {},
     onNavigateToScanSettings: () -> Unit = {},
     onNavigateToAudioSettings: () -> Unit = {},
     onNavigateToDownloads: () -> Unit = {},
@@ -211,6 +212,7 @@ public fun SettingsScreen(
     val safeNavigateToAuth = dropUnlessResumed { navigationClickGuard.run(onNavigateToAuth) }
     val safeNavigateToDebug = dropUnlessResumed { navigationClickGuard.run(onNavigateToDebug) }
     val safeNavigateToScanSettings = dropUnlessResumed { navigationClickGuard.run(onNavigateToScanSettings) }
+    val safeNavigateToPrivacyPolicy = dropUnlessResumed { navigationClickGuard.run(onNavigateToPrivacyPolicy) }
     val safeNavigateToAudioSettings = dropUnlessResumed { navigationClickGuard.run(onNavigateToAudioSettings) }
     val safeNavigateToDownloads = dropUnlessResumed { navigationClickGuard.run(onNavigateToDownloads) }
 
@@ -2038,17 +2040,26 @@ public fun SettingsScreen(
                     },
                 )
 
+                if (BuildConfig.HAS_GOOGLE_SERVICES) {
+                    var diagnosticsEnabled by remember { mutableStateOf(CrashDiagnostics.isCollectionEnabled()) }
+                    SettingsSwitchItem(
+                        title = stringResource(R.string.sendDiagnostics),
+                        subtitle = stringResource(R.string.sendDiagnosticsDescription),
+                        checked = diagnosticsEnabled,
+                        onCheckedChange = {
+                            CrashDiagnostics.setCollectionEnabled(context, it)
+                            diagnosticsEnabled = it
+                        },
+                        contentPadding = contentPadding,
+                        itemSpacing = itemSpacing,
+                        smallSpacing = smallSpacing,
+                    )
+                }
+
                 SettingsItem(
                     title = stringResource(R.string.privacyPolicy),
-                    subtitle = stringResource(R.string.apache20OpenSourceLicense),
-                    onClick = {
-                        val intent =
-                            android.content.Intent(
-                                android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse(GitHubUrls.APACHE_LICENSE),
-                            )
-                        context.startActivity(intent)
-                    },
+                    subtitle = stringResource(R.string.privacyPolicyDescription),
+                    onClick = { safeNavigateToPrivacyPolicy() },
                 )
 
                 if (BuildConfig.DEBUG || BuildConfig.FLAVOR != "prod") {
