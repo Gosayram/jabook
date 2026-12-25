@@ -334,7 +334,7 @@ public object MediaModule {
         hasProcessors: Boolean = AudioProcessingSettings.hasAnyProcessorEnabled(settings),
     ): TrackSelectionParameters {
         val isCrossfadeEnabled = settings.isCrossfadeEnabled
-        // 6-flag DSP gate: heavy DSP that requires CPU — skipSilence intentionally excluded
+        // An offloaded sink bypasses every audio processor (DefaultAudioSink.configure), skip silence included.
         val hasDspForOffload =
             settings.normalizeVolume ||
                 settings.speechCompressorLevel != SpeechCompressorLevel.Off ||
@@ -344,7 +344,8 @@ public object MediaModule {
                 settings.autoVolumeLeveling ||
                 settings.noiseGateLevel != NoiseGateLevel.Off ||
                 settings.noiseReductionLevel != com.jabook.app.jabook.audio.processors.NoiseReductionLevel.Off ||
-                settings.crossfeed
+                settings.crossfeed ||
+                settings.skipSilence
         val isOffloadEnabled = !hasDspForOffload && !isCrossfadeEnabled
 
         // Gapless requires offload path without DSP and no crossfade

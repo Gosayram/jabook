@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -757,6 +758,19 @@ class AudioPlayerLibrarySessionCallbackTest {
             val lastPlayed = result.value?.first { it.mediaId == "book://browse-duration" }
             assertEquals(60_000L, lastPlayed?.mediaMetadata?.durationMs)
         }
+
+    @Test
+    fun `play key on an empty player is left to Media3 for playback resumption`() {
+        val player = mock<ExoPlayer>()
+        whenever(player.mediaItemCount).thenReturn(0)
+        whenever(service.getActivePlayer()).thenReturn(player)
+        val playIntent =
+            Intent(Intent.ACTION_MEDIA_BUTTON)
+                .putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY))
+
+        assertFalse(callback.onMediaButtonEvent(session, controller, playIntent))
+        verify(service, never()).play()
+    }
 
     @Test
     fun `onMediaButtonEvent routes NEXT to forward`() {

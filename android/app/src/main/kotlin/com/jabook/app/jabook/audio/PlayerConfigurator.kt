@@ -407,6 +407,10 @@ internal class PlayerConfigurator(
 
             val savedStateForRestore = playlistManager.savedPlaybackState
             val filePathsForRestore = playlistManager.currentFilePaths
+            // Embedded chapters share one file: without their clip bounds each would play the whole file.
+            val playlistItemsForRestore =
+                playlistManager.currentPlaylistItems?.takeIf { items -> items.map(PlaylistItem::path) == filePathsForRestore }
+                    ?: filePathsForRestore.orEmpty().map(::PlaylistItem)
 
             if (savedStateForRestore != null &&
                 filePathsForRestore != null &&
@@ -436,6 +440,7 @@ internal class PlayerConfigurator(
                     try {
                         playlistManager.preparePlaybackOptimized(
                             filePaths = filePathsForRestore,
+                            playlistItems = playlistItemsForRestore,
                             metadata = playlistManager.currentMetadata,
                             initialTrackIndex = savedStateForRestore.currentIndex,
                             initialPosition = savedStateForRestore.currentPosition,

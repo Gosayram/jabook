@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.io.File
 
@@ -206,6 +207,16 @@ public class AudioPlayerLibrarySessionCallback(
             } ?: return super.onMediaButtonEvent(session, controller, intent)
 
         LogUtils.d("AudioPlayerService", "Got media key event: $keyEvent")
+
+        // Nothing loaded (process was restarted): Media3's own handling asks onPlaybackResumption for the last book,
+        // while service.play() on an empty player does nothing.
+        val isPlayKey =
+            keyEvent.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY ||
+                keyEvent.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
+                keyEvent.keyCode == KeyEvent.KEYCODE_HEADSETHOOK
+        if (isPlayKey && service.getActivePlayer().mediaItemCount == 0) {
+            return super.onMediaButtonEvent(session, controller, intent)
+        }
 
         when (keyEvent.keyCode) {
             KEYCODE_MEDIA_NEXT -> {
@@ -1296,7 +1307,7 @@ public class AudioPlayerLibrarySessionCallback(
                 // The snapshot is written once per setPlaylist; Room holds the live progress.
                 val saved = lastSavedPosition(persistedState.groupPath)
                 val resumeIndex = saved?.trackIndex ?: persistedState.currentIndex
-                val resumePosition = saved?.position ?: persistedState.currentPosition
+                var resumePosition = saved?.position ?: persistedState.currentPosition
 
                 val playlist = mutableListOf<MediaItem>()
                 val keptItems = mutableListOf<PlaylistItem>()
@@ -1396,13 +1407,14 @@ public class AudioPlayerLibrarySessionCallback(
                     if (resumeIndex in persistedState.playlistItems.indices) {
                         val currentMediaId = persistedState.playlistItems[resumeIndex].mediaId
                         val newIndex = playlist.indexOfFirst { it.mediaId == currentMediaId }
-                        if (newIndex >= 0) {
-                            correctedIndex = newIndex
-                        } else {
-                            correctedIndex = 0
-                        }
+                        correctedIndex = newIndex
                     } else {
+                        correctedIndex = -1
+                    }
+                    if (correctedIndex < 0) {
+                        // The saved position belongs to the chapter that is gone.
                         correctedIndex = 0
+                        resumePosition = 0L
                     }
 
                     correctedIndex = correctedIndex.coerceIn(0, playlist.size - 1)
@@ -1425,7 +1437,8 @@ public class AudioPlayerLibrarySessionCallback(
                     // before the system controller starts playback.
                     val speed = persistedState.speed
                     if (speed != PlayerPersistenceManager.DEFAULT_PLAYBACK_SPEED) {
-                        service.playbackController?.setSpeed(speed)
+                        // The player throws when it is touched off its own thread.
+                        withContext(Dispatchers.Main) { service.playbackController?.setSpeed(speed) }
                         LogUtils.d(
                             "AudioPlayerService",
                             "Restored playback speed ${speed}x on resumption",

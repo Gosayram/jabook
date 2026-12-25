@@ -211,6 +211,8 @@ internal class PlaylistManager(
      * Prevents an old incremental load from mutating a player after CrossFadePlayer swaps it.
      */
     public fun cancelAsyncLoadingForPlayerSwitch() {
+        // No loader to stop: keep the generation, a book switch with crossfade checks it after its own player swap.
+        if (activeLoadingJob == null) return
         playlistLoadGeneration += 1L
         cancelAndClearActiveLoadingJob()
     }
@@ -305,6 +307,10 @@ internal class PlaylistManager(
         callback: ((Boolean, Exception?) -> Unit)? = null,
         loadGeneration: Long,
     ) {
+        // Pausing saves the position. Do it while currentGroupPath still names the old book, or its position lands
+        // on the new one.
+        withContext(dispatchers.main) { getActivePlayer().playWhenReady = false }
+
         // Clear saved state to prevent restoration from interfering with new playlist
         savedPlaybackState = null
 

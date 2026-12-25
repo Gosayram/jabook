@@ -578,6 +578,23 @@ public class AudioPlayerService : MediaLibraryService() {
     }
 
     /**
+     * Play for widget, tile and notification actions. After a process restart the player is empty: hand Media3 a play
+     * key, which asks [AudioPlayerLibrarySessionCallback.onPlaybackResumption] for the last book.
+     */
+    internal fun playOrResumeLastBook() {
+        if (getActivePlayer().mediaItemCount > 0) {
+            play()
+            return
+        }
+        val playKey = android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PLAY)
+        super.onStartCommand(
+            Intent(Intent.ACTION_MEDIA_BUTTON).putExtra(Intent.EXTRA_KEY_EVENT, playKey),
+            0,
+            0,
+        )
+    }
+
+    /**
      * Posts the minimal "initializing" notification as the foreground one, then drops it again while the player has
      * nothing to show: Media3 posts the real notification once playback has content. False when Android refused the
      * foreground start (Android 12+ background start ban): the caller stops the service.
