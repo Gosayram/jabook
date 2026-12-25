@@ -3351,4 +3351,8 @@
         <item quantity="one">%1$d sharing</item>
         <item quantity="other">%1$d sharing</item>
     </plurals>
+    <string name="siteCheckTitle">RuTracker check</string>
+    <string name="siteCheckText">The site asks you to confirm you are not a robot or to sign in. Do it below and this window will close by itself.</string>
+    <string name="siteCheckNotice">RuTracker asks for a check. Saved details of this release are shown for now.</string>
+    <string name="siteCheckOpen">Pass the check</string>
 </resources>

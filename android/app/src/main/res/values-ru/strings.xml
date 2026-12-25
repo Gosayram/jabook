@@ -3410,4 +3410,8 @@
         <item quantity="many">%1$d раздаются</item>
         <item quantity="other">%1$d раздаются</item>
     </plurals>
+    <string name="siteCheckTitle">Проверка на сайте RuTracker</string>
+    <string name="siteCheckText">Сайт просит подтвердить, что вы не робот, или войти. Сделайте это ниже, и окно закроется само.</string>
+    <string name="siteCheckNotice">RuTracker просит пройти проверку. Пока показаны сохранённые сведения о раздаче.</string>
+    <string name="siteCheckOpen">Пройти проверку</string>
 </resources>

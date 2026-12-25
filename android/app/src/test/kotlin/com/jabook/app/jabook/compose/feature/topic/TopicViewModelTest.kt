@@ -139,6 +139,8 @@ class TopicViewModelTest {
                     avatarPreloader,
                     loggerFactory,
                     settingsRepository,
+                    com.jabook.app.jabook.compose.data.network
+                        .SiteCheck(),
                     context,
                     savedStateHandle,
                 )
@@ -226,6 +228,8 @@ class TopicViewModelTest {
                     avatarPreloader,
                     loggerFactory,
                     settingsRepository,
+                    com.jabook.app.jabook.compose.data.network
+                        .SiteCheck(),
                     context,
                     savedStateHandle,
                 )
@@ -345,6 +349,8 @@ class TopicViewModelTest {
                     avatarPreloader,
                     loggerFactory,
                     settingsRepository,
+                    com.jabook.app.jabook.compose.data.network
+                        .SiteCheck(),
                     context,
                     savedStateHandle,
                 )
@@ -378,6 +384,8 @@ class TopicViewModelTest {
                     avatarPreloader,
                     loggerFactory,
                     settingsRepository,
+                    com.jabook.app.jabook.compose.data.network
+                        .SiteCheck(),
                     context,
                     savedStateHandle,
                 )
@@ -426,6 +434,8 @@ class TopicViewModelTest {
                     avatarPreloader,
                     loggerFactory,
                     settingsRepository,
+                    com.jabook.app.jabook.compose.data.network
+                        .SiteCheck(),
                     context,
                     savedStateHandle,
                 )

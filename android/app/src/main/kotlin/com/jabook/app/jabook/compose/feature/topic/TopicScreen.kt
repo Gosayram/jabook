@@ -265,6 +265,19 @@ public fun TopicScreen(
     }
 }
 
+/** The page is hidden behind a site check: says why details are missing and opens the check. */
+@Composable
+private fun SiteCheckNotice(onOpen: () -> Unit) {
+    androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
+            Text(stringResource(R.string.siteCheckNotice), style = MaterialTheme.typography.bodyMedium)
+            androidx.compose.material3.TextButton(onClick = onOpen, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(R.string.siteCheckOpen))
+            }
+        }
+    }
+}
+
 /**
  * Content displaying topic details.
  */
@@ -289,6 +302,7 @@ private fun TopicDetailsContent(
     val contentPadding = AdaptiveUtils.getContentPaddingOrDefault(windowSizeClass)
     val itemSpacing = AdaptiveUtils.getItemSpacingOrDefault(windowSizeClass)
 
+    val siteBlocked by viewModel.siteBlocked.collectAsStateWithLifecycle()
     var showDownloadMenu by rememberSaveable { mutableStateOf(false) }
     val requestNotificationPermission = rememberNotificationPermissionRequest()
     val listState = rememberLazyListState()
@@ -318,6 +332,10 @@ private fun TopicDetailsContent(
         // Hero: cover beside the full title, author and narrator — the list card's facts are never lost on opening.
         item(key = "header") {
             TopicHeader(details = details, isCompact = isCompact)
+        }
+
+        if (siteBlocked) {
+            item(key = "siteCheck") { SiteCheckNotice(onOpen = { viewModel.openSiteCheck() }) }
         }
 
         // Primary action right under the hero

@@ -297,6 +297,8 @@ public fun JabookApp(
                 LocalWindowSizeClass provides effectiveWindowSizeClass,
                 com.jabook.app.jabook.compose.designsystem.component.LocalAppSnackbar provides appSnackbar,
             ) {
+                com.jabook.app.jabook.compose.feature.webview
+                    .SiteCheckDialog()
                 // Mini-player state management using MiniPlayerViewModel
                 // MiniPlayerViewModel is a lightweight wrapper around AudioPlayerController
                 // Safe to instantiate at app root (no navigation dependencies)

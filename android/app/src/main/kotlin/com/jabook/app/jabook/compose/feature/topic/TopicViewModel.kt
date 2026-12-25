@@ -25,6 +25,8 @@ import androidx.navigation.toRoute
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.data.network.MirrorManager
+import com.jabook.app.jabook.compose.data.network.SiteCheck
+import com.jabook.app.jabook.compose.data.network.isSiteCheck
 import com.jabook.app.jabook.compose.data.preferences.SettingsRepository
 import com.jabook.app.jabook.compose.data.remote.RuTrackerError
 import com.jabook.app.jabook.compose.data.remote.api.RutrackerApi
@@ -95,6 +97,7 @@ public class TopicViewModel
         private val avatarPreloader: AvatarPreloader,
         private val loggerFactory: LoggerFactory,
         private val settingsRepository: SettingsRepository,
+        private val siteCheck: SiteCheck,
         @param:ApplicationContext private val context: Context,
         savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
@@ -130,8 +133,36 @@ public class TopicViewModel
         private var nextPageToLoad: Int? = null // For reverse pagination: tracks next page to load (descending)
         private var refreshGeneration = 0 // bumped by each refresh; load-more drops pages from an older one
 
+        /** The site asks for a check, so the screen shows the saved card (or an error) instead of its page. */
+        public val siteBlocked: StateFlow<Boolean> = siteCheck.blocked
+
+        private var retryAfterCheck: (() -> Unit)? = null
+
         init {
             loadTopicDetails()
+            viewModelScope.launch {
+                siteCheck.passed.collect {
+                    refreshTopicDetails(silent = _uiState.value is TopicUiState.Success)
+                    retryAfterCheck?.invoke()
+                    retryAfterCheck = null
+                }
+            }
+        }
+
+        /** The user passes the check in the dialog; the topic then loads again and [retry] runs. */
+        public fun openSiteCheck(
+            url: String = getTopicUrl(),
+            retry: (() -> Unit)? = null,
+        ) {
+            retryAfterCheck = retry
+            siteCheck.ask(url, byUser = true)
+        }
+
+        private fun askSiteCheckIfBlocked() {
+            val isRutor =
+                com.jabook.app.jabook.compose.domain.model.RutorTopic
+                    .isRutor(topicId)
+            if (siteCheck.blocked.value && !isRutor) siteCheck.ask(getTopicUrl())
         }
 
         private fun loadTopicDetails() {
@@ -214,6 +245,7 @@ public class TopicViewModel
                     }
                 }
                 _isRefreshing.value = false
+                askSiteCheckIfBlocked()
                 fillMissingCover()
             }
         }
@@ -481,7 +513,7 @@ public class TopicViewModel
                     }
                 } catch (e: RuTrackerError.Unauthorized) {
                     logger.w { "Download requires authentication" }
-                    emitMessage(context.getString(R.string.authenticationRequired))
+                    openSiteCheck(loginUrl()) { downloadTorrentRelease(magnetUrl, torrentUrl) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: IllegalStateException) {
@@ -534,6 +566,8 @@ public class TopicViewModel
                                 logger.e { "Response body is null" }
                                 emitMessage(context.getString(R.string.failedToDownloadTorrentFile))
                             }
+                        } else if (response.headers().isSiteCheck()) {
+                            openSiteCheck { downloadTorrentFile() }
                         } else {
                             logger.e { "Failed to download torrent file: ${response.code()}" }
                             emitMessage(
@@ -543,11 +577,12 @@ public class TopicViewModel
                     }
                 } catch (e: RuTrackerError.Unauthorized) {
                     logger.w { "Download torrent file requires authentication" }
-                    emitMessage(context.getString(R.string.authenticationRequired))
+                    openSiteCheck(loginUrl()) { downloadTorrentFile() }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     logger.e(e) { "Error downloading torrent file" }
+                    emitMessage(context.getString(R.string.failedToDownloadTorrentFile))
                 }
             }
         }
@@ -601,6 +636,8 @@ public class TopicViewModel
         public fun retry() {
             loadTopicDetails()
         }
+
+        private fun loginUrl(): String = "${mirrorManager.getBaseUrl()}/forum/login.php"
 
         /**
          * Get URL for opening topic in browser using current mirror.

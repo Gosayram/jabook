@@ -20,9 +20,12 @@ import com.jabook.app.jabook.compose.data.local.dao.OfflineSearchDao
 import com.jabook.app.jabook.compose.data.local.entity.toSearchResult
 import com.jabook.app.jabook.compose.data.network.ConnectivityAwareRequestScheduler
 import com.jabook.app.jabook.compose.data.network.ParserVersionPolicy
+import com.jabook.app.jabook.compose.data.network.SiteCheck
+import com.jabook.app.jabook.compose.data.network.isSiteCheck
 import com.jabook.app.jabook.compose.data.remote.api.RutrackerApi
 import com.jabook.app.jabook.compose.data.remote.mapper.toDomain
 import com.jabook.app.jabook.compose.data.remote.mapper.toDomainFromIndex
+import com.jabook.app.jabook.compose.data.remote.parser.ParsingValidators
 import com.jabook.app.jabook.compose.data.remote.parser.RutrackerParser
 import com.jabook.app.jabook.compose.domain.model.AppError
 import com.jabook.app.jabook.compose.domain.model.Result
@@ -137,6 +140,7 @@ public class RutrackerRepositoryImpl
         loggerFactory: LoggerFactory,
         private val remoteCoverProvider: com.jabook.app.jabook.compose.data.remote.cover.RemoteCoverProvider,
         private val coverCatalog: com.jabook.app.jabook.compose.data.remote.cover.CoverCatalog,
+        private val siteCheck: SiteCheck,
     ) : RutrackerRepository {
         private val logger = loggerFactory.get("RutrackerRepositoryImpl")
 
@@ -338,6 +342,7 @@ public class RutrackerRepositoryImpl
                 val response = api.getTopicDetails(topicId)
 
                 if (!response.isSuccessful) {
+                    if (response.headers().isSiteCheck()) siteCheck.onAnswer(blocked = true)
                     return Result.Error(
                         AppError.NetworkError.HttpError(
                             code = response.code(),
@@ -364,12 +369,17 @@ public class RutrackerRepositoryImpl
                                     responseHtmlLength = html.length,
                                 )
                             logger.w { ParserVersionPolicy.formatBreakageLog(check) }
+                            // Not a changed layout but a check or the sign-in form in place of the topic
+                            if (ParsingValidators.isCloudflareChallenge(html) || ParsingValidators.requiresAuthentication(html)) {
+                                siteCheck.onAnswer(blocked = true)
+                            }
                             return Result.Error(
                                 AppError.ParsingError.Generic("Failed to parse topic details"),
                             )
                         }
 
                 // Map DTO to domain model
+                siteCheck.onAnswer(blocked = false)
                 val domainDetails = dtoDetails.toDomain()
                 if (domainDetails.isValid()) {
                     Result.Success(domainDetails)
