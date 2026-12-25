@@ -30,7 +30,7 @@ import kotlin.math.pow
  * - Measuring LUFS in real-time (400ms sliding window)
  * - Adaptive gain adjustment:
  *   - If level < [AUDIOBOOK_TARGET_LUFS] LUFS (quiet): add gain to reach target
- *   - If level > loud threshold: apply soft limiter
+ *   - If level > loud threshold: reduce gain to reach target
  * - Smooth gain changes (slew rate: 0.5 dB/s) to avoid artifacts
  */
 @UnstableApi
@@ -60,6 +60,8 @@ public class AutoVolumeLeveler : AudioProcessor {
     private var currentGain = 1.0f
     private var targetGain = 1.0f
 
+    private val limiter = PeakLimiter()
+
     // Slew rate: 0.5 dB/s for smooth changes
     private val slewRateDbPerSecond = 0.5f
 
@@ -80,6 +82,7 @@ public class AutoVolumeLeveler : AudioProcessor {
         currentGain = 1.0f
         targetGain = 1.0f
 
+        limiter.configure(sampleRate)
         isActive = true
 
         LogUtils.d(
@@ -239,7 +242,7 @@ public class AutoVolumeLeveler : AudioProcessor {
         val loudThresholdRms = 0.2f // ~ -14 dBFS
 
         // Calculate target gain
-        if (avgRms > 0.001f) { // Avoid division by zero
+        if (avgRms > PAUSE_RMS) { // In a pause the gain holds, otherwise it would swell the room noise
             when {
                 avgRms < quietThresholdRms -> {
                     // Too quiet: boost to target
@@ -272,22 +275,12 @@ public class AutoVolumeLeveler : AudioProcessor {
             currentGain = targetGain
         }
 
-        // Reset input position and apply gain
-        // Optimized: pre-compute constants and combine operations
         input.position(originalPosition)
-        val invMaxValue = 1.0f / Short.MAX_VALUE
-        val maxValue = Short.MAX_VALUE.toFloat()
-
-        for (i in 0 until samples) {
-            for (ch in 0 until channels) {
-                val sample = input.short
-                val normalized = sample * invMaxValue
-                // Shared soft limiter: the old knee (0.95, ratio 0.5) still left peaks above 1 for the hard clip.
-                val amplified = softLimit(normalized * currentGain).coerceIn(-1.0f, 1.0f)
-                val outputSample = (amplified * maxValue).toInt().toShort()
-                output.putShort(outputSample)
-            }
+        val buffer = limiter.scratch(samples * channels)
+        for (i in 0 until samples * channels) {
+            buffer[i] = input.short / Short.MAX_VALUE.toFloat() * currentGain
         }
+        limiter.write(output, samples, channels)
     }
 
     override fun isEnded(): Boolean = inputEnded && queuedInputBytes == 0
@@ -300,8 +293,8 @@ public class AutoVolumeLeveler : AudioProcessor {
         queuedInputBytes = 0
         outputBuffer = null
         inputEnded = false
-        currentGain = 1.0f
-        targetGain = 1.0f
+        // The gain stays: restarting from 1x made a quiet book quiet again for ~20 s after every seek.
+        limiter.reset()
     }
 
     override fun reset() {
@@ -313,6 +306,9 @@ public class AutoVolumeLeveler : AudioProcessor {
 
     public companion object {
         private val EMPTY_BUFFER = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
+
+        /** -50 dBFS. */
+        private const val PAUSE_RMS = 0.003f
 
         /** Audiobook-optimized loudness target. -16 LUFS is better suited for long-form speech than EBU R128 -23. */
         public const val AUDIOBOOK_TARGET_LUFS: Double = -16.0

@@ -21,18 +21,12 @@ import com.jabook.app.jabook.util.LogUtils
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.pow
+import kotlin.math.sqrt
 
 /**
- * Audio processor for volume boost with soft limiter protection.
+ * Audio processor for volume boost (up to 3x, +9.5 dB). Peaks are held by [PeakLimiter].
  *
- * This processor applies gain boost (up to +20 dB ≈ 300%) with protection
- * against clipping using a soft-knee limiter.
- *
- * Features:
- * - Configurable boost levels (50%, 100%, 200%, Auto)
- * - Soft-knee limiter (threshold: -0.3 dBFS)
- * - Look-ahead limiter (5-10 ms) for preventing artifacts
- * - 32-bit float processing for quality
+ * [VolumeBoostLevel.Auto] follows the speech level: a quiet recording gets up to 3x, a loud one nothing.
  */
 @UnstableApi
 public class VolumeBoostProcessor(
@@ -45,9 +39,10 @@ public class VolumeBoostProcessor(
     // Gain multiplier based on boost level
     private var gainMultiplier = 1.0f
 
-    // Limiter threshold: -0.3 dBFS (soft knee)
-    private val limiterThresholdDb = -0.3f
-    private val limiterThresholdLinear = 10.0.pow((limiterThresholdDb / 20.0f).toDouble()).toFloat()
+    // Auto mode: running mean square of the speech, pauses excluded
+    private var speechMeanSquare = 0f
+
+    private val limiter = PeakLimiter()
 
     init {
         // Calculate gain multiplier based on boost level
@@ -57,11 +52,7 @@ public class VolumeBoostProcessor(
                 VolumeBoostLevel.Boost50 -> 1.5f // +50% = 1.5x
                 VolumeBoostLevel.Boost100 -> 2.0f // +100% = 2.0x
                 VolumeBoostLevel.Boost200 -> 3.0f // +200% = 3.0x
-                VolumeBoostLevel.Auto -> {
-                    // Auto mode: will be calculated based on RMS analysis
-                    // For now, use moderate boost
-                    1.5f
-                }
+                VolumeBoostLevel.Auto -> 1.0f // grows while playing, see updateAutoGain
             }
 
         LogUtils.d("VolumeBoostProcessor", "Initialized with boost level: $boostLevel (${gainMultiplier}x)")
@@ -72,7 +63,8 @@ public class VolumeBoostProcessor(
         this.outputAudioFormat = inputAudioFormat
 
         // Only activate if boost is enabled
-        isActive = boostLevel != VolumeBoostLevel.Off && gainMultiplier > 1.0f
+        isActive = boostLevel != VolumeBoostLevel.Off
+        limiter.configure(inputAudioFormat.sampleRate)
 
         LogUtils.d(
             "VolumeBoostProcessor",
@@ -156,7 +148,7 @@ public class VolumeBoostProcessor(
     }
 
     /**
-     * Processes audio buffer with volume boost and soft limiter.
+     * Processes audio buffer with volume boost and limiter.
      */
     private fun processBuffer(
         input: ByteBuffer,
@@ -176,37 +168,44 @@ public class VolumeBoostProcessor(
         applyBoostWithLimiter(input, output, samples, channels)
     }
 
-    /**
-     * Applies volume boost with asymptotic soft limiter.
-     * Optimized: pre-compute constants.
-     */
     private fun applyBoostWithLimiter(
         input: ByteBuffer,
         output: ByteBuffer,
         samples: Int,
         channels: Int,
     ) {
-        val invMaxValue = 1.0f / Short.MAX_VALUE
-        val maxValue = Short.MAX_VALUE.toFloat()
-
-        for (i in 0 until samples) {
-            for (ch in 0 until channels) {
-                val sample = input.short
-                val normalized = sample * invMaxValue
-
-                // Apply gain boost
-                var amplified = normalized * gainMultiplier
-
-                // Asymptotic soft-limit (threshold 0.8 → asymptote 1.0)
-                amplified = softLimit(amplified)
-
-                // Clamp to prevent clipping
-                amplified = amplified.coerceIn(-1.0f, 1.0f)
-
-                val outputSample = (amplified * maxValue).toInt().toShort()
-                output.putShort(outputSample)
-            }
+        val count = samples * channels
+        val buffer = limiter.scratch(count)
+        var sumSquares = 0f
+        for (i in 0 until count) {
+            val sample = input.short / Short.MAX_VALUE.toFloat()
+            buffer[i] = sample
+            sumSquares += sample * sample
         }
+
+        val startGain = gainMultiplier
+        if (boostLevel == VolumeBoostLevel.Auto && count > 0) updateAutoGain(sumSquares / count, samples)
+        val gainStep = if (samples > 0) (gainMultiplier - startGain) / samples else 0f
+        for (i in 0 until count) buffer[i] *= startGain + gainStep * (i / channels)
+
+        limiter.write(output, samples, channels)
+    }
+
+    private fun updateAutoGain(
+        meanSquare: Float,
+        frames: Int,
+    ) {
+        if (meanSquare < AUTO_GATE_MEAN_SQUARE) return
+        val seconds = frames / checkNotNull(inputAudioFormat).sampleRate.toFloat()
+        speechMeanSquare =
+            if (speechMeanSquare == 0f) {
+                meanSquare
+            } else {
+                speechMeanSquare + (meanSquare - speechMeanSquare) * minOf(1f, seconds / AUTO_WINDOW_S)
+            }
+        val target = (AUTO_TARGET_RMS / sqrt(speechMeanSquare)).coerceIn(1f, AUTO_MAX_GAIN)
+        val maxRatio = 10f.pow(AUTO_SLEW_DB_PER_S * seconds / 20f)
+        gainMultiplier = target.coerceIn(gainMultiplier / maxRatio, gainMultiplier * maxRatio)
     }
 
     override fun isEnded(): Boolean = inputEnded && queuedInputBytes == 0
@@ -216,6 +215,8 @@ public class VolumeBoostProcessor(
         queuedInputBytes = 0
         outputBuffer = null
         inputEnded = false
+        // The auto gain stays: a seek must not make the book quiet again.
+        limiter.reset()
     }
 
     override fun reset() {
@@ -227,18 +228,14 @@ public class VolumeBoostProcessor(
 
     public companion object {
         private val EMPTY_BUFFER = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
-    }
-}
 
-// ponytail: asymptotic soft-knee limiter threshold 0.8, maxOver 0.2 — matches Rhythm reference.
-// Shared with LoudnessNormalizer so gain never hard-clips at full scale.
-internal fun softLimit(sample: Float): Float {
-    if (sample == 0f) return 0f
-    val absValue = kotlin.math.abs(sample)
-    val threshold = 0.8f
-    if (absValue <= threshold) return sample
-    val over = absValue - threshold
-    val maxOver = 0.2f
-    val limited = threshold + over / (1f + over / maxOver)
-    return kotlin.math.sign(sample) * limited
+        /** -14 dBFS RMS: loud speech that still leaves the limiter little to do. */
+        private const val AUTO_TARGET_RMS = 0.2f
+
+        /** -45 dBFS RMS: anything below is a pause, it must not pull the gain up. */
+        private const val AUTO_GATE_MEAN_SQUARE = 3.2e-5f
+        private const val AUTO_MAX_GAIN = 3f
+        private const val AUTO_WINDOW_S = 3f
+        private const val AUTO_SLEW_DB_PER_S = 3f
+    }
 }

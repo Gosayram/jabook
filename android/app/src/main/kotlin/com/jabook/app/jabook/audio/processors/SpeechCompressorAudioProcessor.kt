@@ -21,7 +21,6 @@ import com.jabook.app.jabook.util.LogUtils
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.exp
-import kotlin.math.pow
 import kotlin.math.tan
 
 /**
@@ -30,7 +29,7 @@ import kotlin.math.tan
  * Divides audio into low (0-300Hz), mid (300-2000Hz), and high (2000Hz+)
  * bands using 2nd-order Butterworth crossover filters. Each band is compressed
  * independently (RATIO 4:1, attack 10ms, release 100ms) with automatic makeup
- * gain set to 50% of gain reduction.
+ * gain set to 50% of gain reduction, plus a constant gain that keeps normal speech as loud as it was.
  *
  * Intensity levels:
  * - Gentle: threshold -15 dB
@@ -74,13 +73,10 @@ public class SpeechCompressorAudioProcessor(
     private var attackCoeff = 0f
     private var releaseCoeff = 0f
 
-    // Gain LUT over envelope range [thresholdLinear..1]: gain(e) = (thr/e)^((RATIO-1)/RATIO*0.5).
-    // Same soft-knee curve as the closed form, evaluated via linear interpolation (no
-    // per-sample log10/pow on the audio thread). ponytail: linear-in-env indexing;
-    // switch to log-domain index if curve error ever becomes audible.
-    private var gainLut = FloatArray(0)
-    private var thresholdLinear = 0f
-    private var invLutStep = 0f
+    // Half of the 4:1 slope: the other half is what the automatic makeup used to give back
+    private var curve = CompressorCurve(thresholdDb, slope = 0f)
+    private var makeupGain = 1f
+    private val limiter = PeakLimiter()
 
     // Input/output buffer management
     private var queuedInputBuffer: ByteBuffer? = null
@@ -127,16 +123,9 @@ public class SpeechCompressorAudioProcessor(
             // Initialize per-band envelope followers
             envelopes = FloatArray(channels * 3)
 
-            // Precompute per-block gain curve: gain(e) = (thr/e)^((RATIO-1)/RATIO*makeup)
-            thresholdLinear = 10f.pow(thresholdDb / 20f)
-            val exponent = (RATIO - 1f) / RATIO * 0.5f
-            val lut = FloatArray(GAIN_LUT_SIZE)
-            for (i in 0 until GAIN_LUT_SIZE) {
-                val env = thresholdLinear + i * (1f - thresholdLinear) / (GAIN_LUT_SIZE - 1)
-                lut[i] = (thresholdLinear / env).pow(exponent)
-            }
-            gainLut = lut
-            invLutStep = (GAIN_LUT_SIZE - 1) / (1f - thresholdLinear)
+            curve = CompressorCurve(thresholdDb, slope = (RATIO - 1f) / RATIO * 0.5f)
+            makeupGain = 1f / curve.gain(SPEECH_ENVELOPE)
+            limiter.configure(inputAudioFormat.sampleRate)
         }
 
         queuedInputBuffer?.clear()
@@ -225,6 +214,7 @@ public class SpeechCompressorAudioProcessor(
             state.y2 = 0f
         }
         envelopes.fill(0f)
+        limiter.reset()
         queuedInputBuffer?.clear()
         queuedInputBytes = 0
         outputBuffer = null
@@ -265,7 +255,7 @@ public class SpeechCompressorAudioProcessor(
         channels: Int,
     ) {
         val invMaxValue = 1f / Short.MAX_VALUE
-        val maxValue = Short.MAX_VALUE.toFloat()
+        val buffer = limiter.scratch(samples * channels)
 
         for (i in 0 until samples) {
             for (ch in 0 until channels) {
@@ -299,28 +289,13 @@ public class SpeechCompressorAudioProcessor(
                         }
                     envelopes[envIdx] = updatedEnvelope
 
-                    // Gain computer — LUT lookup, no transcendentals on the audio thread.
-                    val totalGain =
-                        if (updatedEnvelope > thresholdLinear) {
-                            val t = (updatedEnvelope - thresholdLinear) * invLutStep
-                            val idx = t.toInt()
-                            if (idx >= GAIN_LUT_SIZE - 1) {
-                                gainLut[GAIN_LUT_SIZE - 1]
-                            } else {
-                                val frac = t - idx
-                                gainLut[idx] + (gainLut[idx + 1] - gainLut[idx]) * frac
-                            }
-                        } else {
-                            1f
-                        }
-                    sum += bandSample * totalGain
+                    sum += bandSample * curve.gain(updatedEnvelope)
                 }
 
-                // Clamp and output
-                val clamped = sum.coerceIn(-1f, 1f)
-                output.putShort((clamped * maxValue).toInt().toShort())
+                buffer[i * channels + ch] = sum * makeupGain
             }
         }
+        limiter.write(output, samples, channels)
     }
 
     /**
@@ -385,7 +360,9 @@ public class SpeechCompressorAudioProcessor(
         private const val RATIO = 4f
         private const val ATTACK_MS = 10f
         private const val RELEASE_MS = 100f
-        private const val GAIN_LUT_SIZE = 512
+
+        /** Band envelope of speech at the usual audiobook level (-18 dBFS RMS). */
+        private const val SPEECH_ENVELOPE = 0.25f
         private val EMPTY_BUFFER = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
     }
 }

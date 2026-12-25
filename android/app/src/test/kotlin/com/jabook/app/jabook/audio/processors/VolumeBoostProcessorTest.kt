@@ -23,6 +23,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 @RunWith(RobolectricTestRunner::class)
 class VolumeBoostProcessorTest {
@@ -48,12 +52,73 @@ class VolumeBoostProcessorTest {
     }
 
     @Test
-    fun `dead look-ahead state is removed`() {
-        val fieldNames = VolumeBoostProcessor::class.java.declaredFields.map { it.name }
-        assertTrue(
-            "No look-ahead fields should remain: $fieldNames",
-            fieldNames.none { it.contains("lookahead", ignoreCase = true) },
-        )
+    fun `a boosted loud tone keeps its shape`() {
+        val processor = configureProcessor(VolumeBoostLevel.Boost200)
+        val input = tone(amplitude = 0.7f, frames = 44_100)
+
+        val output = process(processor, input)
+
+        assertTrue("peak is ${output.maxOf { abs(it) }}", output.all { abs(it) <= 1f })
+        // A clean sine is input * constant; the old waveshaper left about 17% of something else.
+        val distortion = residual(input.copyOfRange(22_050, 44_100), output.copyOfRange(22_050, 44_100))
+        assertTrue("distortion is $distortion", distortion < 0.03f)
+    }
+
+    @Test
+    fun `auto raises a quiet book, leaves a loud one and survives a seek`() {
+        val quiet = configureProcessor(VolumeBoostLevel.Auto)
+        val quietTone = tone(amplitude = 0.05f, frames = 44_100 * 6)
+        val raised = process(quiet, quietTone)
+        assertTrue(rms(raised.copyOfRange(44_100 * 5, 44_100 * 6)) > 2.8f * rms(quietTone))
+
+        quiet.flush(AudioProcessor.StreamMetadata.DEFAULT)
+        assertTrue(rms(process(quiet, tone(amplitude = 0.05f, frames = 4_410))) > 2.8f * rms(quietTone))
+
+        val loudTone = tone(amplitude = 0.5f, frames = 44_100 * 3)
+        val loud = process(configureProcessor(VolumeBoostLevel.Auto), loudTone)
+        assertTrue(rms(loud) < 1.02f * rms(loudTone))
+    }
+
+    @Test
+    fun `auto does not raise a pause`() {
+        val pause = tone(amplitude = 0.002f, frames = 44_100 * 3)
+
+        val output = process(configureProcessor(VolumeBoostLevel.Auto), pause)
+
+        assertTrue(rms(output) < 1.05f * rms(pause))
+    }
+
+    private fun tone(
+        amplitude: Float,
+        frames: Int,
+    ): FloatArray = FloatArray(frames) { amplitude * sin(2.0 * PI * 200.0 * it / 44_100).toFloat() }
+
+    private fun rms(samples: FloatArray): Float = sqrt(samples.sumOf { (it * it).toDouble() } / samples.size).toFloat()
+
+    /** Share of [output] that is not [input] times a constant. */
+    private fun residual(
+        input: FloatArray,
+        output: FloatArray,
+    ): Float {
+        val gain = input.indices.sumOf { (input[it] * output[it]).toDouble() } / input.sumOf { (it * it).toDouble() }
+        return rms(FloatArray(input.size) { output[it] - (gain * input[it]).toFloat() }) / rms(output)
+    }
+
+    private fun process(
+        processor: VolumeBoostProcessor,
+        input: FloatArray,
+    ): FloatArray {
+        val result = ArrayList<Float>(input.size)
+        for (start in input.indices step 1_024) {
+            val chunk = input.copyOfRange(start, minOf(start + 1_024, input.size))
+            val buffer = ByteBuffer.allocateDirect(chunk.size * 2).order(ByteOrder.nativeOrder())
+            chunk.forEach { buffer.putShort((it * Short.MAX_VALUE).toInt().toShort()) }
+            buffer.flip()
+            processor.queueInput(buffer)
+            val output = processor.output
+            while (output.hasRemaining()) result.add(output.short / Short.MAX_VALUE.toFloat())
+        }
+        return result.toFloatArray()
     }
 
     private fun configureProcessor(level: VolumeBoostLevel): VolumeBoostProcessor {

@@ -20,8 +20,6 @@ import androidx.media3.common.util.UnstableApi
 import com.jabook.app.jabook.util.LogUtils
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.exp
-import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
@@ -30,10 +28,10 @@ import kotlin.math.sqrt
  * Makes quiet parts louder and loud parts softer for comfortable listening
  * of audiobooks.
  *
- * Compression parameters by level:
- * - Gentle: threshold -32 dB, ratio 2:1, attack 10 ms, release 80 ms
- * - Medium: threshold -24 dB, ratio 3:1, attack 5 ms, release 60 ms
- * - Strong: threshold -18 dB, ratio 4:1, attack 3 ms, release 40 ms
+ * Compression parameters by level (attack 5 ms, release 150 ms):
+ * - Gentle: threshold -26 dB, ratio 2:1
+ * - Medium: threshold -30 dB, ratio 2.5:1
+ * - Strong: threshold -34 dB, ratio 3:1
  */
 @UnstableApi
 public class DynamicRangeCompressor(
@@ -44,27 +42,24 @@ public class DynamicRangeCompressor(
     private var isActive = false
 
     // Compression parameters
-    private var thresholdDb = -32.0f
+    private var thresholdDb = -26.0f
     private var ratio = 2.0f
-    private var attackMs = 10.0f
-    private var releaseMs = 80.0f
+    private val attackMs = 5.0f
+    private val releaseMs = 150.0f
 
     // Envelope follower state
     private var envelopeLevel = 0.0f
-    private var gainReduction = 0.0f
 
     // Attack and release coefficients (calculated from time constants)
     private var attackCoeff = 0.0f
     private var releaseCoeff = 0.0f
 
-    // Threshold in linear scale
-    private var thresholdLinear = 0.0f
+    private var curve = CompressorCurve(thresholdDb, slope = 0f)
 
     // Makeup gain to compensate for level reduction
     private var makeupGain = 1.0f
 
-    // Scratch frame buffer (sized in configure, reused per frame)
-    private var channelSamples = ShortArray(0)
+    private val limiter = PeakLimiter()
 
     // Input/output buffers
     private var queuedInputBuffer: ByteBuffer? = null
@@ -80,22 +75,16 @@ public class DynamicRangeCompressor(
                 isActive = false
             }
             DRCLevel.Gentle -> {
-                thresholdDb = -32.0f
+                thresholdDb = -26.0f
                 ratio = 2.0f
-                attackMs = 10.0f
-                releaseMs = 80.0f
             }
             DRCLevel.Medium -> {
-                thresholdDb = -24.0f
-                ratio = 3.0f
-                attackMs = 5.0f
-                releaseMs = 60.0f
+                thresholdDb = -30.0f
+                ratio = 2.5f
             }
             DRCLevel.Strong -> {
-                thresholdDb = -18.0f
-                ratio = 4.0f
-                attackMs = 3.0f
-                releaseMs = 40.0f
+                thresholdDb = -34.0f
+                ratio = 3.0f
             }
         }
 
@@ -117,23 +106,18 @@ public class DynamicRangeCompressor(
         if (isActive) {
             val sampleRate = inputAudioFormat.sampleRate
 
-            channelSamples = ShortArray(inputAudioFormat.channelCount)
-
-            // Convert threshold from dB to linear
-            thresholdLinear = 10.0.pow((thresholdDb / 20.0f).toDouble()).toFloat()
-
             // Calculate attack and release coefficients
             // Using exponential smoothing: coeff = 1 - exp(-1 / (time * sampleRate))
             attackCoeff = 1.0f - kotlin.math.exp(-1.0f / (attackMs * sampleRate / 1000.0f))
             releaseCoeff = 1.0f - kotlin.math.exp(-1.0f / (releaseMs * sampleRate / 1000.0f))
 
-            // Calculate makeup gain (compensate for average level reduction)
-            // Approximate: makeup = sqrt(ratio) for gentle compensation
-            makeupGain = kotlin.math.sqrt(ratio.toDouble()).toFloat()
+            curve = CompressorCurve(thresholdDb, slope = 1f - 1f / ratio)
+            // What normal speech loses is given back, so only the quiet and the loud parts change
+            makeupGain = 1f / curve.gain(SPEECH_ENVELOPE)
+            limiter.configure(sampleRate)
 
             // Reset envelope follower
             envelopeLevel = 0.0f
-            gainReduction = 0.0f
         }
 
         queuedInputBuffer?.clear()
@@ -146,7 +130,7 @@ public class DynamicRangeCompressor(
             "Configured: sampleRate=${inputAudioFormat.sampleRate}, " +
                 "channels=${inputAudioFormat.channelCount}, " +
                 "isActive=$isActive, " +
-                "threshold=$thresholdLinear, " +
+                "threshold=$thresholdDb, " +
                 "attackCoeff=$attackCoeff, " +
                 "releaseCoeff=$releaseCoeff",
         )
@@ -248,67 +232,31 @@ public class DynamicRangeCompressor(
         samples: Int,
         channels: Int,
     ) {
-        // Pre-compute constants
-        val invMaxValue = 1.0f / Short.MAX_VALUE
-        val maxValue = Short.MAX_VALUE.toFloat()
+        val buffer = limiter.scratch(samples * channels)
         val invChannels = 1.0f / channels
 
         for (i in 0 until samples) {
-            // Calculate RMS across all channels for this sample (single pass)
+            // One envelope for all channels, so that the stereo image does not move
             var sumSquares = 0.0f
-            val sampleStartPos = input.position()
-
-            // Read all channel samples first
             for (ch in 0 until channels) {
-                val sample = input.short
-                channelSamples[ch] = sample
-                val normalized = sample * invMaxValue
-                sumSquares += normalized * normalized
+                val sample = input.short / Short.MAX_VALUE.toFloat()
+                buffer[i * channels + ch] = sample
+                sumSquares += sample * sample
             }
+            val level = sqrt(sumSquares * invChannels)
+            envelopeLevel += (level - envelopeLevel) * if (level > envelopeLevel) attackCoeff else releaseCoeff
 
-            val rms = kotlin.math.sqrt(sumSquares * invChannels)
-
-            // Update envelope follower
-            if (rms > envelopeLevel) {
-                // Attack: fast response to increasing level
-                envelopeLevel += (rms - envelopeLevel) * attackCoeff
-            } else {
-                // Release: slow response to decreasing level
-                envelopeLevel += (rms - envelopeLevel) * releaseCoeff
-            }
-
-            // Calculate gain reduction based on threshold and ratio
-            if (envelopeLevel > thresholdLinear) {
-                val excess = envelopeLevel - thresholdLinear
-                val compressedExcess = excess / ratio
-                val targetLevel = thresholdLinear + compressedExcess
-                gainReduction = targetLevel / envelopeLevel
-            } else {
-                gainReduction = 1.0f // No compression below threshold
-            }
-
-            // Apply compression with reduction-proportional makeup gain.
-            // ponytail: linear interpolation of makeupGain^reduction01 between unity and
-            // full makeup — avoids a per-sample pow on the audio thread; use real pow
-            // if curve fidelity ever matters.
-            val reduction01 = ((1f - gainReduction) * ratio / (ratio - 1f)).coerceIn(0f, 1f)
-            val scaledMakeup = 1f + reduction01 * (makeupGain - 1f)
-            val finalGain = gainReduction * scaledMakeup
-            for (ch in 0 until channels) {
-                val normalized = channelSamples[ch] * invMaxValue
-                val compressed = normalized * finalGain
-                val clamped = compressed.coerceIn(-1.0f, 1.0f)
-                val outputSample = (clamped * maxValue).toInt().toShort()
-                output.putShort(outputSample)
-            }
+            val finalGain = curve.gain(envelopeLevel) * makeupGain
+            for (ch in 0 until channels) buffer[i * channels + ch] *= finalGain
         }
+        limiter.write(output, samples, channels)
     }
 
     override fun isEnded(): Boolean = inputEnded && queuedInputBytes == 0
 
     override fun flush(streamMetadata: StreamMetadata) {
         envelopeLevel = 0.0f
-        gainReduction = 0.0f
+        limiter.reset()
         queuedInputBuffer?.clear()
         queuedInputBytes = 0
         outputBuffer = null
@@ -324,5 +272,8 @@ public class DynamicRangeCompressor(
 
     public companion object {
         private val EMPTY_BUFFER = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
+
+        /** Envelope of speech at the usual audiobook level (-18 dBFS RMS). */
+        private const val SPEECH_ENVELOPE = 0.31f
     }
 }

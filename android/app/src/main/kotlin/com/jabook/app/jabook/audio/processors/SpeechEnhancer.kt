@@ -20,6 +20,7 @@ import androidx.media3.common.util.UnstableApi
 import com.jabook.app.jabook.util.LogUtils
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.abs
 import kotlin.math.pow
 
 /**
@@ -28,8 +29,7 @@ import kotlin.math.pow
  * Improves speech clarity in audiobooks through frequency correction:
  * - High-pass filter (<120 Hz, -12 dB/octave) - removes low-frequency noise
  * - Peak EQ (2-4 kHz, +3-6 dB, Q=1.5) - enhances speech formants
- * - DeEsser (4-8 kHz, dynamic suppression) - reduces sibilance
- * - Gentle compression (threshold -28 dB, ratio 2:1) - stabilizes level
+ * - Gentle compression (threshold -28 dB, ratio 2:1) with makeup gain - stabilizes level, keeps the loudness
  */
 @UnstableApi
 public class SpeechEnhancer : AudioProcessor {
@@ -44,9 +44,8 @@ public class SpeechEnhancer : AudioProcessor {
     private val peakEqQ = 1.5f
 
     // Compression parameters (gentle)
-    private val compressionThresholdDb = -28.0f
-    private val compressionRatio = 2.0f
-    private val compressionThresholdLinear = 10.0.pow((compressionThresholdDb / 20.0f).toDouble()).toFloat()
+    private val compressionCurve = CompressorCurve(thresholdDb = -28f, slope = 0.5f)
+    private val limiter = PeakLimiter()
 
     // High-pass filter state (simple first-order IIR), per channel
     private var highPassAlpha = 0.0f
@@ -63,7 +62,6 @@ public class SpeechEnhancer : AudioProcessor {
 
     // Compression state
     private var compressionEnvelope = 0.0f
-    private var compressionGainReduction = 1.0f
     private var compressionAttackCoeff = 0f
     private var compressionReleaseCoeff = 0f
 
@@ -105,7 +103,7 @@ public class SpeechEnhancer : AudioProcessor {
 
         // Reset states
         compressionEnvelope = 0.0f
-        compressionGainReduction = 1.0f
+        limiter.configure(inputAudioFormat.sampleRate)
 
         isActive = true
 
@@ -214,54 +212,30 @@ public class SpeechEnhancer : AudioProcessor {
         samples: Int,
         channels: Int,
     ) {
-        // Pre-compute constants
-        val invMaxValue = 1.0f / Short.MAX_VALUE
-        val maxValue = Short.MAX_VALUE.toFloat()
-        val compressionAttack = compressionAttackCoeff
-        val compressionRelease = compressionReleaseCoeff
-        val invCompressionRatio = 1.0f / compressionRatio
+        val buffer = limiter.scratch(samples * channels)
 
         for (i in 0 until samples) {
+            var level = 0f
             for (ch in 0 until channels) {
-                val sample = input.short
-                var normalized = sample * invMaxValue // Faster than division
-
-                // 1. High-pass filter (<120 Hz); the old y = x - (1 - a) * y1 was flat from DC to Nyquist
-                val x = normalized
-                normalized = highPassAlpha * (highPassPrev[ch] + x - highPassPrevIn[ch])
+                // 1. High-pass filter (<120 Hz)
+                val x = input.short / Short.MAX_VALUE.toFloat()
+                val highPassed = highPassAlpha * (highPassPrev[ch] + x - highPassPrevIn[ch])
                 highPassPrevIn[ch] = x
-                highPassPrev[ch] = normalized
+                highPassPrev[ch] = highPassed
 
                 // 2. Peak EQ (3 kHz boost via biquad — frequency-selective, not broadband)
-                normalized = processPeakEqBiquad(normalized, ch)
-
-                // (No de-esser: the old one snapped gain on any loud sample in the full band - audible distortion.)
-
-                // 4. Gentle compression (threshold -28 dB, ratio 2:1)
-                val absLevel = if (normalized >= 0) normalized else -normalized
-                if (absLevel > compressionEnvelope) {
-                    compressionEnvelope += (absLevel - compressionEnvelope) * compressionAttack
-                } else {
-                    compressionEnvelope += (absLevel - compressionEnvelope) * compressionRelease
-                }
-
-                if (compressionEnvelope > compressionThresholdLinear) {
-                    val excess = compressionEnvelope - compressionThresholdLinear
-                    val compressedExcess = excess * invCompressionRatio // Faster than division
-                    val targetLevel = compressionThresholdLinear + compressedExcess
-                    compressionGainReduction = targetLevel / compressionEnvelope
-                } else {
-                    compressionGainReduction = 1.0f
-                }
-
-                normalized *= compressionGainReduction
-
-                // Clamp and output
-                normalized = normalized.coerceIn(-1.0f, 1.0f)
-                val outputSample = (normalized * maxValue).toInt().toShort()
-                output.putShort(outputSample)
+                val equalized = processPeakEqBiquad(highPassed, ch)
+                buffer[i * channels + ch] = equalized
+                level = maxOf(level, abs(equalized))
             }
+
+            // 3. Gentle compression, one envelope for all channels so that the stereo image does not move
+            compressionEnvelope += (level - compressionEnvelope) *
+                if (level > compressionEnvelope) compressionAttackCoeff else compressionReleaseCoeff
+            val gain = compressionCurve.gain(compressionEnvelope) * MAKEUP_GAIN
+            for (ch in 0 until channels) buffer[i * channels + ch] *= gain
         }
+        limiter.write(output, samples, channels)
     }
 
     override fun isEnded(): Boolean = inputEnded && queuedInputBytes == 0
@@ -279,7 +253,7 @@ public class SpeechEnhancer : AudioProcessor {
             }
         }
         compressionEnvelope = 0.0f
-        compressionGainReduction = 1.0f
+        limiter.reset()
         queuedInputBuffer?.clear()
         queuedInputBytes = 0
         outputBuffer = null
@@ -319,6 +293,7 @@ public class SpeechEnhancer : AudioProcessor {
 
     public companion object {
         private val EMPTY_BUFFER = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
+        private const val MAKEUP_GAIN = 2.7f
         private const val COMPRESSION_ATTACK_S = 0.010f
         private const val COMPRESSION_RELEASE_S = 0.100f
 
