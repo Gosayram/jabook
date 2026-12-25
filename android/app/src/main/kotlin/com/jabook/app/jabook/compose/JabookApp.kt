@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -313,7 +314,7 @@ public fun JabookApp(
                     // highlighted instead of none.
                     val currentTopLevel =
                         appState.topLevelDestinations.firstOrNull { currentDestination.isTopLevelDestinationInHierarchy(it) }
-                    var lastTopLevel by remember { mutableStateOf<TopLevelDestination?>(null) }
+                    var lastTopLevel by rememberSaveable { mutableStateOf<TopLevelDestination?>(null) }
                     if (currentTopLevel != null && currentTopLevel != lastTopLevel) {
                         androidx.compose.runtime.SideEffect { lastTopLevel = currentTopLevel }
                     }
