@@ -82,6 +82,7 @@ import com.jabook.app.jabook.compose.navigation.SettingsRoute
 import com.jabook.app.jabook.compose.navigation.TopLevelDestination
 import com.jabook.app.jabook.compose.navigation.rememberJabookAppState
 import com.jabook.app.jabook.ui.theme.JabookTheme
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal const val SETTINGS_BADGE_TEST_TAG: String = "settings_badge"
@@ -238,17 +239,24 @@ public fun JabookApp(
 
     // Handle deep links when intent changes
     androidx.compose.runtime.LaunchedEffect(intent) {
-        if (intent != null) {
-            // External launches carry FLAG_ACTIVITY_NEW_TASK, on which NavController.handleDeepLink
-            // finish()es and restarts the whole task (1–2 s blank window). The activity is singleTop
-            // and already received the intent, so navigate in place.
-            val inPlace =
-                android.content.Intent(intent).apply {
-                    flags = flags and
-                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK
-                            .inv()
-                }
-            appState.navController.handleDeepLink(inPlace)
+        val target = intent?.data
+        if (target != null) {
+            // Not NavController.handleDeepLink: with FLAG_ACTIVITY_NEW_TASK it restarts the whole task, without it it
+            // pops the entire back stack, so Back from a notification's target left the app. singleTop: on a cold
+            // start the NavHost has already opened the same target.
+            val navController = appState.navController
+            // The graph is set once the NavHost is composed.
+            navController.currentBackStackEntryFlow.first()
+            val request =
+                androidx.navigation.NavDeepLinkRequest.Builder
+                    .fromUri(target)
+                    .build()
+            if (navController.graph.hasDeepLink(request)) {
+                navController.navigate(
+                    request,
+                    androidx.navigation.navOptions { launchSingleTop = true },
+                )
+            }
         }
     }
 

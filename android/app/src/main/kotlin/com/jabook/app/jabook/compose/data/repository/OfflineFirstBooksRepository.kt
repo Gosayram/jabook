@@ -57,7 +57,6 @@ public class OfflineFirstBooksRepository
         private val downloadQueueDao: DownloadQueueDao,
         private val chaptersDao: com.jabook.app.jabook.compose.data.local.dao.ChaptersDao,
         private val scanPathDao: com.jabook.app.jabook.compose.data.local.dao.ScanPathDao,
-        private val playerPersistenceManager: com.jabook.app.jabook.audio.PlayerPersistenceManager,
         private val localBookScanner: com.jabook.app.jabook.compose.data.local.scanner.LocalBookScanner,
         private val loggerFactory: LoggerFactory,
     ) : BooksRepository {
@@ -69,17 +68,19 @@ public class OfflineFirstBooksRepository
 
         // Chapter durations per book don't change between saves — cache them so the
         // 5-second playback-position save doesn't re-read every chapter on the hot path.
-        // Access-order LRU, bounded, thread-safe (repository is a singleton).
-        private val chapterDurationsCache: MutableMap<String, List<Long>> =
+        // Access-order LRU, bounded, thread-safe (repository is a singleton). Kept with the book's total duration: a
+        // library scan writes chapters past this class, and a changed total marks the entry as stale.
+        private val chapterDurationsCache: MutableMap<String, Pair<Long, List<Long>>> =
             java.util.Collections.synchronizedMap(
-                object : java.util.LinkedHashMap<String, List<Long>>(16, 0.75f, true) {
-                    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, List<Long>>): Boolean =
+                object : java.util.LinkedHashMap<String, Pair<Long, List<Long>>>(16, 0.75f, true) {
+                    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, List<Long>>>): Boolean =
                         size > MAX_CACHED_BOOK_DURATIONS
                 },
             )
 
         public companion object {
             private const val MAX_CACHED_BOOK_DURATIONS = 32
+            private const val FULLY_PLAYED_PROGRESS = 0.95f
         }
 
         override fun getScanProgress(): Flow<com.jabook.app.jabook.compose.data.model.ScanProgress> = localBookScanner.scanProgress
@@ -90,33 +91,22 @@ public class OfflineFirstBooksRepository
                 val books = entities.toBooks()
                 when (sortOrder) {
                     BookSortOrder.BY_ACTIVITY -> {
-                        // Gather player state for all books in one snapshot read
-                        // (N per-book prefs reads + JSON decodes used to run on every Flow emission,
-                        // which the 5-second playback-position save re-triggers).
-                        // Since this is inside a suspend map, we can call suspend functions
-                        val playerStates = playerPersistenceManager.getPlayerStates(books.map { it.id })
+                        // The book row: the player's own snapshot is written once per load and has no progress.
                         val booksWithStatus =
                             books.map { book ->
-                                val state = playerStates[book.id]
-                                val status =
-                                    if (state != null) {
-                                        val percentage =
-                                            com.jabook.app.jabook.audio.CompletionStatusHelper
-                                                .calculateCompletionPercentage(
-                                                    state.positionMs,
-                                                    state.durationMs,
-                                                )
-                                        com.jabook.app.jabook.audio.CompletionStatusHelper
-                                            .getCompletionStatus(percentage)
-                                    } else {
-                                        androidx.media3.session.MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_NOT_PLAYED
-                                    }
-
                                 BookWithStatus(
                                     book = book,
-                                    completionStatus = status,
-                                    lastPlayedTimestamp = state?.lastPlayedTimestamp ?: 0L,
-                                    completedTimestamp = state?.completedTimestamp ?: 0L,
+                                    completionStatus =
+                                        when {
+                                            book.progress >= FULLY_PLAYED_PROGRESS ->
+                                                androidx.media3.session.MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_FULLY_PLAYED
+                                            book.lastPlayedDate != null ->
+                                                androidx.media3.session.MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_PARTIALLY_PLAYED
+                                            else ->
+                                                androidx.media3.session.MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_NOT_PLAYED
+                                        },
+                                    lastPlayedTimestamp = book.lastPlayedDate ?: 0L,
+                                    completedTimestamp = book.lastPlayedDate ?: 0L,
                                 )
                             }
                         booksWithStatus.sortByActivity()
@@ -314,12 +304,12 @@ public class OfflineFirstBooksRepository
                         // (they don't change between saves) to avoid reading ALL chapters
                         // on the every-5-seconds hot path.
                         val trackDurations =
-                            chapterDurationsCache.getOrPut(bookId) {
-                                chaptersDao
+                            chapterDurationsCache[bookId]?.takeIf { it.first == book.totalDuration }?.second
+                                ?: chaptersDao
                                     .getChaptersByBookId(bookId)
                                     .sortedBy { it.chapterIndex }
                                     .map { it.duration }
-                            }
+                                    .also { if (it.isNotEmpty()) chapterDurationsCache[bookId] = book.totalDuration to it }
                         if (trackDurations.isNotEmpty()) {
                             CompletionStatusHelper
                                 .calculateCompletionPercentageWithTracks(

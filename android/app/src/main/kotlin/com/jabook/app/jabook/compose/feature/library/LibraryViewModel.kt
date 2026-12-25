@@ -582,6 +582,11 @@ public class LibraryViewModel
                 }
         }
 
+        /** The screen has handled the finished scan. */
+        public fun consumeScanCompleted() {
+            if (_scanState.value is ScanState.Completed) _scanState.value = ScanState.Idle
+        }
+
         /**
          * Cancel the currently running library scan.
          */

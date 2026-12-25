@@ -61,6 +61,13 @@ public class LibraryScanWorker
     ) : CoroutineWorker(appContext, params) {
         private val logger = loggerFactory.get("LibraryScanWorker")
 
+        /** False when the shared storage volume holding [file] is ejected. Paths outside shared storage are always there. */
+        private fun isVolumeMounted(file: java.io.File): Boolean {
+            if (!file.path.startsWith("/storage/")) return true
+            val state = android.os.Environment.getExternalStorageState(file)
+            return state == android.os.Environment.MEDIA_MOUNTED || state == android.os.Environment.MEDIA_MOUNTED_READ_ONLY
+        }
+
         public companion object {
             public const val WORK_NAME: String = "library_scan_work"
             public const val WORK_TAG: String = "library_scan"
@@ -228,14 +235,16 @@ public class LibraryScanWorker
                                             deletedCount++
                                             continue
                                         }
-                                        if (!bookDir.exists() || !bookDir.isDirectory) {
+                                        // exists(), not isDirectory: a book played straight from a torrent is one file.
+                                        if (!bookDir.exists()) {
                                             val coveringRoots = scanRoots.filter { book.localPath.startsWith(it) }
                                             val rootMissing =
                                                 coveringRoots.isNotEmpty() &&
                                                     coveringRoots.none { java.io.File(it).isDirectory }
-                                            if (rootMissing) {
+                                            // Without custom folders no scan root covers the book: ask the volume itself.
+                                            if (rootMissing || !isVolumeMounted(bookDir)) {
                                                 logger.w {
-                                                    "Skipping deletion of ${book.localPath}: covering scan root missing (possibly unmounted)"
+                                                    "Skipping deletion of ${book.localPath}: its folder root or volume is missing (possibly unmounted)"
                                                 }
                                                 continue
                                             }

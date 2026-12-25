@@ -1184,7 +1184,7 @@ public fun SettingsScreen(
                 val backupState by viewModel.backupState.collectAsStateWithLifecycle()
 
                 var showImportConfirmation by rememberSaveable { mutableStateOf(false) }
-                var selectedBackupUri by remember { mutableStateOf<android.net.Uri?>(null) }
+                var selectedBackupUri by rememberSaveable { mutableStateOf<android.net.Uri?>(null) }
 
                 val importFilePicker =
                     androidx.activity.compose.rememberLauncherForActivityResult(

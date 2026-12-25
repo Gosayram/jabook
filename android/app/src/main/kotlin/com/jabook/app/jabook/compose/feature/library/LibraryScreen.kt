@@ -282,6 +282,8 @@ public fun LibraryScreen(
             activeQuickFilter = LibraryQuickFilter.ALL
             searchQuery = ""
         }
+        // Handled: otherwise every return to this screen would clear the search again.
+        viewModel.consumeScanCompleted()
     }
 
     // Get context for permission check in pull-to-refresh

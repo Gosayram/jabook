@@ -53,7 +53,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -97,14 +96,11 @@ public fun FavoritesScreen(
     val safeNavigateBack = dropUnlessResumed { navigationClickGuard.run(onNavigateBack) }
 
     var isSelectionMode by rememberSaveable { mutableStateOf(false) }
-    val selectedIds =
-        rememberSaveable(
-            saver =
-                listSaver<MutableSet<String>, String>(
-                    save = { it.toList() },
-                    restore = { it.toMutableSet() },
-                ),
-        ) { mutableSetOf<String>() }
+    // An immutable list in state: changes to a plain mutable set are not seen by Compose.
+    var selectedIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val toggleSelection = { id: String ->
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+    }
     var showClearAllDialog by rememberSaveable { mutableStateOf(false) }
     var showMenu by rememberSaveable { mutableStateOf(false) }
     var showSortMenu by rememberSaveable { mutableStateOf(false) }
@@ -175,7 +171,7 @@ public fun FavoritesScreen(
                         onClick = {
                             if (isSelectionMode) {
                                 isSelectionMode = false
-                                selectedIds.clear()
+                                selectedIds = emptyList()
                             } else {
                                 safeNavigateBack()
                             }
@@ -202,8 +198,8 @@ public fun FavoritesScreen(
                                 IconButton(
                                     onClick = {
                                         val removedFavorites = favorites.filter { it.topicId in selectedIds }
-                                        viewModel.removeMultipleFavorites(selectedIds.toList())
-                                        selectedIds.clear()
+                                        viewModel.removeMultipleFavorites(selectedIds)
+                                        selectedIds = emptyList()
                                         isSelectionMode = false
                                         scope.launch {
                                             val result =
@@ -280,21 +276,11 @@ public fun FavoritesScreen(
                 favorites = favorites,
                 favoriteIds = favoriteIds,
                 isSelectionMode = isSelectionMode,
-                selectedIds = selectedIds,
-                onToggleSelection = { id ->
-                    if (selectedIds.contains(id)) {
-                        selectedIds.remove(id)
-                    } else {
-                        selectedIds.add(id)
-                    }
-                },
+                selectedIds = selectedIds.toSet(),
+                onToggleSelection = toggleSelection,
                 onItemClick = { id ->
                     if (isSelectionMode) {
-                        if (selectedIds.contains(id)) {
-                            selectedIds.remove(id)
-                        } else {
-                            selectedIds.add(id)
-                        }
+                        toggleSelection(id)
                     } else {
                         onNavigateToTopic(id)
                     }
@@ -302,7 +288,7 @@ public fun FavoritesScreen(
                 onItemLongClick = { id ->
                     if (!isSelectionMode) {
                         isSelectionMode = true
-                        selectedIds.add(id)
+                        toggleSelection(id)
                     }
                 },
                 onToggleFavorite = { id ->
@@ -319,7 +305,7 @@ public fun FavoritesScreen(
                 viewModel.clearAllFavorites()
                 showClearAllDialog = false
                 isSelectionMode = false
-                selectedIds.clear()
+                selectedIds = emptyList()
             },
             onDismiss = { showClearAllDialog = false },
         )
