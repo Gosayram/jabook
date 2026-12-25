@@ -62,6 +62,8 @@ public fun BookmarksSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     onAddBookmark: (() -> Unit)? = null,
+    // The sheet covers the screen's own snackbar: "Bookmark deleted · Undo" was invisible while it was open.
+    snackbarHost: @Composable () -> Unit = {},
 ) {
     Column(
         modifier = modifier.fillMaxWidth().padding(16.dp),
@@ -137,6 +139,7 @@ public fun BookmarksSheet(
                 }
             }
         }
+        snackbarHost()
     }
 }
 
