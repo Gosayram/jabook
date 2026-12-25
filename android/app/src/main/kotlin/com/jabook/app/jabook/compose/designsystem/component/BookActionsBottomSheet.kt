@@ -16,8 +16,13 @@ package com.jabook.app.jabook.compose.designsystem.component
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Delete
@@ -25,6 +30,7 @@ import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -36,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -68,6 +75,7 @@ public fun BookActionsBottomSheet(
 ) {
     val onDeleteBook = actionsProvider.onDeleteBook
     var showDeleteConfirmation by remember(book.id) { mutableStateOf(false) }
+    var deleteFiles by remember(book.id) { mutableStateOf(false) }
     var showResetConfirmation by remember(book.id) { mutableStateOf(false) }
 
     JabookModalBottomSheet(onDismissRequest = onDismiss) {
@@ -194,15 +202,40 @@ public fun BookActionsBottomSheet(
     if (showDeleteConfirmation && onDeleteBook != null) {
         ConfirmDialog(
             title = stringResource(R.string.removeFromLibraryTitle),
-            text = stringResource(R.string.removeFromLibraryMessage),
+            text =
+                stringResource(
+                    if (deleteFiles) R.string.removeFromLibraryWithFilesMessage else R.string.removeFromLibraryMessage,
+                ),
             confirmLabel = stringResource(R.string.deleteButton),
             destructive = true,
             onConfirm = {
                 showDeleteConfirmation = false
-                onDeleteBook(book.id)
+                onDeleteBook(book.id, deleteFiles)
                 onDismiss()
             },
-            onDismiss = { showDeleteConfirmation = false },
+            onDismiss = {
+                showDeleteConfirmation = false
+                deleteFiles = false
+            },
+            extraContent = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier
+                            .padding(top = 16.dp)
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .toggleable(
+                                value = deleteFiles,
+                                role = Role.Checkbox,
+                                onValueChange = { deleteFiles = it },
+                            ),
+                ) {
+                    Checkbox(checked = deleteFiles, onCheckedChange = null)
+                    Spacer(Modifier.width(12.dp))
+                    Text(stringResource(R.string.removeFromLibraryDeleteFiles))
+                }
+            },
         )
     }
 }

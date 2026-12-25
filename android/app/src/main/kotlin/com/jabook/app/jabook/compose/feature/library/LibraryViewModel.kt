@@ -33,6 +33,7 @@ import com.jabook.app.jabook.compose.data.worker.LibraryScanWorker
 import com.jabook.app.jabook.compose.domain.model.Book
 import com.jabook.app.jabook.compose.domain.model.Chapter
 import com.jabook.app.jabook.compose.domain.model.toFavoriteItem
+import com.jabook.app.jabook.compose.domain.usecase.library.DeleteBookFilesUseCase
 import com.jabook.app.jabook.compose.domain.usecase.library.DeleteBookUseCase
 import com.jabook.app.jabook.compose.domain.usecase.library.GetFavoriteBooksUseCase
 import com.jabook.app.jabook.compose.domain.usecase.library.GetInProgressBooksUseCase
@@ -41,6 +42,7 @@ import com.jabook.app.jabook.compose.domain.usecase.library.GetRecentlyPlayedBoo
 import com.jabook.app.jabook.compose.domain.usecase.library.SearchBooksUseCase
 import com.jabook.app.jabook.compose.domain.usecase.library.ToggleFavoriteUseCase
 import com.jabook.app.jabook.compose.domain.usecase.player.GetChaptersUseCase
+import com.jabook.app.jabook.compose.feature.player.controller.AudioPlayerController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -90,6 +92,8 @@ public class LibraryViewModel
         private val toggleFavoriteUseCase: ToggleFavoriteUseCase,
         private val getChaptersUseCase: GetChaptersUseCase,
         private val deleteBookUseCase: DeleteBookUseCase,
+        private val deleteBookFilesUseCase: DeleteBookFilesUseCase,
+        private val audioPlayerController: AudioPlayerController,
         private val favoritesRepository: FavoritesRepository,
         private val workManager: WorkManager,
         private val userPreferencesRepository: UserPreferencesRepository,
@@ -374,10 +378,21 @@ public class LibraryViewModel
         }
 
         /**
-         * Delete a book.
+         * Delete a book, with [deleteFiles] also its audio files. When some file cannot be deleted
+         * the book stays in the library, so the user still sees it and can try again.
          */
-        public fun deleteBook(bookId: String) {
+        public fun deleteBook(
+            bookId: String,
+            deleteFiles: Boolean = false,
+        ) {
             viewModelScope.launch {
+                if (audioPlayerController.currentBookId.value == bookId) audioPlayerController.pause()
+                if (deleteFiles && !deleteBookFilesUseCase(bookId)) {
+                    _sideEffects.send(
+                        SideEffect.ShowSnackbar(application.getString(com.jabook.app.jabook.R.string.deleteBookFilesFailed)),
+                    )
+                    return@launch
+                }
                 deleteBookUseCase(bookId)
                 // Clean up rows/files not covered by the books-table FK cascade
                 favoritesRepository.removeFromFavorites(bookId)

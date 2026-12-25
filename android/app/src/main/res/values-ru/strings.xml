@@ -1271,6 +1271,9 @@
     <string name="removeFromLibraryTitle">Удалить из библиотеки?</string>
     <!-- Сообщение диалога удаления из библиотеки -->
     <string name="removeFromLibraryMessage">Прогресс прослушивания и закладки этой книги удалятся. Аудиофайлы останутся на устройстве: повторное сканирование вернёт книгу в библиотеку.</string>
+    <string name="removeFromLibraryDeleteFiles">Также удалить аудиофайлы с устройства</string>
+    <string name="removeFromLibraryWithFilesMessage">Книга, прогресс и закладки будут удалены вместе с аудиофайлами. Отменить это нельзя.</string>
+    <string name="deleteBookFilesFailed">Не удалось удалить часть файлов. Проверьте разрешение на доступ к файлам. Книга осталась в библиотеке.</string>
     <!-- Сообщение, показываемое при удалении из библиотеки -->
     <string name="removingFromLibraryMessage">Удаление...</string>
     <!-- Сообщение об успехе при удалении из библиотеки -->

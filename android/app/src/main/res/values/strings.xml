@@ -1314,6 +1314,9 @@
     <string name="removeFromLibraryTitle">Remove from Library?</string>
     <!-- Message for remove from library dialog -->
     <string name="removeFromLibraryMessage">Listening progress and bookmarks of this book will be deleted. The audio files stay on the device: a new library scan brings the book back.</string>
+    <string name="removeFromLibraryDeleteFiles">Also delete the audio files from the device</string>
+    <string name="removeFromLibraryWithFilesMessage">The book, its progress and bookmarks will be deleted together with the audio files. This cannot be undone.</string>
+    <string name="deleteBookFilesFailed">Some files could not be deleted. Check the file access permission. The book stays in the library.</string>
     <!-- Message shown while removing from library -->
     <string name="removingFromLibraryMessage">Removing...</string>
     <!-- Success message when removed from library -->
