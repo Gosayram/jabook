@@ -15,6 +15,7 @@
 package com.jabook.app.jabook.compose.data.torrent
 
 import android.content.Context
+import android.os.Build
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -379,6 +380,10 @@ public class TorrentSessionManager
                     }
 
                 val params = createSessionParams(settings)
+                // Android 17: libtorrent's multi-threaded file I/O aborts the system MediaProvider (FUSE),
+                // which kills this app too.
+                // shortcut: single-threaded disk I/O, drop it when a fixed MediaProvider ships
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) params.setPosixDiskIO()
                 // Use SessionManager(false) like libretorrent - this prevents automatic alert listener
                 // which can cause NoSuchMethodError with some libtorrent4j versions
                 session =
