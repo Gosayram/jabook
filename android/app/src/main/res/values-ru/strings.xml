@@ -368,7 +368,7 @@
     <string name="noise_gate_title">Шумовой гейт</string>
     <string name="noise_gate_desc">Уменьшает фоновый шум между фразами</string>
     <string name="crossfeed_title">Кроссфид для наушников</string>
-    <string name="crossfeed_desc">Немного подмешивает каждый канал в другое ухо, как колонки в комнате: меньше устаёшь от старых стереозаписей с голосом в одном ухе</string>
+    <string name="crossfeed_desc">Немного подмешивает каждый канал в другое ухо, как колонки в комнате: меньше усталости от старых стереозаписей с голосом в одном ухе</string>
     <string name="system_audio_effects_title">Системные эффекты</string>
     <string name="system_audio_effects_desc">Dolby, Dolby Atmos или эквалайзер телефона, если они есть</string>
     <string name="seedingTitle">Раздача</string>
@@ -379,14 +379,14 @@
     <string name="seedingAlwaysDesc">Скачанные книги раздаются в любой сети, в том числе по мобильным данным: это расходует трафик</string>
     <string name="seedingOffDesc">Скачанные книги не раздаются. Во время скачивания отдача сведена к минимуму: без неё другие участники не отдают файлы</string>
     <string name="noise_reduction_ai_title">Шумоподавление речи (нейросеть)</string>
-    <string name="noise_reduction_ai_desc">Убирает шипение, гул и шум помещения из записи, в том числе под голосом. «Сильная» убирает и фоновую музыку. Расходует больше заряда</string>
+    <string name="noise_reduction_ai_desc">Убирает шипение, гул и шум помещения из записи, в том числе под голосом. «Сильно» убирает и фоновую музыку. Расходует больше заряда</string>
     <string name="audio_level_off">Выкл</string>
-    <string name="audio_level_gentle">Слабая</string>
-    <string name="audio_level_light">Лёгкое</string>
-    <string name="audio_level_moderate">Умеренная</string>
-    <string name="audio_level_medium">Средняя</string>
-    <string name="audio_level_strong">Сильная</string>
-    <string name="audio_level_aggressive">Агрессивная</string>
+    <string name="audio_level_gentle">Слабо</string>
+    <string name="audio_level_light">Слабо</string>
+    <string name="audio_level_moderate">Умеренно</string>
+    <string name="audio_level_medium">Средне</string>
+    <string name="audio_level_strong">Сильно</string>
+    <string name="audio_level_aggressive">Агрессивно</string>
 
     <string name="skip_silence_title">Пропуск тишины</string>
     <string name="skip_silence_desc">Пропускать тихие участки в аудио</string>
@@ -415,7 +415,7 @@
     <string name="equalizer_preset_car">Авто</string>
     <string name="equalizer_preset_male_narrator">Мужской диктор</string>
     <string name="equalizer_preset_female_narrator">Женский диктор</string>
-    <string name="equalizer_preset_car_mode">Режим авто</string>
+    <string name="equalizer_preset_car_mode">Авто, чёткая речь</string>
     <string name="equalizer_preset_night_listening">Ночное прослушивание</string>
     <string name="equalizer_preset_headphones_budget">Бюджетные наушники</string>
     <string name="equalizer_preset_speaker_phone">Громкая связь</string>
@@ -1969,7 +1969,7 @@
     <!-- Пункт меню для сторонних библиотек -->
     <string name="thirdPartyLicenses">Сторонние библиотеки</string>
     <!-- Пункт меню для Telegram канала -->
-    <string name="telegramChannel">Telegram канал</string>
+    <string name="telegramChannel">Telegram-канал</string>
     <!-- Подпись для Telegram канала -->
     <string name="openTelegramChannel">Открыть канал в Telegram</string>
     <!-- Пункт меню для связи с разработчиком -->
@@ -2559,7 +2559,7 @@
     <!-- Версия -->
     <string name="version">Версия</string>
     <!-- Просмотр логов, тестирование зеркал, проверка кеша -->
-    <string name="viewLogsTestMirrorsCheckCache">Просмотр логов, тестирование зеркал, проверка кеша</string>
+    <string name="viewLogsTestMirrorsCheckCache">Просмотр логов, тестирование зеркал, проверка кэша</string>
     <!-- Веб-представление -->
     <string name="webview">Веб-представление</string>
     <!-- Только Wi-Fi -->
@@ -2931,7 +2931,7 @@
     <string name="seeding_state">Раздаётся</string>
     <string name="streaming_state">Стриминг</string>
     <string name="checking_state">Проверка</string>
-    <string name="metadata_state">Получение инфо</string>
+    <string name="metadata_state">Получение сведений</string>
     <string name="queued_state">В очереди</string>
     <string name="cancelled_state">Отменено</string>
     <string name="stopped_state">Остановлен</string>
@@ -3321,6 +3321,11 @@
     <string name="playbackErrorFileNotFound">Аудиофайл не найден. Проверьте, доступна ли карта памяти или папка, и пересканируйте библиотеку.</string>
     <string name="playbackErrorBadFile">Аудиофайл повреждён или его формат не поддерживается</string>
     <string name="statsBufferStreaming">%1$s (стрим)</string>
+    <string name="statsMono">Моно</string>
+    <string name="statsStereo">Стерео</string>
+    <string name="statsKbps">%1$d кбит/с</string>
+    <string name="statsKhz">%1$.1f кГц</string>
+    <string name="statsSeconds">%1$d с</string>
     <string name="statsBufferLocal">%1$s (локально)</string>
     <string name="playerShareByFormat">%1$s — %2$s</string>
     <string name="autoBookmarkSleepTimer">Остановился здесь</string>

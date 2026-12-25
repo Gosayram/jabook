@@ -518,27 +518,15 @@ public class AudioPlayerController
                             ?.let(group::getTrackFormat)
                     }
 
-            val audioFormat =
-                "${format?.sampleMimeType ?: "Unknown"} ${format?.bitrate?.let {
-                    if (it > 0) "${it / 1000}kbps" else ""
-                } ?: ""}"
-                    .trim()
             val bufferMs = controller.bufferedPosition - controller.currentPosition
 
-            val sampleRate =
-                format?.sampleRate?.let {
-                    if (it > 0) "${it / 1000} kHz" else "Unknown"
-                } ?: "Unknown"
-
-            val channelCount = format?.channelCount ?: -1
             val channelLayout =
-                when (channelCount) {
-                    1 -> "Mono"
-                    2 -> "Stereo"
+                when (val channelCount = format?.channelCount ?: Format.NO_VALUE) {
+                    1 -> context.getString(R.string.statsMono)
+                    2 -> context.getString(R.string.statsStereo)
                     6 -> "5.1"
                     8 -> "7.1"
-                    -1 -> "Unknown"
-                    else -> "$channelCount ch"
+                    else -> if (channelCount > 0) channelCount.toString() else ""
                 }
 
             val isStreaming =
@@ -549,20 +537,30 @@ public class AudioPlayerController
 
             _playerStats.value =
                 com.jabook.app.jabook.compose.feature.player.PlayerStats(
-                    audioFormat = audioFormat.ifEmpty { "Unknown" },
-                    bitrate = format?.bitrate?.let { if (it > 0) "${it / 1000} kbps" else "Unknown" } ?: "Unknown",
-                    sampleRate = sampleRate,
+                    audioFormat = format?.sampleMimeType.orEmpty(),
+                    bitrate =
+                        format
+                            ?.bitrate
+                            ?.takeIf { it > 0 }
+                            ?.let { context.getString(R.string.statsKbps, it / 1000) }
+                            .orEmpty(),
+                    sampleRate =
+                        format
+                            ?.sampleRate
+                            ?.takeIf { it > 0 }
+                            ?.let { context.getString(R.string.statsKhz, it / 1000f) }
+                            .orEmpty(),
                     channelLayout = channelLayout,
-                    bufferHealth = "${bufferMs / 1000}s",
+                    bufferHealth = context.getString(R.string.statsSeconds, bufferMs / 1000),
                     audioSessionId =
                         if (exoPlayer.audioSessionId !=
                             C.AUDIO_SESSION_ID_UNSET
                         ) {
                             exoPlayer.audioSessionId.toString()
                         } else {
-                            "None"
+                            ""
                         },
-                    decoderName = format?.codecs?.takeIf { it.isNotBlank() } ?: "Unknown",
+                    decoderName = format?.codecs.orEmpty(),
                     droppedFrames = 0,
                     isStreaming = isStreaming,
                     isAudioOffloaded = isAudioOffloaded,

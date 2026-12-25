@@ -159,9 +159,9 @@ public fun AudioSettingsScreen(
                 androidx.compose.foundation.layout.FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    EqualizerPreset.entries.forEach { preset ->
+                    EqualizerPreset.entries.filter { it == it.listed }.forEach { preset ->
                         FilterChip(
-                            selected = selectedEqPreset == preset,
+                            selected = selectedEqPreset.listed == preset,
                             onClick = { viewModel.updateEqualizerPreset(preset.name) },
                             label = {
                                 Text(
@@ -172,7 +172,7 @@ public fun AudioSettingsScreen(
                             modifier =
                                 Modifier.semantics {
                                     role = Role.Checkbox
-                                    selected = selectedEqPreset == preset
+                                    selected = selectedEqPreset.listed == preset
                                 },
                         )
                     }
@@ -616,3 +616,12 @@ private fun SystemAudioEffectsItem() {
         },
     )
 }
+
+/** Presets that sound the same share one chip; the old names stay valid in saved settings. */
+private val EqualizerPreset.listed: EqualizerPreset
+    get() =
+        when (this) {
+            EqualizerPreset.FLAT_RAW -> EqualizerPreset.FLAT
+            EqualizerPreset.NIGHT_LISTENING -> EqualizerPreset.NIGHT
+            else -> this
+        }

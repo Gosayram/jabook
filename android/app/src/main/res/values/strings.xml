@@ -449,7 +449,7 @@
     <string name="equalizer_preset_car">Car</string>
     <string name="equalizer_preset_male_narrator">Male Narrator</string>
     <string name="equalizer_preset_female_narrator">Female Narrator</string>
-    <string name="equalizer_preset_car_mode">Car Mode</string>
+    <string name="equalizer_preset_car_mode">Car, clear speech</string>
     <string name="equalizer_preset_night_listening">Night Listening</string>
     <string name="equalizer_preset_headphones_budget">Budget Headphones</string>
     <string name="equalizer_preset_speaker_phone">Speaker Phone</string>
@@ -3272,6 +3272,11 @@
     <string name="playbackErrorFileNotFound">Audio file not found. Check that the SD card or folder is available, then rescan the library.</string>
     <string name="playbackErrorBadFile">The audio file is damaged or its format is not supported</string>
     <string name="statsBufferStreaming">%1$s (streaming)</string>
+    <string name="statsMono">Mono</string>
+    <string name="statsStereo">Stereo</string>
+    <string name="statsKbps">%1$d kbps</string>
+    <string name="statsKhz">%1$.1f kHz</string>
+    <string name="statsSeconds">%1$d s</string>
     <string name="statsBufferLocal">%1$s (local)</string>
     <string name="playerShareByFormat">%1$s by %2$s</string>
     <string name="autoBookmarkSleepTimer">Stopped here</string>

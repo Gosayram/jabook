@@ -74,6 +74,8 @@ public fun ColorScheme.festive(dark: Boolean): ColorScheme =
             onSecondaryContainer = Color(0xFFD3EAFF),
             tertiary = Color(0xFFFFD54F),
             onTertiary = Color(0xFF3A2600),
+            tertiaryContainer = Color(0xFF5C4200),
+            onTertiaryContainer = Color(0xFFFFDEA6),
             // AMOLED keeps its black; other dark themes get the winter-night blue.
             background = if (background == Color.Black) background else Color(0xFF0B1220),
             surface = if (surface == Color.Black) surface else Color(0xFF0B1220),
@@ -96,6 +98,8 @@ public fun ColorScheme.festive(dark: Boolean): ColorScheme =
             onSecondaryContainer = Color(0xFF0E2A40),
             tertiary = Color(0xFFF2B600),
             onTertiary = Color(0xFF2E2000),
+            tertiaryContainer = Color(0xFFFFDEA6),
+            onTertiaryContainer = Color(0xFF271900),
         )
     }
 
