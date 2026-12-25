@@ -2393,7 +2393,7 @@
     <!-- example mirror domain -->
     <string name="rutrackernl">mirror.example.com</string>
     <!-- Search books... -->
-    <string name="searchBooks">Search books, authors, narrators…</string>
+    <string name="searchBooks">Book, author, narrator…</string>
     <!-- $seeders -->
     <!-- Seeders -->
     <!-- Share logs -->

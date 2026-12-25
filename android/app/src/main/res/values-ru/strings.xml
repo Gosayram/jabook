@@ -2351,7 +2351,7 @@
     <!-- Приоритетное меню -->
     <string name="priorityMenu">Приоритетное меню</string>
     <!-- Поиск книг... -->
-    <string name="searchBooks">Поиск книг, авторов, чтецов…</string>
+    <string name="searchBooks">Книга, автор, чтец…</string>
     <!-- Сиды -->
     <!-- Поделиться журналами -->
     <string name="shareLogs">Поделиться журналами</string>
@@ -2588,8 +2588,8 @@
     <string name="appearanceTitle">Внешний вид</string>
     <!-- Воспроизведение -->
     <string name="playbackTitle">Воспроизведение</string>
-    <!-- Воспроизведение автоматически останавливается -->
-    <string name="playbackWillStopAutomatically">Воспроизведение автоматически останавливается</string>
+    <!-- Воспроизведение остановится автоматически -->
+    <string name="playbackWillStopAutomatically">Воспроизведение остановится автоматически</string>
     <!-- Выберите тему приложения -->
     <string name="chooseAppThemeTitle">Выберите тему приложения</string>
     <!-- Глава $номер -->
@@ -2828,7 +2828,7 @@
     <string name="weeklyRecapTitle">Ваша неделя</string>
     <string name="yearRecapTitle">Итоги %1$d года</string>
     <string name="yearRecapSubtitle">Ваш аудиокнижный год на одной карточке</string>
-    <string name="yearRecapShareHint">Прослушано %1$d минут. Поделитесь годовыми итогами.</string>
+    <string name="yearRecapShareHint">Прослушано %1$d мин. Поделитесь годовыми итогами.</string>
     <string name="yearRecapShareAction">Поделиться итогами года</string>
     <string name="yearRecapMinutesLabel">Минут прослушано</string>
     <string name="yearRecapBooksLabel">Книг завершено</string>
@@ -3242,7 +3242,7 @@
     <string name="greetingAfternoon">Добрый день</string>
     <string name="greetingEvening">Добрый вечер</string>
     <string name="greetingNight">Доброй ночи</string>
-    <string name="heatmapAccessibilityDescription">Прослушано %1$d минут за последние %2$d недель</string>
+    <string name="heatmapAccessibilityDescription">Прослушано за последние %2$d нед.: %1$d мин</string>
     <string name="speedChartAccessibilityDescription">Распределение скоростей: большинство книг прослушано на %1$.1fx</string>
     <string name="speedLegendFormat">%1$.1fx — %2$d мин</string>
     <!-- Listening mood labels -->
