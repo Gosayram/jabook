@@ -102,7 +102,7 @@ public class TorrentDownloadsViewModel
         private val logger = loggerFactory.get("TorrentDownloadsViewModel")
         // Init block moved below to use new prepareAddTorrent logic
 
-        private val _snackbarEvent = Channel<String>()
+        private val _snackbarEvent = Channel<String>(Channel.BUFFERED)
         public val snackbarEvent: Flow<String> = _snackbarEvent.receiveAsFlow()
 
         // Selected download for details view

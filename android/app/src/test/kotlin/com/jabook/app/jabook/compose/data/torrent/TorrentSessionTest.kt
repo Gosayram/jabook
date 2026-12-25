@@ -339,7 +339,7 @@ public class FakeTorrentSession : TorrentSession {
         _downloadsFlow.value.keys.forEach { updateState(it, TorrentState.DOWNLOADING) }
     }
 
-    override fun pauseForMemoryPressure() {
+    override fun saveStateForMemoryPressure() {
         pauseAll()
     }
 

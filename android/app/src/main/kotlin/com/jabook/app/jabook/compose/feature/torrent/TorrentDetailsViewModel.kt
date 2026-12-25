@@ -34,7 +34,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -59,13 +60,14 @@ public class TorrentDetailsViewModel
         public val hash: String = route.hash
 
         public val download: StateFlow<TorrentDownload?> =
-            torrentManager.downloadsFlow
-                .map { it[hash] }
-                .stateIn(
-                    scope = viewModelScope,
-                    started = SharingStarted.WhileSubscribed(5000),
-                    initialValue = null,
-                )
+            // Room too, as in the list: a finished torrent is not in the session after a restart.
+            combine(torrentManager.downloadsFlow, torrentDownloadRepository.getAllFlow()) { live, stored ->
+                live[hash] ?: stored.firstOrNull { it.hash == hash }
+            }.stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = null,
+            )
 
         public val isBuffering: StateFlow<Boolean> = streamingMonitor.isBuffering
         public val monitoredHash: StateFlow<String?> = streamingMonitor.monitoredHash
@@ -176,7 +178,10 @@ public class TorrentDetailsViewModel
                 )
 
             // 5. Save to repository (Using addBooks because it handles chapters)
-            booksRepository.addBooks(listOf(book to listOf(chapter)))
+            // An existing row holds the position and the favorite mark: adding it again would reset them.
+            if (booksRepository.getBook(bookId).first() == null) {
+                booksRepository.addBooks(listOf(book to listOf(chapter)))
+            }
 
             // 6. Navigate
             _navigationEvent.send(bookId)

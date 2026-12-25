@@ -156,6 +156,7 @@ public class TorrentSessionManager
             // magnet-less-metadata torrent sits in DOWNLOADING_METADATA forever and is
             // re-added as a zombie on every session restore.
             private const val METADATA_TIMEOUT_MS = 90_000L
+            private const val METADATA_CHECK_STEP_MS = 5_000L
 
             // Event-driven resume saves (pause/finish/stop) lose everything since the
             // last event on a crash — a periodic checkpoint bounds that loss to 5 min.
@@ -907,16 +908,17 @@ public class TorrentSessionManager
          * race session shutdown or a second trim callback.
          */
         @Synchronized
-        public fun pauseForMemoryPressure() {
+        public fun saveStateForMemoryPressure() {
             val activeSession = session ?: return
 
             try {
-                activeSession.pause()
+                // No SessionManager.pause(): nothing resumes the session, so every download stood still until the
+                // app was restarted.
                 val state = activeSession.saveState()
                 statePersistenceScope.launch {
                     persistSessionState(state)
                 }
-                logger.w { "Paused torrent session and saved native state after critical memory pressure" }
+                logger.w { "Saved native torrent session state after critical memory pressure" }
             } catch (e: Exception) {
                 logger.e({ "Failed to guard torrent session after critical memory pressure" }, e)
             }
@@ -1377,7 +1379,21 @@ public class TorrentSessionManager
                 // Metadata timeout guard: magnet added without metadata must not linger forever.
                 if (torrentInfo == null) {
                     sessionScope.launch {
-                        kotlinx.coroutines.delay(METADATA_TIMEOUT_MS)
+                        // Only time spent running counts: a magnet held for Wi-Fi, queued or paused by the user
+                        // cannot get its metadata and must not fail for it.
+                        var remainingMs = METADATA_TIMEOUT_MS
+                        while (remainingMs > 0) {
+                            kotlinx.coroutines.delay(METADATA_CHECK_STEP_MS)
+                            val current = torrents[hash] ?: return@launch
+                            val paused =
+                                runCatching {
+                                    current
+                                        .getFlags()
+                                        .and_(org.libtorrent4j.TorrentFlags.PAUSED)
+                                        .non_zero()
+                                }.getOrDefault(false)
+                            if (!paused) remainingMs -= METADATA_CHECK_STEP_MS
+                        }
                         val h = torrents[hash]
                         if (h != null && h.isValid) {
                             val hasMetadata =
@@ -1561,7 +1577,8 @@ public class TorrentSessionManager
 
                 WorkManager.getInstance(context).enqueueUniqueWork(
                     LibraryScanWorker.WORK_NAME,
-                    ExistingWorkPolicy.KEEP,
+                    // Not KEEP: a scan already running may have passed this folder, and the book would be missing.
+                    ExistingWorkPolicy.APPEND_OR_REPLACE,
                     workRequest,
                 )
                 lastLibrarySyncTriggerAtMs = nowMs

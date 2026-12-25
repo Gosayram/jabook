@@ -78,8 +78,8 @@ public class TorrentSessionAdapter
             delegate.resumeAll()
         }
 
-        override fun pauseForMemoryPressure() {
-            delegate.pauseForMemoryPressure()
+        override fun saveStateForMemoryPressure() {
+            delegate.saveStateForMemoryPressure()
         }
 
         override fun setSequentialDownload(
