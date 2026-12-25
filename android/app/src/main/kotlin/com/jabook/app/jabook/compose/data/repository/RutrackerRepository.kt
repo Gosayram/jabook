@@ -664,13 +664,21 @@ internal fun com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity.t
     )
 }
 
+// RutrackerParser's value for a page without a size.
+private const val UNKNOWN_SIZE = "Unknown"
+
 /** Live page details with every empty field filled from the index entry (the page wins where it has a value). */
 internal fun RutrackerTopicDetails.withIndexFallback(
     cached: com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity?,
 ): RutrackerTopicDetails {
     val pageYear = (allMetadata["Год выпуска"] ?: allMetadata["year"])?.let { YEAR.find(it)?.value }
     val index = cached?.toOfflineTopicDetails() ?: return copy(year = year ?: pageYear)
+    // The guest page has neither the size nor the peer counts
+    val hasTorrentInfo = size.isNotBlank() && size != UNKNOWN_SIZE
     return copy(
+        size = if (hasTorrentInfo) size else index.size,
+        seeders = if (hasTorrentInfo) seeders else index.seeders,
+        leechers = if (hasTorrentInfo) leechers else index.leechers,
         author = author?.takeIf(String::isNotBlank) ?: index.author,
         performer = performer?.takeIf(String::isNotBlank) ?: index.performer,
         magnetUrl = magnetUrl ?: index.magnetUrl,
@@ -679,7 +687,7 @@ internal fun RutrackerTopicDetails.withIndexFallback(
         duration = duration?.takeIf(String::isNotBlank) ?: index.duration,
         bitrate = bitrate?.takeIf(String::isNotBlank) ?: index.bitrate,
         audioCodec = audioCodec?.takeIf(String::isNotBlank) ?: index.audioCodec,
-        description = description?.takeIf(String::isNotBlank) ?: index.description,
+        description = annotationOrNull(description) ?: index.description,
         year = year ?: pageYear ?: index.year,
         registeredAtEpochSec = registeredAtEpochSec ?: index.registeredAtEpochSec,
     )

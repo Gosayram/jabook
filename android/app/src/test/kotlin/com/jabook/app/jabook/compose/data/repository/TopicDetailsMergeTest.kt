@@ -100,4 +100,16 @@ class TopicDetailsMergeTest {
         assertThat(merged.genres).hasSize(2)
         assertThat(page.withIndexFallback(null).year).isEqualTo("2021")
     }
+
+    @Test
+    fun `guest page without torrent info keeps size and peers of the index`() {
+        val card = indexed.copy(size = "610 MB", seeders = 247, leechers = 13)
+        val page = card.toOfflineTopicDetails()
+
+        val guest = page.copy(size = "Unknown", seeders = 0, leechers = 0).withIndexFallback(card)
+        assertThat(listOf(guest.size, guest.seeders, guest.leechers)).containsExactly("610 MB", 247, 13).inOrder()
+
+        // A real page with no seeders is not overridden
+        assertThat(page.copy(size = "611 MB", seeders = 0).withIndexFallback(card).seeders).isEqualTo(0)
+    }
 }
