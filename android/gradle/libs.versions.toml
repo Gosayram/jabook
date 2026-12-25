@@ -69,7 +69,7 @@ re2j = "1.8"
 coil3 = "3.6.0"
 
 # Serialization
-protobuf = "4.36.0"
+protobuf = "4.37.0"
 
 # Security
 tink = "1.23.0"
