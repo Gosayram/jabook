@@ -72,14 +72,20 @@ import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
+import com.jabook.app.jabook.compose.feature.auth.AuthRoute
 import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.compose.feature.player.mapBareArrowKeyUpToSeekDeltaMs
+import com.jabook.app.jabook.compose.navigation.AudioSettingsRoute
+import com.jabook.app.jabook.compose.navigation.DebugRoute
 import com.jabook.app.jabook.compose.navigation.JabookAppState
 import com.jabook.app.jabook.compose.navigation.JabookNavHost
 import com.jabook.app.jabook.compose.navigation.LibraryRoute
 import com.jabook.app.jabook.compose.navigation.PlayerRoute
+import com.jabook.app.jabook.compose.navigation.PrivacyPolicyRoute
+import com.jabook.app.jabook.compose.navigation.ScanSettingsRoute
 import com.jabook.app.jabook.compose.navigation.SettingsRoute
 import com.jabook.app.jabook.compose.navigation.TopLevelDestination
+import com.jabook.app.jabook.compose.navigation.WebViewRoute
 import com.jabook.app.jabook.compose.navigation.rememberJabookAppState
 import com.jabook.app.jabook.ui.theme.JabookTheme
 import kotlinx.coroutines.flow.first
@@ -309,6 +315,7 @@ public fun JabookApp(
 
                 // Check if we're on the player screen - hide mini player in that case
                 val isOnPlayerScreen = currentDestination?.hierarchy?.any { it.hasRoute<PlayerRoute>() } == true
+                val isOnUtilityScreen = currentDestination?.hierarchy?.any { it.isUtilityScreen() } == true
                 androidx.compose.runtime.DisposableEffect(isOnPlayerScreen) {
                     currentOnPlayerScreenVisibilityChanged(isOnPlayerScreen)
                     onDispose {
@@ -319,7 +326,8 @@ public fun JabookApp(
                 // State for mini player visibility — user-dismiss override on top of the
                 // session gate (dismiss stays hidden until the book changes).
                 var isMiniPlayerVisible by remember { mutableStateOf(true) }
-                val miniPlayerShown = (miniPlayerSessionActive || miniPlayerResumable) && isMiniPlayerVisible && !isOnPlayerScreen
+                val miniPlayerShown =
+                    (miniPlayerSessionActive || miniPlayerResumable) && isMiniPlayerVisible && !isOnPlayerScreen && !isOnUtilityScreen
 
                 // Reset visibility when book changes
                 LaunchedEffect(currentBook?.id) {
@@ -695,3 +703,13 @@ internal fun showsDeepLinkTarget(
         }
     return arguments?.getString(argument) == id
 }
+
+/** Settings, sign-in and web pages: forms and lists where the mini player only takes room. Playback goes on. */
+private fun androidx.navigation.NavDestination.isUtilityScreen(): Boolean =
+    hasRoute<SettingsRoute>() ||
+        hasRoute<ScanSettingsRoute>() ||
+        hasRoute<AudioSettingsRoute>() ||
+        hasRoute<PrivacyPolicyRoute>() ||
+        hasRoute<DebugRoute>() ||
+        hasRoute<AuthRoute>() ||
+        hasRoute<WebViewRoute>()
