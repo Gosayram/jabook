@@ -31,13 +31,13 @@ class ListeningSessionRepositoryTest {
     private val repository = ListeningSessionRepository(dao)
 
     @Test
-    fun `recoverOpenSessions marks every unfinished session as crashed`() =
+    fun `recoverOpenSessions closes every unfinished session`() =
         runTest {
-            whenever(dao.closeOpenSessionsAsCrashed(1234L)).thenReturn(2)
+            whenever(dao.closeOpenSessions()).thenReturn(2)
 
-            val closedSessions = repository.recoverOpenSessions(crashedAt = 1234L)
+            val closedSessions = repository.recoverOpenSessions()
 
             assertEquals(2, closedSessions)
-            verify(dao).closeOpenSessionsAsCrashed(1234L)
+            verify(dao).closeOpenSessions()
         }
 }

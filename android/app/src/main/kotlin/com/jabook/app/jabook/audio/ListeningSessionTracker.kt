@@ -69,6 +69,32 @@ internal class ListeningSessionTracker(
     @Volatile
     private var playingSinceMs: Long? = null
 
+    @Volatile
+    private var checkpointedContentMs: Long = 0L
+
+    private fun contentHeardMs(speedFactor: Float): Long {
+        val runningMs = playingSinceMs?.let { nowMs() - it } ?: 0L
+        return ((listenedMs + runningMs) * speedFactor).toLong()
+    }
+
+    /** Called often while the service runs; writes about once per minute heard, so a killed process loses at most that. */
+    public fun checkpoint() {
+        val sessionId = activeSessionId ?: return
+        val speedFactor = getCurrentSpeed()
+        val contentHeardMs = contentHeardMs(speedFactor)
+        if (contentHeardMs - checkpointedContentMs < CHECKPOINT_INTERVAL_MS) return
+        checkpointedContentMs = contentHeardMs
+        val positionEndMs = activeSessionStartPositionMs + contentHeardMs
+        scope.launch(ioDispatcher) {
+            try {
+                repository.checkpointSession(sessionId, positionEndMs, speedFactor)
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                LogUtils.e("ListeningSessionTracker", "Failed to checkpoint listening session", error)
+            }
+        }
+    }
+
     /** Counts only real playback: buffering, a call holding the audio focus and a finished book do not add time. */
     public fun onIsPlayingChanged(isPlaying: Boolean) {
         if (!isPlaying) {
@@ -97,6 +123,7 @@ internal class ListeningSessionTracker(
         isStartingSession = true
         activeBookId = bookId
         listenedMs = 0L
+        checkpointedContentMs = 0L
         playingSinceMs = if (getIsPlaying()) nowMs() else null
 
         scope.launch(ioDispatcher) {
@@ -153,9 +180,8 @@ internal class ListeningSessionTracker(
         // runs on IO after possible teardown, and Media3 getters on the wrong thread
         // are racy (IllegalStateException) — a throw there would leak the session row.
         val speedFactor = getCurrentSpeed()
-        onIsPlayingChanged(false)
         // Stats read a session as (end - start) / speed, so the end is the start plus the content heard.
-        val contentHeardMs = (listenedMs * speedFactor).toLong()
+        val contentHeardMs = contentHeardMs(speedFactor)
         val positionEndMs = startPositionMs + contentHeardMs
         val durationMs = getCurrentDurationMs()
         activeSessionId = null
@@ -190,5 +216,9 @@ internal class ListeningSessionTracker(
                 LogUtils.e("ListeningSessionTracker", "Failed to finish listening session reason=$reason", error)
             }
         }
+    }
+
+    private companion object {
+        private const val CHECKPOINT_INTERVAL_MS = 60_000L
     }
 }

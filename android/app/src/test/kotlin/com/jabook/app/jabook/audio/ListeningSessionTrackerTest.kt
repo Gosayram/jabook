@@ -405,4 +405,38 @@ class ListeningSessionTrackerTest {
                 endedAt = any(),
             )
         }
+
+    @Test
+    fun `checkpoint saves the open session once per minute heard`() =
+        runTest(dispatcher) {
+            whenever(repository.startSession(any(), any(), any(), any(), any())).thenReturn("session-1")
+            var nowMs = 0L
+            val tracker =
+                ListeningSessionTracker(
+                    repository = repository,
+                    scope = scope,
+                    ioDispatcher = dispatcher,
+                    getCurrentBookId = { "book-1" },
+                    getCurrentPositionMs = { 10_000L },
+                    getCurrentSpeed = { 1f },
+                    getCurrentChapterIndex = { 0 },
+                    getIsPlaying = { true },
+                    nowMs = { nowMs },
+                )
+            tracker.onPlaybackStarted()
+            scope.advanceUntilIdle()
+
+            listOf(5_000L, 60_000L, 65_000L).forEach {
+                nowMs = it
+                tracker.checkpoint()
+            }
+            scope.advanceUntilIdle()
+
+            verify(repository, times(1)).checkpointSession(
+                sessionId = eq("session-1"),
+                positionEndMs = eq(70_000L),
+                speedFactor = eq(1f),
+                updatedAt = any(),
+            )
+        }
 }
