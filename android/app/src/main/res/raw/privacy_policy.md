@@ -2,7 +2,7 @@
 
 Effective December 25, 2026.
 
-JaBook is a free, open-source audiobook player. This policy explains which data stays on your device, which data leaves it, who receives it and why, and how you control it.
+JaBook is a free, open-source audiobook player. It is developed by GoSayram and Jabook Contributors (“the developer”). This policy explains which data stays on your device, which data leaves it, who receives it and why, and how you control it.
 
 ## In short
 
@@ -87,3 +87,5 @@ JaBook is not intended for children under 13, and we do not knowingly collect th
 If data processing changes, we will update this text and the date at the top. The edit history is public in the project repository.
 
 Questions and requests: https://github.com/Gosayram/jabook/issues or https://t.me/jabook_audiobook. GitHub issues are public, so do not include personal data.
+
+© 2026 GoSayram and Jabook Contributors
