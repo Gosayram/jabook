@@ -473,7 +473,7 @@
     <!-- Title for speech enhancer setting -->
     <string name="speechEnhancerTitle">Speech Enhancer</string>
     <!-- Description for speech enhancer setting -->
-    <string name="speechEnhancerDescription">Improve speech clarity and reduce sibilance</string>
+    <string name="speechEnhancerDescription">Clearer speech: less rumble, more voice presence, steadier volume</string>
     <!-- Title for auto volume leveling setting -->
     <string name="autoVolumeLevelingTitle">Auto Volume Leveling</string>
     <!-- Description for auto volume leveling setting -->

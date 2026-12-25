@@ -412,10 +412,10 @@
     <string name="equalizer_preset_voice_clarity">Чёткость речи</string>
     <string name="equalizer_preset_night">Ночной</string>
     <string name="equalizer_preset_headphones">Наушники</string>
-    <string name="equalizer_preset_car">Авто</string>
+    <string name="equalizer_preset_car">В машине</string>
     <string name="equalizer_preset_male_narrator">Мужской диктор</string>
     <string name="equalizer_preset_female_narrator">Женский диктор</string>
-    <string name="equalizer_preset_car_mode">Авто, чёткая речь</string>
+    <string name="equalizer_preset_car_mode">В машине, чёткая речь</string>
     <string name="equalizer_preset_night_listening">Ночное прослушивание</string>
     <string name="equalizer_preset_headphones_budget">Бюджетные наушники</string>
     <string name="equalizer_preset_speaker_phone">Громкая связь</string>
@@ -447,7 +447,7 @@
     <!-- Заголовок настройки улучшения речи -->
     <string name="speechEnhancerTitle">Улучшение речи</string>
     <!-- Описание настройки улучшения речи -->
-    <string name="speechEnhancerDescription">Улучшение четкости речи и уменьшение шипящих звуков</string>
+    <string name="speechEnhancerDescription">Делает речь разборчивее: убирает гул, подчёркивает голос, выравнивает громкость</string>
     <!-- Заголовок настройки автоматического выравнивания громкости -->
     <string name="autoVolumeLevelingTitle">Автоматическое выравнивание громкости</string>
     <!-- Описание настройки автоматического выравнивания громкости -->
