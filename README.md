@@ -3,7 +3,7 @@
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/I2I81X6E3R)
 [![Android](https://img.shields.io/badge/Android-11%2B-green.svg)](https://www.android.com/)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4.10-purple.svg)](https://kotlinlang.org/)
-[![Media3](https://img.shields.io/badge/Media3-1.12.0--rc01-orange.svg)](https://developer.android.com/media/media3)
+[![Media3](https://img.shields.io/badge/Media3-1.12.0--rc02-orange.svg)](https://developer.android.com/media/media3)
 [![License](https://img.shields.io/badge/License-Apache%202.0-green.svg)](LICENSE)
 
 A modern Android audiobook player with RuTracker integration, offline-first library management, torrent-based delivery, and a native Media3 playback service.
@@ -330,26 +330,26 @@ flowchart LR
 | Category | Technologies |
 |---|---|
 | Language | Kotlin 2.4.10 |
-| Build | AGP 9.5.3, KSP 2.3.15, JDK 25 |
-| UI | Jetpack Compose (BOM `2026.08.00`), Material3 Adaptive 1.3.0 |
+| Build | AGP 9.5.3, KSP 2.3.16, JDK 25 |
+| UI | Jetpack Compose (BOM `2026.12.00`), Material3 Adaptive 1.3.0 |
 | Architecture | MVVM + UseCase/Repository + Flow |
 | DI | Dagger Hilt 2.60.1 + KSP |
-| Storage | Room 2.8.4 (`JabookDatabase` v43), Proto DataStore 1.2.1, WorkManager 2.11.2 |
-| Audio | Media3 1.12.0-rc01 (ExoPlayer + Session + Notification) |
+| Storage | Room 2.8.5 (`JabookDatabase` v43), Proto DataStore 1.3.0, WorkManager 2.12.0 |
+| Audio | Media3 1.12.0-rc02 (ExoPlayer + Session + Notification) |
 | Audio Processing | 25+ processors (LUFS normalization, DRC, equalizer, reverb, noise suppression, speech enhancement) |
-| Network | OkHttp 5.5.0, Retrofit 3.0.0, Jsoup 1.23.2 |
+| Network | OkHttp 5.5.1, Retrofit 3.0.0, Jsoup 1.24.1 |
 | Torrent | libtorrent4j 2.1.0-39 |
 | Images | Coil 3.6.0 |
-| Effects | Haze 1.7.3 (glassmorphism) |
-| Navigation | Compose Navigation 2.10.0, Material3 Adaptive Navigation 1.4.0 |
+| Effects | Haze 2.3.0 (glassmorphism) |
+| Navigation | Compose Navigation 2.10.2, Material3 Adaptive Navigation 1.5.0 |
 | TV | Leanback 1.2.0 |
-| Security | Tink 1.23.0 |
-| Quality | ktlint 14.2.0, detekt 2.0.0-alpha.8, JaCoCo 0.8.14 |
-| Testing | JUnit 4, Truth 1.4.5, Kotest 6.2.4, Mockito 5.23.0 + mockito-kotlin 6.3.0, Turbine 1.2.1, Robolectric 4.16.1 |
+| Security | Tink 1.24.0 |
+| Quality | ktlint 15.0.1, detekt 2.0.0-alpha.8, JaCoCo 0.8.14 |
+| Testing | JUnit 4, Truth 1.4.5, Kotest 6.3.0, Mockito 5.25.0 + mockito-kotlin 6.4.0, Turbine 1.2.1, Robolectric 4.18.1 |
 
 Minimum Android version: **API 30 (Android 11)**  
-Target SDK: **36**  
-Compile SDK: **37**
+Target SDK: **37**  
+Compile SDK: **37.2**
 
 ## Quick Start
 

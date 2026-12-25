@@ -714,6 +714,7 @@ dependencies {
     // Premium UI Dependencies
     // Haze for Glassmorphism (blur effects)
     implementation(libs.haze)
+    implementation(libs.haze.blur)
     // Leanback for Android TV support
     implementation(libs.leanback)
 
