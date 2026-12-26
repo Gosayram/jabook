@@ -51,7 +51,6 @@ import org.libtorrent4j.Vectors
 import org.libtorrent4j.alerts.AddTorrentAlert
 import org.libtorrent4j.alerts.Alert
 import org.libtorrent4j.alerts.AlertType
-import org.libtorrent4j.alerts.BlockFinishedAlert
 import org.libtorrent4j.alerts.DhtErrorAlert
 import org.libtorrent4j.alerts.ListenFailedAlert
 import org.libtorrent4j.alerts.MetadataFailedAlert
@@ -226,7 +225,6 @@ public class TorrentSessionManager
                         AlertType.STATE_CHANGED.swig(),
                         AlertType.TORRENT_FINISHED.swig(),
                         AlertType.TORRENT_ERROR.swig(),
-                        AlertType.BLOCK_FINISHED.swig(),
                         AlertType.PIECE_FINISHED.swig(),
                         AlertType.DHT_ERROR.swig(),
                         AlertType.STATE_UPDATE.swig(),
@@ -258,7 +256,6 @@ public class TorrentSessionManager
                             is PerformanceAlert -> {
                                 logger.d { "PERFORMANCE: ${alert.message()}" }
                             }
-                            is BlockFinishedAlert -> handleBlockFinished(alert)
                             is PieceFinishedAlert -> handlePieceFinished(alert)
                             is DhtErrorAlert -> handleDhtError(alert)
                             is StateUpdateAlert -> handleStateUpdate(alert)
@@ -1690,15 +1687,7 @@ public class TorrentSessionManager
             }
         }
 
-        private var lastBlockFinishedUpdateTimeMs: Long = 0L
         private var lastPieceFinishedUpdateTimeMs: Long = 0L
-
-        private fun handleBlockFinished(alert: BlockFinishedAlert) {
-            val now = System.currentTimeMillis()
-            if (now - lastBlockFinishedUpdateTimeMs < 1000L) return
-            lastBlockFinishedUpdateTimeMs = now
-            updateDownloads()
-        }
 
         private fun handlePieceFinished(alert: PieceFinishedAlert) {
             try {
@@ -1724,12 +1713,13 @@ public class TorrentSessionManager
             // DHT errors are usually non-critical, just log them
         }
 
+        /**
+         * The session posts this about once a second with the torrents whose status changed. It covers what finished blocks
+         * do not: a stalled download or a seeding torrent kept showing its last speed and peers.
+         */
         private fun handleStateUpdate(alert: StateUpdateAlert) {
             try {
-                val message = alert.message()
-                logger.d { "State update: $message" }
-                // State updates can be frequent, so we don't update downloads on every one
-                // The state changed alert will handle that
+                if (alert.status().isNotEmpty()) updateDownloads()
             } catch (e: Exception) {
                 logger.e({ "Error handling state update alert" }, e)
             }
