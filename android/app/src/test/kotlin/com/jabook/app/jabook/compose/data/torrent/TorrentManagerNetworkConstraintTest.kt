@@ -21,8 +21,10 @@ import com.jabook.app.jabook.compose.data.network.NetworkMonitor
 import com.jabook.app.jabook.compose.data.network.NetworkType
 import com.jabook.app.jabook.compose.data.preferences.SettingsRepository
 import com.jabook.app.jabook.compose.data.preferences.UserPreferences
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.junit.Assert.assertFalse
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -64,7 +66,8 @@ class TorrentManagerNetworkConstraintTest {
         network.value = NetworkType.WIFI
 
         verify(session, timeout(5_000)).resumeTorrent(HASH)
-        assertFalse(manager.isWaitingForNetwork(downloads.value))
+        // The mark is dropped right after the resume, on the manager's own thread.
+        runBlocking { withTimeout(5_000) { while (manager.isWaitingForNetwork(downloads.value)) delay(10) } }
         // A network pause is not a user pause: nothing must keep it paused after a restart.
         verifyBlocking(repository, never()) { setPauseReason(HASH, PauseReason.USER_PAUSED) }
     }
