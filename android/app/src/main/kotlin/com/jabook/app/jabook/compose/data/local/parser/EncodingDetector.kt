@@ -230,7 +230,8 @@ public class EncodingDetector
             // IMPROVED: Check for proper word structure and title patterns
             val hasSpaces = text.contains(' ') || text.contains('.') || text.contains(',')
             val words = text.split(WORD_SPLIT)
-            val validWords = words.filter { it.length >= 2 }
+            // Numbers are not words: "02" gave the garbled "02 ЬСЛМЮЪ" the title bonus over the real "02 шумная".
+            val validWords = words.filter { word -> word.count { it.isLetter() } >= 2 }
 
             // If ALL-CAPS but has proper word structure, it's likely a valid title
             val allCaps = text.all { !it.isLetter() || it.isUpperCase() }
@@ -242,6 +243,9 @@ public class EncodingDetector
                     // Too long ALL-CAPS without structure is suspicious
                     score -= 0.3
                 }
+            } else if (validWords.size >= 2 && text.none { it.isUpperCase() }) {
+                // The same for lowercase file names, or their capital-letter KOI8-R twin would win
+                score += 0.2
             }
 
             // REMOVED titleWords check - replaced by structure analysis above
