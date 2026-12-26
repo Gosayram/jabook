@@ -59,6 +59,8 @@ jobs:
           VERSION=${FULL%%+*}
           BUILD=${FULL#*+}
           [ "$VERSION" = "$INPUT_VERSION" ] || { echo "::error::.release-version at $SHA is $FULL, not $INPUT_VERSION"; exit 1; }
+          # Releases up to 1.2.6 had versionCode ABI*1000 + build (up to 4xxx); Android refuses to update to a lower one.
+          [ "$BUILD" -ge 5000 ] || { echo "::error::build $BUILD is below 5000: users of 1.2.x could not update"; exit 1; }
           if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null; then
             echo "::error::tag $VERSION already exists: a released version is never rebuilt"
             exit 1
