@@ -39,7 +39,6 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -53,7 +52,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -125,6 +123,7 @@ public fun RutrackerSearchScreen(
     modifier: Modifier = Modifier,
     initialQuery: String? = null,
     category: String? = null,
+    initialSort: SearchSortOrder? = null,
     viewModel: RutrackerSearchViewModel = hiltViewModel(),
     indexingViewModel: com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel = hiltViewModel(),
 ) {
@@ -167,6 +166,7 @@ public fun RutrackerSearchScreen(
     // Once per ViewModel: coming back from a topic must not replace the user's new query with the initial one.
     LaunchedEffect(Unit) {
         if (!viewModel.consumeInitialRequest()) return@LaunchedEffect
+        initialSort?.let(viewModel::updateSortOrder)
         // A category opens as an offline browse of the index (the query, if any, searches inside it).
         if (category != null) {
             viewModel.openCategory(category, initialQuery.orEmpty())
@@ -523,11 +523,6 @@ public fun RutrackerSearchScreen(
                         verticalArrangement = Arrangement.spacedBy(itemSpacing),
                         contentPadding = PaddingValues(vertical = itemSpacing),
                     ) {
-                        if (state.isCached) {
-                            item {
-                                OfflineIndicator()
-                            }
-                        }
                         items(state.results, key = { it.result.topicId }) { uiModel ->
                             SearchResultCard(
                                 result = uiModel.result,
@@ -870,40 +865,6 @@ private fun SeedersIndicator(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun OfflineIndicator(modifier: Modifier = Modifier) {
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        shape = MaterialTheme.shapes.small,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier =
-                Modifier
-                    .padding(8.dp)
-                    .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Info,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier =
-                    Modifier
-                        .width(16.dp)
-                        .height(16.dp),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.results_from_cache),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
-        }
     }
 }
 

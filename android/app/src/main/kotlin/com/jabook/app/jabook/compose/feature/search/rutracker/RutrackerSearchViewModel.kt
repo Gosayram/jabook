@@ -136,10 +136,9 @@ public class RutrackerSearchViewModel
                     _searchState.value = SearchState.Loading
 
                     try {
-                        var isFirstEmission: Boolean = true
                         // Combine search results flow with library books flow
                         combine(
-                            repository.searchAudiobooksFlow(query, forumIds, _sortOrder.value),
+                            repository.searchAudiobooksFlow(query, forumIds, _sortOrder.value, _filters.value.toIndexFilters()),
                             librarySourceUrls,
                         ) {
                             result: DomainResult<List<RutrackerSearchResult>, AppError>,
@@ -147,15 +146,12 @@ public class RutrackerSearchViewModel
                             ->
                             result to libraryUrls
                         }.collect { (result, libraryUrls) ->
-                            val isCachedEmission = isFirstEmission
-                            isFirstEmission = false
-
                             when (result) {
                                 is DomainResult.Success -> {
                                     val results = result.data
                                     logger.d {
                                         "Search results received: ${results.size} results " +
-                                            "(cached: $isCachedEmission, libraryUrls: ${libraryUrls.size})"
+                                            "(libraryUrls: ${libraryUrls.size})"
                                     }
                                     originalResults = results
                                     val filtered = applyFilters(results)
@@ -185,10 +181,10 @@ public class RutrackerSearchViewModel
                                         // The index-backed flow's first emission is the real answer; waiting for a
                                         // "fresh" one on empty left the spinner running forever (the flow never completes).
                                         if (filtered.isEmpty()) {
-                                            SearchState.NoResults(query, filteredOut = results.isNotEmpty())
+                                            SearchState.NoResults(query, filteredOut = _filters.value.isActive())
                                         } else {
                                             logger.d { "Setting Success state with ${uiResults.size} results" }
-                                            SearchState.Success(uiResults, isCached = isCachedEmission)
+                                            SearchState.Success(uiResults)
                                         }
 
                                     // Eager-load only first visible-ish batch to avoid network fan-out stalls.
@@ -370,22 +366,22 @@ public class RutrackerSearchViewModel
             }
         }
 
-        /**
-         * Update search filters: a category is read again (the index filters all of it, not only the loaded pages), search
-         * results are filtered in place.
-         */
+        /** Update search filters and read the results again. */
         public fun updateFilters(newFilters: RutrackerSearchFilters) {
             if (_filters.value == newFilters) return
             _filters.value = newFilters
-            categoryCategory?.let { openCategory(it, categoryQuery) } ?: reapplyFilters()
+            reloadResults()
         }
 
-        /**
-         * Update sort order and read the results again: the index sorts all of them, not only the loaded pages.
-         */
+        /** Update sort order and read the results again. */
         public fun updateSortOrder(newSortOrder: SearchSortOrder) {
             if (_sortOrder.value == newSortOrder) return
             _sortOrder.value = newSortOrder
+            reloadResults()
+        }
+
+        /** The index sorts and filters all of its topics, not only the loaded ones: a new order or filter is a new read. */
+        private fun reloadResults() {
             val category = categoryCategory
             when {
                 category != null -> openCategory(category, categoryQuery)
@@ -400,8 +396,6 @@ public class RutrackerSearchViewModel
             if (originalResults.isEmpty()) return
 
             val filtered = applyFilters(originalResults)
-            // Preserve isCached state
-            val currentIsCached = (_searchState.value as? SearchState.Success)?.isCached ?: false
             val libraryUrls = librarySourceUrls.value
 
             val uiResults =
@@ -417,7 +411,7 @@ public class RutrackerSearchViewModel
                 if (filtered.isEmpty()) {
                     SearchState.NoResults(lastQuery, filteredOut = true)
                 } else {
-                    SearchState.Success(uiResults, isCached = currentIsCached)
+                    SearchState.Success(uiResults)
                 }
         }
 
@@ -502,7 +496,6 @@ public sealed class SearchState {
     /** Search completed successfully */
     public data class Success(
         val results: List<SearchResultUi>,
-        val isCached: Boolean = false,
     ) : SearchState()
 
     /** Search failed */

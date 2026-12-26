@@ -156,9 +156,9 @@ public fun SearchScreen(
     onNavigateBack: () -> Unit,
     onBookClick: (String) -> Unit,
     onOnlineBookClick: (RutrackerSearchResult) -> Unit,
-    onSearchOnline: (String) -> Unit,
+    onSearchOnline: (String, SearchSortOrder) -> Unit,
     modifier: Modifier = Modifier,
-    onOpenCategory: (String) -> Unit = {},
+    onOpenCategory: (String, SearchSortOrder) -> Unit = { _, _ -> },
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -299,6 +299,7 @@ public fun SearchScreen(
                                                     if (searchQuery.isNotBlank()) {
                                                         onSearchOnline(
                                                             searchQuery,
+                                                            sortOrder,
                                                         )
                                                     } else {
                                                         defaultKeyboardAction(ImeAction.Done)
@@ -515,7 +516,7 @@ public fun SearchScreen(
                             if (searchQuery.isNotEmpty()) {
                                 if (indexSize > 0) {
                                     Button(
-                                        onClick = { onSearchOnline(searchQuery) },
+                                        onClick = { onSearchOnline(searchQuery, sortOrder) },
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
                                         Icon(Icons.Filled.Search, contentDescription = null)
@@ -530,9 +531,9 @@ public fun SearchScreen(
                             if (searchQuery.isEmpty()) {
                                 SearchDiscoverySection(
                                     categories = indexCategories,
-                                    onCategoryClick = onOpenCategory,
+                                    onCategoryClick = { onOpenCategory(it, sortOrder) },
                                     // No index yet: the old genre shortcuts search the word instead.
-                                    onGenreClick = { genre -> onSearchOnline(genre) },
+                                    onGenreClick = { genre -> onSearchOnline(genre, sortOrder) },
                                 )
                                 Spacer(Modifier.height(16.dp))
                             }

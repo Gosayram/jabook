@@ -16,6 +16,7 @@ package com.jabook.app.jabook.compose.feature.search
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -156,7 +158,7 @@ public fun SearchFiltersPane(
                 text = stringResource(R.string.searchQualityChipsTitle),
                 style = MaterialTheme.typography.titleMedium,
             )
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -252,7 +254,6 @@ public fun SearchFiltersPane(
     }
 }
 
-/**
- * Formats a file size from MB to human-readable string.
- */
-private fun formatSize(mb: Float): String = UiFormatters.formatMegaBytes(mb)
+/** A slider value in MB as a localized size. */
+@Composable
+private fun formatSize(mb: Float): String = UiFormatters.formatFileSize((mb * 1024 * 1024).toLong(), LocalResources.current)

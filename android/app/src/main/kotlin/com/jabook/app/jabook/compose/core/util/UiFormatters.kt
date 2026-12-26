@@ -159,13 +159,6 @@ public object UiFormatters {
         }
     }
 
-    public fun formatMegaBytes(mb: Float): String {
-        if (mb >= 1024) {
-            return String.format(Locale.getDefault(), "%.1f GB", mb / 1024)
-        }
-        return String.format(Locale.getDefault(), "%.0f MB", mb)
-    }
-
     /** Epoch seconds as a medium localized date ("12 мар. 2026 г." / "Mar 12, 2026"); null for unknown (<= 0). */
     public fun formatDate(
         epochSec: Long?,

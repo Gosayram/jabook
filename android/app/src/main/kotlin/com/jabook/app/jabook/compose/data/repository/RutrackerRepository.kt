@@ -102,6 +102,7 @@ public interface RutrackerRepository {
         query: String,
         forumIds: String? = null,
         sort: SearchSortOrder = SearchSortOrder.RELEVANCE,
+        filters: SearchFilters = SearchFilters(),
     ): Flow<Result<List<RutrackerSearchResult>, AppError>>
 
     /**
@@ -475,6 +476,7 @@ public class RutrackerRepositoryImpl
             query: String,
             forumIds: String?,
             sort: SearchSortOrder,
+            filters: SearchFilters,
         ): Flow<Result<List<RutrackerSearchResult>, AppError>> =
             flow {
                 try {
@@ -497,7 +499,7 @@ public class RutrackerRepositoryImpl
 
                         appendTokenConditions(sqlBuilder, args, tokens)
 
-                        sqlBuilder.append(" ORDER BY ${sort.toOrderBy()} LIMIT 200")
+                        sqlBuilder.append(" AND ${filters.toWhere()} ORDER BY ${sort.toOrderBy()} LIMIT 200")
 
                         val simpleQuery =
                             androidx.sqlite.db.SimpleSQLiteQuery(

@@ -423,13 +423,13 @@ public fun JabookNavHost(
                         launchSingleTop = true
                     }
                 },
-                onSearchOnline = { query ->
-                    navController.navigate(RutrackerSearchRoute(query = query)) {
+                onSearchOnline = { query, sort ->
+                    navController.navigate(RutrackerSearchRoute(query = query, sort = sort.name)) {
                         launchSingleTop = true
                     }
                 },
-                onOpenCategory = { category ->
-                    navController.navigate(RutrackerSearchRoute(category = category)) {
+                onOpenCategory = { category, sort ->
+                    navController.navigate(RutrackerSearchRoute(category = category, sort = sort.name)) {
                         launchSingleTop = true
                     }
                 },
@@ -450,6 +450,9 @@ public fun JabookNavHost(
                 },
                 initialQuery = route.query,
                 category = route.category,
+                initialSort =
+                    com.jabook.app.jabook.compose.domain.model.SearchSortOrder.entries
+                        .firstOrNull { it.name == route.sort },
                 onTopicClick = { topicId ->
                     navigationLogger.d { "Navigating to Topic: topicId=$topicId" }
                     navController.navigate(TopicRoute(topicId = topicId)) {

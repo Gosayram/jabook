@@ -21,7 +21,7 @@ import com.jabook.app.jabook.compose.domain.model.SearchSortOrder
 /** Shown title: the raw one is "Author - Title [...]", so without the cut "by title" would sort by author. */
 private const val TITLE =
     "ltrim(CASE WHEN t.author != '' AND substr(t.title, 1, length(t.author)) = t.author " +
-        "THEN substr(t.title, length(t.author) + 1) ELSE t.title END, ' -–—«\"')"
+        "THEN substr(t.title, length(t.author) + 1) ELSE t.title END, ' -–—«\"([')"
 
 /** Bytes of a stored size text ("1.5 GB", or "1,5 GB" when indexed under a decimal-comma locale). */
 private const val SIZE =

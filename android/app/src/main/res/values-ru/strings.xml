@@ -2982,7 +2982,6 @@
     <string name="deleteAllConfirmation">Вы уверены, что хотите удалить все загрузки? Это действие нельзя отменить.</string>
     <!-- Button to confirm delete -->
     <string name="deleteButton">Удалить</string>
-    <string name="results_from_cache">Из кэша</string>
     <!-- Строки экрана отладки -->
     <string name="mirrorsHealthTitle">Здоровье зеркал</string>
     <string name="reachable">Доступно</string>

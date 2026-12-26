@@ -68,7 +68,7 @@ class RutrackerSearchViewModelTest {
     @Test
     fun `failed remote search is shown as an error instead of empty results`() =
         runTest(testDispatcher.scheduler) {
-            whenever(repository.searchAudiobooksFlow(any(), any(), any())).thenReturn(
+            whenever(repository.searchAudiobooksFlow(any(), any(), any(), any())).thenReturn(
                 flowOf(Result.Error(AppError.NetworkError.HttpError(code = 400))),
             )
 
@@ -85,8 +85,8 @@ class RutrackerSearchViewModelTest {
         runTest(testDispatcher.scheduler) {
             val first = MutableSharedFlow<Result<List<RutrackerSearchResult>, AppError>>(replay = 1)
             val second = MutableSharedFlow<Result<List<RutrackerSearchResult>, AppError>>(replay = 1)
-            whenever(repository.searchAudiobooksFlow(eq("first"), any(), any())).thenReturn(first)
-            whenever(repository.searchAudiobooksFlow(eq("second"), any(), any())).thenReturn(second)
+            whenever(repository.searchAudiobooksFlow(eq("first"), any(), any(), any())).thenReturn(first)
+            whenever(repository.searchAudiobooksFlow(eq("second"), any(), any(), any())).thenReturn(second)
 
             viewModel.search("first")
             runCurrent()
@@ -111,8 +111,8 @@ class RutrackerSearchViewModelTest {
         runTest(testDispatcher.scheduler) {
             val first = MutableSharedFlow<Result<List<RutrackerSearchResult>, AppError>>(replay = 1)
             val second = MutableSharedFlow<Result<List<RutrackerSearchResult>, AppError>>()
-            whenever(repository.searchAudiobooksFlow(eq("first"), any(), any())).thenReturn(first)
-            whenever(repository.searchAudiobooksFlow(eq("second"), any(), any())).thenReturn(second)
+            whenever(repository.searchAudiobooksFlow(eq("first"), any(), any(), any())).thenReturn(first)
+            whenever(repository.searchAudiobooksFlow(eq("second"), any(), any(), any())).thenReturn(second)
 
             viewModel.search("first")
             runCurrent()
@@ -129,7 +129,7 @@ class RutrackerSearchViewModelTest {
     @Test
     fun `empty first result shows NoResults instead of an endless spinner`() =
         runTest(testDispatcher.scheduler) {
-            whenever(repository.searchAudiobooksFlow(any(), any(), any())).thenReturn(
+            whenever(repository.searchAudiobooksFlow(any(), any(), any(), any())).thenReturn(
                 MutableSharedFlow<Result<List<RutrackerSearchResult>, AppError>>(replay = 1).apply {
                     tryEmit(Result.Success(emptyList()))
                 },
@@ -174,11 +174,30 @@ class RutrackerSearchViewModelTest {
         }
 
     @Test
+    fun `filters run the text search again`() =
+        runTest(testDispatcher.scheduler) {
+            whenever(repository.searchAudiobooksFlow(eq("query"), any(), any(), eq(SearchFilters())))
+                .thenReturn(flowOf(Result.Success(listOf(searchResult("popular")))))
+            whenever(repository.searchAudiobooksFlow(eq("query"), any(), any(), eq(SearchFilters(maxSize = 5L * 1024 * 1024 * 1024))))
+                .thenReturn(flowOf(Result.Success(listOf(searchResult("beyond the first 200")))))
+
+            viewModel.search("query")
+            advanceUntilIdle()
+            viewModel.updateFilters(RutrackerSearchFilters(maxSizeMb = 5 * 1024))
+            advanceUntilIdle()
+
+            assertEquals(
+                listOf("beyond the first 200"),
+                (viewModel.searchState.value as SearchState.Success).results.map { it.result.topicId },
+            )
+        }
+
+    @Test
     fun `a new sort order runs the text search again`() =
         runTest(testDispatcher.scheduler) {
-            whenever(repository.searchAudiobooksFlow(eq("query"), any(), eq(SearchSortOrder.RELEVANCE)))
+            whenever(repository.searchAudiobooksFlow(eq("query"), any(), eq(SearchSortOrder.RELEVANCE), any()))
                 .thenReturn(flowOf(Result.Success(listOf(searchResult("popular")))))
-            whenever(repository.searchAudiobooksFlow(eq("query"), any(), eq(SearchSortOrder.DATE_DESC)))
+            whenever(repository.searchAudiobooksFlow(eq("query"), any(), eq(SearchSortOrder.DATE_DESC), any()))
                 .thenReturn(flowOf(Result.Success(listOf(searchResult("newest")))))
 
             viewModel.search("query")
