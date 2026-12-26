@@ -2890,8 +2890,8 @@
     <string name="search_rutracker">Поиск в RuTracker</string>
     <string name="search_query">Поисковый запрос</string>
     <string name="enter_search_query">Введите поисковый запрос чтобы начать</string>
-    <string name="recently_indexed_title">Недавно проиндексировано</string>
-    <string name="recently_indexed_subtitle">по дате индексации, не релиза</string>
+    <string name="recently_indexed_title">Новые раздачи</string>
+    <string name="recently_indexed_subtitle">по дате публикации на RuTracker</string>
 
     <string name="apply_filters">Применить</string>
     <string name="reset_filters">Сбросить</string>

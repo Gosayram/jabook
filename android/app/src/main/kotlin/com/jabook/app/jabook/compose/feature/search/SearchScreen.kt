@@ -82,6 +82,7 @@ import androidx.compose.material3.adaptive.navigation.rememberSupportingPaneScaf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -551,19 +552,31 @@ public fun SearchScreen(
                                                 )
                                             }
                                             Text(
-                                                text = stringResource(R.string.searchPopularTitle),
+                                                text =
+                                                    stringResource(
+                                                        when (sortOrder) {
+                                                            SearchSortOrder.RELEVANCE,
+                                                            SearchSortOrder.SEEDERS_DESC,
+                                                            -> R.string.searchPopularTitle
+                                                            SearchSortOrder.DATE_DESC -> R.string.recently_indexed_title
+                                                            else -> sortOrder.labelRes()
+                                                        },
+                                                    ),
                                                 style = MaterialTheme.typography.titleMedium,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.padding(vertical = 8.dp).semantics { heading() },
                                             )
-                                            OnlineSearchResults(
-                                                results = popularTopics,
-                                                favoriteIds = favoriteIds,
-                                                onBookClick = onOnlineBookClick,
-                                                onToggleFavorite = { result -> viewModel.toggleFavorite(result) },
-                                                asList = resultsAsList,
-                                                modifier = Modifier.weight(1f),
-                                            )
+                                            // Another order is another list: start from its top.
+                                            key(popularTopics.first().topicId) {
+                                                OnlineSearchResults(
+                                                    results = popularTopics,
+                                                    favoriteIds = favoriteIds,
+                                                    onBookClick = onOnlineBookClick,
+                                                    onToggleFavorite = { result -> viewModel.toggleFavorite(result) },
+                                                    asList = resultsAsList,
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            }
                                         }
                                     } else {
                                         // Show local results only
@@ -1009,6 +1022,7 @@ internal fun SearchSortOrder.labelRes(): Int =
         SearchSortOrder.SIZE_ASC -> R.string.sort_size_asc
         SearchSortOrder.SEEDERS_DESC -> R.string.sort_seeders_desc
         SearchSortOrder.TITLE_ASC -> R.string.sort_title_asc
+        SearchSortOrder.TITLE_DESC -> R.string.sort_title_desc
     }
 
 private const val SEARCH_UI_PREFS = "search_ui"

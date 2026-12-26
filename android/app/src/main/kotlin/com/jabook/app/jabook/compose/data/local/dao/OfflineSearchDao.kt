@@ -212,17 +212,6 @@ public interface OfflineSearchDao {
     )
     public suspend fun getCategoryCounts(): List<IndexCategoryCount>
 
-    /** One page of a category: most seeded first, then newest. */
-    @Query(
-        "SELECT * FROM cached_topics WHERE category = :category " +
-            "ORDER BY seeders DESC, timestamp DESC LIMIT :limit OFFSET :offset",
-    )
-    public suspend fun browseCategory(
-        category: String,
-        limit: Int,
-        offset: Int,
-    ): List<CachedTopicEntity>
-
     /**
      * Fast search in indexed topics by title and author.
      * Uses LIKE for pattern matching (case-insensitive on most SQLite versions).
@@ -290,25 +279,6 @@ public interface OfflineSearchDao {
      */
     @Query("SELECT * FROM cached_topics LIMIT :limit")
     public suspend fun getSampleTopics(limit: Int = 5): List<CachedTopicEntity>
-
-    /**
-     * Get all indexed topics (for browsing).
-     *
-     * @param limit Maximum number of results
-     * @param offset Pagination offset
-     * @return List of topics ordered by seeders and timestamp
-     */
-    @Query(
-        """
-        SELECT * FROM cached_topics
-        ORDER BY seeders DESC, timestamp DESC
-        LIMIT :limit OFFSET :offset
-    """,
-    )
-    public suspend fun getAllIndexedTopics(
-        limit: Int = 100,
-        offset: Int = 0,
-    ): List<CachedTopicEntity>
 
     /**
      * Most recently indexed topics ("Новые поступления").

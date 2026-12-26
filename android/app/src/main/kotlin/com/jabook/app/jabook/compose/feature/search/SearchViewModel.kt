@@ -102,6 +102,7 @@ public class SearchViewModel
         // Raw results to support client-side filtering
         private val rawOnlineResults: MutableStateFlow<List<RutrackerSearchResult>> = MutableStateFlow(emptyList())
         private var onlineSearchJob: Job? = null
+        private var popularJob: Job? = null
 
         // UI state - derived from raw results and filters
         private val _uiState: MutableStateFlow<SearchUiState> = MutableStateFlow(SearchUiState.Idle)
@@ -109,7 +110,7 @@ public class SearchViewModel
 
         private val _popularTopics = MutableStateFlow<List<RutrackerSearchResult>>(emptyList())
 
-        /** Most seeded indexed releases, shown under the genre chips while the query is empty. */
+        /** Top indexed releases in the chosen [sortOrder] (most seeded by default), shown under the genre chips while the query is empty. */
         public val popularTopics: StateFlow<List<RutrackerSearchResult>> = _popularTopics.asStateFlow()
 
         init {
@@ -191,11 +192,14 @@ public class SearchViewModel
         }
 
         public fun loadPopularTopics() {
-            viewModelScope.launch {
-                val topics = (rutrackerRepository.getPopularTopics(POPULAR_LIMIT) as? Result.Success)?.data ?: return@launch
-                _popularTopics.value = topics
-                topics.filter { it.coverUrl.isNullOrBlank() }.forEach { coverLoader.loadCover(it.topicId) }
-            }
+            popularJob?.cancel()
+            popularJob =
+                viewModelScope.launch {
+                    val topics =
+                        (rutrackerRepository.getPopularTopics(POPULAR_LIMIT, _sortOrder.value) as? Result.Success)?.data ?: return@launch
+                    _popularTopics.value = topics
+                    topics.filter { it.coverUrl.isNullOrBlank() }.forEach { coverLoader.loadCover(it.topicId) }
+                }
         }
 
         /**
@@ -225,6 +229,7 @@ public class SearchViewModel
         public fun updateSortOrder(order: SearchSortOrder) {
             _sortOrder.value = order
             recalculateUiState()
+            loadPopularTopics()
         }
 
         /**
@@ -357,12 +362,15 @@ public class SearchViewModel
             processing =
                 when (_sortOrder.value) {
                     SearchSortOrder.RELEVANCE -> processing // Default order
-                    SearchSortOrder.DATE_DESC -> processing // Date not available in SearchResult yet
-                    SearchSortOrder.DATE_ASC -> processing // Date not available in SearchResult yet
+                    SearchSortOrder.DATE_DESC ->
+                        processing.sortedWith(compareByDescending(nullsFirst<Long>()) { it.registeredAtEpochSec })
+                    SearchSortOrder.DATE_ASC ->
+                        processing.sortedWith(compareBy(nullsLast<Long>()) { it.registeredAtEpochSec })
                     SearchSortOrder.SIZE_DESC -> processing.sortedByDescending { parseSize(it.size) }
                     SearchSortOrder.SIZE_ASC -> processing.sortedBy { parseSize(it.size) }
                     SearchSortOrder.SEEDERS_DESC -> processing.sortedByDescending { it.seeders }
                     SearchSortOrder.TITLE_ASC -> processing.sortedBy { it.title }
+                    SearchSortOrder.TITLE_DESC -> processing.sortedByDescending { it.title }
                 }
 
             return processing

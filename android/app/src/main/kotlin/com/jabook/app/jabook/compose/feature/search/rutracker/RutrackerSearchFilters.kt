@@ -17,29 +17,6 @@ package com.jabook.app.jabook.compose.feature.search.rutracker
 import androidx.compose.runtime.Immutable
 
 /**
- * Sorting options for RuTracker search results.
- */
-public enum class RutrackerSortOrder {
-    /** Sort by relevance (default order from RuTracker) */
-    RELEVANCE,
-
-    /** Sort by number of seeders (descending) */
-    SEEDERS_DESC,
-
-    /** Sort by file size (descending) */
-    SIZE_DESC,
-
-    /** Sort by file size (ascending) */
-    SIZE_ASC,
-
-    /** Sort by title (A-Z) */
-    TITLE_ASC,
-
-    /** Sort by title (Z-A) */
-    TITLE_DESC,
-}
-
-/**
  * Filter criteria for RuTracker search.
  *
  * @param minSeeders Minimum number of seeders (null = no filter)

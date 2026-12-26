@@ -24,6 +24,7 @@ import com.jabook.app.jabook.compose.data.repository.BooksRepository
 import com.jabook.app.jabook.compose.data.repository.RutrackerRepository
 import com.jabook.app.jabook.compose.domain.model.AppError
 import com.jabook.app.jabook.compose.domain.model.RutrackerSearchResult
+import com.jabook.app.jabook.compose.domain.model.SearchSortOrder
 import com.jabook.app.jabook.compose.feature.userMessageRes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -65,19 +66,20 @@ public class RutrackerSearchViewModel
 
         private val _searchState = MutableStateFlow<SearchState>(SearchState.Empty)
         private var lastQuery: String = ""
+        private var lastForumIds: String? = null
         public val searchState: StateFlow<SearchState> = _searchState.asStateFlow()
 
         private val _filters = MutableStateFlow(RutrackerSearchFilters())
         public val filters: StateFlow<RutrackerSearchFilters> = _filters.asStateFlow()
 
-        private val _sortOrder = MutableStateFlow(RutrackerSortOrder.RELEVANCE)
-        public val sortOrder: StateFlow<RutrackerSortOrder> = _sortOrder.asStateFlow()
+        private val _sortOrder = MutableStateFlow(SearchSortOrder.RELEVANCE)
+        public val sortOrder: StateFlow<SearchSortOrder> = _sortOrder.asStateFlow()
 
-        // ponytail: дата индексации, не релиза — см. OfflineSearchDao.getRecentTopics
+        // By publication date, see OfflineSearchDao.getRecentTopics.
         private val _recentTopics = MutableStateFlow<List<SearchResultUi>>(emptyList())
         public val recentTopics: StateFlow<List<SearchResultUi>> = _recentTopics.asStateFlow()
 
-        // Store original results for client-side filtering/sorting
+        // Store original results (already sorted by the index) for client-side filtering
         private var originalResults: List<RutrackerSearchResult> = emptyList()
         private var searchJob: Job? = null
         private val eagerCoverBatchSize = 24
@@ -124,7 +126,10 @@ public class RutrackerSearchViewModel
 
             logger.d { "Starting search: query='$query', forumIds=$forumIds" }
             lastQuery = query
+            lastForumIds = forumIds
+            categoryCategory = null
             searchJob?.cancel()
+            loadMoreJob?.cancel()
             originalResults = emptyList()
             searchJob =
                 viewModelScope.launch {
@@ -134,7 +139,7 @@ public class RutrackerSearchViewModel
                         var isFirstEmission: Boolean = true
                         // Combine search results flow with library books flow
                         combine(
-                            repository.searchAudiobooksFlow(query, forumIds),
+                            repository.searchAudiobooksFlow(query, forumIds, _sortOrder.value),
                             librarySourceUrls,
                         ) {
                             result: DomainResult<List<RutrackerSearchResult>, AppError>,
@@ -153,9 +158,9 @@ public class RutrackerSearchViewModel
                                             "(cached: $isCachedEmission, libraryUrls: ${libraryUrls.size})"
                                     }
                                     originalResults = results
-                                    val filtered = applyFiltersAndSort(results)
+                                    val filtered = applyFilters(results)
                                     logger.d {
-                                        "After filters/sort: ${filtered.size} results " +
+                                        "After filters: ${filtered.size} results " +
                                             "(from ${results.size} original)"
                                     }
 
@@ -259,6 +264,7 @@ public class RutrackerSearchViewModel
         private var categoryQuery: String = ""
         private var categoryExhausted = false
         private var categoryLoadingMore = false
+        private var loadMoreJob: Job? = null
 
         /**
          * Opens an index category: its most seeded releases, or those matching [query] inside it. Offline and paged
@@ -273,11 +279,12 @@ public class RutrackerSearchViewModel
             categoryExhausted = false
             categoryLoadingMore = false
             searchJob?.cancel()
+            loadMoreJob?.cancel()
             originalResults = emptyList()
             searchJob =
                 viewModelScope.launch {
                     _searchState.value = SearchState.Loading
-                    val page = repository.browseIndexCategory(category, categoryQuery, CATEGORY_PAGE, 0)
+                    val page = repository.browseIndexCategory(category, categoryQuery, CATEGORY_PAGE, 0, _sortOrder.value)
                     categoryExhausted = page.size < CATEGORY_PAGE
                     showCategoryResults(page, category)
                 }
@@ -288,16 +295,24 @@ public class RutrackerSearchViewModel
             val category = categoryCategory ?: return
             if (categoryExhausted || categoryLoadingMore || _searchState.value !is SearchState.Success) return
             categoryLoadingMore = true
-            viewModelScope.launch {
-                try {
-                    val page = repository.browseIndexCategory(category, categoryQuery, CATEGORY_PAGE, originalResults.size)
-                    categoryExhausted = page.size < CATEGORY_PAGE
-                    val known = originalResults.mapTo(HashSet()) { it.topicId }
-                    showCategoryResults(originalResults + page.filter { it.topicId !in known }, category)
-                } finally {
-                    categoryLoadingMore = false
+            loadMoreJob =
+                viewModelScope.launch {
+                    try {
+                        val page =
+                            repository.browseIndexCategory(
+                                category,
+                                categoryQuery,
+                                CATEGORY_PAGE,
+                                originalResults.size,
+                                _sortOrder.value,
+                            )
+                        categoryExhausted = page.size < CATEGORY_PAGE
+                        val known = originalResults.mapTo(HashSet()) { it.topicId }
+                        showCategoryResults(originalResults + page.filter { it.topicId !in known }, category)
+                    } finally {
+                        categoryLoadingMore = false
+                    }
                 }
-            }
         }
 
         private fun showCategoryResults(
@@ -306,7 +321,7 @@ public class RutrackerSearchViewModel
         ) {
             if (categoryCategory != category) return
             originalResults = results
-            val filtered = applyFiltersAndSort(results)
+            val filtered = applyFilters(results)
             val libraryUrls = librarySourceUrls.value
             _searchState.value =
                 if (filtered.isEmpty()) {
@@ -351,24 +366,29 @@ public class RutrackerSearchViewModel
          */
         public fun updateFilters(newFilters: RutrackerSearchFilters) {
             _filters.value = newFilters
-            reapplyFiltersAndSort()
+            reapplyFilters()
         }
 
         /**
-         * Update sort order and reapply to results.
+         * Update sort order and read the results again: the index sorts all of them, not only the loaded pages.
          */
-        public fun updateSortOrder(newSortOrder: RutrackerSortOrder) {
+        public fun updateSortOrder(newSortOrder: SearchSortOrder) {
+            if (_sortOrder.value == newSortOrder) return
             _sortOrder.value = newSortOrder
-            reapplyFiltersAndSort()
+            val category = categoryCategory
+            when {
+                category != null -> openCategory(category, categoryQuery)
+                _searchState.value !is SearchState.Empty -> search(lastQuery, lastForumIds)
+            }
         }
 
         /**
-         * Reapply current filters and sort to stored results.
+         * Reapply current filters to stored results.
          */
-        private fun reapplyFiltersAndSort() {
+        private fun reapplyFilters() {
             if (originalResults.isEmpty()) return
 
-            val filtered = applyFiltersAndSort(originalResults)
+            val filtered = applyFilters(originalResults)
             // Preserve isCached state
             val currentIsCached = (_searchState.value as? SearchState.Success)?.isCached ?: false
             val libraryUrls = librarySourceUrls.value
@@ -405,13 +425,13 @@ public class RutrackerSearchViewModel
                         item
                     }
                 }
-            reapplyFiltersAndSort()
+            reapplyFilters()
         }
 
         /**
-         * Apply filters and sorting to results.
+         * Apply filters to results.
          */
-        private fun applyFiltersAndSort(results: List<RutrackerSearchResult>): List<RutrackerSearchResult> {
+        private fun applyFilters(results: List<RutrackerSearchResult>): List<RutrackerSearchResult> {
             var filtered = results
 
             // Apply filters
@@ -438,23 +458,11 @@ public class RutrackerSearchViewModel
                     }
             }
 
-            // Apply sorting
-            val sorted =
-                when (_sortOrder.value) {
-                    RutrackerSortOrder.RELEVANCE -> filtered // Keep original order
-                    RutrackerSortOrder.SEEDERS_DESC ->
-                        filtered.sortedByDescending { it.seeders }
-                    RutrackerSortOrder.SIZE_DESC -> filtered.sortedByDescending { parseSizeToMb(it.size) }
-                    RutrackerSortOrder.SIZE_ASC -> filtered.sortedBy { parseSizeToMb(it.size) }
-                    RutrackerSortOrder.TITLE_ASC -> filtered.sortedBy { it.title }
-                    RutrackerSortOrder.TITLE_DESC -> filtered.sortedByDescending { it.title }
-                }
-
-            return sorted
+            return filtered
         }
 
         /**
-         * Parse size string to MB for filtering/sorting.
+         * Parse size string to MB for filtering.
          * Handles formats like "1.5 GB", "500 MB", etc.
          */
         private fun parseSizeToMb(sizeStr: String): Double =

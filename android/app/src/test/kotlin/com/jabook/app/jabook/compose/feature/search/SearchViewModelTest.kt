@@ -241,7 +241,7 @@ class SearchViewModelTest {
     fun `popular shelf loads most seeded index topics and fetches their missing covers`() =
         runTest(testDispatcher.scheduler) {
             rutrackerRepository.stub {
-                onBlocking { getPopularTopics(any()) } doReturn Result.Success(listOf(resultHighSeeders, resultLowSeeders))
+                onBlocking { getPopularTopics(any(), any()) } doReturn Result.Success(listOf(resultHighSeeders, resultLowSeeders))
             }
             val shelf =
                 SearchViewModel(

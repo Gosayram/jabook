@@ -25,4 +25,5 @@ public enum class SearchSortOrder {
     SIZE_ASC,
     SEEDERS_DESC,
     TITLE_ASC,
+    TITLE_DESC,
 }

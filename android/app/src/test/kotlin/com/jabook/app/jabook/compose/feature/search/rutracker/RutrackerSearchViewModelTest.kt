@@ -21,6 +21,7 @@ import com.jabook.app.jabook.compose.data.repository.RutrackerRepository
 import com.jabook.app.jabook.compose.domain.model.AppError
 import com.jabook.app.jabook.compose.domain.model.Result
 import com.jabook.app.jabook.compose.domain.model.RutrackerSearchResult
+import com.jabook.app.jabook.compose.domain.model.SearchSortOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -66,7 +67,7 @@ class RutrackerSearchViewModelTest {
     @Test
     fun `failed remote search is shown as an error instead of empty results`() =
         runTest(testDispatcher.scheduler) {
-            whenever(repository.searchAudiobooksFlow(any(), any())).thenReturn(
+            whenever(repository.searchAudiobooksFlow(any(), any(), any())).thenReturn(
                 flowOf(Result.Error(AppError.NetworkError.HttpError(code = 400))),
             )
 
@@ -83,8 +84,8 @@ class RutrackerSearchViewModelTest {
         runTest(testDispatcher.scheduler) {
             val first = MutableSharedFlow<Result<List<RutrackerSearchResult>, AppError>>(replay = 1)
             val second = MutableSharedFlow<Result<List<RutrackerSearchResult>, AppError>>(replay = 1)
-            whenever(repository.searchAudiobooksFlow(eq("first"), any())).thenReturn(first)
-            whenever(repository.searchAudiobooksFlow(eq("second"), any())).thenReturn(second)
+            whenever(repository.searchAudiobooksFlow(eq("first"), any(), any())).thenReturn(first)
+            whenever(repository.searchAudiobooksFlow(eq("second"), any(), any())).thenReturn(second)
 
             viewModel.search("first")
             runCurrent()
@@ -109,8 +110,8 @@ class RutrackerSearchViewModelTest {
         runTest(testDispatcher.scheduler) {
             val first = MutableSharedFlow<Result<List<RutrackerSearchResult>, AppError>>(replay = 1)
             val second = MutableSharedFlow<Result<List<RutrackerSearchResult>, AppError>>()
-            whenever(repository.searchAudiobooksFlow(eq("first"), any())).thenReturn(first)
-            whenever(repository.searchAudiobooksFlow(eq("second"), any())).thenReturn(second)
+            whenever(repository.searchAudiobooksFlow(eq("first"), any(), any())).thenReturn(first)
+            whenever(repository.searchAudiobooksFlow(eq("second"), any(), any())).thenReturn(second)
 
             viewModel.search("first")
             runCurrent()
@@ -127,7 +128,7 @@ class RutrackerSearchViewModelTest {
     @Test
     fun `empty first result shows NoResults instead of an endless spinner`() =
         runTest(testDispatcher.scheduler) {
-            whenever(repository.searchAudiobooksFlow(any(), any())).thenReturn(
+            whenever(repository.searchAudiobooksFlow(any(), any(), any())).thenReturn(
                 MutableSharedFlow<Result<List<RutrackerSearchResult>, AppError>>(replay = 1).apply {
                     tryEmit(Result.Success(emptyList()))
                 },
@@ -140,23 +141,35 @@ class RutrackerSearchViewModelTest {
         }
 
     @Test
-    fun `size sorting parses whitespace between the value and unit`() =
+    fun `a new sort order reads the open category again from its first page`() =
         runTest(testDispatcher.scheduler) {
-            whenever(repository.searchAudiobooksFlow(any(), any())).thenReturn(
-                flowOf(Result.Success(listOf(searchResult("large", "1 GB"), searchResult("small", "500 MB")))),
-            )
+            whenever(repository.browseIndexCategory(any(), any(), any(), any(), eq(SearchSortOrder.RELEVANCE)))
+                .thenReturn(listOf(searchResult("popular")))
+            whenever(repository.browseIndexCategory(any(), any(), any(), eq(0), eq(SearchSortOrder.DATE_DESC)))
+                .thenReturn(listOf(searchResult("newest")))
 
-            viewModel.updateSortOrder(RutrackerSortOrder.SIZE_ASC)
-            viewModel.search("query")
+            viewModel.openCategory("Русская литература")
+            advanceUntilIdle()
+            viewModel.updateSortOrder(SearchSortOrder.DATE_DESC)
             advanceUntilIdle()
 
-            val state = viewModel.searchState.value as SearchState.Success
-            assertEquals(
-                "small",
-                state.results
-                    .first()
-                    .result.topicId,
-            )
+            assertEquals(listOf("newest"), (viewModel.searchState.value as SearchState.Success).results.map { it.result.topicId })
+        }
+
+    @Test
+    fun `a new sort order runs the text search again`() =
+        runTest(testDispatcher.scheduler) {
+            whenever(repository.searchAudiobooksFlow(eq("query"), any(), eq(SearchSortOrder.RELEVANCE)))
+                .thenReturn(flowOf(Result.Success(listOf(searchResult("popular")))))
+            whenever(repository.searchAudiobooksFlow(eq("query"), any(), eq(SearchSortOrder.DATE_DESC)))
+                .thenReturn(flowOf(Result.Success(listOf(searchResult("newest")))))
+
+            viewModel.search("query")
+            advanceUntilIdle()
+            viewModel.updateSortOrder(SearchSortOrder.DATE_DESC)
+            advanceUntilIdle()
+
+            assertEquals(listOf("newest"), (viewModel.searchState.value as SearchState.Success).results.map { it.result.topicId })
         }
 
     @Test
@@ -164,8 +177,8 @@ class RutrackerSearchViewModelTest {
         runTest(testDispatcher.scheduler) {
             val fullPage = (1..100).map { searchResult("a$it") }
             val lastPage = (1..7).map { searchResult("b$it") }
-            whenever(repository.browseIndexCategory(eq("Русская литература"), eq(""), eq(100), eq(0))).thenReturn(fullPage)
-            whenever(repository.browseIndexCategory(eq("Русская литература"), eq(""), eq(100), eq(100))).thenReturn(lastPage)
+            whenever(repository.browseIndexCategory(eq("Русская литература"), eq(""), eq(100), eq(0), any())).thenReturn(fullPage)
+            whenever(repository.browseIndexCategory(eq("Русская литература"), eq(""), eq(100), eq(100), any())).thenReturn(lastPage)
 
             viewModel.openCategory("Русская литература")
             advanceUntilIdle()
@@ -180,7 +193,7 @@ class RutrackerSearchViewModelTest {
             advanceUntilIdle()
             org.mockito.kotlin
                 .verify(repository, org.mockito.kotlin.times(2))
-                .browseIndexCategory(eq("Русская литература"), eq(""), eq(100), any())
+                .browseIndexCategory(eq("Русская литература"), eq(""), eq(100), any(), any())
         }
 
     @Test

@@ -62,6 +62,7 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -99,7 +100,9 @@ import com.jabook.app.jabook.compose.designsystem.component.JabookModalBottomShe
 import com.jabook.app.jabook.compose.designsystem.component.LoadingScreen
 import com.jabook.app.jabook.compose.designsystem.component.RemoteImage
 import com.jabook.app.jabook.compose.domain.model.RutrackerSearchResult
+import com.jabook.app.jabook.compose.domain.model.SearchSortOrder
 import com.jabook.app.jabook.compose.feature.festive.snowy
+import com.jabook.app.jabook.compose.feature.search.labelRes
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -233,16 +236,9 @@ public fun RutrackerSearchScreen(
                             expanded = showSortMenu,
                             onDismissRequest = { showSortMenu = false },
                         ) {
-                            listOf(
-                                RutrackerSortOrder.RELEVANCE to R.string.sort_relevance,
-                                RutrackerSortOrder.SEEDERS_DESC to R.string.sort_seeders_desc,
-                                RutrackerSortOrder.SIZE_DESC to R.string.sort_size_desc,
-                                RutrackerSortOrder.SIZE_ASC to R.string.sort_size_asc,
-                                RutrackerSortOrder.TITLE_ASC to R.string.sort_title_asc,
-                                RutrackerSortOrder.TITLE_DESC to R.string.sort_title_desc,
-                            ).forEach { (order, label) ->
+                            SearchSortOrder.entries.forEach { order ->
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(label)) },
+                                    text = { Text(stringResource(order.labelRes())) },
                                     onClick = {
                                         viewModel.updateSortOrder(order)
                                         showSortMenu = false
@@ -438,7 +434,7 @@ public fun RutrackerSearchScreen(
                             )
                         }
                     } else {
-                        // ponytail: дата индексации, не релиза — см. OfflineSearchDao.getRecentTopics
+                        // By publication date, see OfflineSearchDao.getRecentTopics.
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(itemSpacing),
@@ -487,7 +483,14 @@ public fun RutrackerSearchScreen(
                 }
 
                 is SearchState.Success -> {
-                    val resultsListState = rememberLazyListState()
+                    // Another order or filter is another list: start from its top.
+                    val resultsListState =
+                        key(
+                            state.results
+                                .firstOrNull()
+                                ?.result
+                                ?.topicId,
+                        ) { rememberLazyListState() }
                     LaunchedEffect(state.results) {
                         snapshotFlow {
                             resultsListState.layoutInfo.visibleItemsInfo
