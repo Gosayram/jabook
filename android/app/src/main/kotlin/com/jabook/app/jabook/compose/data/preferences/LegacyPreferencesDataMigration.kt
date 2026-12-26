@@ -28,9 +28,11 @@ import com.jabook.app.jabook.util.LogUtils
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 
@@ -75,7 +77,8 @@ public class LegacyPreferencesDataMigration
             val file = legacyFile()
             if (!file.exists()) return currentData
 
-            val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+            val job = SupervisorJob()
+            val scope = CoroutineScope(Dispatchers.IO + job)
             val store =
                 PreferenceDataStoreFactory.create(
                     corruptionHandler =
@@ -94,7 +97,8 @@ public class LegacyPreferencesDataMigration
                     LogUtils.e("LegacyPrefsMigration", "Failed to read legacy preferences", e)
                     throw e
                 } finally {
-                    scope.cancel()
+                    // Join: the file is released when the job completes, not when it is cancelled; a retry came earlier.
+                    withContext(NonCancellable) { job.cancelAndJoin() }
                 }
 
             return currentData
