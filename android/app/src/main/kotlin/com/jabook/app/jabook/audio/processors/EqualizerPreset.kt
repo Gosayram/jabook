@@ -14,6 +14,10 @@
 
 package com.jabook.app.jabook.audio.processors
 
+import kotlin.math.log10
+import kotlin.math.pow
+import kotlin.math.roundToInt
+
 /**
  * Named equalizer presets optimized for audiobook listening.
  *
@@ -199,6 +203,20 @@ public enum class EqualizerPreset(
          * from the maximum positive band gain to prevent clipping.
          */
         public const val PREAMP_AUTO: Int = Int.MIN_VALUE + 1
+
+        /** Share of speech energy in each band: long-term average speech spectrum, about 60% below 700 Hz. */
+        private val SPEECH_ENERGY =
+            doubleArrayOf(0.0001, 0.011, 0.17, 0.265, 0.42, 0.084, 0.027, 0.0135, 0.007, 0.001)
+
+        /**
+         * Preamp (millibels) that keeps speech as loud as without the equalizer. Needs a limiter after the
+         * bands: unlike [calculateSafePreamp] it does not reserve headroom for the highest band.
+         */
+        public fun speechLevelPreamp(gainsMb: IntArray): Int {
+            val before = SPEECH_ENERGY.sum()
+            val after = SPEECH_ENERGY.indices.sumOf { SPEECH_ENERGY[it] * 10.0.pow(gainsMb.getOrElse(it) { 0 } / 1000.0) }
+            return (-1000 * log10(after / before)).roundToInt()
+        }
 
         /**
          * Calculates a safe preamp value (in millibels) that prevents clipping.

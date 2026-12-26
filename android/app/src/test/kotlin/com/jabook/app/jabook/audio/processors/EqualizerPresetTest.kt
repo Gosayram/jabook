@@ -198,6 +198,15 @@ class EqualizerPresetTest {
     }
 
     @Test
+    fun `speechLevelPreamp gives back what the bands take from the voice`() {
+        assertEquals(0, EqualizerPreset.speechLevelPreamp(IntArray(EqualizerPreset.BAND_COUNT)))
+        assertEquals(-600, EqualizerPreset.speechLevelPreamp(IntArray(EqualizerPreset.BAND_COUNT) { 600 }))
+        // Low bands carry most of the voice, the top one next to nothing
+        assertTrue(EqualizerPreset.speechLevelPreamp(intArrayOf(0, 0, -300, -300, -300, 0, 0, 0, 0, 0)) > 200)
+        assertTrue(EqualizerPreset.speechLevelPreamp(intArrayOf(0, 0, 0, 0, 0, 0, 0, 0, 0, 600)) > -10)
+    }
+
+    @Test
     fun `calculateHeadroomDb is non-negative`() {
         for (preset in EqualizerPreset.entries) {
             val preamp = preset.effectivePreamp()

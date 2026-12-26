@@ -277,11 +277,15 @@ public open class AudioEqualizerManager
             dp: DynamicsProcessing,
             preset: EqualizerPreset,
         ) {
-            val (gains, preamp) =
+            val (gains) =
                 presetCurve(preset) ?: run {
                     dp.enabled = false
                     return
                 }
+            // The limiter behind the bands guards the peaks, so the voice keeps its loudness. The safe preamp made
+            // every preset about 5 dB quieter. A custom curve is never raised: all sliders down must stay quiet.
+            val level = EqualizerPreset.speechLevelPreamp(gains)
+            val preamp = if (preset == EqualizerPreset.CUSTOM) minOf(level, 0) else level
             dp.setInputGainAllChannelsTo(preamp / MB_PER_DB)
             for (band in 0 until EqualizerPreset.BAND_COUNT) {
                 dp.setPreEqBandAllChannelsTo(
