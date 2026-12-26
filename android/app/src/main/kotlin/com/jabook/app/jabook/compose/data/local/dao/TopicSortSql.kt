@@ -14,6 +14,8 @@
 
 package com.jabook.app.jabook.compose.data.local.dao
 
+import com.jabook.app.jabook.compose.domain.model.QualityFilter
+import com.jabook.app.jabook.compose.domain.model.SearchFilters
 import com.jabook.app.jabook.compose.domain.model.SearchSortOrder
 
 /** Shown title: the raw one is "Author - Title [...]", so without the cut "by title" would sort by author. */
@@ -26,6 +28,18 @@ private const val SIZE =
     "CAST(replace(t.size, ',', '.') AS REAL) * CASE " +
         "WHEN t.size LIKE '%TB' THEN 1099511627776 WHEN t.size LIKE '%GB' THEN 1073741824 " +
         "WHEN t.size LIKE '%MB' THEN 1048576 WHEN t.size LIKE '%KB' THEN 1024 ELSE 1 END"
+
+/** Lower-case title: "kb" of "128 kbps" is looked for in it. */
+private const val LOWER_TITLE = "lower(t.title)"
+
+/**
+ * Bitrate from the title, like SearchViewModel.extractBitrate: up to 4 characters before "kbps"/"kbit"/"kb/s", lossless is
+ * 320, unknown is 128.
+ */
+private const val BITRATE =
+    "coalesce(nullif(CAST(ltrim(substr($LOWER_TITLE, max(instr($LOWER_TITLE, 'kb') - 4, 1), 4), ' ,.-–~([') AS INTEGER), 0), " +
+        "CASE WHEN $LOWER_TITLE LIKE '%flac%' OR $LOWER_TITLE LIKE '%lossless%' OR $LOWER_TITLE LIKE '%alac%' " +
+        "THEN 320 ELSE 128 END)"
 
 /** Most seeded first: what "relevance" means where there is no query to match. */
 internal const val POPULARITY_ORDER: String = "t.seeders DESC, t.timestamp DESC"
@@ -45,3 +59,20 @@ internal fun SearchSortOrder.toOrderBy(relevance: String = POPULARITY_ORDER): St
         SearchSortOrder.TITLE_ASC -> "$TITLE ASC"
         SearchSortOrder.TITLE_DESC -> "$TITLE DESC"
     } + ", t.topic_id"
+
+/**
+ * WHERE condition for `cached_topics t`, "1" without filters. Filtering in SQL finds matches in the whole index, not only
+ * among the topics loaded so far. [SearchFilters.categories] is not covered: no screen sets it.
+ */
+internal fun SearchFilters.toWhere(): String =
+    listOfNotNull(
+        minSeeders?.let { "t.seeders >= $it" },
+        minSize?.let { "$SIZE >= $it" },
+        maxSize?.let { "$SIZE <= $it" },
+        when (qualityFilter) {
+            QualityFilter.ALL -> null
+            QualityFilter.HIGH -> "$BITRATE >= 256"
+            QualityFilter.STANDARD -> "$BITRATE >= 128"
+            QualityFilter.LOW -> "$BITRATE < 128"
+        },
+    ).joinToString(" AND ").ifEmpty { "1" }

@@ -18,6 +18,7 @@ import com.jabook.app.jabook.BuildConfig
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.data.local.dao.OfflineSearchDao
 import com.jabook.app.jabook.compose.data.local.dao.toOrderBy
+import com.jabook.app.jabook.compose.data.local.dao.toWhere
 import com.jabook.app.jabook.compose.data.local.entity.toSearchResult
 import com.jabook.app.jabook.compose.data.network.ConnectivityAwareRequestScheduler
 import com.jabook.app.jabook.compose.data.network.ParserVersionPolicy
@@ -32,6 +33,7 @@ import com.jabook.app.jabook.compose.domain.model.AppError
 import com.jabook.app.jabook.compose.domain.model.Result
 import com.jabook.app.jabook.compose.domain.model.RutrackerSearchResult
 import com.jabook.app.jabook.compose.domain.model.RutrackerTopicDetails
+import com.jabook.app.jabook.compose.domain.model.SearchFilters
 import com.jabook.app.jabook.compose.domain.model.SearchSortOrder
 import com.jabook.app.jabook.compose.domain.model.toAppError
 import kotlinx.coroutines.CancellationException
@@ -116,6 +118,7 @@ public interface RutrackerRepository {
     public suspend fun getPopularTopics(
         limit: Int = 30,
         sort: SearchSortOrder = SearchSortOrder.RELEVANCE,
+        filters: SearchFilters = SearchFilters(),
     ): Result<List<RutrackerSearchResult>, AppError>
 
     /** Categories of the offline index with their release counts, largest first; empty without an index. */
@@ -131,6 +134,7 @@ public interface RutrackerRepository {
         limit: Int,
         offset: Int,
         sort: SearchSortOrder = SearchSortOrder.RELEVANCE,
+        filters: SearchFilters = SearchFilters(),
     ): List<RutrackerSearchResult>
 }
 
@@ -556,12 +560,13 @@ public class RutrackerRepositoryImpl
         override suspend fun getPopularTopics(
             limit: Int,
             sort: SearchSortOrder,
+            filters: SearchFilters,
         ): Result<List<RutrackerSearchResult>, AppError> =
             try {
                 val entities =
                     offlineSearchDao.searchIndexedTopicsFtsRaw(
                         androidx.sqlite.db.SimpleSQLiteQuery(
-                            "SELECT t.* FROM cached_topics t ORDER BY ${sort.toOrderBy()} LIMIT ?",
+                            "SELECT t.* FROM cached_topics t WHERE ${filters.toWhere()} ORDER BY ${sort.toOrderBy()} LIMIT ?",
                             arrayOf<Any>(limit),
                         ),
                     )
@@ -588,13 +593,14 @@ public class RutrackerRepositoryImpl
             limit: Int,
             offset: Int,
             sort: SearchSortOrder,
+            filters: SearchFilters,
         ): List<RutrackerSearchResult> =
             try {
                 val entities =
                     if (query.isBlank()) {
                         offlineSearchDao.searchIndexedTopicsFtsRaw(
                             androidx.sqlite.db.SimpleSQLiteQuery(
-                                "SELECT t.* FROM cached_topics t WHERE t.category = ? " +
+                                "SELECT t.* FROM cached_topics t WHERE t.category = ? AND ${filters.toWhere()} " +
                                     "ORDER BY ${sort.toOrderBy()} LIMIT ? OFFSET ?",
                                 arrayOf<Any>(category, limit, offset),
                             ),
@@ -605,7 +611,7 @@ public class RutrackerRepositoryImpl
                                 androidx.sqlite.db.SimpleSQLiteQuery(
                                     "SELECT t.* FROM cached_topics t " +
                                         "JOIN topics_fts ON topics_fts.rowid = t.rowid " +
-                                        "WHERE topics_fts MATCH ? AND t.category = ? " +
+                                        "WHERE topics_fts MATCH ? AND t.category = ? AND ${filters.toWhere()} " +
                                         "ORDER BY ${sort.toOrderBy("bm25(topics_fts), t.seeders DESC")} LIMIT ? OFFSET ?",
                                     arrayOf<Any>(
                                         com.jabook.app.jabook.compose.data.remote.repository.RutrackerRepository
@@ -621,7 +627,7 @@ public class RutrackerRepositoryImpl
                         } catch (e: Exception) {
                             // No FTS table (older index): plain substring match.
                             logger.w { "FTS5 category search failed, falling back to LIKE: ${e.message}" }
-                            val sql = StringBuilder("SELECT t.* FROM cached_topics t WHERE t.category = ? AND ")
+                            val sql = StringBuilder("SELECT t.* FROM cached_topics t WHERE t.category = ? AND ${filters.toWhere()} AND ")
                             val args = arrayListOf<Any>(category)
                             appendTokenConditions(sql, args, query.trim().split(Regex("\\s+")).take(8))
                             sql.append(" ORDER BY ${sort.toOrderBy()} LIMIT ? OFFSET ?")

@@ -284,7 +284,15 @@ public class RutrackerSearchViewModel
             searchJob =
                 viewModelScope.launch {
                     _searchState.value = SearchState.Loading
-                    val page = repository.browseIndexCategory(category, categoryQuery, CATEGORY_PAGE, 0, _sortOrder.value)
+                    val page =
+                        repository.browseIndexCategory(
+                            category,
+                            categoryQuery,
+                            CATEGORY_PAGE,
+                            0,
+                            _sortOrder.value,
+                            _filters.value.toIndexFilters(),
+                        )
                     categoryExhausted = page.size < CATEGORY_PAGE
                     showCategoryResults(page, category)
                 }
@@ -305,6 +313,7 @@ public class RutrackerSearchViewModel
                                 CATEGORY_PAGE,
                                 originalResults.size,
                                 _sortOrder.value,
+                                _filters.value.toIndexFilters(),
                             )
                         categoryExhausted = page.size < CATEGORY_PAGE
                         val known = originalResults.mapTo(HashSet()) { it.topicId }
@@ -325,7 +334,7 @@ public class RutrackerSearchViewModel
             val libraryUrls = librarySourceUrls.value
             _searchState.value =
                 if (filtered.isEmpty()) {
-                    SearchState.NoResults(categoryQuery.ifEmpty { category }, filteredOut = results.isNotEmpty())
+                    SearchState.NoResults(categoryQuery.ifEmpty { category }, filteredOut = _filters.value.isActive())
                 } else {
                     SearchState.Success(
                         filtered.map { SearchResultUi(it, isInLibrary = libraryUrls.any { url -> url.contains(it.topicId) }) },
@@ -362,11 +371,13 @@ public class RutrackerSearchViewModel
         }
 
         /**
-         * Update search filters and reapply to results.
+         * Update search filters: a category is read again (the index filters all of it, not only the loaded pages), search
+         * results are filtered in place.
          */
         public fun updateFilters(newFilters: RutrackerSearchFilters) {
+            if (_filters.value == newFilters) return
             _filters.value = newFilters
-            reapplyFilters()
+            categoryCategory?.let { openCategory(it, categoryQuery) } ?: reapplyFilters()
         }
 
         /**

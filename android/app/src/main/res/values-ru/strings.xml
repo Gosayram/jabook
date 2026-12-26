@@ -2507,8 +2507,8 @@
     <!-- Вход на Рутрекер -->
     <!-- Максимальная скорость -->
     <string name="maxSpeed">Максимальная скорость</string>
-    <!-- Минимальные сеялки -->
-    <string name="minimumSeeders">Минимальные сеялки</string>
+    <!-- Минимум сидеров -->
+    <string name="minimumSeeders">Минимум сидеров</string>
     <!-- Более -->
     <string name="more">Более</string>
     <!-- Нет аудиокниг -->

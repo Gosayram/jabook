@@ -19,7 +19,10 @@ import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.test.core.app.ApplicationProvider
 import com.jabook.app.jabook.compose.data.local.JabookDatabase
 import com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity
+import com.jabook.app.jabook.compose.domain.model.QualityFilter
+import com.jabook.app.jabook.compose.domain.model.SearchFilters
 import com.jabook.app.jabook.compose.domain.model.SearchSortOrder
+import com.jabook.app.jabook.compose.feature.search.SearchViewModel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -28,7 +31,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Every sort order against a real database: the order the category, the search and the Search tab shelf show. */
+/** Every sort order and filter against a real database: the order the category, the search and the Search tab shelf show. */
 @RunWith(RobolectricTestRunner::class)
 class TopicSortSqlTest {
     private lateinit var database: JabookDatabase
@@ -79,6 +82,58 @@ class TopicSortSqlTest {
         assertEquals(listOf("old", "mid", "undated", "new"), sorted(SearchSortOrder.RELEVANCE))
         assertEquals(listOf("old", "mid", "undated", "new"), sorted(SearchSortOrder.SEEDERS_DESC))
     }
+
+    @Test
+    fun `seeders and size filters keep only the topics within the limits`() {
+        assertEquals(listOf("old", "mid", "undated", "new"), filtered(SearchFilters()))
+        assertEquals(listOf("old", "mid"), filtered(SearchFilters(minSeeders = 50)))
+        assertEquals(listOf("old", "undated"), filtered(SearchFilters(minSize = 1L shl 30)))
+        assertEquals(listOf("old", "new"), filtered(SearchFilters(minSize = 1L shl 20, maxSize = 1_700_000_000L)))
+    }
+
+    @Test
+    fun `quality filter reads the bitrate from the title`() {
+        val titles =
+            listOf(
+                "Книга [2010, 96 kbps, MP3]",
+                "Книга [2010, 128kbps]",
+                "Книга [2010, VBR 192-320 Kbps]",
+                "Книга [2010, ~64 kbit/s]",
+                "Книга [2010, FLAC]",
+                "Книга",
+            )
+        runBlocking {
+            database.offlineSearchDao().deleteAllTopics()
+            database.offlineSearchDao().upsertTopicsInternal(
+                titles.mapIndexed { i, title -> topic("$i", title, "", "1.0 GB", seeders = 10 - i, date = null) },
+            )
+        }
+        QualityFilter.entries.forEach { quality ->
+            val expected =
+                titles.indices.filter { i ->
+                    val bitrate = SearchViewModel.extractBitrate(titles[i])
+                    when (quality) {
+                        QualityFilter.ALL -> true
+                        QualityFilter.HIGH -> bitrate >= 256
+                        QualityFilter.STANDARD -> bitrate >= 128
+                        QualityFilter.LOW -> bitrate < 128
+                    }
+                }
+            assertEquals(quality.name, expected.map { "$it" }, filtered(SearchFilters(qualityFilter = quality)))
+        }
+        assertEquals(listOf("0", "3"), filtered(SearchFilters(qualityFilter = QualityFilter.LOW)))
+    }
+
+    private fun filtered(filters: SearchFilters): List<String> =
+        runBlocking {
+            database
+                .offlineSearchDao()
+                .searchIndexedTopicsFtsRaw(
+                    SimpleSQLiteQuery(
+                        "SELECT t.* FROM cached_topics t WHERE ${filters.toWhere()} ORDER BY ${SearchSortOrder.SEEDERS_DESC.toOrderBy()}",
+                    ),
+                ).map { it.topicId }
+        }
 
     private fun sorted(order: SearchSortOrder): List<String> =
         runBlocking {

@@ -21,6 +21,7 @@ import com.jabook.app.jabook.compose.data.repository.RutrackerRepository
 import com.jabook.app.jabook.compose.domain.model.AppError
 import com.jabook.app.jabook.compose.domain.model.Result
 import com.jabook.app.jabook.compose.domain.model.RutrackerSearchResult
+import com.jabook.app.jabook.compose.domain.model.SearchFilters
 import com.jabook.app.jabook.compose.domain.model.SearchSortOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -143,9 +144,9 @@ class RutrackerSearchViewModelTest {
     @Test
     fun `a new sort order reads the open category again from its first page`() =
         runTest(testDispatcher.scheduler) {
-            whenever(repository.browseIndexCategory(any(), any(), any(), any(), eq(SearchSortOrder.RELEVANCE)))
+            whenever(repository.browseIndexCategory(any(), any(), any(), any(), eq(SearchSortOrder.RELEVANCE), any()))
                 .thenReturn(listOf(searchResult("popular")))
-            whenever(repository.browseIndexCategory(any(), any(), any(), eq(0), eq(SearchSortOrder.DATE_DESC)))
+            whenever(repository.browseIndexCategory(any(), any(), any(), eq(0), eq(SearchSortOrder.DATE_DESC), any()))
                 .thenReturn(listOf(searchResult("newest")))
 
             viewModel.openCategory("Русская литература")
@@ -154,6 +155,22 @@ class RutrackerSearchViewModelTest {
             advanceUntilIdle()
 
             assertEquals(listOf("newest"), (viewModel.searchState.value as SearchState.Success).results.map { it.result.topicId })
+        }
+
+    @Test
+    fun `filters read the open category again and say when they hide everything`() =
+        runTest(testDispatcher.scheduler) {
+            val limits = SearchFilters(minSeeders = 5, minSize = 100L * 1024 * 1024)
+            whenever(repository.browseIndexCategory(any(), any(), any(), any(), any(), eq(SearchFilters())))
+                .thenReturn(listOf(searchResult("any")))
+            whenever(repository.browseIndexCategory(any(), any(), any(), eq(0), any(), eq(limits))).thenReturn(emptyList())
+
+            viewModel.openCategory("Русская литература")
+            advanceUntilIdle()
+            viewModel.updateFilters(RutrackerSearchFilters(minSeeders = 5, minSizeMb = 100))
+            advanceUntilIdle()
+
+            assertEquals(SearchState.NoResults("Русская литература", filteredOut = true), viewModel.searchState.value)
         }
 
     @Test
@@ -177,8 +194,8 @@ class RutrackerSearchViewModelTest {
         runTest(testDispatcher.scheduler) {
             val fullPage = (1..100).map { searchResult("a$it") }
             val lastPage = (1..7).map { searchResult("b$it") }
-            whenever(repository.browseIndexCategory(eq("Русская литература"), eq(""), eq(100), eq(0), any())).thenReturn(fullPage)
-            whenever(repository.browseIndexCategory(eq("Русская литература"), eq(""), eq(100), eq(100), any())).thenReturn(lastPage)
+            whenever(repository.browseIndexCategory(eq("Русская литература"), eq(""), eq(100), eq(0), any(), any())).thenReturn(fullPage)
+            whenever(repository.browseIndexCategory(eq("Русская литература"), eq(""), eq(100), eq(100), any(), any())).thenReturn(lastPage)
 
             viewModel.openCategory("Русская литература")
             advanceUntilIdle()
@@ -193,7 +210,7 @@ class RutrackerSearchViewModelTest {
             advanceUntilIdle()
             org.mockito.kotlin
                 .verify(repository, org.mockito.kotlin.times(2))
-                .browseIndexCategory(eq("Русская литература"), eq(""), eq(100), any(), any())
+                .browseIndexCategory(eq("Русская литература"), eq(""), eq(100), any(), any(), any())
         }
 
     @Test

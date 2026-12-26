@@ -540,7 +540,7 @@ public fun SearchScreen(
                             // Content based on UI state
                             when (val state = uiState) {
                                 is SearchUiState.Idle ->
-                                    if (searchQuery.isEmpty() && popularTopics.isNotEmpty()) {
+                                    if (searchQuery.isEmpty() && (popularTopics.isNotEmpty() || filters.isActive())) {
                                         Column(modifier = Modifier.fillMaxSize()) {
                                             if (searchHistory.isNotEmpty()) {
                                                 SearchHistoryList(
@@ -566,16 +566,25 @@ public fun SearchScreen(
                                                 color = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.padding(vertical = 8.dp).semantics { heading() },
                                             )
-                                            // Another order is another list: start from its top.
-                                            key(popularTopics.first().topicId) {
-                                                OnlineSearchResults(
-                                                    results = popularTopics,
-                                                    favoriteIds = favoriteIds,
-                                                    onBookClick = onOnlineBookClick,
-                                                    onToggleFavorite = { result -> viewModel.toggleFavorite(result) },
-                                                    asList = resultsAsList,
+                                            if (popularTopics.isEmpty()) {
+                                                EmptyState(
+                                                    message = stringResource(R.string.noResultsForFilters),
+                                                    ctaText = stringResource(R.string.resetFiltersButton),
+                                                    onCta = { viewModel.updateFilters(SearchFilters()) },
                                                     modifier = Modifier.weight(1f),
                                                 )
+                                            } else {
+                                                // Another order or filter is another list: start from its top.
+                                                key(popularTopics.first().topicId) {
+                                                    OnlineSearchResults(
+                                                        results = popularTopics,
+                                                        favoriteIds = favoriteIds,
+                                                        onBookClick = onOnlineBookClick,
+                                                        onToggleFavorite = { result -> viewModel.toggleFavorite(result) },
+                                                        asList = resultsAsList,
+                                                        modifier = Modifier.weight(1f),
+                                                    )
+                                                }
                                             }
                                         }
                                     } else {

@@ -110,7 +110,7 @@ public class SearchViewModel
 
         private val _popularTopics = MutableStateFlow<List<RutrackerSearchResult>>(emptyList())
 
-        /** Top indexed releases in the chosen [sortOrder] (most seeded by default), shown under the genre chips while the query is empty. */
+        /** Top indexed releases in the chosen [sortOrder] that pass the [filters], shown under the genre chips while the query is empty. */
         public val popularTopics: StateFlow<List<RutrackerSearchResult>> = _popularTopics.asStateFlow()
 
         init {
@@ -196,7 +196,8 @@ public class SearchViewModel
             popularJob =
                 viewModelScope.launch {
                     val topics =
-                        (rutrackerRepository.getPopularTopics(POPULAR_LIMIT, _sortOrder.value) as? Result.Success)?.data ?: return@launch
+                        (rutrackerRepository.getPopularTopics(POPULAR_LIMIT, _sortOrder.value, _filters.value) as? Result.Success)
+                            ?.data ?: return@launch
                     _popularTopics.value = topics
                     topics.filter { it.coverUrl.isNullOrBlank() }.forEach { coverLoader.loadCover(it.topicId) }
                 }
@@ -221,6 +222,7 @@ public class SearchViewModel
         public fun updateFilters(newFilters: SearchFilters) {
             _filters.value = newFilters
             recalculateUiState()
+            loadPopularTopics()
         }
 
         /**

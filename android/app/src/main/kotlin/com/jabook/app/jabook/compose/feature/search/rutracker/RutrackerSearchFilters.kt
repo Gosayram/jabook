@@ -15,6 +15,7 @@
 package com.jabook.app.jabook.compose.feature.search.rutracker
 
 import androidx.compose.runtime.Immutable
+import com.jabook.app.jabook.compose.domain.model.SearchFilters
 
 /**
  * Filter criteria for RuTracker search.
@@ -34,4 +35,16 @@ public data class RutrackerSearchFilters(
 
     /** Clear all filters */
     public fun clear(): RutrackerSearchFilters = RutrackerSearchFilters()
+
+    /** The same limits in bytes, for reading the offline index. */
+    internal fun toIndexFilters(): SearchFilters =
+        SearchFilters(
+            minSeeders = minSeeders,
+            minSize = minSizeMb?.let { it * BYTES_PER_MB },
+            maxSize = maxSizeMb?.let { it * BYTES_PER_MB },
+        )
+
+    private companion object {
+        const val BYTES_PER_MB = 1024L * 1024L
+    }
 }

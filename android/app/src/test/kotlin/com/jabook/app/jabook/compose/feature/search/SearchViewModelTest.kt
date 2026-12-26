@@ -43,6 +43,7 @@ import org.junit.Before
 import org.junit.Test
 import org.mockito.kotlin.any
 import org.mockito.kotlin.doReturn
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.stub
@@ -199,6 +200,20 @@ class SearchViewModelTest {
         }
 
     @Test
+    fun `filters reload the shelf from the index`() =
+        runTest(testDispatcher.scheduler) {
+            val filters = SearchFilters(minSeeders = 5)
+            rutrackerRepository.stub {
+                onBlocking { getPopularTopics(any(), any(), eq(filters)) } doReturn Result.Success(listOf(resultHighSeeders))
+            }
+
+            viewModel.updateFilters(filters)
+            advanceUntilIdle()
+
+            assertEquals(listOf("2"), viewModel.popularTopics.value.map { it.topicId })
+        }
+
+    @Test
     fun `new query resets stale success state to idle`() =
         runTest(testDispatcher.scheduler) {
             stubOnlineResults(listOf(resultHighSeeders))
@@ -241,7 +256,7 @@ class SearchViewModelTest {
     fun `popular shelf loads most seeded index topics and fetches their missing covers`() =
         runTest(testDispatcher.scheduler) {
             rutrackerRepository.stub {
-                onBlocking { getPopularTopics(any(), any()) } doReturn Result.Success(listOf(resultHighSeeders, resultLowSeeders))
+                onBlocking { getPopularTopics(any(), any(), any()) } doReturn Result.Success(listOf(resultHighSeeders, resultLowSeeders))
             }
             val shelf =
                 SearchViewModel(
