@@ -4,6 +4,17 @@
 
 ## Release
 
+# 300 commits x 300 characters stays under GitHub's 125 000-character limit for a release text.
+.PHONY: release-notes
+release-notes: ## Write release-notes.md: the commits since the previous tag
+	@PREV=$$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true); \
+	{ \
+		echo "Changes since $${PREV:-the first commit}:"; \
+		echo; \
+		git log --no-merges -n 300 --format='- %<(300,trunc)%s' $${PREV:+$$PREV..}HEAD | sed 's/ *$$//'; \
+	} > release-notes.md
+	@echo "✅ release-notes.md: $$(grep -c '^- ' release-notes.md) commits"
+
 .PHONY: copy-apk
 copy-apk: ## Copy prod APKs to ~/Downloads/Jabook
 	@echo "Copying prod APK files with version $(VERSION)..."

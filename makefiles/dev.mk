@@ -246,6 +246,7 @@ test-strict: ## Run unit tests (TEST_TASKS, default beta and prod), one flavor a
 		echo "✅ Strict unit tests passed"; \
 	else \
 		echo "❌ Strict unit tests failed with exit code $$EXIT_CODE"; \
+		python3 scripts/report-failed-tests.py build/app/test-results; \
 	fi; \
 	exit $$EXIT_CODE
 

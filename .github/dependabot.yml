@@ -29,6 +29,11 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
+    groups:
+      # init, analyze and upload-sarif must be the same version: one PR for all of them.
+      codeql-action:
+        patterns:
+          - "github/codeql-action/*"
     ignore:
       # Stable-only for action tags (v4-beta, v5-rc, …). Tags WITHOUT a
       # pre-release suffix cannot be distinguished from stable — known open

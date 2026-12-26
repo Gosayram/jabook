@@ -27,6 +27,11 @@ jobs:
           FULL_VERSION=$(cat .release-version)
           VERSION=$(echo "$FULL_VERSION" | cut -d+ -f1)
           BUILD=$(echo "$FULL_VERSION" | cut -d+ -f2)
+          # The release is named after the tag, the APKs after .release-version: they must be the same version.
+          if [ "${GITHUB_REF_NAME}" != "$VERSION" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match .release-version ${FULL_VERSION}"
+            exit 1
+          fi
           {
             echo "VERSION=${VERSION}"
             echo "BUILD=${BUILD}"
@@ -182,10 +187,9 @@ jobs:
             } >> "${GITHUB_OUTPUT}"
           fi
 
-      - name: Generate changelog
+      - name: Generate release notes
         if: steps.rename-apk.outputs.has_files == 'true'
-        run: |
-          make changelog
+        run: make release-notes
 
       - name: Create GitHub Prerelease
         if: steps.rename-apk.outputs.has_files == 'true'
@@ -194,7 +198,7 @@ jobs:
         with:
           tag_name: ${{ github.ref_name }}
           name: Release ${{ env.VERSION }}-beta (build ${{ env.BUILD }})
-          body_path: CHANGELOG.md
+          body_path: release-notes.md
           draft: false
           prerelease: true
           files: ${{ steps.rename-apk.outputs.files }}
