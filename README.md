@@ -445,7 +445,7 @@ App version is read from `.release-version` (`x.y.z+build`): `versionName` = `x.
 ### Releases
 
 - **Tester beta**: set a new patch version in `.release-version`, then `make build-beta-and-copy` (bumps the build number, commits and pushes it, copies signed APKs to `~/Downloads/Jabook/`). Pushing a tag runs the beta pipeline (`.github/workflows/ci.yml`) and publishes a prerelease.
-- **Prod release**: GitHub → Actions → **Prod release** → Run workflow, with a commit on `main` and its version from `.release-version`. The workflow lints, runs unit tests, builds prod, checks every APK's signing certificate, package and version, then tags that commit and publishes `Jabook_<version>_<abi>.apk` with `SHA256SUMS.txt`. A failed run publishes nothing.
+- **Prod release**: GitHub → Actions → **Prod release** → Run workflow, with a commit on `main` and its version from `.release-version`. The workflow requires a green PR Check on that commit, builds prod, checks every APK's signing certificate, package and version, then tags that commit and publishes `Jabook_<version>_<abi>.apk` with `SHA256SUMS.txt`. A failed run publishes nothing.
 - **Local signed prod APKs**: `make build-and-copy`.
 
 ## Testing and Quality

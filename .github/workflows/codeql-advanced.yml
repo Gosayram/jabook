@@ -14,12 +14,12 @@ name: "CodeQL Advanced"
 on:
   push:
     branches: ["main"]
-    # Store screenshots only: no tests, builds or scans for them.
-    paths-ignore: ['screenshots/**']
+    # Only what CodeQL scans here: Python tools and workflows. The weekly run covers the rest of the changes.
+    paths: ['**.py', '.github/workflows/**']
   pull_request:
     branches: ["main"]
-    # Store screenshots only: no tests, builds or scans for them.
-    paths-ignore: ['screenshots/**']
+    # Only what CodeQL scans here: Python tools and workflows. The weekly run covers the rest of the changes.
+    paths: ['**.py', '.github/workflows/**']
   schedule:
     - cron: '23 16 * * 2'
 
@@ -83,36 +83,9 @@ jobs:
         if: matrix.language == 'python'
         shell: bash
         run: |
-          python3 -m compileall -q tools scripts
+          python3 -m compileall -q rutracker_parser tools scripts
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: "/language:${{ matrix.language }}"
-
-  detekt-reviewdog:
-    name: Detekt Reviewdog
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    permissions:
-      contents: read
-      checks: write
-      pull-requests: write
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Run detekt with reviewdog (non-blocking)
-        continue-on-error: true
-        uses: alaegin/Detekt-Action@31b3733d9abfdae0c8c7d92afea33ed016f66034 # v1.23.8
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          reviewdog_reporter: github-pr-check
-          reviewdog_level: warning
-          reviewdog_filter: nofilter
-          fail_on_error: false
-          detekt_config: default-detekt-config.yml
-          detekt_build_upon_default_config: false
-          detekt_parallel: true
-          detekt_excludes: '**/build/**,**/.idea/**'
-          detekt_input: android

@@ -73,6 +73,18 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "Releasing $VERSION (build $BUILD) from $SHA"
 
+      # The commit's push to main ran PR Check (lint, both flavors' tests, coverage floor): it must be
+      # green, and nothing of it is repeated here.
+      - name: Require a green PR Check on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          CONCLUSION=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pr-check.yml --commit "$SHA" --event push \
+            --json conclusion --jq '[.[] | select(.conclusion != "")][0].conclusion // "none"')
+          [ "$CONCLUSION" = "success" ] || { echo "::error::PR Check on $SHA is '$CONCLUSION', not success"; exit 1; }
+          echo "✅ PR Check passed on $SHA"
+
       - name: Set up JDK 25
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
@@ -124,24 +136,6 @@ jobs:
           RUTRACKER_BASE_URL: ${{ vars.RUTRACKER_BASE_URL }}
           RUTRACKER_COVER_CDN: ${{ vars.RUTRACKER_COVER_CDN }}
         run: ./scripts/write-ci-env.sh
-
-      - name: Lint Kotlin code
-        run: make lint-kotlin
-
-      # The commit's push to main ran PR Check (lint, Hilt graph, both flavors' tests, coverage floor): it must be green.
-      - name: Require a green PR Check on the commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          CONCLUSION=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pr-check.yml --commit "$SHA" --event push \
-            --json conclusion --jq '[.[] | select(.conclusion != "")][0].conclusion // "none"')
-          [ "$CONCLUSION" = "success" ] || { echo "::error::PR Check on $SHA is '$CONCLUSION', not success"; exit 1; }
-          echo "✅ PR Check passed on $SHA"
-
-      # A prod release never ships from a commit whose unit tests fail; beta tests already ran in PR Check above.
-      - name: Run unit tests (prod flavor)
-        run: make test-ci TEST_TASKS=:app:testProdDebugUnitTest
 
       - name: Build prod APKs
         env:
