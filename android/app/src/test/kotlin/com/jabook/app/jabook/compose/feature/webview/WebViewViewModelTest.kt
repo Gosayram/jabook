@@ -79,6 +79,14 @@ class WebViewViewModelTest {
     }
 
     @Test
+    fun `site check is passed on a forum page but not on sign-in, blank or foreign ones`() {
+        assertTrue(WebViewViewModel.isSiteCheckPassed("https://rutracker.org/forum/viewtopic.php?t=1"))
+        for (url in listOf("", "null", "about:blank", "https://rutracker.org/forum/login.php", "https://example.com/forum/index.php")) {
+            assertFalse(url, WebViewViewModel.isSiteCheckPassed(url))
+        }
+    }
+
+    @Test
     fun `malformed deep link URL is rejected without throwing`() {
         assertNull(sanitizeWebViewUrl("https%3A%2F%2Fmirror.example%2F%"))
         assertNull(sanitizeWebViewUrl("javascript:alert(1)"))

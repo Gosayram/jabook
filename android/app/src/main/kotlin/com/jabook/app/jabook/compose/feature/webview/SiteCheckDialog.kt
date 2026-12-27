@@ -18,7 +18,6 @@ import android.graphics.Bitmap
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -52,6 +51,10 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jabook.app.jabook.R
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 
 /**
  * Shows the RuTracker page that asks for a check (Cloudflare, captcha, sign-in) so the user can pass it by hand.
@@ -75,6 +78,7 @@ private fun SiteCheckDialog(
         webView?.let {
             viewModel.syncCookiesToWebView(url)
             it.loadUrl(url)
+            viewModel.passSiteCheck(it.awaitForumPage())
         }
     }
 
@@ -130,7 +134,6 @@ private fun SiteCheckDialog(
                                 SiteCheckClient(
                                     isAllowed = viewModel::isAllowedDuringAuth,
                                     onLoading = { isLoading = it },
-                                    onPassed = viewModel::passSiteCheck,
                                 )
                             settings.apply {
                                 javaScriptEnabled = true // the check is a script; only allowlisted hosts load here
@@ -168,52 +171,53 @@ private fun SiteCheckDialog(
 
 private const val DIALOG_HEIGHT = 0.85f
 
+private const val POLL_MS = 500L
+private const val PROBE_TIMEOUT_MS = 3_000L
+
+/**
+ * Address of the open page once it is a real one: not Cloudflare's check (it sets _cf_chl_opt), not an error answer
+ * (responseStatus needs WebView 109+), and with the links every forum page has.
+ */
+private const val PAGE_PROBE =
+    "(function(){var n=performance.getEntriesByType('navigation')[0];" +
+        "return !window._cf_chl_opt&&!(n&&n.responseStatus>=400)&&document.links.length>=10?location.href:''})()"
+
+/**
+ * Waits until the check gives way to a forum page and returns its address. The page itself is asked, not the load
+ * callbacks: "finished" waits for every picture and may never come, and the check's reload mixes up their order.
+ */
+private suspend fun WebView.awaitForumPage(): String {
+    while (true) {
+        delay(POLL_MS)
+        // No answer comes when the page is replaced while it is being asked
+        val href =
+            withTimeoutOrNull(PROBE_TIMEOUT_MS) {
+                suspendCancellableCoroutine { answer ->
+                    evaluateJavascript(PAGE_PROBE) { if (answer.isActive) answer.resume(it.orEmpty().trim('"')) }
+                }
+            }
+        if (href != null && WebViewViewModel.isSiteCheckPassed(href)) return href
+    }
+}
+
 private class SiteCheckClient(
     private val isAllowed: (String) -> Boolean,
     private val onLoading: (Boolean) -> Unit,
-    private val onPassed: (String) -> Unit,
 ) : WebViewClient() {
-    private var started = false
-    private var failed = false
-
     override fun onPageStarted(
         view: WebView,
         url: String,
         favicon: Bitmap?,
     ) {
-        started = true
         onLoading(true)
         if (!isAllowed(url)) view.stopLoading()
-    }
-
-    // The check itself is an HTTP 403 page
-    override fun onReceivedHttpError(
-        view: WebView,
-        request: WebResourceRequest,
-        errorResponse: WebResourceResponse,
-    ) {
-        if (request.isForMainFrame) failed = true
-    }
-
-    override fun onReceivedError(
-        view: WebView,
-        request: WebResourceRequest,
-        error: android.webkit.WebResourceError,
-    ) {
-        if (request.isForMainFrame) failed = true
     }
 
     override fun onPageFinished(
         view: WebView,
         url: String,
     ) {
-        // A new WebView may report a finish before the page has started: it closed the dialog at once (Android 17)
-        if (!started) return
-        val isLoaded = !failed
-        started = false
-        failed = false
         onLoading(false)
-        if (isLoaded && WebViewViewModel.isSiteCheckPassed(url)) onPassed(url)
     }
 
     // Frames are the check's own (challenges.cloudflare.com, about:blank)
