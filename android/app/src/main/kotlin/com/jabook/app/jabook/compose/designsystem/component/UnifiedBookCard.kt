@@ -42,7 +42,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudQueue
 import androidx.compose.material.icons.filled.DownloadDone
@@ -87,6 +86,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
@@ -97,6 +97,7 @@ import com.jabook.app.jabook.compose.core.logger.LoggerFactoryImpl
 import com.jabook.app.jabook.compose.core.theme.MotionTokens
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.CoverUtils
+import com.jabook.app.jabook.compose.core.util.coverInitials
 import com.jabook.app.jabook.compose.data.model.DownloadStatus
 import com.jabook.app.jabook.compose.domain.model.Book
 import com.jabook.app.jabook.compose.domain.model.BookActionsProvider
@@ -355,7 +356,7 @@ private fun GridBookCard(
                     onError = { coverFailed = true },
                     onSuccess = { coverFailed = false },
                 )
-                if (coverModel == null || coverFailed) MissingCoverIcon(size = 48.dp)
+                if (coverModel == null || coverFailed) MissingCoverInitials(book.title, MaterialTheme.typography.displaySmall)
 
                 Box(
                     modifier =
@@ -655,7 +656,7 @@ private fun ListBookCard(
                     onError = { coverFailed = true },
                     onSuccess = { coverFailed = false },
                 )
-                if (coverModel == null || coverFailed) MissingCoverIcon(size = 28.dp)
+                if (coverModel == null || coverFailed) MissingCoverInitials(book.title, MaterialTheme.typography.titleMedium)
 
                 Box(
                     modifier =
@@ -994,13 +995,17 @@ private fun Modifier.onSecondaryClick(
         }
     }
 
-/** Book glyph on an empty cover, so a release without art reads as "no cover" rather than "still loading". */
+/** The title's initials on an empty cover, as in the player: it reads as "no cover" rather than "still loading". */
 @Composable
-internal fun androidx.compose.foundation.layout.BoxScope.MissingCoverIcon(size: androidx.compose.ui.unit.Dp) {
-    Icon(
-        imageVector = Icons.AutoMirrored.Filled.MenuBook,
-        contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-        modifier = Modifier.align(Alignment.Center).size(size),
+internal fun androidx.compose.foundation.layout.BoxScope.MissingCoverInitials(
+    title: String,
+    style: androidx.compose.ui.text.TextStyle,
+) {
+    Text(
+        text = remember(title) { coverInitials(title) },
+        style = style,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // Decorative: the title is read out right next to it.
+        modifier = Modifier.align(Alignment.Center).clearAndSetSemantics {},
     )
 }

@@ -55,10 +55,12 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -385,17 +387,24 @@ public fun JabookApp(
                                     label = {
                                         // One line: at a large font scale "Библиотека" broke into "Библиотек / а" on a phone.
                                         // The side padding keeps auto-sized labels off the screen edges on a 360 dp phone.
-                                        Text(
-                                            stringResource(destination.titleTextId),
-                                            modifier = Modifier.padding(horizontal = 4.dp),
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            autoSize =
-                                                androidx.compose.foundation.text.TextAutoSize.StepBased(
-                                                    minFontSize = 8.sp,
-                                                    maxFontSize = MaterialTheme.typography.labelMedium.fontSize,
-                                                ),
-                                        )
+                                        // The font scale stops where "Библиотека" still fits a quarter of a 360 dp phone:
+                                        // beyond it every label shrank to a size of its own and the longest was cut.
+                                        val density = LocalDensity.current
+                                        CompositionLocalProvider(
+                                            LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.1f)),
+                                        ) {
+                                            Text(
+                                                stringResource(destination.titleTextId),
+                                                modifier = Modifier.padding(horizontal = 4.dp),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                autoSize =
+                                                    androidx.compose.foundation.text.TextAutoSize.StepBased(
+                                                        minFontSize = 8.sp,
+                                                        maxFontSize = MaterialTheme.typography.labelMedium.fontSize,
+                                                    ),
+                                            )
+                                        }
                                     },
                                     selected = selected,
                                     onClick = {

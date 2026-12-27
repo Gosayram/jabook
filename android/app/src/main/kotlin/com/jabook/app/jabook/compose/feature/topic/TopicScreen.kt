@@ -1178,7 +1178,8 @@ private fun TopicFacts(details: RutrackerTopicDetails) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        maxItemsInEachRow = 2,
+        // One column at a large font: half the width broke words ("Длительно / сть").
+        maxItemsInEachRow = if (androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.3f) 1 else 2,
         modifier = Modifier.fillMaxWidth(),
     ) {
         val tile = Modifier.weight(1f)

@@ -2289,7 +2289,7 @@
     <string name="searchNothingFound">Nothing found for “%1$s”</string>
     <string name="searchNothingFoundHint">Check the spelling or try fewer words. Titles in the index are mostly in Russian.</string>
     <string name="searchOnlineRutracker">Search on RuTracker</string>
-    <string name="noLocalBooksFound">No local books found for "%1$s"</string>
+    <string name="noLocalBooksFound">No books in your library match “%1$s”</string>
     <string name="clearAll">Clear All</string>
     <string name="delete">Delete</string>
     <string name="addToFavorites">Add to favorites</string>
@@ -3031,7 +3031,7 @@
     <string name="torrentSizeLabel">Size: %1$s</string>
     <string name="torrentEtaLabel">ETA: %1$s</string>
     <string name="manageFiles">Manage files</string>
-    <string name="deleteDownloadConfirmMessage">Are you sure you want to delete "%1$s"?</string>
+    <string name="deleteDownloadConfirmMessage">Are you sure you want to delete “%1$s”?</string>
     <string name="settingsSummaryAppearance">Language, theme, font</string>
     <string name="settingsSummaryPlayback">Speed, skips, sleep timer, sound</string>
     <string name="settingsSummaryLibrary">Folders, scanning, statistics</string>

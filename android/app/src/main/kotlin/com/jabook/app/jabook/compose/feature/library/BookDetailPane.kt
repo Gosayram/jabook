@@ -103,7 +103,7 @@ import com.jabook.app.jabook.compose.core.util.CoverUtils
 import com.jabook.app.jabook.compose.core.util.UiFormatters
 import com.jabook.app.jabook.compose.core.util.containerWindowSizeClass
 import com.jabook.app.jabook.compose.designsystem.component.MetadataPill
-import com.jabook.app.jabook.compose.designsystem.component.MissingCoverIcon
+import com.jabook.app.jabook.compose.designsystem.component.MissingCoverInitials
 import com.jabook.app.jabook.compose.designsystem.component.QualityBadge
 import com.jabook.app.jabook.compose.domain.model.Book
 import com.jabook.app.jabook.compose.domain.model.Chapter
@@ -308,7 +308,11 @@ private fun BookDetailPaneContent(
                                             }.clip(RoundedCornerShape(16.dp)),
                                     contentScale = ContentScale.Crop,
                                 )
-                                if (coverModel == null || coverFailed) MissingCoverIcon(size = 72.dp)
+                                if (coverModel == null ||
+                                    coverFailed
+                                ) {
+                                    MissingCoverInitials(book.title, MaterialTheme.typography.displayLarge)
+                                }
                                 Box(
                                     modifier =
                                         Modifier

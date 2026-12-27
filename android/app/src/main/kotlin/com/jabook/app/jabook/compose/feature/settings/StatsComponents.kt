@@ -250,28 +250,20 @@ internal fun YearRecapPromptCard(
         colors = CardDefaults.cardColors(containerColor = androidx.compose.material3.MaterialTheme.colorScheme.secondaryContainer),
         elevation = CardDefaults.cardElevation(defaultElevation = SurfaceElevationTokens.Level1),
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.yearRecapTitle, yearRecap.year),
-                    style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    text = stringResource(R.string.yearRecapShareHint, yearRecap.totalMinutesListened),
-                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            }
-            androidx.compose.material3.Button(onClick = onShareClick) {
+        // The button sits below: next to the text it squeezed the hint into a five-line column.
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.yearRecapTitle, yearRecap.year),
+                style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = stringResource(R.string.yearRecapShareHint, yearRecap.totalMinutesListened),
+                style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            androidx.compose.material3.Button(onClick = onShareClick, modifier = Modifier.padding(top = 12.dp)) {
                 Icon(
                     imageVector = Icons.Filled.Share,
                     contentDescription = null,

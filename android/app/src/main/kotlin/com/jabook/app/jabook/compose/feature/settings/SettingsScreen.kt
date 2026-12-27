@@ -2228,6 +2228,7 @@ internal fun SettingsItemWithContent(
                         modifier = Modifier.fillMaxWidth().then(subtitleModifier),
                     )
                 }
+                Spacer(modifier = Modifier.height(8.dp))
                 content()
             }
         },

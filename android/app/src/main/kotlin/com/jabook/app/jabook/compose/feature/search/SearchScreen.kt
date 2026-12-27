@@ -564,7 +564,7 @@ public fun SearchScreen(
                                                         },
                                                     ),
                                                 style = MaterialTheme.typography.titleMedium,
-                                                color = MaterialTheme.colorScheme.primary,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.padding(vertical = 8.dp).semantics { heading() },
                                             )
                                             if (popularTopics.isEmpty()) {
@@ -737,6 +737,7 @@ private fun LocalSearchResults(
                     modifier =
                         Modifier
                             .weight(1f)
+                            .edgeToEdgeInScreenPadding()
                             .fillMaxWidth(),
                 )
             }
@@ -755,11 +756,11 @@ private fun SearchHistorySuggestions(
     onItemClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = modifier.edgeToEdgeInScreenPadding().fillMaxWidth()) {
         Text(
             text = stringResource(R.string.recentSearches),
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() },
         )
         suggestions.forEach { item ->
@@ -790,7 +791,7 @@ private fun SearchHistoryList(
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = modifier.edgeToEdgeInScreenPadding().fillMaxWidth()) {
         Row(
             modifier =
                 Modifier
@@ -802,7 +803,7 @@ private fun SearchHistoryList(
             Text(
                 text = stringResource(R.string.recentSearches),
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.semantics { heading() },
             )
             TextButton(onClick = onClearHistory) {
@@ -960,7 +961,7 @@ private fun OnlineSearchResults(
                     showFavoriteButton = true,
                     showFullText = true,
                 ),
-            modifier = modifier.fillMaxSize(),
+            modifier = modifier.edgeToEdgeInScreenPadding().fillMaxSize(),
         )
     }
 }
@@ -1003,12 +1004,7 @@ private fun SearchDiscoverySection(
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(horizontal = 16.dp),
-            modifier =
-                Modifier.layout { measurable, constraints ->
-                    val bleed = 16.dp.roundToPx()
-                    val row = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + 2 * bleed))
-                    layout(constraints.maxWidth, row.height) { row.place(-bleed, 0) }
-                },
+            modifier = Modifier.edgeToEdgeInScreenPadding(),
         ) {
             items(genres.size, key = { it }, contentType = { "genre_chip" }) { index ->
                 val (_, label) = genres[index]
@@ -1033,6 +1029,14 @@ internal fun SearchSortOrder.labelRes(): Int =
         SearchSortOrder.SEEDERS_DESC -> R.string.sort_seeders_desc
         SearchSortOrder.TITLE_ASC -> R.string.sort_title_asc
         SearchSortOrder.TITLE_DESC -> R.string.sort_title_desc
+    }
+
+/** Undoes the screen's 16 dp side padding for rows and lists that bring the same padding of their own. */
+private fun Modifier.edgeToEdgeInScreenPadding(): Modifier =
+    layout { measurable, constraints ->
+        val bleed = 16.dp.roundToPx()
+        val placeable = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + 2 * bleed))
+        layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
     }
 
 private const val SEARCH_UI_PREFS = "search_ui"
@@ -1068,12 +1072,7 @@ private fun IndexCategoriesSection(
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             contentPadding = PaddingValues(horizontal = 16.dp),
-            modifier =
-                Modifier.layout { measurable, constraints ->
-                    val bleed = 16.dp.roundToPx()
-                    val row = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + 2 * bleed))
-                    layout(constraints.maxWidth, row.height) { row.place(-bleed, 0) }
-                },
+            modifier = Modifier.edgeToEdgeInScreenPadding(),
         ) {
             val top = categories.take(TOP_CATEGORY_CHIPS)
             items(top, key = { it.name }, contentType = { "category_chip" }) { category ->
@@ -1095,7 +1094,7 @@ private fun IndexCategoriesSection(
             Text(
                 text = stringResource(R.string.searchCategoriesTitle),
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
             // Clear of the navigation bar: with 3-button navigation the last categories sat under its buttons.
             androidx.compose.foundation.lazy.LazyColumn(

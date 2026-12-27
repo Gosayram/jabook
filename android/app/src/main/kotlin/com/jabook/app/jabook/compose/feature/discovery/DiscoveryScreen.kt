@@ -69,6 +69,7 @@ import com.jabook.app.jabook.compose.core.theme.SurfaceElevationTokens
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.ContrastPolicy
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
+import com.jabook.app.jabook.compose.core.util.coverInitials
 import com.jabook.app.jabook.compose.core.util.rememberCoverModel
 import com.jabook.app.jabook.compose.domain.model.Book
 import kotlinx.collections.immutable.ImmutableList
@@ -223,6 +224,8 @@ private fun DiscoveryShelf(
     books: List<Book>,
     onBookClick: (Book) -> Unit,
 ) {
+    // A heading over an empty row reads as a failed load.
+    if (books.isEmpty()) return
     Text(
         text = title,
         style = MaterialTheme.typography.titleMedium,
@@ -265,7 +268,7 @@ private fun DiscoveryBookCard(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = book.title.take(1).ifBlank { "?" },
+                text = coverInitials(book.title).ifBlank { "?" },
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -60,7 +60,7 @@
     <string name="seriesLabel">Цикл/серия</string>
     <string name="commentsLabel">Комментарии (%d)</string>
     <plurals name="comments_label_plural">
-        <item quantity="one">Комментарий (%1$d)</item>
+        <item quantity="one">Комментарии (%1$d)</item>
         <item quantity="few">Комментарии (%1$d)</item>
         <item quantity="many">Комментарии (%1$d)</item>
         <item quantity="other">Комментарии (%1$d)</item>
@@ -2120,9 +2120,9 @@
     <!-- Опция сортировки: размер по убыванию -->
     <string name="sortBySizeDesc">Размер (Больший)</string>
     <!-- Опция сортировки: дата по возрастанию -->
-    <string name="sortByDateAsc">Дата (Старые)</string>
+    <string name="sortByDateAsc">По дате (сначала старые)</string>
     <!-- Опция сортировки: дата по убыванию -->
-    <string name="sortByDateDesc">Дата (Новые)</string>
+    <string name="sortByDateDesc">По дате (сначала новые)</string>
     <!-- Опция сортировки: файлы по возрастанию -->
     <string name="sortByFilesAsc">Файлы (Меньше)</string>
     <!-- Опция сортировки: файлы по убыванию -->
@@ -2249,7 +2249,7 @@
     <string name="searchNothingFound">Ничего не найдено по «%1$s»</string>
     <string name="searchNothingFoundHint">Проверьте написание или сократите запрос. Названия в индексе в основном на русском.</string>
     <string name="searchOnlineRutracker">Найти на RuTracker</string>
-    <string name="noLocalBooksFound">Локальные книги для "%1$s" не найдены</string>
+    <string name="noLocalBooksFound">В библиотеке нет книг по запросу «%1$s»</string>
     <string name="clearAll">Очистить всё</string>
     <string name="delete">Удалить</string>
     <string name="addToFavorites">Добавить в избранное</string>
@@ -2681,8 +2681,8 @@
     <string name="parsingError">Ошибка парсинга</string>
 
     <!-- View Mode Strings -->
-    <string name="viewModeList">Список</string>
-    <string name="viewModeGrid">Сетка</string>
+    <string name="viewModeList">Показать списком</string>
+    <string name="viewModeGrid">Показать сеткой</string>
     <string name="viewModeGrouped">Группировка</string>
     <!-- Лицензия с открытым исходным кодом Apache 2.0 -->
     <!-- Компактный просмотр списка -->
@@ -2753,15 +2753,15 @@
     <string name="progress">Прогресс</string>
     <!-- Опции сортировки -->
     <string name="sort_by_activity">По активности</string>
-    <string name="sort_title_asc">Название (А-Я)</string>
-    <string name="sort_title_desc">Название (Я-А)</string>
-    <string name="sort_author_asc">Автор (А-Я)</string>
-    <string name="sort_author_desc">Автор (Я-А)</string>
+    <string name="sort_title_asc">По названию (А–Я)</string>
+    <string name="sort_title_desc">По названию (Я–А)</string>
+    <string name="sort_author_asc">По автору (А–Я)</string>
+    <string name="sort_author_desc">По автору (Я–А)</string>
     <string name="sort_recently_added">Недавно добавленные</string>
     <string name="sort_oldest_first">Сначала старые</string>
     <string name="share">Поделиться</string>
     <string name="addToPlaylist">Добавить в плейлист</string>
-    <string name="bookInfo">Инфо о книге</string>
+    <string name="bookInfo">О книге</string>
     <string name="markAsFinished">Отметить прослушанной</string>
     <string name="resetProgress">Сбросить прогресс</string>
     <string name="resetProgressConfirmTitle">Сбросить прогресс?</string>
@@ -2901,9 +2901,9 @@
     <string name="max_size_mb">Макс. размер (МБ)</string>
     <string name="sizeRangeInvalid">Максимум должен быть не меньше минимума</string>
     <string name="sort_relevance">По релевантности</string>
-    <string name="sort_seeders_desc">По сидерам (больше)</string>
-    <string name="sort_size_desc">По размеру (больше)</string>
-    <string name="sort_size_asc">По размеру (меньше)</string>
+    <string name="sort_seeders_desc">По сидерам (сначала больше)</string>
+    <string name="sort_size_desc">По размеру (сначала больше)</string>
+    <string name="sort_size_asc">По размеру (сначала меньше)</string>
     <string name="filters_active">Активно фильтров: %d</string>
     <!-- Торрент-загрузки -->
     <string name="torrent_downloads">Торрент-загрузки</string>
@@ -3071,7 +3071,7 @@
     <string name="torrentSizeLabel">Размер: %1$s</string>
     <string name="torrentEtaLabel">Осталось: %1$s</string>
     <string name="manageFiles">Управление файлами</string>
-    <string name="deleteDownloadConfirmMessage">Вы уверены, что хотите удалить "%1$s"?</string>
+    <string name="deleteDownloadConfirmMessage">Вы уверены, что хотите удалить «%1$s»?</string>
     <string name="settingsSummaryAppearance">Язык, тема, шрифт</string>
     <string name="settingsSummaryPlayback">Скорость, перемотка, таймер сна, звук</string>
     <string name="settingsSummaryLibrary">Папки, сканирование, статистика</string>

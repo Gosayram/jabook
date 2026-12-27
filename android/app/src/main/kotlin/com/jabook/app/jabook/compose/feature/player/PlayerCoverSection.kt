@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.util.CoverUtils
+import com.jabook.app.jabook.compose.core.util.coverInitials
 import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.compose.feature.player.lyrics.LyricsView
 
@@ -212,12 +213,3 @@ internal fun PlayerCoverSection(
         }
     }
 }
-
-/** Up to two first letters of the title, shown where a book has no cover. */
-internal fun coverInitials(title: String): String =
-    title
-        .trim()
-        .split(Regex("\\s+"))
-        .take(2)
-        .mapNotNull { it.firstOrNull()?.uppercaseChar() }
-        .joinToString("")

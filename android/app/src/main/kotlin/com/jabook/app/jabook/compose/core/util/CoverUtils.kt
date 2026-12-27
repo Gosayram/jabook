@@ -212,3 +212,11 @@ public fun rememberCoverModel(book: Book): Any? {
             value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { CoverUtils.getCoverModel(book, context) }
         }.value
 }
+
+/** First letters of up to two words of the title, shown where a book has no cover. */
+internal fun coverInitials(title: String): String =
+    title
+        .split(Regex("\\s+"))
+        .mapNotNull { word -> word.firstOrNull(Char::isLetterOrDigit)?.uppercaseChar() }
+        .take(2)
+        .joinToString("")

@@ -105,7 +105,7 @@ public fun PlaybackSpeedSheet(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(
@@ -200,7 +200,6 @@ public fun PlaybackSpeedSheet(
                 modifier =
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp)
                         .heightIn(min = 48.dp)
                         .toggleable(
                             value = pitchCorrectionEnabled,

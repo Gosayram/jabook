@@ -37,6 +37,8 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.ui.theme.ExpressiveShapes
 
@@ -57,8 +59,9 @@ public fun JabookModalBottomSheet(
     // M3 spec: 28dp from top, max 640dp, 56dp margins when wider, 48dp drag handle hit, scrim dismiss
     BoxWithConstraints(modifier = modifier) {
         val maxSheetWidth = 640.dp
-        // 56dp margins when viewport > 640+112: sheetMaxWidth centers via ModalBottomSheet, widthIn ensures 56dp side margins
-        val hasSideMargins = maxWidth > maxSheetWidth + 112.dp
+        // From 48dp margins on, the centred sheet clears a navigation bar at the side: a 360x800 phone in landscape has
+        // 80dp, and padding for the bar left the content off-centre.
+        val hasSideMargins = maxWidth >= maxSheetWidth + 96.dp
         val sheetModifier = if (hasSideMargins) Modifier.widthIn(max = maxSheetWidth) else Modifier.fillMaxWidth()
         // With side margins the sheet never reaches a navigation bar at the side: padding for it only shifted the content.
         val navigationBars =
@@ -83,11 +86,12 @@ public fun JabookModalBottomSheet(
                     if (title != null) {
                         Text(
                             text = title,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleLarge,
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                                    .padding(16.dp)
+                                    .semantics { heading() },
                         )
                     }
                     content()
