@@ -87,11 +87,13 @@ make build-dev | build-beta | build-prod
 - SDK: minSdk 30 (Android 11), targetSdk 37, compileSdk 37.2.
 - App version: `.release-version` (`x.y.z+build`; the build is the versionCode and stays ≥ 5000, or 1.2.x users cannot update); `make version`, `make increment-build`, `make update-version NEW_VERSION=x.y.z` (keeps the build number).
 - Signed beta for testers: `make build-beta-and-copy` (bumps the build number, commits and pushes it, copies the APKs to `~/Downloads/Jabook/`).
-- Prod release: GitHub Actions → "Prod release" → Run workflow with a commit on `main` and its version (`.release-version`). It requires a green PR Check on that commit (lint, tests), builds prod, checks the signing certificate, package and version, then tags that commit and publishes the release; a failed run publishes nothing. Pushing a tag by hand still runs the beta pipeline (`ci.yml`). Local signed prod APKs: `make build-and-copy`.
+- Prod release: lines under `[Unreleased]` in `CHANGELOG.md` → `make release-prepare [VERSION=x.y.z]` (default: next after the latest tag) → merge to `main`, green PR Check → `make release` checks everything and pushes the tag `x.y.z`, which starts `prod-release.yml` (builds, verifies signature/package/version, publishes). Never push such a tag by hand. A tag `x.y.z-beta` runs the beta pipeline (`ci.yml`). Local signed prod APKs: `make build-and-copy`.
+- `CHANGELOG.md` is written by hand, never generated: Keep a Changelog headings plus `Known issues`, one-line Russian items `- lowercase start;` in user words. The GitHub release and the 4PDA post (`make release-4pda`) are made from it; `make check-changelog` runs in PR Check.
 - Every new beta gets a new patch version, never a rebuild of a published one: set `x.y.(z+1)+build` in `.release-version` first. Published so far: 1.3.0, 1.3.1; 1.3.2 built 13.12.2026, 1.3.3 built 14.12.2026, 1.3.4 and 1.3.5 built 26.12.2026. Release notes compare with the previous published version.
 
 ## Release Notes for 4PDA ("описание для 4pda")
 
+For a prod release use `make release-4pda`; the rules below are for betas.
 Asked for "описание X.Y.Z по сравнению с A.B.C": the 4PDA release post in Russian, plain text (the poster pastes it
 into the form's fields and a spoiler; no BBCode), in one copyable code block. Reference: the 1.3.0 beta post.
 - Range: `git log <tag A.B.C>..<commit of the X.Y.Z version bump>`; user-visible changes only, no hashes, file or class names.

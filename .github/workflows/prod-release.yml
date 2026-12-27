@@ -1,20 +1,10 @@
 name: Prod release
 
-# Deliberate prod release, started by hand (Actions → Prod release → Run workflow): you name the commit on main and
-# confirm the version. The tag and the release appear only after everything below passed, so a failed run publishes
-# nothing. The tag is pushed with GITHUB_TOKEN, which by GitHub's rules starts no other workflow: the tag-triggered
-# beta pipeline (ci.yml) does not run for it, and the beta flow (manual tags) stays as it is.
+# Started by a version tag, which `make release` pushes after checking CHANGELOG.md, .release-version and PR Check.
+# A failed run publishes nothing: re-run it, or fix main and release the next version.
 on:
-  workflow_dispatch:
-    inputs:
-      commit:
-        description: "Commit SHA on main to release (full or short)"
-        required: true
-        type: string
-      version:
-        description: "Version to release, must equal .release-version at that commit (e.g. 1.3.3)"
-        required: true
-        type: string
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
 
 permissions: {}
 
@@ -45,27 +35,18 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Validate commit, version and tag
-        env:
-          INPUT_COMMIT: ${{ inputs.commit }}
-          INPUT_VERSION: ${{ inputs.version }}
+      - name: Validate tag, version and changelog
         run: |
           set -euo pipefail
-          [[ "$INPUT_COMMIT" =~ ^[0-9a-fA-F]{7,40}$ ]] || { echo "::error::commit must be a hex SHA, got '$INPUT_COMMIT'"; exit 1; }
-          [[ "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 1.3.3, got '$INPUT_VERSION'"; exit 1; }
-          SHA=$(git rev-parse --verify --quiet "${INPUT_COMMIT}^{commit}") || { echo "::error::commit $INPUT_COMMIT not found"; exit 1; }
-          git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA is not on main"; exit 1; }
-          FULL=$(git show "$SHA:.release-version" | tr -d '[:space:]')
-          VERSION=${FULL%%+*}
+          SHA=$(git rev-parse HEAD)
+          VERSION=$GITHUB_REF_NAME
+          FULL=$(tr -d '[:space:]' < .release-version)
           BUILD=${FULL#*+}
-          [ "$VERSION" = "$INPUT_VERSION" ] || { echo "::error::.release-version at $SHA is $FULL, not $INPUT_VERSION"; exit 1; }
+          git merge-base --is-ancestor "$SHA" origin/main || { echo "::error::$SHA is not on main"; exit 1; }
+          [ "${FULL%%+*}" = "$VERSION" ] || { echo "::error::.release-version is $FULL, the tag is $VERSION"; exit 1; }
           # Releases up to 1.2.6 had versionCode ABI*1000 + build (up to 4xxx); Android refuses to update to a lower one.
           [ "$BUILD" -ge 5000 ] || { echo "::error::build $BUILD is below 5000: users of 1.2.x could not update"; exit 1; }
-          if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" >/dev/null; then
-            echo "::error::tag $VERSION already exists: a released version is never rebuilt"
-            exit 1
-          fi
-          git checkout --quiet --detach "$SHA"
+          make check-changelog VERSION="$VERSION"
           {
             echo "SHA=$SHA"
             echo "VERSION=$VERSION"
@@ -180,6 +161,10 @@ jobs:
           done
           (cd release-apks && sha256sum Jabook_*.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
           {
+            python3 scripts/release.py notes "$VERSION"
+            echo
+            echo "---"
+            echo
             echo "Jabook ${VERSION} (build ${BUILD}), commit ${SHA}."
             echo
             echo "APK for your device: arm64-v8a (most phones), armeabi-v7a (older phones), x86/x86_64 (emulators)," \
@@ -187,16 +172,6 @@ jobs:
             echo
             echo "Signing certificate SHA-256: ${RELEASE_CERT_SHA256}"
           } > release-notes.md
-
-      # Published last: from here on, a failure removes the tag so the version can be released again.
-      - name: Tag the commit
-        id: tag
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$VERSION" -m "Release $VERSION" "$SHA"
-          git push origin "refs/tags/$VERSION"
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
@@ -211,7 +186,3 @@ jobs:
             release-apks/Jabook_*.apk
             release-apks/SHA256SUMS.txt
           fail_on_unmatched_files: true
-
-      - name: Remove the tag of a failed release
-        if: failure() && steps.tag.outcome == 'success'
-        run: git push origin --delete "refs/tags/$VERSION"

@@ -444,8 +444,12 @@ App version is read from `.release-version` (`x.y.z+build`): `versionName` = `x.
 
 ### Releases
 
-- **Tester beta**: set a new patch version in `.release-version`, then `make build-beta-and-copy` (bumps the build number, commits and pushes it, copies signed APKs to `~/Downloads/Jabook/`). Pushing a tag runs the beta pipeline (`.github/workflows/ci.yml`) and publishes a prerelease.
-- **Prod release**: GitHub → Actions → **Prod release** → Run workflow, with a commit on `main` and its version from `.release-version`. The workflow requires a green PR Check on that commit, builds prod, checks every APK's signing certificate, package and version, then tags that commit and publishes `Jabook_<version>_<abi>.apk` with `SHA256SUMS.txt`. A failed run publishes nothing.
+- **Tester beta**: set a new patch version in `.release-version`, then `make build-beta-and-copy` (bumps the build number, commits and pushes it, copies signed APKs to `~/Downloads/Jabook/`). Pushing a tag like `1.4.1-beta` runs the beta pipeline (`.github/workflows/ci.yml`) and publishes a prerelease.
+- **Prod release**, from the terminal:
+  1. Write what changed for users under `[Unreleased]` in `CHANGELOG.md` (Russian, `- one line;`).
+  2. `make release-prepare` moves it to the next version after the latest tag (or `VERSION=1.4.0`) and sets `.release-version`. Commit and merge into `main`, wait for a green PR Check.
+  3. `make release` checks the changelog, version and PR Check on `main`, asks, and pushes the tag. The tag starts `.github/workflows/prod-release.yml`: it builds and verifies the APKs and publishes the GitHub release with the changelog section. A failed run publishes nothing.
+  4. `make release-4pda` prints the same section as a 4PDA post.
 - **Local signed prod APKs**: `make build-and-copy`.
 
 ## Testing and Quality

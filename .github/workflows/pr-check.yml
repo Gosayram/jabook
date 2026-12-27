@@ -68,6 +68,9 @@ jobs:
           RUTRACKER_COVER_CDN: ${{ vars.RUTRACKER_COVER_CDN }}
         run: ./scripts/write-ci-env.sh
 
+      - name: Check CHANGELOG.md
+        run: make check-changelog
+
       - name: Lint Kotlin code
         run: make lint-kotlin
 
