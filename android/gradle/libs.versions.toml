@@ -65,7 +65,7 @@ retrofit = "3.0.0"
 jsoup = "1.24.1"
 # Linear-time regex (RE2) for matching attacker-controlled HTML — ReDoS guard.
 # 1.9: jspecify is a runtime dependency there, so Kotlin takes the nullable Matcher.group() for non-null.
-re2j = "1.8"
+re2j = "1.9"
 
 # Image Loading
 # 3.7.0 is built with Kotlin 2.5, whose metadata Hilt 2.60.1 cannot read: bump together with Hilt.
