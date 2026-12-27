@@ -34,7 +34,8 @@ add_library(jabook_rnnoise SHARED
 target_include_directories(jabook_rnnoise PRIVATE rnnoise/include rnnoise/src rnnoise_shim)
 # Plain float build; NEON kernels on ARM, AVX/SSE2 on x86.
 target_compile_definitions(jabook_rnnoise PRIVATE RNNOISE_BUILD)
-target_compile_options(jabook_rnnoise PRIVATE -O2 -fvisibility=hidden -Wno-unused-function -Wno-unused-variable)
+# -Wno-#warnings: rnnoise advises AVX2 on every x86_64 file; Android's x86_64 devices are not required to have it.
+target_compile_options(jabook_rnnoise PRIVATE -O2 -fvisibility=hidden -Wno-unused-function -Wno-unused-variable "-Wno-#warnings")
 # 16 KB page alignment (required for Android 15+ devices with 16 KB pages).
 target_link_options(jabook_rnnoise PRIVATE "-Wl,-z,max-page-size=16384")
 target_link_libraries(jabook_rnnoise m)

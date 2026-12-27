@@ -118,6 +118,10 @@ public fun AuthScreen(
     var rememberMe by rememberSaveable { mutableStateOf(true) }
     var passwordVisible by remember { mutableStateOf(false) }
 
+    // Not OutlinedSecureTextField: it shows dots but gives accessibility services the password itself (material3 1.5)
+    @Suppress("DEPRECATION")
+    val passwordMask = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation()
+
     // Constants for padding
     val spacerHeight = 16.dp
     val sectionSpacing = 24.dp
@@ -271,7 +275,7 @@ public fun AuthScreen(
                 singleLine = true,
                 isError = uiState.error != null,
                 supportingText = { uiState.error?.let { Text(it) } },
-                visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                visualTransformation = passwordMask,
                 keyboardOptions =
                     KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions =
