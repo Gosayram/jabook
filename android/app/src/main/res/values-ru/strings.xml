@@ -149,6 +149,8 @@
     <string name="timeoutError">Запрос занял слишком много времени. Проверьте соединение и попробуйте снова.</string>
     <!-- Сообщение об ошибке сервера -->
     <string name="serverError">Сервер временно недоступен. Попробуйте позже или выберите другое зеркало.</string>
+    <string name="siteRefusedRequest">RuTracker отклонил запрос. Войдите в аккаунт, попробуйте позже или выберите другое зеркало.</string>
+    <string name="failedToLoadData">Не удалось загрузить данные</string>
     <!-- Заголовок раздела недавних поисков -->
     <string name="recentSearches">Недавние поиски</string>
     <!-- Заголовок раздела примеров поиска -->
@@ -366,7 +368,7 @@
     <string name="noise_gate_title">Шумовой гейт</string>
     <string name="noise_gate_desc">Уменьшает фоновый шум между фразами</string>
     <string name="crossfeed_title">Кроссфид для наушников</string>
-    <string name="crossfeed_desc">Немного подмешивает каждый канал в другое ухо, как колонки в комнате: меньше устаёшь от старых стереозаписей с голосом в одном ухе</string>
+    <string name="crossfeed_desc">Немного подмешивает каждый канал в другое ухо, как колонки в комнате: меньше усталости от старых стереозаписей с голосом в одном ухе</string>
     <string name="system_audio_effects_title">Системные эффекты</string>
     <string name="system_audio_effects_desc">Dolby, Dolby Atmos или эквалайзер телефона, если они есть</string>
     <string name="seedingTitle">Раздача</string>
@@ -377,14 +379,14 @@
     <string name="seedingAlwaysDesc">Скачанные книги раздаются в любой сети, в том числе по мобильным данным: это расходует трафик</string>
     <string name="seedingOffDesc">Скачанные книги не раздаются. Во время скачивания отдача сведена к минимуму: без неё другие участники не отдают файлы</string>
     <string name="noise_reduction_ai_title">Шумоподавление речи (нейросеть)</string>
-    <string name="noise_reduction_ai_desc">Убирает шипение, гул и шум помещения из записи, в том числе под голосом. «Сильная» убирает и фоновую музыку. Расходует больше заряда</string>
+    <string name="noise_reduction_ai_desc">Убирает шипение, гул и шум помещения из записи, в том числе под голосом. «Сильно» убирает и фоновую музыку. Расходует больше заряда</string>
     <string name="audio_level_off">Выкл</string>
-    <string name="audio_level_gentle">Слабая</string>
-    <string name="audio_level_light">Лёгкое</string>
-    <string name="audio_level_moderate">Умеренная</string>
-    <string name="audio_level_medium">Средняя</string>
-    <string name="audio_level_strong">Сильная</string>
-    <string name="audio_level_aggressive">Агрессивная</string>
+    <string name="audio_level_gentle">Слабо</string>
+    <string name="audio_level_light">Слабо</string>
+    <string name="audio_level_moderate">Умеренно</string>
+    <string name="audio_level_medium">Средне</string>
+    <string name="audio_level_strong">Сильно</string>
+    <string name="audio_level_aggressive">Агрессивно</string>
 
     <string name="skip_silence_title">Пропуск тишины</string>
     <string name="skip_silence_desc">Пропускать тихие участки в аудио</string>
@@ -410,10 +412,10 @@
     <string name="equalizer_preset_voice_clarity">Чёткость речи</string>
     <string name="equalizer_preset_night">Ночной</string>
     <string name="equalizer_preset_headphones">Наушники</string>
-    <string name="equalizer_preset_car">Авто</string>
+    <string name="equalizer_preset_car">В машине</string>
     <string name="equalizer_preset_male_narrator">Мужской диктор</string>
     <string name="equalizer_preset_female_narrator">Женский диктор</string>
-    <string name="equalizer_preset_car_mode">Режим авто</string>
+    <string name="equalizer_preset_car_mode">В машине, чёткая речь</string>
     <string name="equalizer_preset_night_listening">Ночное прослушивание</string>
     <string name="equalizer_preset_headphones_budget">Бюджетные наушники</string>
     <string name="equalizer_preset_speaker_phone">Громкая связь</string>
@@ -445,7 +447,7 @@
     <!-- Заголовок настройки улучшения речи -->
     <string name="speechEnhancerTitle">Улучшение речи</string>
     <!-- Описание настройки улучшения речи -->
-    <string name="speechEnhancerDescription">Улучшение четкости речи и уменьшение шипящих звуков</string>
+    <string name="speechEnhancerDescription">Делает речь разборчивее: убирает гул, подчёркивает голос, выравнивает громкость</string>
     <!-- Заголовок настройки автоматического выравнивания громкости -->
     <string name="autoVolumeLevelingTitle">Автоматическое выравнивание громкости</string>
     <!-- Описание настройки автоматического выравнивания громкости -->
@@ -1967,7 +1969,7 @@
     <!-- Пункт меню для сторонних библиотек -->
     <string name="thirdPartyLicenses">Сторонние библиотеки</string>
     <!-- Пункт меню для Telegram канала -->
-    <string name="telegramChannel">Telegram канал</string>
+    <string name="telegramChannel">Telegram-канал</string>
     <!-- Подпись для Telegram канала -->
     <string name="openTelegramChannel">Открыть канал в Telegram</string>
     <!-- Пункт меню для связи с разработчиком -->
@@ -2399,7 +2401,7 @@
     <!-- Оформление (внешний вид приложения) -->
     <string name="appearance">Оформление</string>
     <!-- Автоматически воспроизводить следующую главу, когда текущая заканчивается -->
-    <string name="automaticallyPlayNextChapterWhenCurrentEnds">Автовоспроизведение следующей главы</string>
+    <string name="automaticallyPlayNextChapterWhenCurrentEnds">Когда глава закончится, сразу начинать следующую</string>
     <!-- Автоматическое воспроизведение следующей главы -->
     <string name="autoplayNextChapter">Автоматическое воспроизведение следующей главы</string>
     <!-- Резервное копирование настроек и данных Jabook -->
@@ -2505,8 +2507,8 @@
     <!-- Вход на Рутрекер -->
     <!-- Максимальная скорость -->
     <string name="maxSpeed">Максимальная скорость</string>
-    <!-- Минимальные сеялки -->
-    <string name="minimumSeeders">Минимальные сеялки</string>
+    <!-- Минимум сидеров -->
+    <string name="minimumSeeders">Минимум сидеров</string>
     <!-- Более -->
     <string name="more">Более</string>
     <!-- Нет аудиокниг -->
@@ -2530,7 +2532,7 @@
     <string name="sendDiagnosticsDescription">Отчёты о сбоях и статистика использования, без названий книг</string>
     <!-- Заполнитель Политики конфиденциальности -->
     <!-- Требуется для скачивания торрентов -->
-    <string name="requiredToDownloadTorrents">Требуется для скачивания торрентов</string>
+    <string name="requiredToDownloadTorrents">Войдите, чтобы скачивать с RuTracker</string>
     <!-- Восстановление настроек и библиотеки из резервной копии -->
     <string name="restoreSettingsAndLibraryFromBackup">Восстановление настроек и библиотеки из резервной копии</string>
     <!-- Сохраните настройки и библиотеку в файл резервной копии. -->
@@ -2557,7 +2559,7 @@
     <!-- Версия -->
     <string name="version">Версия</string>
     <!-- Просмотр логов, тестирование зеркал, проверка кеша -->
-    <string name="viewLogsTestMirrorsCheckCache">Просмотр логов, тестирование зеркал, проверка кеша</string>
+    <string name="viewLogsTestMirrorsCheckCache">Просмотр логов, тестирование зеркал, проверка кэша</string>
     <!-- Веб-представление -->
     <string name="webview">Веб-представление</string>
     <!-- Только Wi-Fi -->
@@ -2652,6 +2654,7 @@
     <string name="deleteAction">Удалить</string>
     <string name="files">Файлы</string>
     <string name="formatFormat">Формат: %s</string>
+    <string name="torrentAlreadyInDownloads">Уже есть в загрузках</string>
     <string name="mirrorAlreadyAddedError">Это зеркало уже добавлено</string>
     <!-- Раздел отладки - RuTracker -->
     <string name="rutrackerTab">RuTracker</string>
@@ -2885,13 +2888,11 @@
     </plurals>
     <!-- Поиск в RuTracker-->
     <string name="search_rutracker">Поиск в RuTracker</string>
-    <string name="search_query">Поиск запроса</string>
+    <string name="search_query">Поисковый запрос</string>
     <string name="enter_search_query">Введите поисковый запрос чтобы начать</string>
-    <string name="recently_indexed_title">Недавно проиндексировано</string>
-    <string name="recently_indexed_subtitle">по дате индексации, не релиза</string>
+    <string name="recently_indexed_title">Новые раздачи</string>
+    <string name="recently_indexed_subtitle">по дате публикации на RuTracker</string>
 
-    <!-- Фильтры и сортировка -->
-    <string name="filters_and_sort">Фильтры и сортировка</string>
     <string name="apply_filters">Применить</string>
     <string name="reset_filters">Сбросить</string>
     <string name="filter_by">Фильтр:</string>
@@ -2927,10 +2928,10 @@
     <string name="paused_state">На паузе</string>
     <string name="completed_state">Завершено</string>
     <string name="error_state">Ошибка</string>
-    <string name="seeding_state">Раздается</string>
+    <string name="seeding_state">Раздаётся</string>
     <string name="streaming_state">Стриминг</string>
     <string name="checking_state">Проверка</string>
-    <string name="metadata_state">Получение инфо</string>
+    <string name="metadata_state">Получение сведений</string>
     <string name="queued_state">В очереди</string>
     <string name="cancelled_state">Отменено</string>
     <string name="stopped_state">Остановлен</string>
@@ -2981,7 +2982,6 @@
     <string name="deleteAllConfirmation">Вы уверены, что хотите удалить все загрузки? Это действие нельзя отменить.</string>
     <!-- Button to confirm delete -->
     <string name="deleteButton">Удалить</string>
-    <string name="results_from_cache">Из кэша</string>
     <!-- Строки экрана отладки -->
     <string name="mirrorsHealthTitle">Здоровье зеркал</string>
     <string name="reachable">Доступно</string>
@@ -2997,7 +2997,7 @@
     <string name="downloadsStorage">Хранилище загрузок</string>
     <string name="storageUsedFormat">Занято %s</string>
     <!-- Описание-заполнитель для экрана входа -->
-    <string name="login_description_placeholder">Войдите, чтобы получить доступ к библиотеке</string>
+    <string name="login_description_placeholder">Войдите, чтобы скачивать раздачи с RuTracker</string>
     <!-- Разделительный текст 'или' -->
     <string name="or">Или</string>
 
@@ -3149,8 +3149,6 @@
     <string name="streamingBufferLabel">Стриминг (%1$s)</string>
     <string name="no_active_downloads">Нет активных загрузок</string>
     <string name="storageUsedLabel">%1$s использовано • %2$s свободно</string>
-    <string name="storageLegendAudiobooks">Аудиокниги</string>
-    <string name="storageLegendDownloading">Загрузка</string>
     <string name="downloadNarratedBy">Читает: %1$s</string>
     <string name="downloadChaptersProgress">%1$d/%2$d глав</string>
     <string name="downloadsHistorySection">История (%1$d)</string>
@@ -3322,6 +3320,11 @@
     <string name="playbackErrorFileNotFound">Аудиофайл не найден. Проверьте, доступна ли карта памяти или папка, и пересканируйте библиотеку.</string>
     <string name="playbackErrorBadFile">Аудиофайл повреждён или его формат не поддерживается</string>
     <string name="statsBufferStreaming">%1$s (стрим)</string>
+    <string name="statsMono">Моно</string>
+    <string name="statsStereo">Стерео</string>
+    <string name="statsKbps">%1$d кбит/с</string>
+    <string name="statsKhz">%1$.1f кГц</string>
+    <string name="statsSeconds">%1$d с</string>
     <string name="statsBufferLocal">%1$s (локально)</string>
     <string name="playerShareByFormat">%1$s — %2$s</string>
     <string name="autoBookmarkSleepTimer">Остановился здесь</string>
@@ -3406,4 +3409,14 @@
         <item quantity="many">%1$d раздаются</item>
         <item quantity="other">%1$d раздаются</item>
     </plurals>
+    <string name="siteCheckTitle">Проверка на сайте RuTracker</string>
+    <string name="siteCheckText">Сайт просит подтвердить, что вы не робот, или войти. Сделайте это ниже, и окно закроется само.</string>
+    <string name="siteCheckNotice">RuTracker просит пройти проверку. Пока показаны сохранённые сведения о раздаче.</string>
+    <string name="siteCheckOpen">Пройти проверку</string>
+    <string name="visualizerStyleTitle">Визуализатор в плеере</string>
+    <string name="visualizerStyleDesc">Вид анимации звука. Выбор включает её (нужно разрешение на микрофон)</string>
+    <string name="visualizerWave">Волна</string>
+    <string name="visualizerBars">Столбики</string>
+    <string name="visualizerCircle">Круг</string>
+    <string name="visualizerMinimal">Минимальный</string>
 </resources>

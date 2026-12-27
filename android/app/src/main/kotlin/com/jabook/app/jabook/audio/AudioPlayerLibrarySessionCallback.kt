@@ -43,6 +43,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.io.File
 
@@ -206,6 +207,16 @@ public class AudioPlayerLibrarySessionCallback(
             } ?: return super.onMediaButtonEvent(session, controller, intent)
 
         LogUtils.d("AudioPlayerService", "Got media key event: $keyEvent")
+
+        // Nothing loaded (process was restarted): Media3's own handling asks onPlaybackResumption for the last book,
+        // while service.play() on an empty player does nothing.
+        val isPlayKey =
+            keyEvent.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY ||
+                keyEvent.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE ||
+                keyEvent.keyCode == KeyEvent.KEYCODE_HEADSETHOOK
+        if (isPlayKey && service.getActivePlayer().mediaItemCount == 0) {
+            return super.onMediaButtonEvent(session, controller, intent)
+        }
 
         when (keyEvent.keyCode) {
             KEYCODE_MEDIA_NEXT -> {
@@ -1296,7 +1307,7 @@ public class AudioPlayerLibrarySessionCallback(
                 // The snapshot is written once per setPlaylist; Room holds the live progress.
                 val saved = lastSavedPosition(persistedState.groupPath)
                 val resumeIndex = saved?.trackIndex ?: persistedState.currentIndex
-                val resumePosition = saved?.position ?: persistedState.currentPosition
+                var resumePosition = saved?.position ?: persistedState.currentPosition
 
                 val playlist = mutableListOf<MediaItem>()
                 val keptItems = mutableListOf<PlaylistItem>()
@@ -1308,8 +1319,7 @@ public class AudioPlayerLibrarySessionCallback(
                         val metadataBuilder = MediaMetadata.Builder()
 
                         // Use filename as default title
-                        var title = file.nameWithoutExtension
-                        metadataBuilder.setTitle(title)
+                        metadataBuilder.setTitle(file.nameWithoutExtension)
 
                         // If this is the current item, add extra metadata if available
                         if (index == resumeIndex) {
@@ -1340,26 +1350,26 @@ public class AudioPlayerLibrarySessionCallback(
                                     "Added completion extras: ${completionPercentage * 100}%",
                                 )
                             }
+                        }
 
-                            // Add metadata if available
-                            persistedState.metadata?.get("artist")?.let {
-                                if (it.isNotEmpty()) metadataBuilder.setArtist(it)
-                            }
-                            persistedState.metadata?.get("title")?.let {
-                                if (it.isNotEmpty()) {
-                                    metadataBuilder.setTitle(it)
-                                    title = it
-                                }
-                            }
-
-                            // Add artwork
-                            persistedState.metadata?.get("coverPath")?.let { coverPath ->
-                                if (coverPath.isNotEmpty()) {
-                                    val artworkFile = File(coverPath)
-                                    if (artworkFile.exists()) {
-                                        metadataBuilder.setArtworkUri(ArtworkContentProvider.uriFor(service, artworkFile))
-                                    }
-                                }
+                        // Every chapter carries the book's title, author and cover (same shape as the app's own
+                        // queue): with only the current one filled in, the next chapter showed a bare file name.
+                        val artist = persistedState.metadata?.get("artist")?.takeIf { it.isNotEmpty() }
+                        artist?.let(metadataBuilder::setArtist)
+                        persistedState.metadata?.get("title")?.takeIf { it.isNotEmpty() }?.let {
+                            metadataBuilder.setTitle(it).setDisplayTitle(it)
+                        }
+                        val chapterTitle =
+                            com.jabook.app.jabook.compose.core.util.ChapterUtils.displayTitle(
+                                item.title ?: file.nameWithoutExtension,
+                                index,
+                                service.getString(com.jabook.app.jabook.R.string.chapter_prefix),
+                            )
+                        metadataBuilder.setSubtitle(listOfNotNull(chapterTitle, artist).joinToString(" · "))
+                        persistedState.metadata?.get("coverPath")?.takeIf { it.isNotEmpty() }?.let { coverPath ->
+                            val artworkFile = File(coverPath)
+                            if (artworkFile.exists()) {
+                                metadataBuilder.setArtworkUri(ArtworkContentProvider.uriFor(service, artworkFile))
                             }
                         }
 
@@ -1396,13 +1406,14 @@ public class AudioPlayerLibrarySessionCallback(
                     if (resumeIndex in persistedState.playlistItems.indices) {
                         val currentMediaId = persistedState.playlistItems[resumeIndex].mediaId
                         val newIndex = playlist.indexOfFirst { it.mediaId == currentMediaId }
-                        if (newIndex >= 0) {
-                            correctedIndex = newIndex
-                        } else {
-                            correctedIndex = 0
-                        }
+                        correctedIndex = newIndex
                     } else {
+                        correctedIndex = -1
+                    }
+                    if (correctedIndex < 0) {
+                        // The saved position belongs to the chapter that is gone.
                         correctedIndex = 0
+                        resumePosition = 0L
                     }
 
                     correctedIndex = correctedIndex.coerceIn(0, playlist.size - 1)
@@ -1425,7 +1436,8 @@ public class AudioPlayerLibrarySessionCallback(
                     // before the system controller starts playback.
                     val speed = persistedState.speed
                     if (speed != PlayerPersistenceManager.DEFAULT_PLAYBACK_SPEED) {
-                        service.playbackController?.setSpeed(speed)
+                        // The player throws when it is touched off its own thread.
+                        withContext(Dispatchers.Main) { service.playbackController?.setSpeed(speed) }
                         LogUtils.d(
                             "AudioPlayerService",
                             "Restored playback speed ${speed}x on resumption",

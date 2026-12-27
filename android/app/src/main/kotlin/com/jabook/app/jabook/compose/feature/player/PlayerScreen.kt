@@ -135,6 +135,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -173,8 +174,9 @@ import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
 import com.jabook.app.jabook.compose.domain.model.BookmarkItem
 import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.compose.util.rememberClickDebouncer
+import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -631,6 +633,7 @@ public fun PlayerScreen(
         val state = uiState as PlayerState.Active
         JabookModalBottomSheet(
             onDismissRequest = { showChapterSheet = false },
+            scrollable = false,
         ) {
             PlayerChapterPane(
                 chapters = state.chapters,
@@ -740,7 +743,13 @@ public fun PlayerScreen(
         val state = uiState as PlayerState.Active
         JabookModalBottomSheet(
             onDismissRequest = { showBookmarkSheet = false },
-            title = stringResource(R.string.bookmarks),
+            scrollable = false,
+            title =
+                if (state.bookmarks.isEmpty()) {
+                    stringResource(R.string.bookmarks)
+                } else {
+                    pluralStringResource(R.plurals.bookmarkCount, state.bookmarks.size, state.bookmarks.size)
+                },
         ) {
             BookmarksSheet(
                 bookmarks = state.bookmarks,
@@ -1161,36 +1170,7 @@ public fun PlayerScreen(
                                                 showLyrics = !showLyrics
                                             },
                                             modifier =
-                                                Modifier.padding(top = padding.calculateTopPadding()).hazeEffect(
-                                                    state = overlayHazeState,
-                                                    style =
-                                                        dev.chrisbanes.haze.HazeDefaults.style(
-                                                            backgroundColor =
-                                                                MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
-                                                            tint =
-                                                                dev.chrisbanes.haze.HazeTint(
-                                                                    Brush.verticalGradient(
-                                                                        listOf(
-                                                                            Color.Black.copy(alpha = 0.35f),
-                                                                            Color.Black.copy(alpha = 0.55f),
-                                                                        ),
-                                                                    ),
-                                                                ),
-                                                            blurRadius = GlassmorphismTokens.PLAYER_CONTROLS_BLUR,
-                                                        ),
-                                                ) {
-                                                    // 80%-resolution blur input — haze docs: ≥0.8 is
-                                                    // imperceptible vs full-res; haze's built-in
-                                                    // downscaled-blur pattern.
-                                                    inputScale =
-                                                        dev.chrisbanes.haze.HazeInputScale
-                                                            .Fixed(0.8f)
-                                                    // Pre-S / power-save: no RenderEffect, fall back to a tint scrim.
-                                                    fallbackTint =
-                                                        dev.chrisbanes.haze.HazeTint(
-                                                            Color.Black.copy(alpha = 0.6f),
-                                                        )
-                                                },
+                                                Modifier.padding(top = padding.calculateTopPadding()),
                                             sharedTransitionScope = sharedTransitionScope,
                                             animatedVisibilityScope = animatedVisibilityScope,
                                         )
@@ -1227,7 +1207,7 @@ public fun PlayerScreen(
                                 modifier =
                                     Modifier
                                         .align(Alignment.BottomCenter)
-                                        .hazeEffect(state = overlayHazeState),
+                                        .hazeBlur(HazeInput.Sources(overlayHazeState)),
                             )
                         }
                     }

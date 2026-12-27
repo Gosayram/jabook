@@ -17,17 +17,24 @@ package com.jabook.app.jabook.compose.data.repository
 import com.jabook.app.jabook.BuildConfig
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.data.local.dao.OfflineSearchDao
+import com.jabook.app.jabook.compose.data.local.dao.toOrderBy
+import com.jabook.app.jabook.compose.data.local.dao.toWhere
 import com.jabook.app.jabook.compose.data.local.entity.toSearchResult
 import com.jabook.app.jabook.compose.data.network.ConnectivityAwareRequestScheduler
 import com.jabook.app.jabook.compose.data.network.ParserVersionPolicy
+import com.jabook.app.jabook.compose.data.network.SiteCheck
+import com.jabook.app.jabook.compose.data.network.isSiteCheck
 import com.jabook.app.jabook.compose.data.remote.api.RutrackerApi
 import com.jabook.app.jabook.compose.data.remote.mapper.toDomain
 import com.jabook.app.jabook.compose.data.remote.mapper.toDomainFromIndex
+import com.jabook.app.jabook.compose.data.remote.parser.ParsingValidators
 import com.jabook.app.jabook.compose.data.remote.parser.RutrackerParser
 import com.jabook.app.jabook.compose.domain.model.AppError
 import com.jabook.app.jabook.compose.domain.model.Result
 import com.jabook.app.jabook.compose.domain.model.RutrackerSearchResult
 import com.jabook.app.jabook.compose.domain.model.RutrackerTopicDetails
+import com.jabook.app.jabook.compose.domain.model.SearchFilters
+import com.jabook.app.jabook.compose.domain.model.SearchSortOrder
 import com.jabook.app.jabook.compose.domain.model.toAppError
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -88,38 +95,47 @@ public interface RutrackerRepository {
      *
      * @param query Search query
      * @param forumIds Optional forum IDs filter
+     * @param sort Order of the results; it also decides which ones fit the result limit
      * @return Flow of search results
      */
     public fun searchAudiobooksFlow(
         query: String,
         forumIds: String? = null,
+        sort: SearchSortOrder = SearchSortOrder.RELEVANCE,
+        filters: SearchFilters = SearchFilters(),
     ): Flow<Result<List<RutrackerSearchResult>, AppError>>
 
     /**
      * Most recently indexed topics.
      *
-     * ponytail: дата индексации, не релиза — см. OfflineSearchDao.getRecentTopics.
+     * By publication date, see OfflineSearchDao.getRecentTopics.
      */
     public suspend fun getRecentTopics(
         limit: Int = 20,
         offset: Int = 0,
     ): Result<List<RutrackerSearchResult>, AppError>
 
-    /** Most seeded releases in the local index, for browsing without a query. */
-    public suspend fun getPopularTopics(limit: Int = 30): Result<List<RutrackerSearchResult>, AppError>
+    /** Top releases of the local index in the [sort] order (most seeded by default), for browsing without a query. */
+    public suspend fun getPopularTopics(
+        limit: Int = 30,
+        sort: SearchSortOrder = SearchSortOrder.RELEVANCE,
+        filters: SearchFilters = SearchFilters(),
+    ): Result<List<RutrackerSearchResult>, AppError>
 
     /** Categories of the offline index with their release counts, largest first; empty without an index. */
     public suspend fun getIndexCategories(): List<com.jabook.app.jabook.compose.data.local.dao.IndexCategoryCount>
 
     /**
-     * One page of an index category, offline: by popularity, or matching [query] within the category (full-text,
-     * the same matching as the index search) when it is not blank.
+     * One page of an index category in the [sort] order, offline: everything, or what matches [query] within the
+     * category (full-text, the same matching as the index search) when it is not blank.
      */
     public suspend fun browseIndexCategory(
         category: String,
         query: String,
         limit: Int,
         offset: Int,
+        sort: SearchSortOrder = SearchSortOrder.RELEVANCE,
+        filters: SearchFilters = SearchFilters(),
     ): List<RutrackerSearchResult>
 }
 
@@ -137,6 +153,7 @@ public class RutrackerRepositoryImpl
         loggerFactory: LoggerFactory,
         private val remoteCoverProvider: com.jabook.app.jabook.compose.data.remote.cover.RemoteCoverProvider,
         private val coverCatalog: com.jabook.app.jabook.compose.data.remote.cover.CoverCatalog,
+        private val siteCheck: SiteCheck,
     ) : RutrackerRepository {
         private val logger = loggerFactory.get("RutrackerRepositoryImpl")
 
@@ -338,6 +355,7 @@ public class RutrackerRepositoryImpl
                 val response = api.getTopicDetails(topicId)
 
                 if (!response.isSuccessful) {
+                    if (response.headers().isSiteCheck()) siteCheck.onAnswer(blocked = true)
                     return Result.Error(
                         AppError.NetworkError.HttpError(
                             code = response.code(),
@@ -364,12 +382,17 @@ public class RutrackerRepositoryImpl
                                     responseHtmlLength = html.length,
                                 )
                             logger.w { ParserVersionPolicy.formatBreakageLog(check) }
+                            // Not a changed layout but a check or the sign-in form in place of the topic
+                            if (ParsingValidators.isCloudflareChallenge(html) || ParsingValidators.requiresAuthentication(html)) {
+                                siteCheck.onAnswer(blocked = true)
+                            }
                             return Result.Error(
                                 AppError.ParsingError.Generic("Failed to parse topic details"),
                             )
                         }
 
                 // Map DTO to domain model
+                siteCheck.onAnswer(blocked = false)
                 val domainDetails = dtoDetails.toDomain()
                 if (domainDetails.isValid()) {
                     Result.Success(domainDetails)
@@ -452,13 +475,15 @@ public class RutrackerRepositoryImpl
         override fun searchAudiobooksFlow(
             query: String,
             forumIds: String?,
+            sort: SearchSortOrder,
+            filters: SearchFilters,
         ): Flow<Result<List<RutrackerSearchResult>, AppError>> =
             flow {
                 try {
                     val indexSize = offlineSearchDao.getTopicCount()
 
                     if (indexSize > 0) {
-                        val sqlBuilder = StringBuilder("SELECT * FROM cached_topics WHERE ")
+                        val sqlBuilder = StringBuilder("SELECT t.* FROM cached_topics t WHERE ")
                         val args = ArrayList<Any>()
                         val tokens =
                             query
@@ -474,7 +499,7 @@ public class RutrackerRepositoryImpl
 
                         appendTokenConditions(sqlBuilder, args, tokens)
 
-                        sqlBuilder.append(" ORDER BY seeders DESC, timestamp DESC LIMIT 200")
+                        sqlBuilder.append(" AND ${filters.toWhere()} ORDER BY ${sort.toOrderBy()} LIMIT 200")
 
                         val simpleQuery =
                             androidx.sqlite.db.SimpleSQLiteQuery(
@@ -534,9 +559,19 @@ public class RutrackerRepositoryImpl
                 Result.Error(e.toAppError())
             }
 
-        override suspend fun getPopularTopics(limit: Int): Result<List<RutrackerSearchResult>, AppError> =
+        override suspend fun getPopularTopics(
+            limit: Int,
+            sort: SearchSortOrder,
+            filters: SearchFilters,
+        ): Result<List<RutrackerSearchResult>, AppError> =
             try {
-                val entities = offlineSearchDao.getAllIndexedTopics(limit, 0)
+                val entities =
+                    offlineSearchDao.searchIndexedTopicsFtsRaw(
+                        androidx.sqlite.db.SimpleSQLiteQuery(
+                            "SELECT t.* FROM cached_topics t WHERE ${filters.toWhere()} ORDER BY ${sort.toOrderBy()} LIMIT ?",
+                            arrayOf<Any>(limit),
+                        ),
+                    )
                 Result.Success(entities.map { it.toSearchResult() }.toDomainFromIndex())
             } catch (e: CancellationException) {
                 throw e
@@ -559,19 +594,27 @@ public class RutrackerRepositoryImpl
             query: String,
             limit: Int,
             offset: Int,
+            sort: SearchSortOrder,
+            filters: SearchFilters,
         ): List<RutrackerSearchResult> =
             try {
                 val entities =
                     if (query.isBlank()) {
-                        offlineSearchDao.browseCategory(category, limit, offset)
+                        offlineSearchDao.searchIndexedTopicsFtsRaw(
+                            androidx.sqlite.db.SimpleSQLiteQuery(
+                                "SELECT t.* FROM cached_topics t WHERE t.category = ? AND ${filters.toWhere()} " +
+                                    "ORDER BY ${sort.toOrderBy()} LIMIT ? OFFSET ?",
+                                arrayOf<Any>(category, limit, offset),
+                            ),
+                        )
                     } else {
                         try {
                             offlineSearchDao.searchIndexedTopicsFtsRaw(
                                 androidx.sqlite.db.SimpleSQLiteQuery(
                                     "SELECT t.* FROM cached_topics t " +
                                         "JOIN topics_fts ON topics_fts.rowid = t.rowid " +
-                                        "WHERE topics_fts MATCH ? AND t.category = ? " +
-                                        "ORDER BY bm25(topics_fts), t.seeders DESC LIMIT ? OFFSET ?",
+                                        "WHERE topics_fts MATCH ? AND t.category = ? AND ${filters.toWhere()} " +
+                                        "ORDER BY ${sort.toOrderBy("bm25(topics_fts), t.seeders DESC")} LIMIT ? OFFSET ?",
                                     arrayOf<Any>(
                                         com.jabook.app.jabook.compose.data.remote.repository.RutrackerRepository
                                             .toFtsQuery(query),
@@ -584,13 +627,17 @@ public class RutrackerRepositoryImpl
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
-                            // No FTS table (older index): plain substring match on the first page only.
+                            // No FTS table (older index): plain substring match.
                             logger.w { "FTS5 category search failed, falling back to LIKE: ${e.message}" }
-                            if (offset > 0) {
-                                emptyList()
-                            } else {
-                                offlineSearchDao.searchIndexedTopics(query, CATEGORY_FALLBACK_LIMIT).filter { it.category == category }
-                            }
+                            val sql = StringBuilder("SELECT t.* FROM cached_topics t WHERE t.category = ? AND ${filters.toWhere()} AND ")
+                            val args = arrayListOf<Any>(category)
+                            appendTokenConditions(sql, args, query.trim().split(Regex("\\s+")).take(8))
+                            sql.append(" ORDER BY ${sort.toOrderBy()} LIMIT ? OFFSET ?")
+                            args.add(limit)
+                            args.add(offset)
+                            offlineSearchDao.searchIndexedTopicsFtsRaw(
+                                androidx.sqlite.db.SimpleSQLiteQuery(sql.toString(), args.toArray()),
+                            )
                         }
                     }
                 entities.map { it.toSearchResult() }.toDomainFromIndex()
@@ -601,8 +648,6 @@ public class RutrackerRepositoryImpl
                 emptyList()
             }
     }
-
-private const val CATEGORY_FALLBACK_LIMIT = 500
 
 /** Topic card built from the offline index (no network): the fields the snapshot carries, the rest empty. */
 
@@ -654,13 +699,21 @@ internal fun com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity.t
     )
 }
 
+// RutrackerParser's value for a page without a size.
+private const val UNKNOWN_SIZE = "Unknown"
+
 /** Live page details with every empty field filled from the index entry (the page wins where it has a value). */
 internal fun RutrackerTopicDetails.withIndexFallback(
     cached: com.jabook.app.jabook.compose.data.local.entity.CachedTopicEntity?,
 ): RutrackerTopicDetails {
     val pageYear = (allMetadata["Год выпуска"] ?: allMetadata["year"])?.let { YEAR.find(it)?.value }
     val index = cached?.toOfflineTopicDetails() ?: return copy(year = year ?: pageYear)
+    // The guest page has neither the size nor the peer counts
+    val hasTorrentInfo = size.isNotBlank() && size != UNKNOWN_SIZE
     return copy(
+        size = if (hasTorrentInfo) size else index.size,
+        seeders = if (hasTorrentInfo) seeders else index.seeders,
+        leechers = if (hasTorrentInfo) leechers else index.leechers,
         author = author?.takeIf(String::isNotBlank) ?: index.author,
         performer = performer?.takeIf(String::isNotBlank) ?: index.performer,
         magnetUrl = magnetUrl ?: index.magnetUrl,
@@ -669,7 +722,7 @@ internal fun RutrackerTopicDetails.withIndexFallback(
         duration = duration?.takeIf(String::isNotBlank) ?: index.duration,
         bitrate = bitrate?.takeIf(String::isNotBlank) ?: index.bitrate,
         audioCodec = audioCodec?.takeIf(String::isNotBlank) ?: index.audioCodec,
-        description = description?.takeIf(String::isNotBlank) ?: index.description,
+        description = annotationOrNull(description) ?: index.description,
         year = year ?: pageYear ?: index.year,
         registeredAtEpochSec = registeredAtEpochSec ?: index.registeredAtEpochSec,
     )

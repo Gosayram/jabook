@@ -72,7 +72,8 @@ internal class PlayerConfigurator(
      */
     var loudnessNormalizer: LoudnessNormalizer? = null
 
-    private val loudnessNormalizers = java.util.concurrent.ConcurrentHashMap<ExoPlayer, LoudnessNormalizer?>()
+    // No entry when normalization is off: this map throws on null, and the player then kept playing without any effects
+    private val loudnessNormalizers = java.util.concurrent.ConcurrentHashMap<ExoPlayer, LoudnessNormalizer>()
 
     /**
      * Audio underrun monitor (BP-13.1).
@@ -324,7 +325,7 @@ internal class PlayerConfigurator(
 
             val crossFadePlayer = service.crossFadePlayer
             if (settings.isCrossfadeEnabled && crossFadePlayer != null) {
-                val normalizers = mutableMapOf<ExoPlayer, LoudnessNormalizer?>()
+                val normalizers = mutableMapOf<ExoPlayer, LoudnessNormalizer>()
                 var firstChain: AudioProcessorFactory.ProcessorChainResult? = chainResult
 
                 crossFadePlayer.recreatePlayers(
@@ -343,7 +344,7 @@ internal class PlayerConfigurator(
                                 handleAudioFocus = handleAudioFocus,
                                 processorChain = chain,
                             ).also { player ->
-                                normalizers[player] = chain.loudnessNormalizer
+                                chain.loudnessNormalizer?.let { normalizers[player] = it }
                             }
                     },
                     sourcePlayer = activePlayer,
@@ -370,7 +371,7 @@ internal class PlayerConfigurator(
                             processorChain = chainResult,
                         )
                     loudnessNormalizers.clear()
-                    loudnessNormalizers[customExoPlayer!!] = loudnessNormalizer
+                    loudnessNormalizer?.let { loudnessNormalizers[customExoPlayer!!] = it }
                     registerAudioOffloadListener(customExoPlayer)
 
                     // Copy listener from singleton player (using instance from this class)
@@ -407,6 +408,10 @@ internal class PlayerConfigurator(
 
             val savedStateForRestore = playlistManager.savedPlaybackState
             val filePathsForRestore = playlistManager.currentFilePaths
+            // Embedded chapters share one file: without their clip bounds each would play the whole file.
+            val playlistItemsForRestore =
+                playlistManager.currentPlaylistItems?.takeIf { items -> items.map(PlaylistItem::path) == filePathsForRestore }
+                    ?: filePathsForRestore.orEmpty().map(::PlaylistItem)
 
             if (savedStateForRestore != null &&
                 filePathsForRestore != null &&
@@ -436,6 +441,7 @@ internal class PlayerConfigurator(
                     try {
                         playlistManager.preparePlaybackOptimized(
                             filePaths = filePathsForRestore,
+                            playlistItems = playlistItemsForRestore,
                             metadata = playlistManager.currentMetadata,
                             initialTrackIndex = savedStateForRestore.currentIndex,
                             initialPosition = savedStateForRestore.currentPosition,

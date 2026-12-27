@@ -449,7 +449,7 @@ private fun StateBadge(
             Text(
                 text = text,
                 style = MaterialTheme.typography.labelSmall,
-                color = color,
+                color = MaterialTheme.colorScheme.onSurface, // the tint alone was too pale to read
             )
         }
     }

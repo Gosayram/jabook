@@ -72,16 +72,23 @@ import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
+import com.jabook.app.jabook.compose.feature.auth.AuthRoute
 import com.jabook.app.jabook.compose.feature.festive.snowy
 import com.jabook.app.jabook.compose.feature.player.mapBareArrowKeyUpToSeekDeltaMs
+import com.jabook.app.jabook.compose.navigation.AudioSettingsRoute
+import com.jabook.app.jabook.compose.navigation.DebugRoute
 import com.jabook.app.jabook.compose.navigation.JabookAppState
 import com.jabook.app.jabook.compose.navigation.JabookNavHost
 import com.jabook.app.jabook.compose.navigation.LibraryRoute
 import com.jabook.app.jabook.compose.navigation.PlayerRoute
+import com.jabook.app.jabook.compose.navigation.PrivacyPolicyRoute
+import com.jabook.app.jabook.compose.navigation.ScanSettingsRoute
 import com.jabook.app.jabook.compose.navigation.SettingsRoute
 import com.jabook.app.jabook.compose.navigation.TopLevelDestination
+import com.jabook.app.jabook.compose.navigation.WebViewRoute
 import com.jabook.app.jabook.compose.navigation.rememberJabookAppState
 import com.jabook.app.jabook.ui.theme.JabookTheme
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal const val SETTINGS_BADGE_TEST_TAG: String = "settings_badge"
@@ -238,17 +245,34 @@ public fun JabookApp(
 
     // Handle deep links when intent changes
     androidx.compose.runtime.LaunchedEffect(intent) {
-        if (intent != null) {
-            // External launches carry FLAG_ACTIVITY_NEW_TASK, on which NavController.handleDeepLink
-            // finish()es and restarts the whole task (1–2 s blank window). The activity is singleTop
-            // and already received the intent, so navigate in place.
-            val inPlace =
-                android.content.Intent(intent).apply {
-                    flags = flags and
-                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK
-                            .inv()
-                }
-            appState.navController.handleDeepLink(inPlace)
+        val target = intent?.data
+        if (target != null) {
+            // Not NavController.handleDeepLink: with FLAG_ACTIVITY_NEW_TASK it restarts the whole task, without it it
+            // pops the entire back stack, so Back from a notification's target left the app. singleTop: on a cold
+            // start the NavHost has already opened the same target.
+            val navController = appState.navController
+            // The graph is set once the NavHost is composed.
+            navController.currentBackStackEntryFlow.first()
+            val request =
+                androidx.navigation.NavDeepLinkRequest.Builder
+                    .fromUri(target)
+                    .build()
+            if (navController.graph.hasDeepLink(request)) {
+                // Screens read their arguments once, so singleTop would leave another book, topic or magnet unopened.
+                val current = navController.currentBackStackEntry
+                val staleScreenId =
+                    current
+                        ?.destination
+                        ?.takeIf { it.hasDeepLink(request) && !showsDeepLinkTarget(target, current.arguments) }
+                        ?.id
+                navController.navigate(
+                    request,
+                    androidx.navigation.navOptions {
+                        launchSingleTop = staleScreenId == null
+                        staleScreenId?.let { popUpTo(it) { inclusive = true } }
+                    },
+                )
+            }
         }
     }
 
@@ -273,6 +297,8 @@ public fun JabookApp(
                 LocalWindowSizeClass provides effectiveWindowSizeClass,
                 com.jabook.app.jabook.compose.designsystem.component.LocalAppSnackbar provides appSnackbar,
             ) {
+                com.jabook.app.jabook.compose.feature.webview
+                    .SiteCheckDialog()
                 // Mini-player state management using MiniPlayerViewModel
                 // MiniPlayerViewModel is a lightweight wrapper around AudioPlayerController
                 // Safe to instantiate at app root (no navigation dependencies)
@@ -291,6 +317,7 @@ public fun JabookApp(
 
                 // Check if we're on the player screen - hide mini player in that case
                 val isOnPlayerScreen = currentDestination?.hierarchy?.any { it.hasRoute<PlayerRoute>() } == true
+                val isOnUtilityScreen = currentDestination?.hierarchy?.any { it.isUtilityScreen() } == true
                 androidx.compose.runtime.DisposableEffect(isOnPlayerScreen) {
                     currentOnPlayerScreenVisibilityChanged(isOnPlayerScreen)
                     onDispose {
@@ -301,7 +328,8 @@ public fun JabookApp(
                 // State for mini player visibility — user-dismiss override on top of the
                 // session gate (dismiss stays hidden until the book changes).
                 var isMiniPlayerVisible by remember { mutableStateOf(true) }
-                val miniPlayerShown = (miniPlayerSessionActive || miniPlayerResumable) && isMiniPlayerVisible && !isOnPlayerScreen
+                val miniPlayerShown =
+                    (miniPlayerSessionActive || miniPlayerResumable) && isMiniPlayerVisible && !isOnPlayerScreen && !isOnUtilityScreen
 
                 // Reset visibility when book changes
                 LaunchedEffect(currentBook?.id) {
@@ -328,9 +356,7 @@ public fun JabookApp(
                     val currentTopLevel =
                         appState.topLevelDestinations.firstOrNull { currentDestination.isTopLevelDestinationInHierarchy(it) }
                     var lastTopLevel by rememberSaveable { mutableStateOf<TopLevelDestination?>(null) }
-                    if (currentTopLevel != null && currentTopLevel != lastTopLevel) {
-                        androidx.compose.runtime.SideEffect { lastTopLevel = currentTopLevel }
-                    }
+                    LaunchedEffect(currentTopLevel) { currentTopLevel?.let { lastTopLevel = it } }
                     val highlightedTopLevel = currentTopLevel ?: lastTopLevel
                     NavigationSuiteScaffold(
                         navigationSuiteItems = {
@@ -372,7 +398,11 @@ public fun JabookApp(
                                         )
                                     },
                                     selected = selected,
-                                    onClick = { appState.navigateToTopLevelDestination(destination) },
+                                    onClick = {
+                                        // A restored tab may open on a nested screen, never showing its root
+                                        lastTopLevel = destination
+                                        appState.navigateToTopLevelDestination(destination)
+                                    },
                                     colors = navItemColors,
                                 )
                             }
@@ -661,3 +691,29 @@ private fun festiveNavColors(): androidx.compose.material3.adaptive.navigationsu
             ),
     )
 }
+
+/** Whether a screen opened with [arguments] already shows [target] (`jabook://player/<bookId>`, `jabook://topic/<topicId>`). */
+internal fun showsDeepLinkTarget(
+    target: android.net.Uri,
+    arguments: android.os.Bundle?,
+): Boolean {
+    if (target.getQueryParameter("magnetLink") != null) return false
+    val id = target.pathSegments.firstOrNull() ?: return true
+    val argument =
+        when (target.host) {
+            "player" -> "bookId"
+            "topic" -> "topicId"
+            else -> return true
+        }
+    return arguments?.getString(argument) == id
+}
+
+/** Settings, sign-in and web pages: forms and lists where the mini player only takes room. Playback goes on. */
+private fun androidx.navigation.NavDestination.isUtilityScreen(): Boolean =
+    hasRoute<SettingsRoute>() ||
+        hasRoute<ScanSettingsRoute>() ||
+        hasRoute<AudioSettingsRoute>() ||
+        hasRoute<PrivacyPolicyRoute>() ||
+        hasRoute<DebugRoute>() ||
+        hasRoute<AuthRoute>() ||
+        hasRoute<WebViewRoute>()

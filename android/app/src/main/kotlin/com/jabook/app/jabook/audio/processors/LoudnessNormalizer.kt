@@ -43,6 +43,8 @@ public class LoudnessNormalizer(
     private var gainMultiplier = 1.0f
 
     // ReplayGain from metadata (if available)
+    private val limiter = PeakLimiter()
+
     @Volatile
     private var replayGainDb: Float? = null
 
@@ -56,6 +58,7 @@ public class LoudnessNormalizer(
     override fun configure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         this.inputAudioFormat = inputAudioFormat
         this.outputAudioFormat = inputAudioFormat
+        limiter.configure(inputAudioFormat.sampleRate)
 
         queuedInputBuffer?.clear()
         queuedInputBytes = 0
@@ -207,24 +210,16 @@ public class LoudnessNormalizer(
         startGain: Float,
         endGain: Float,
     ) {
-        // Pre-compute constants to avoid repeated calculations
-        val invMaxValue = 1.0f / Short.MAX_VALUE
-        val maxValue = Short.MAX_VALUE.toFloat()
         val gainStep = if (samples > 0) (endGain - startGain) / samples else 0f
+        val buffer = limiter.scratch(samples * channels)
         var gain = startGain
-
         for (i in 0 until samples) {
             gain += gainStep
             for (ch in 0 until channels) {
-                val sample = input.short
-                val normalized = sample * invMaxValue // Faster than division
-                // Soft knee instead of coerceIn: peaks of normal speech at the target gain
-                // otherwise hard-clip at full scale.
-                val amplified = softLimit(normalized * gain)
-                val outputSample = (amplified * maxValue).toInt().toShort()
-                output.putShort(outputSample)
+                buffer[i * channels + ch] = input.short / Short.MAX_VALUE.toFloat() * gain
             }
         }
+        limiter.write(output, samples, channels)
     }
 
     override fun isEnded(): Boolean = inputEnded && queuedInputBytes == 0
@@ -238,6 +233,7 @@ public class LoudnessNormalizer(
         // otherwise ReplayGain from the previous track poisons untagged ones. The applied gain stays:
         // it is the book's, and restarting from 1x would swell the volume after every seek.
         replayGainDb = null
+        limiter.reset()
     }
 
     override fun reset() {

@@ -28,6 +28,7 @@ import com.jabook.app.jabook.compose.data.network.NetworkMonitor
 import com.jabook.app.jabook.compose.data.network.TorrentDownloadNetworkPolicy
 import com.jabook.app.jabook.compose.data.preferences.SettingsRepository
 import com.jabook.app.jabook.compose.data.repository.DownloadHistoryRepository
+import com.jabook.app.jabook.compose.data.torrent.TorrentAlreadyAddedException
 import com.jabook.app.jabook.compose.data.torrent.TorrentDownload
 import com.jabook.app.jabook.compose.data.torrent.TorrentDownloadRepository
 import com.jabook.app.jabook.compose.data.torrent.TorrentManager
@@ -102,7 +103,7 @@ public class TorrentDownloadsViewModel
         private val logger = loggerFactory.get("TorrentDownloadsViewModel")
         // Init block moved below to use new prepareAddTorrent logic
 
-        private val _snackbarEvent = Channel<String>()
+        private val _snackbarEvent = Channel<String>(Channel.BUFFERED)
         public val snackbarEvent: Flow<String> = _snackbarEvent.receiveAsFlow()
 
         // Selected download for details view
@@ -371,6 +372,11 @@ public class TorrentDownloadsViewModel
                             .addTorrent(magnetLink, path)
                             .onSuccess { _pendingMagnetLink.value = null }
                             .onFailure {
+                                if (it is TorrentAlreadyAddedException) {
+                                    _pendingMagnetLink.value = null
+                                    _snackbarEvent.send(context.getString(R.string.torrentAlreadyInDownloads))
+                                    return@onFailure
+                                }
                                 logger.e({ "Failed to add torrent" }, it)
                                 _snackbarEvent.send(
                                     context.getString(R.string.failed_to_add_torrent, context.getString(R.string.unknown_error)),

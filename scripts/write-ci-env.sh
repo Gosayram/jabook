@@ -12,4 +12,10 @@ for key in RUTRACKER_DEFAULT_MIRRORS RUTRACKER_BASE_URL RUTRACKER_COVER_CDN; do
   fi
   printf '%s=%s\n' "$key" "$value" >>.env
 done
-echo "✅ .env written"
+# One mirror builds, but the app then has nothing to switch to, and the tests that need two fail far from the cause.
+mirrors=$(tr ',' '\n' <<<"$RUTRACKER_DEFAULT_MIRRORS" | grep -c '[^[:space:]]' || true)
+if [ "$mirrors" -lt 2 ]; then
+  echo "::error::RUTRACKER_DEFAULT_MIRRORS must list at least 2 mirrors, comma separated (got $mirrors)"
+  exit 1
+fi
+echo "✅ .env written ($mirrors mirrors)"

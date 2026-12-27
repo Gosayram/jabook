@@ -14,6 +14,7 @@
 
 package com.jabook.app.jabook.compose.data.torrent
 
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -165,6 +166,8 @@ public class TorrentManager
             deleteFiles: Boolean = false,
         ) {
             session.removeTorrent(hash, deleteFiles)
+            // A paused torrent's card outlives the service that posted it.
+            context.getSystemService(NotificationManager::class.java)?.cancel(TorrentNotificationIds.forHash(hash))
 
             // Stop service if no active downloads
             if (downloadsFlow.value.isEmpty()) {
@@ -177,6 +180,9 @@ public class TorrentManager
          * Pause torrent
          */
         public fun pauseTorrent(hash: String) {
+            // The user's pause wins: the network and seeding rules must not resume it later.
+            networkPausedTorrents.remove(hash)
+            seedingPausedTorrents.remove(hash)
             session.pauseTorrent(hash)
             scope.launch { repository.setPauseReason(hash, PauseReason.USER_PAUSED) }
         }
@@ -185,9 +191,15 @@ public class TorrentManager
          * Resume torrent
          */
         public fun resumeTorrent(hash: String) {
-            session.resumeTorrent(hash)
+            if (networkRestricted) holdForNetwork(setOf(hash)) else session.resumeTorrent(hash)
             scope.launch { repository.setPauseReason(hash, null) }
             startDownloadService()
+        }
+
+        /** Resumed on mobile data with "Wi-Fi only" on: wait for Wi-Fi instead of downloading now. */
+        private fun holdForNetwork(hashes: Set<String>) {
+            networkPausedTorrents.addAll(hashes - seedingPausedTorrents) // those follow the seeding rule
+            pausedByNetwork = true
         }
 
         /**
@@ -204,6 +216,8 @@ public class TorrentManager
          * Pause all torrents
          */
         public fun pauseAll() {
+            networkPausedTorrents.clear()
+            seedingPausedTorrents.clear()
             session.pauseAll()
             val hashes = downloadsFlow.value.keys
             scope.launch { hashes.forEach { repository.setPauseReason(it, PauseReason.USER_PAUSED) } }
@@ -213,8 +227,8 @@ public class TorrentManager
          * Resume all torrents
          */
         public fun resumeAll() {
-            session.resumeAll()
             val hashes = downloadsFlow.value.keys
+            if (networkRestricted) holdForNetwork(hashes) else session.resumeAll()
             scope.launch { hashes.forEach { repository.setPauseReason(it, null) } }
             startDownloadService()
         }
@@ -353,8 +367,10 @@ public class TorrentManager
                     CoroutineScope(
                         SupervisorJob() + Dispatchers.IO + loggingCoroutineExceptionHandler("ComposeTorrentManager"),
                     )
-                stopDownloadService()
+                // The hosts stop themselves. Stopping the service here killed a new one started for a resume or an
+                // add while this shutdown was still saving resume data.
                 isInitialized = false
+                lastSeedingRule = null // a new session starts without an upload limit: apply it again
                 logger.i { "TorrentManager shut down" }
             } catch (e: Exception) {
                 logger.e({ "Error during shutdown" }, e)
@@ -454,6 +470,9 @@ public class TorrentManager
 
         @Volatile
         private var pausedByNetwork = false
+
+        @Volatile
+        private var networkRestricted = false
 
         /**
          * True while downloads in [downloads] are held back only by the network policy.
@@ -561,6 +580,7 @@ public class TorrentManager
                     networkType = net,
                 )
 
+            networkRestricted = isRestricted
             if (isRestricted) {
                 val currentDownloads = downloadsFlow.value
                 // Forget removed torrents so they can't keep the service waiting forever.
@@ -580,13 +600,16 @@ public class TorrentManager
                 if (active.isNotEmpty()) {
                     networkPausedTorrents.addAll(active)
 
+                    // Before the pauses: each one publishes state, and a host that sees nothing active and nothing
+                    // waiting shuts down.
+                    val firstPause = !pausedByNetwork
+                    pausedByNetwork = true
                     logger.i { "Pausing ${active.size} torrents (network restricted)" }
                     active.forEach { session.pauseTorrent(it) }
 
                     // Debounce toasts: on flappy networks the pause/resume toggles
                     // repeatedly — don't spam the user with one toast per transition.
-                    if (!pausedByNetwork) showNetworkToast(context, R.string.downloadsPausedWifiRequired)
-                    pausedByNetwork = true
+                    if (firstPause) showNetworkToast(context, R.string.downloadsPausedWifiRequired)
                 }
             } else {
                 // WiFi, Ethernet, or restriction disabled

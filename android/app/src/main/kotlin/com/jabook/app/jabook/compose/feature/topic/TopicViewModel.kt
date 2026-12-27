@@ -25,15 +25,20 @@ import androidx.navigation.toRoute
 import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.data.network.MirrorManager
+import com.jabook.app.jabook.compose.data.network.SiteCheck
+import com.jabook.app.jabook.compose.data.network.isSiteCheck
+import com.jabook.app.jabook.compose.data.preferences.SettingsRepository
 import com.jabook.app.jabook.compose.data.remote.RuTrackerError
 import com.jabook.app.jabook.compose.data.remote.api.RutrackerApi
 import com.jabook.app.jabook.compose.data.repository.RutrackerRepository
 import com.jabook.app.jabook.compose.data.torrent.MagnetUriValidationPolicy
+import com.jabook.app.jabook.compose.data.torrent.TorrentAlreadyAddedException
 import com.jabook.app.jabook.compose.data.torrent.TorrentManager
 import com.jabook.app.jabook.compose.domain.model.AuthStatus
 import com.jabook.app.jabook.compose.domain.model.RutrackerTopicDetails
 import com.jabook.app.jabook.compose.domain.repository.AuthRepository
 import com.jabook.app.jabook.compose.domain.usecase.auth.WithAuthorisedCheckUseCase
+import com.jabook.app.jabook.compose.feature.userMessageRes
 import com.jabook.app.jabook.compose.navigation.TopicRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -45,6 +50,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -90,6 +96,8 @@ public class TopicViewModel
         private val withAuthorisedCheckUseCase: WithAuthorisedCheckUseCase,
         private val avatarPreloader: AvatarPreloader,
         private val loggerFactory: LoggerFactory,
+        private val settingsRepository: SettingsRepository,
+        private val siteCheck: SiteCheck,
         @param:ApplicationContext private val context: Context,
         savedStateHandle: SavedStateHandle,
     ) : ViewModel() {
@@ -125,8 +133,36 @@ public class TopicViewModel
         private var nextPageToLoad: Int? = null // For reverse pagination: tracks next page to load (descending)
         private var refreshGeneration = 0 // bumped by each refresh; load-more drops pages from an older one
 
+        /** The site asks for a check, so the screen shows the saved card (or an error) instead of its page. */
+        public val siteBlocked: StateFlow<Boolean> = siteCheck.blocked
+
+        private var retryAfterCheck: (() -> Unit)? = null
+
         init {
             loadTopicDetails()
+            viewModelScope.launch {
+                siteCheck.passed.collect {
+                    refreshTopicDetails(silent = _uiState.value is TopicUiState.Success)
+                    retryAfterCheck?.invoke()
+                    retryAfterCheck = null
+                }
+            }
+        }
+
+        /** The user passes the check in the dialog; the topic then loads again and [retry] runs. */
+        public fun openSiteCheck(
+            url: String = getTopicUrl(),
+            retry: (() -> Unit)? = null,
+        ) {
+            retryAfterCheck = retry
+            siteCheck.ask(url, byUser = true)
+        }
+
+        private fun askSiteCheckIfBlocked() {
+            val isRutor =
+                com.jabook.app.jabook.compose.domain.model.RutorTopic
+                    .isRutor(topicId)
+            if (siteCheck.blocked.value && !isRutor) siteCheck.ask(getTopicUrl())
         }
 
         private fun loadTopicDetails() {
@@ -157,8 +193,8 @@ public class TopicViewModel
                                     // Preload avatars for last page comments
                                     avatarPreloader.preloadAvatars(context, lastPageResult.data.comments)
 
-                                    // Add comments from last page (already newest to oldest on that page)
-                                    loadedComments.addAll(lastPageResult.data.comments)
+                                    // A page lists comments oldest first; the screen shows the newest first
+                                    loadedComments.addAll(lastPageResult.data.comments.reversed())
                                     currentLoadedPage = totalPages
                                     nextPageToLoad = totalPages - 1 // Next page to load is N-1
 
@@ -202,13 +238,14 @@ public class TopicViewModel
                         }
                     }
                     is com.jabook.app.jabook.compose.domain.model.Result.Error -> {
-                        _uiState.value = TopicUiState.Error(result.error.message)
+                        _uiState.value = TopicUiState.Error(context.getString(result.error.userMessageRes()))
                     }
                     is com.jabook.app.jabook.compose.domain.model.Result.Loading -> {
                         _uiState.value = TopicUiState.Loading
                     }
                 }
                 _isRefreshing.value = false
+                askSiteCheckIfBlocked()
                 fillMissingCover()
             }
         }
@@ -274,7 +311,7 @@ public class TopicViewModel
                                 )
                         }
                         is com.jabook.app.jabook.compose.domain.model.Result.Error -> {
-                            emitMessage(result.error.message)
+                            emitMessage(context.getString(result.error.userMessageRes()))
                         }
                         is com.jabook.app.jabook.compose.domain.model.Result.Loading -> {
                             // Ignore
@@ -307,25 +344,36 @@ public class TopicViewModel
 
                             // Reset reverse-pagination tracking so loadMore stays consistent
                             // with the freshly replaced page-1 list.
+                            // The newest comments are on the last page, as in the first load.
+                            val totalPages = result.data.totalPages
+                            val newest =
+                                if (totalPages > 1) {
+                                    (
+                                        rutrackerRepository.getTopicDetailsPage(topicId, totalPages)
+                                            as? com.jabook.app.jabook.compose.domain.model.Result.Success
+                                    )?.data?.comments
+                                } else {
+                                    null
+                                }
                             refreshGeneration++
                             loadedComments.clear()
-                            loadedComments.addAll(result.data.comments.reversed())
-                            currentLoadedPage = 1
-                            nextPageToLoad = result.data.totalPages.takeIf { it > 1 }
+                            loadedComments.addAll((newest ?: result.data.comments).reversed())
+                            currentLoadedPage = if (newest != null) totalPages else 1
+                            nextPageToLoad = (if (newest != null) totalPages - 1 else totalPages).takeIf { totalPages > 1 }
 
                             _uiState.value =
                                 TopicUiState.Success(
                                     result.data.copy(
-                                        comments = result.data.comments.reversed(), // Sort comments newest first
+                                        comments = loadedComments.toList(),
                                     ),
                                     hasMorePages = nextPageToLoad != null,
                                 )
                         }
                         is com.jabook.app.jabook.compose.domain.model.Result.Error -> {
                             if (!silent) {
-                                _uiState.value = TopicUiState.Error(result.error.message)
+                                _uiState.value = TopicUiState.Error(context.getString(result.error.userMessageRes()))
                             } else {
-                                emitMessage(result.error.message)
+                                emitMessage(context.getString(result.error.userMessageRes()))
                             }
                         }
                         is com.jabook.app.jabook.compose.domain.model.Result.Loading -> {
@@ -367,19 +415,23 @@ public class TopicViewModel
                         return@launch
                     }
 
-                    // Get default download path
+                    // The folder chosen in Settings, else Downloads/JabookAudio
+                    val chosenPath =
+                        settingsRepository.userPreferences
+                            .first()
+                            .downloadPath
                     val downloadsDir =
                         android.os.Environment.getExternalStoragePublicDirectory(
                             android.os.Environment.DIRECTORY_DOWNLOADS,
                         )
-                    if (downloadsDir == null || !downloadsDir.exists()) {
+                    if (chosenPath.isEmpty() && (downloadsDir == null || !downloadsDir.exists())) {
                         logger.e { "Downloads directory not available" }
                         emitMessage(context.getString(R.string.downloadsDirectoryNotAvailable))
                         return@launch
                     }
 
                     // Create base directory for JabookAudio if it doesn't exist
-                    val baseDir = File(downloadsDir, "JabookAudio")
+                    val baseDir = if (chosenPath.isEmpty()) File(downloadsDir, "JabookAudio") else File(chosenPath)
                     if (!baseDir.exists()) {
                         val created = baseDir.mkdirs()
                         if (!created && !baseDir.exists()) {
@@ -441,6 +493,8 @@ public class TopicViewModel
                             val hash = result.getOrNull()
                             logger.i { "Torrent download started: $hash" }
                             emitMessage(context.getString(R.string.downloadStarted))
+                        } else if (result.exceptionOrNull() is TorrentAlreadyAddedException) {
+                            emitMessage(context.getString(R.string.torrentAlreadyInDownloads))
                         } else {
                             val exception = result.exceptionOrNull()
                             val error = exception?.message ?: context.getString(R.string.unknownError)
@@ -459,7 +513,7 @@ public class TopicViewModel
                     }
                 } catch (e: RuTrackerError.Unauthorized) {
                     logger.w { "Download requires authentication" }
-                    emitMessage(context.getString(R.string.authenticationRequired))
+                    openSiteCheck(loginUrl()) { downloadTorrentRelease(magnetUrl, torrentUrl) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: IllegalStateException) {
@@ -512,6 +566,8 @@ public class TopicViewModel
                                 logger.e { "Response body is null" }
                                 emitMessage(context.getString(R.string.failedToDownloadTorrentFile))
                             }
+                        } else if (response.headers().isSiteCheck()) {
+                            openSiteCheck { downloadTorrentFile() }
                         } else {
                             logger.e { "Failed to download torrent file: ${response.code()}" }
                             emitMessage(
@@ -521,11 +577,12 @@ public class TopicViewModel
                     }
                 } catch (e: RuTrackerError.Unauthorized) {
                     logger.w { "Download torrent file requires authentication" }
-                    emitMessage(context.getString(R.string.authenticationRequired))
+                    openSiteCheck(loginUrl()) { downloadTorrentFile() }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     logger.e(e) { "Error downloading torrent file" }
+                    emitMessage(context.getString(R.string.failedToDownloadTorrentFile))
                 }
             }
         }
@@ -579,6 +636,8 @@ public class TopicViewModel
         public fun retry() {
             loadTopicDetails()
         }
+
+        private fun loginUrl(): String = "${mirrorManager.getBaseUrl()}/forum/login.php"
 
         /**
          * Get URL for opening topic in browser using current mirror.

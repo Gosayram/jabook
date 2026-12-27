@@ -204,7 +204,7 @@ class AudioEqualizerManagerTest {
     }
 
     @Test
-    fun `DynamicsProcessing is preferred and gets exactly the preset bands and preamp`() {
+    fun `DynamicsProcessing is preferred and gets exactly the preset bands and the speech level preamp`() {
         val dp = mock<DynamicsProcessing>()
         val equalizer = mock<Equalizer>()
         val manager = createManager(presetName = "NIGHT", customBands = emptyList(), equalizer = equalizer, dynamics = dp)
@@ -217,7 +217,7 @@ class AudioEqualizerManagerTest {
         val lastGainPerBand = mutableMapOf<Int, Float>()
         bands.allValues.forEachIndexed { i, band -> lastGainPerBand[band] = eqBands.allValues[i].gain }
         assertEquals(EqualizerPreset.NIGHT.bandGainsMb.map { it / 100f }, (0 until 10).map { lastGainPerBand[it] })
-        verify(dp, atLeastOnce()).setInputGainAllChannelsTo(EqualizerPreset.NIGHT.effectivePreamp() / 100f)
+        verify(dp, atLeastOnce()).setInputGainAllChannelsTo(EqualizerPreset.speechLevelPreamp(EqualizerPreset.NIGHT.bandGainsMb) / 100f)
         verify(dp, atLeastOnce()).enabled = true
         verify(equalizer, never()).setBandLevel(any(), any())
         manager.release()

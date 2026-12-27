@@ -85,7 +85,9 @@ public class TorrentActionReceiver : BroadcastReceiver() {
                     val pendingResult = goAsync()
                     CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                         try {
-                            torrentManager.removeTorrent(it, deleteFiles = true)
+                            // It may have finished while the notification was open: a complete book is kept.
+                            val finished = torrentManager.downloadsFlow.value[it]?.isCompleted == true
+                            torrentManager.removeTorrent(it, deleteFiles = !finished)
                             notificationManager.cancel(
                                 com.jabook.app.jabook.compose.data.torrent.TorrentNotificationIds
                                     .forHash(it),

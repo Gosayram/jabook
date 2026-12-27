@@ -524,13 +524,13 @@ private fun BookDetailPaneContent(
                         ) { chapter ->
                             ChapterProgressRow(
                                 chapter = chapter,
-                                onClick = { onChapterClick?.invoke(chapter) },
+                                onClick = onChapterClick?.let { callback -> { callback(chapter) } },
                             )
                         }
-                        if (hasMoreChapters) {
+                        if (hasMoreChapters && onAllChaptersClick != null) {
                             item {
                                 TextButton(
-                                    onClick = { onAllChaptersClick?.invoke() },
+                                    onClick = onAllChaptersClick,
                                     modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Text(

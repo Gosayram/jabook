@@ -39,7 +39,6 @@ import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -53,7 +52,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -62,6 +60,7 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +75,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -97,7 +98,9 @@ import com.jabook.app.jabook.compose.designsystem.component.JabookModalBottomShe
 import com.jabook.app.jabook.compose.designsystem.component.LoadingScreen
 import com.jabook.app.jabook.compose.designsystem.component.RemoteImage
 import com.jabook.app.jabook.compose.domain.model.RutrackerSearchResult
+import com.jabook.app.jabook.compose.domain.model.SearchSortOrder
 import com.jabook.app.jabook.compose.feature.festive.snowy
+import com.jabook.app.jabook.compose.feature.search.labelRes
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 /**
@@ -120,6 +123,7 @@ public fun RutrackerSearchScreen(
     modifier: Modifier = Modifier,
     initialQuery: String? = null,
     category: String? = null,
+    initialSort: SearchSortOrder? = null,
     viewModel: RutrackerSearchViewModel = hiltViewModel(),
     indexingViewModel: com.jabook.app.jabook.compose.feature.indexing.IndexingViewModel = hiltViewModel(),
 ) {
@@ -159,8 +163,10 @@ public fun RutrackerSearchScreen(
         indexCheckCompleted = true
     }
 
-    // ponytail: one-shot init — re-fire after process recreation is harmless (cached results)
+    // Once per ViewModel: coming back from a topic must not replace the user's new query with the initial one.
     LaunchedEffect(Unit) {
+        if (!viewModel.consumeInitialRequest()) return@LaunchedEffect
+        initialSort?.let(viewModel::updateSortOrder)
         // A category opens as an offline browse of the index (the query, if any, searches inside it).
         if (category != null) {
             viewModel.openCategory(category, initialQuery.orEmpty())
@@ -230,48 +236,22 @@ public fun RutrackerSearchScreen(
                             expanded = showSortMenu,
                             onDismissRequest = { showSortMenu = false },
                         ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sort_relevance)) },
-                                onClick = {
-                                    viewModel.updateSortOrder(RutrackerSortOrder.RELEVANCE)
-                                    showSortMenu = false
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sort_seeders_desc)) },
-                                onClick = {
-                                    viewModel.updateSortOrder(RutrackerSortOrder.SEEDERS_DESC)
-                                    showSortMenu = false
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sort_size_desc)) },
-                                onClick = {
-                                    viewModel.updateSortOrder(RutrackerSortOrder.SIZE_DESC)
-                                    showSortMenu = false
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sort_size_asc)) },
-                                onClick = {
-                                    viewModel.updateSortOrder(RutrackerSortOrder.SIZE_ASC)
-                                    showSortMenu = false
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sort_title_asc)) },
-                                onClick = {
-                                    viewModel.updateSortOrder(RutrackerSortOrder.TITLE_ASC)
-                                    showSortMenu = false
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sort_title_desc)) },
-                                onClick = {
-                                    viewModel.updateSortOrder(RutrackerSortOrder.TITLE_DESC)
-                                    showSortMenu = false
-                                },
-                            )
+                            SearchSortOrder.entries.forEach { order ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(order.labelRes())) },
+                                    onClick = {
+                                        viewModel.updateSortOrder(order)
+                                        showSortMenu = false
+                                    },
+                                    modifier = Modifier.semantics { selected = order == sortOrder },
+                                    trailingIcon =
+                                        if (order == sortOrder) {
+                                            { Icon(Icons.Filled.Check, contentDescription = null) }
+                                        } else {
+                                            null
+                                        },
+                                )
+                            }
                         }
                     }
 
@@ -282,7 +262,7 @@ public fun RutrackerSearchScreen(
                         ) {
                             Icon(
                                 Icons.Filled.FilterList,
-                                contentDescription = stringResource(R.string.filters_and_sort),
+                                contentDescription = stringResource(R.string.filters),
                             )
                         }
                     }
@@ -454,7 +434,7 @@ public fun RutrackerSearchScreen(
                             )
                         }
                     } else {
-                        // ponytail: дата индексации, не релиза — см. OfflineSearchDao.getRecentTopics
+                        // By publication date, see OfflineSearchDao.getRecentTopics.
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.spacedBy(itemSpacing),
@@ -503,7 +483,14 @@ public fun RutrackerSearchScreen(
                 }
 
                 is SearchState.Success -> {
-                    val resultsListState = rememberLazyListState()
+                    // Another order or filter is another list: start from its top.
+                    val resultsListState =
+                        key(
+                            state.results
+                                .firstOrNull()
+                                ?.result
+                                ?.topicId,
+                        ) { rememberLazyListState() }
                     LaunchedEffect(state.results) {
                         snapshotFlow {
                             resultsListState.layoutInfo.visibleItemsInfo
@@ -536,11 +523,6 @@ public fun RutrackerSearchScreen(
                         verticalArrangement = Arrangement.spacedBy(itemSpacing),
                         contentPadding = PaddingValues(vertical = itemSpacing),
                     ) {
-                        if (state.isCached) {
-                            item {
-                                OfflineIndicator()
-                            }
-                        }
                         items(state.results, key = { it.result.topicId }) { uiModel ->
                             SearchResultCard(
                                 result = uiModel.result,
@@ -554,7 +536,7 @@ public fun RutrackerSearchScreen(
 
                 is SearchState.Error -> {
                     ErrorScreen(
-                        message = state.message ?: stringResource(R.string.unknownError),
+                        message = stringResource(state.messageRes),
                         onRetry = { submit() },
                     )
                 }
@@ -602,7 +584,7 @@ private fun FilterBottomSheet(
                     .padding(16.dp),
         ) {
             Text(
-                stringResource(R.string.filters_and_sort),
+                stringResource(R.string.filters),
                 style = MaterialTheme.typography.titleLarge,
             )
 
@@ -883,40 +865,6 @@ private fun SeedersIndicator(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun OfflineIndicator(modifier: Modifier = Modifier) {
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        shape = MaterialTheme.shapes.small,
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier =
-                Modifier
-                    .padding(8.dp)
-                    .fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Info,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier =
-                    Modifier
-                        .width(16.dp)
-                        .height(16.dp),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = stringResource(R.string.results_from_cache),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
-        }
     }
 }
 

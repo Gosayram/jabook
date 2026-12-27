@@ -63,9 +63,9 @@ public fun QualityBadge(
 ) {
     val tierColor =
         when (audioQuality.tier) {
-            QualityTier.HIGH -> MaterialTheme.colorScheme.primary
-            QualityTier.STANDARD -> MaterialTheme.colorScheme.tertiary
-            QualityTier.LOW -> MaterialTheme.colorScheme.error
+            QualityTier.HIGH -> MaterialTheme.colorScheme.onPrimaryContainer
+            QualityTier.STANDARD -> MaterialTheme.colorScheme.onTertiaryContainer
+            QualityTier.LOW -> MaterialTheme.colorScheme.onErrorContainer
         }
     val tierBackgroundColor =
         when (audioQuality.tier) {

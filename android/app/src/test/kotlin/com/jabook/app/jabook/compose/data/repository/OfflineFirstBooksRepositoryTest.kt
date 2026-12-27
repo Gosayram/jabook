@@ -14,7 +14,6 @@
 
 package com.jabook.app.jabook.compose.data.repository
 
-import com.jabook.app.jabook.audio.PlayerPersistenceManager
 import com.jabook.app.jabook.compose.core.logger.Logger
 import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.core.logger.NoOpLogger
@@ -41,7 +40,6 @@ class OfflineFirstBooksRepositoryTest {
             val booksDao = mock<BooksDao>()
             val chaptersDao = mock<ChaptersDao>()
             val scanPathDao = mock<ScanPathDao>()
-            val playerPersistenceManager = mock<PlayerPersistenceManager>()
             val localBookScanner = mock<LocalBookScanner>()
             val logger = mock<Logger>()
             val loggerFactory = mock<LoggerFactory>()
@@ -53,7 +51,6 @@ class OfflineFirstBooksRepositoryTest {
                     downloadQueueDao = mock(),
                     chaptersDao = chaptersDao,
                     scanPathDao = scanPathDao,
-                    playerPersistenceManager = playerPersistenceManager,
                     localBookScanner = localBookScanner,
                     loggerFactory = loggerFactory,
                 )
@@ -71,7 +68,6 @@ class OfflineFirstBooksRepositoryTest {
             val booksDao = mock<BooksDao>()
             val chaptersDao = mock<ChaptersDao>()
             val scanPathDao = mock<ScanPathDao>()
-            val playerPersistenceManager = mock<PlayerPersistenceManager>()
             val localBookScanner = mock<LocalBookScanner>()
             val loggerFactory = mock<LoggerFactory>()
             whenever(loggerFactory.get(eq("OfflineFirstBooksRepository"))).thenReturn(NoOpLogger)
@@ -83,7 +79,6 @@ class OfflineFirstBooksRepositoryTest {
                     downloadQueueDao = downloadQueueDao,
                     chaptersDao = chaptersDao,
                     scanPathDao = scanPathDao,
-                    playerPersistenceManager = playerPersistenceManager,
                     localBookScanner = localBookScanner,
                     loggerFactory = loggerFactory,
                 )
@@ -110,7 +105,6 @@ class OfflineFirstBooksRepositoryTest {
                     downloadQueueDao = downloadQueueDao,
                     chaptersDao = mock(),
                     scanPathDao = mock(),
-                    playerPersistenceManager = mock(),
                     localBookScanner = mock(),
                     loggerFactory = loggerFactory,
                 )

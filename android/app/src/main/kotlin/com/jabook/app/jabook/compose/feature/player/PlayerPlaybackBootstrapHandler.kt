@@ -21,6 +21,7 @@ import com.jabook.app.jabook.compose.core.logger.LoggerFactory
 import com.jabook.app.jabook.compose.core.util.runCatchingCancelable
 import com.jabook.app.jabook.compose.data.repository.BooksRepository
 import com.jabook.app.jabook.compose.data.repository.UserPreferencesRepository
+import com.jabook.app.jabook.compose.domain.model.Chapter
 import com.jabook.app.jabook.compose.feature.player.controller.AudioPlayerController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -34,7 +35,7 @@ import kotlinx.coroutines.launch
  * @param playerController Controller receiving the loaded book
  * @param userPreferencesRepository Repository for the global speed preference
  * @param booksRepository Repository for per-book speed resolution
- * @param restoredBootstrapSnapshot Bootstrap snapshot for restored-speed detection
+ * @param restoredBootstrapSnapshot Bootstrap snapshot with the position to start from
  * @param viewModelScope Coroutine scope for async operations
  * @param loggerFactory Logger factory
  * @param applyPlaybackSpeed Callback applying a resolved speed to the player
@@ -66,6 +67,19 @@ internal class PlayerPlaybackBootstrapHandler(
         return if (snapshot.chapterIndex == state.currentChapterIndex) snapshot.positionMs.coerceAtLeast(0L) else 0L
     }
 
+    /** Play on a finished book starts it over: loaded at the very end, it stopped again at once. */
+    internal fun startsOver(
+        state: PlayerState.Active,
+        positionMs: Long,
+    ): Boolean =
+        state.currentChapterIndex == state.chapters.lastIndex &&
+            Chapter.reachedEnd(
+                positionMs,
+                state.chapters
+                    .last()
+                    .duration.inWholeMilliseconds,
+            )
+
     fun loadBookForPlayback(
         state: PlayerState.Active,
         autoPlay: Boolean,
@@ -80,7 +94,9 @@ internal class PlayerPlaybackBootstrapHandler(
         val filePaths = playlistItems.map(PlaylistItem::path)
         if (filePaths.isEmpty()) return
 
-        val currentPositionMs = resolveInitialPositionMs(state)
+        val resumePositionMs = resolveInitialPositionMs(state)
+        val startOver = autoPlay && startsOver(state, resumePositionMs)
+        val currentPositionMs = if (startOver) 0L else resumePositionMs
 
         if (resolveHierarchicalSpeed) {
             // Single source-of-truth: initialize from unified uiState (controller/service-driven
@@ -93,7 +109,7 @@ internal class PlayerPlaybackBootstrapHandler(
         playerController.loadBook(
             filePaths = filePaths,
             playlistItems = playlistItems,
-            initialChapterIndex = state.currentChapterIndex,
+            initialChapterIndex = if (startOver) 0 else state.currentChapterIndex,
             initialPosition = currentPositionMs,
             autoPlay = autoPlay,
             metadata =
@@ -107,22 +123,19 @@ internal class PlayerPlaybackBootstrapHandler(
         )
 
         if (resolveHierarchicalSpeed) {
-            val shouldSkipHierarchicalSpeedApply = restoredBootstrapSnapshot.value?.hasRestoredSpeed ?: false
-            if (!shouldSkipHierarchicalSpeedApply) {
-                viewModelScope.launch {
-                    runCatchingCancelable {
-                        val globalSpeed = userPreferencesRepository.userData.first().playbackSpeed
-                        val resolvedSpeed =
-                            booksRepository.resolvePreferredPlaybackSpeed(
-                                bookId = bookId,
-                                globalSpeed = globalSpeed,
-                            )
-                        if (SpeedMemoryHierarchy.hasMeaningfulSpeedDelta(globalSpeed, resolvedSpeed)) {
-                            applyPlaybackSpeed(resolvedSpeed)
-                        }
-                    }.onFailure { error ->
-                        logger.w(error) { "Failed to resolve hierarchical playback speed for book" }
+            viewModelScope.launch {
+                runCatchingCancelable {
+                    val globalSpeed = userPreferencesRepository.userData.first().playbackSpeed
+                    val resolvedSpeed =
+                        booksRepository.resolvePreferredPlaybackSpeed(
+                            bookId = bookId,
+                            globalSpeed = globalSpeed,
+                        )
+                    if (SpeedMemoryHierarchy.hasMeaningfulSpeedDelta(globalSpeed, resolvedSpeed)) {
+                        applyPlaybackSpeed(resolvedSpeed)
                     }
+                }.onFailure { error ->
+                    logger.w(error) { "Failed to resolve hierarchical playback speed for book" }
                 }
             }
         }

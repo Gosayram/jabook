@@ -18,7 +18,6 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +35,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Delete
@@ -85,6 +83,7 @@ import com.jabook.app.jabook.R
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
 import com.jabook.app.jabook.compose.core.util.UiFormatters
+import com.jabook.app.jabook.compose.core.util.rememberNotificationPermissionRequest
 import com.jabook.app.jabook.compose.data.permissions.PersistedTreeUriPermissionGuard
 import com.jabook.app.jabook.compose.data.torrent.TorrentDownload
 import com.jabook.app.jabook.compose.data.torrent.magnetDisplayName
@@ -140,6 +139,7 @@ public fun TorrentDownloadsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val showCompletedOnly by viewModel.showCompletedOnly.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val requestNotificationPermission = rememberNotificationPermissionRequest()
 
     LaunchedEffect(viewModel) {
         viewModel.snackbarEvent.collect(snackbarHostState::showSnackbar)
@@ -219,14 +219,18 @@ public fun TorrentDownloadsScreen(
                 }
             },
             confirmButton = {
-                DialogConfirmButton(text = stringResource(R.string.add_button), onClick = { viewModel.confirmAddTorrent() })
+                DialogConfirmButton(
+                    text = stringResource(R.string.add_button),
+                    onClick = { requestNotificationPermission { viewModel.confirmAddTorrent() } },
+                )
             },
             dismissButton = { DialogDismissButton(onClick = { viewModel.cancelAddTorrent() }) },
         )
     }
 
     if (downloadToDelete != null) {
-        var deleteFiles by remember { mutableStateOf(true) }
+        // On for an unfinished download (its pieces are useless), off for a finished book: deleting is irreversible.
+        var deleteFiles by remember(downloadToDelete?.hash) { mutableStateOf(downloadToDelete?.isCompleted != true) }
         AlertDialog(
             onDismissRequest = { downloadToDelete = null },
             icon = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
@@ -406,7 +410,6 @@ public fun TorrentDownloadsScreen(
                         historyItems = state.historyItems,
                         activity = state.activity,
                         audiobookStorageUsed = state.audiobookStorageUsed,
-                        totalStorageUsed = state.totalStorageUsed,
                         availableStorage = state.availableStorage,
                         onPauseClick = { hash -> viewModel.pauseDownload(hash) },
                         onResumeClick = { hash -> viewModel.resumeDownload(hash) },
@@ -433,7 +436,6 @@ private fun TorrentDownloadsList(
     historyItems: List<DownloadHistoryItem>,
     activity: TorrentActivitySummary,
     audiobookStorageUsed: Long,
-    totalStorageUsed: Long,
     availableStorage: Long,
     onPauseClick: (String) -> Unit,
     onResumeClick: (String) -> Unit,
@@ -465,7 +467,6 @@ private fun TorrentDownloadsList(
             item {
                 StorageSummaryCard(
                     audiobookStorageUsed = audiobookStorageUsed,
-                    totalStorageUsed = totalStorageUsed,
                     availableStorage = availableStorage,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -592,13 +593,9 @@ private fun ActiveDownloadsSummaryCard(
 @Composable
 private fun StorageSummaryCard(
     audiobookStorageUsed: Long,
-    totalStorageUsed: Long,
     availableStorage: Long,
     modifier: Modifier = Modifier,
 ) {
-    val totalStorage = audiobookStorageUsed + totalStorageUsed
-    val usageFraction = if (totalStorage > 0) audiobookStorageUsed.toFloat() / totalStorage.toFloat() else 0f
-
     Card(
         modifier = modifier.snowy("downloads_storage", 12.dp),
         colors =
@@ -625,45 +622,6 @@ private fun StorageSummaryCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(8.dp))
-
-            // Legend for audiobooks vs downloading
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(12.dp)
-                                .background(MaterialTheme.colorScheme.primary, CircleShape),
-                    )
-                    Text(
-                        text = stringResource(R.string.storageLegendAudiobooks),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Box(
-                        modifier =
-                            Modifier
-                                .size(12.dp)
-                                .background(MaterialTheme.colorScheme.secondary, CircleShape),
-                    )
-                    Text(
-                        text = stringResource(R.string.storageLegendDownloading),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
         }
     }
 }

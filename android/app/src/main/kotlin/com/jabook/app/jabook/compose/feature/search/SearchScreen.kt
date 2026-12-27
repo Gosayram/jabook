@@ -82,6 +82,7 @@ import androidx.compose.material3.adaptive.navigation.rememberSupportingPaneScaf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -155,9 +156,9 @@ public fun SearchScreen(
     onNavigateBack: () -> Unit,
     onBookClick: (String) -> Unit,
     onOnlineBookClick: (RutrackerSearchResult) -> Unit,
-    onSearchOnline: (String) -> Unit,
+    onSearchOnline: (String, SearchSortOrder) -> Unit,
     modifier: Modifier = Modifier,
-    onOpenCategory: (String) -> Unit = {},
+    onOpenCategory: (String, SearchSortOrder) -> Unit = { _, _ -> },
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -298,6 +299,7 @@ public fun SearchScreen(
                                                     if (searchQuery.isNotBlank()) {
                                                         onSearchOnline(
                                                             searchQuery,
+                                                            sortOrder,
                                                         )
                                                     } else {
                                                         defaultKeyboardAction(ImeAction.Done)
@@ -514,7 +516,7 @@ public fun SearchScreen(
                             if (searchQuery.isNotEmpty()) {
                                 if (indexSize > 0) {
                                     Button(
-                                        onClick = { onSearchOnline(searchQuery) },
+                                        onClick = { onSearchOnline(searchQuery, sortOrder) },
                                         modifier = Modifier.fillMaxWidth(),
                                     ) {
                                         Icon(Icons.Filled.Search, contentDescription = null)
@@ -529,9 +531,9 @@ public fun SearchScreen(
                             if (searchQuery.isEmpty()) {
                                 SearchDiscoverySection(
                                     categories = indexCategories,
-                                    onCategoryClick = onOpenCategory,
+                                    onCategoryClick = { onOpenCategory(it, sortOrder) },
                                     // No index yet: the old genre shortcuts search the word instead.
-                                    onGenreClick = { genre -> onSearchOnline(genre) },
+                                    onGenreClick = { genre -> onSearchOnline(genre, sortOrder) },
                                 )
                                 Spacer(Modifier.height(16.dp))
                             }
@@ -539,7 +541,7 @@ public fun SearchScreen(
                             // Content based on UI state
                             when (val state = uiState) {
                                 is SearchUiState.Idle ->
-                                    if (searchQuery.isEmpty() && popularTopics.isNotEmpty()) {
+                                    if (searchQuery.isEmpty() && (popularTopics.isNotEmpty() || filters.isActive())) {
                                         Column(modifier = Modifier.fillMaxSize()) {
                                             if (searchHistory.isNotEmpty()) {
                                                 SearchHistoryList(
@@ -551,19 +553,40 @@ public fun SearchScreen(
                                                 )
                                             }
                                             Text(
-                                                text = stringResource(R.string.searchPopularTitle),
+                                                text =
+                                                    stringResource(
+                                                        when (sortOrder) {
+                                                            SearchSortOrder.RELEVANCE,
+                                                            SearchSortOrder.SEEDERS_DESC,
+                                                            -> R.string.searchPopularTitle
+                                                            SearchSortOrder.DATE_DESC -> R.string.recently_indexed_title
+                                                            else -> sortOrder.labelRes()
+                                                        },
+                                                    ),
                                                 style = MaterialTheme.typography.titleMedium,
                                                 color = MaterialTheme.colorScheme.primary,
                                                 modifier = Modifier.padding(vertical = 8.dp).semantics { heading() },
                                             )
-                                            OnlineSearchResults(
-                                                results = popularTopics,
-                                                favoriteIds = favoriteIds,
-                                                onBookClick = onOnlineBookClick,
-                                                onToggleFavorite = { result -> viewModel.toggleFavorite(result) },
-                                                asList = resultsAsList,
-                                                modifier = Modifier.weight(1f),
-                                            )
+                                            if (popularTopics.isEmpty()) {
+                                                EmptyState(
+                                                    message = stringResource(R.string.noResultsForFilters),
+                                                    ctaText = stringResource(R.string.resetFiltersButton),
+                                                    onCta = { viewModel.updateFilters(SearchFilters()) },
+                                                    modifier = Modifier.weight(1f),
+                                                )
+                                            } else {
+                                                // Another order or filter is another list: start from its top.
+                                                key(popularTopics.first().topicId) {
+                                                    OnlineSearchResults(
+                                                        results = popularTopics,
+                                                        favoriteIds = favoriteIds,
+                                                        onBookClick = onOnlineBookClick,
+                                                        onToggleFavorite = { result -> viewModel.toggleFavorite(result) },
+                                                        asList = resultsAsList,
+                                                        modifier = Modifier.weight(1f),
+                                                    )
+                                                }
+                                            }
                                         }
                                     } else {
                                         // Show local results only
@@ -1009,6 +1032,7 @@ internal fun SearchSortOrder.labelRes(): Int =
         SearchSortOrder.SIZE_ASC -> R.string.sort_size_asc
         SearchSortOrder.SEEDERS_DESC -> R.string.sort_seeders_desc
         SearchSortOrder.TITLE_ASC -> R.string.sort_title_asc
+        SearchSortOrder.TITLE_DESC -> R.string.sort_title_desc
     }
 
 private const val SEARCH_UI_PREFS = "search_ui"

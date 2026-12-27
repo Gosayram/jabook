@@ -76,7 +76,7 @@ private class RecordingTorrentSession : TorrentSession by FakeTorrentSession() {
     var memoryPressurePauseCount: Int = 0
         private set
 
-    override fun pauseForMemoryPressure() {
+    override fun saveStateForMemoryPressure() {
         memoryPressurePauseCount++
     }
 }

@@ -99,6 +99,8 @@ public class DynamicBaseUrlInterceptor
                     val autoSwitchEnabled = mirrorManager.isAutoSwitchEnabledSync()
 
                     if (autoSwitchEnabled &&
+                        // A login POST must not be replayed on another, possibly custom, mirror.
+                        originalRequest.method == "GET" &&
                         !mirrorManager.isMirrorPinned() &&
                         mirrorManager.canFailoverNowSync()
                     ) {
@@ -209,6 +211,7 @@ public class DynamicBaseUrlInterceptor
                 // While pinned (indexing) only DNS death may switch; otherwise the
                 // stickiness threshold must be met first.
                 if (autoSwitchEnabled &&
+                    originalRequest.method == "GET" &&
                     isNetworkError &&
                     (!mirrorManager.isMirrorPinned() || isDnsFailure) &&
                     mirrorManager.canFailoverNowSync()

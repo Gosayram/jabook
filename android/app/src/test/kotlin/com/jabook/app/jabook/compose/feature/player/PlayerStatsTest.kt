@@ -28,13 +28,13 @@ class PlayerStatsTest {
     @Test
     fun `default PlayerStats has expected defaults`() {
         val stats = PlayerStats()
-        assertEquals("Unknown", stats.audioFormat)
-        assertEquals("Unknown", stats.bitrate)
-        assertEquals("Unknown", stats.sampleRate)
-        assertEquals("Unknown", stats.channelLayout)
+        assertEquals("", stats.audioFormat)
+        assertEquals("", stats.bitrate)
+        assertEquals("", stats.sampleRate)
+        assertEquals("", stats.channelLayout)
         assertEquals("0s", stats.bufferHealth)
-        assertEquals("Unknown", stats.audioSessionId)
-        assertEquals("Unknown", stats.decoderName)
+        assertEquals("", stats.audioSessionId)
+        assertEquals("", stats.decoderName)
         assertEquals(0, stats.droppedFrames)
         assertFalse(stats.isStreaming)
         assertEquals(null, stats.audioQuality)
@@ -269,12 +269,12 @@ class PlayerStatsTest {
     @Test
     fun `unknown format fallback stats rows`() {
         val stats = PlayerStats()
-        assertEquals("Unknown", stats.audioFormat)
-        assertEquals("Unknown", stats.bitrate)
-        assertEquals("Unknown", stats.sampleRate)
-        assertEquals("Unknown", stats.channelLayout)
-        assertEquals("Unknown", stats.audioSessionId)
-        assertEquals("Unknown", stats.decoderName)
+        assertEquals("", stats.audioFormat)
+        assertEquals("", stats.bitrate)
+        assertEquals("", stats.sampleRate)
+        assertEquals("", stats.channelLayout)
+        assertEquals("", stats.audioSessionId)
+        assertEquals("", stats.decoderName)
         assertEquals("0s", stats.bufferHealth)
         assertEquals(0, stats.droppedFrames)
     }

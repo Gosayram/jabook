@@ -118,6 +118,8 @@ public data class RutrackerSearchRoute(
     val query: String? = null,
     /** An index category to browse (offline); [query] then searches inside it. */
     val category: String? = null,
+    /** Name of the SearchSortOrder to start with (a name, not the enum: type-safe routes look enums up by class name). */
+    val sort: String? = null,
 )
 
 @Serializable

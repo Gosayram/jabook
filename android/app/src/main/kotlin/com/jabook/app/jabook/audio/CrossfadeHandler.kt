@@ -64,6 +64,8 @@ internal class CrossfadeHandler(
 
         val currentPlayer = service.getActivePlayer()
         if (!currentPlayer.isPlaying) return
+        // The timer waits for the end of the chapter; a crossfade would swap players before it comes.
+        if (service.isSleepTimerEndOfChapter() || service.isSleepTimerEndOfTrack()) return
         if (!canCrossfadeForRepeatMode(currentPlayer.repeatMode)) return
 
         val duration = currentPlayer.duration

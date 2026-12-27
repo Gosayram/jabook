@@ -99,8 +99,8 @@ class LegacyPreferencesDataMigrationTest {
             val migration = LegacyPreferencesDataMigration(context)
 
             // DataStore skips cleanUp() when the commit after migrate() fails, then retries migrate().
-            migration.migrate(UserPreferences.getDefaultInstance())
-            testScheduler.advanceUntilIdle()
+            // Many retries: the store released its file a moment after migrate() returned, so one retry failed only at times.
+            repeat(100) { migration.migrate(UserPreferences.getDefaultInstance()) }
             val retried = migration.migrate(UserPreferences.getDefaultInstance())
 
             assertEquals(ThemeMode.DARK, retried.themeMode)

@@ -86,6 +86,8 @@ public data class BookBackup(
     // Millisecond values must stay Long — epoch millis (~1.7e12) overflow Int,
     // which corrupted backups and broke KEEP_NEWER conflict resolution.
     val lastPosition: Long = 0,
+    // lastPosition is relative to this chapter. Missing in older backups.
+    val chapterIndex: Int = 0,
     val duration: Long = 0,
     val coverPath: String? = null,
     val totalProgress: Float = 0f,

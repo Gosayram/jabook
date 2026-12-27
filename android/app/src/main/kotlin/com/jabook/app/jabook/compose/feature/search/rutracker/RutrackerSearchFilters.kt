@@ -15,29 +15,7 @@
 package com.jabook.app.jabook.compose.feature.search.rutracker
 
 import androidx.compose.runtime.Immutable
-
-/**
- * Sorting options for RuTracker search results.
- */
-public enum class RutrackerSortOrder {
-    /** Sort by relevance (default order from RuTracker) */
-    RELEVANCE,
-
-    /** Sort by number of seeders (descending) */
-    SEEDERS_DESC,
-
-    /** Sort by file size (descending) */
-    SIZE_DESC,
-
-    /** Sort by file size (ascending) */
-    SIZE_ASC,
-
-    /** Sort by title (A-Z) */
-    TITLE_ASC,
-
-    /** Sort by title (Z-A) */
-    TITLE_DESC,
-}
+import com.jabook.app.jabook.compose.domain.model.SearchFilters
 
 /**
  * Filter criteria for RuTracker search.
@@ -57,4 +35,16 @@ public data class RutrackerSearchFilters(
 
     /** Clear all filters */
     public fun clear(): RutrackerSearchFilters = RutrackerSearchFilters()
+
+    /** The same limits in bytes, for reading the offline index. */
+    internal fun toIndexFilters(): SearchFilters =
+        SearchFilters(
+            minSeeders = minSeeders,
+            minSize = minSizeMb?.let { it * BYTES_PER_MB },
+            maxSize = maxSizeMb?.let { it * BYTES_PER_MB },
+        )
+
+    private companion object {
+        const val BYTES_PER_MB = 1024L * 1024L
+    }
 }

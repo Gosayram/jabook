@@ -83,6 +83,17 @@ class AutoVolumeLevelerTest {
     }
 
     @Test
+    fun `gain survives a seek`() {
+        val amplitude = (QUIET_RMS * Short.MAX_VALUE).toInt()
+        var gain = 1.0f
+        repeat(BUFFERS_PER_SECOND * 4) { gain = processAndMeasureGain(amplitude) }
+
+        leveler.flush(AudioProcessor.StreamMetadata.DEFAULT)
+
+        assertEquals(gain, processAndMeasureGain(amplitude), 0.05f)
+    }
+
+    @Test
     fun `rms window covers four hundred ms of audio time across small buffers`() {
         val loudAmplitude = (LOUD_RMS * Short.MAX_VALUE).toInt()
         val quietAmplitude = (QUIET_RMS * Short.MAX_VALUE).toInt()

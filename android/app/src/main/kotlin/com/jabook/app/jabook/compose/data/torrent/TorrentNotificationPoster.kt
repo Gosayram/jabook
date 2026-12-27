@@ -35,6 +35,7 @@ internal class TorrentNotificationPoster(
 ) {
     private val nm = context.getSystemService(NotificationManager::class.java)
     private val postedIds = mutableSetOf<Int>()
+    private val pausedIds = mutableSetOf<Int>()
 
     /** The host notification the service / job is attached to. Creates the channel first. */
     fun hostNotification(): Notification {
@@ -63,6 +64,9 @@ internal class TorrentNotificationPoster(
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            // The system may show it after the first summary (same id): in the group it stays behind the torrents' cards.
+            .setGroup(TorrentNotificationManager.NOTIFICATION_GROUP_DOWNLOADS)
+            .setGroupSummary(true)
             .build()
     }
 
@@ -70,22 +74,37 @@ internal class TorrentNotificationPoster(
     fun update(downloads: Map<String, TorrentDownload>) {
         // The last download removed: its ongoing (undismissable) notification and the group summary must go too.
         if (downloads.isEmpty()) {
-            cancelAll()
+            cancelTorrentNotifications()
+            nm.notify(NOTIFICATION_ID_HOST, hostNotification())
             return
         }
-        nm.notify(NOTIFICATION_ID_SUMMARY, notificationManager.createSummaryNotification(downloads.values.toList()))
-        val currentIds = mutableSetOf(NOTIFICATION_ID_SUMMARY)
+        // The group summary replaces the host notification's text: a separate "service is running" one said nothing.
+        nm.notify(NOTIFICATION_ID_HOST, notificationManager.createSummaryNotification(downloads.values.toList()))
+        val currentIds = mutableSetOf<Int>()
+        pausedIds.clear()
         downloads.forEach { (hash, download) ->
             val id = TorrentNotificationIds.forHash(hash)
             nm.notify(id, notificationManager.createProgressNotification(download))
             currentIds.add(id)
+            if (download.state == TorrentState.PAUSED && !download.isCompleted) pausedIds.add(id)
         }
         (postedIds - currentIds).forEach { nm.cancel(it) }
         postedIds.clear()
         postedIds.addAll(currentIds)
     }
 
+    /**
+     * Call when the hosting component is going away, after it has left the foreground. Unfinished paused torrents keep
+     * their (dismissable) card: it has the Resume button, and pausing used to take that button away with it.
+     */
     fun cancelAll() {
+        (postedIds - pausedIds).forEach { nm.cancel(it) }
+        postedIds.clear()
+        // An update posted right before the stop may land after the system has removed this one.
+        nm.cancel(NOTIFICATION_ID_HOST)
+    }
+
+    private fun cancelTorrentNotifications() {
         postedIds.forEach { nm.cancel(it) }
         postedIds.clear()
     }
@@ -93,6 +112,5 @@ internal class TorrentNotificationPoster(
     companion object {
         const val CHANNEL_ID_DOWNLOADS: String = "torrent_downloads"
         const val NOTIFICATION_ID_HOST: Int = 1000
-        private const val NOTIFICATION_ID_SUMMARY = 1001
     }
 }

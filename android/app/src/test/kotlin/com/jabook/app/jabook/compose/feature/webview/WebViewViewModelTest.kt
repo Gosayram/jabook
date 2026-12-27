@@ -46,7 +46,13 @@ class WebViewViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        viewModel = WebViewViewModel(authRepository, mirrorManager)
+        viewModel =
+            WebViewViewModel(
+                authRepository,
+                mirrorManager,
+                com.jabook.app.jabook.compose.data.network
+                    .SiteCheck(),
+            )
     }
 
     @After

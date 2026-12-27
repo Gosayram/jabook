@@ -19,10 +19,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -70,9 +74,12 @@ public fun BookPropertiesDialog(
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = modifier.fillMaxWidth(),
+            shape = AlertDialogDefaults.shape,
+            colors = CardDefaults.cardColors(containerColor = AlertDialogDefaults.containerColor),
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                // Scrolls: in landscape or with a large font the cover button did not fit.
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 // Header with close button
@@ -116,7 +123,8 @@ public fun BookPropertiesDialog(
                 book.localPath?.let { path ->
                     PropertyRow(
                         label = stringResource(R.string.directory),
-                        value = File(path).parent ?: path,
+                        // Usually the book's own folder already; its parent only for a single-file book.
+                        value = remember(path) { File(path).takeIf { it.isFile }?.parent ?: path },
                         isPath = true,
                     )
                 }

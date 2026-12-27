@@ -15,6 +15,7 @@
 package com.jabook.app.jabook.compose.data.remote.network
 
 import okhttp3.Cookie
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -43,6 +44,16 @@ class PersistentCookieJarMergeTest {
                 incoming = listOf(cookie("bb_session", "expired", expiresAt = now)),
                 nowMillis = now,
             )
+
+        assertFalse(merged.any { it.name == "bb_session" })
+    }
+
+    @Test
+    fun `cookie deleted by the server with Max-Age 0 is dropped`() {
+        val url = "https://mirror.example/".toHttpUrl()
+        val deleted = requireNotNull(Cookie.parse(url, "bb_session=deleted; Max-Age=0; Path=/; Domain=mirror.example"))
+
+        val merged = mergeCookies(existing = listOf(cookie("bb_session", "session")), incoming = listOf(deleted), nowMillis = now)
 
         assertFalse(merged.any { it.name == "bb_session" })
     }

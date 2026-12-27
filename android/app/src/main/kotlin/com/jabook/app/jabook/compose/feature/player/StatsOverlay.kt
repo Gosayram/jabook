@@ -45,13 +45,13 @@ import androidx.compose.ui.unit.dp
 import com.jabook.app.jabook.R
 
 public data class PlayerStats(
-    val audioFormat: String = "Unknown",
-    val bitrate: String = "Unknown",
-    val sampleRate: String = "Unknown",
-    val channelLayout: String = "Unknown",
+    val audioFormat: String = "",
+    val bitrate: String = "",
+    val sampleRate: String = "",
+    val channelLayout: String = "",
     val bufferHealth: String = "0s",
-    val audioSessionId: String = "Unknown",
-    val decoderName: String = "Unknown",
+    val audioSessionId: String = "",
+    val decoderName: String = "",
     val droppedFrames: Int = 0,
     val isStreaming: Boolean = false,
     val isAudioOffloaded: Boolean = false,
@@ -166,6 +166,7 @@ private fun StatItem(
     value: String,
     color: Color = MaterialTheme.colorScheme.primary,
 ) {
+    if (value.isBlank()) return // the player did not report it
     Row(
         modifier =
             Modifier

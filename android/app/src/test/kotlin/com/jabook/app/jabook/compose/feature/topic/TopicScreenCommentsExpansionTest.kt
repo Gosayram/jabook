@@ -77,6 +77,7 @@ public class TopicScreenCommentsExpansionTest {
             )
         val viewModel = mock<TopicViewModel>()
         whenever(viewModel.uiState).thenReturn(MutableStateFlow(TopicUiState.Success(details)))
+        whenever(viewModel.siteBlocked).thenReturn(MutableStateFlow(false))
         whenever(viewModel.isRefreshing).thenReturn(MutableStateFlow(false))
         whenever(viewModel.authStatus).thenReturn(MutableStateFlow(AuthStatus.Unauthenticated))
         whenever(viewModel.isLoadingMoreComments).thenReturn(MutableStateFlow(false))

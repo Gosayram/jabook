@@ -115,22 +115,19 @@ public class AudioPlayerNotificationProvider(
     }
 
     // Build the default provider with explicit channel configuration
-    // Note: DefaultMediaNotificationProvider.Builder only supports setChannelId() in Media3
     // Small icon is configured via drawable resource override (media3_notification_small_icon.xml)
     private val defaultProvider: DefaultMediaNotificationProvider =
-        DefaultMediaNotificationProvider
-            .Builder(service)
+        object : DefaultMediaNotificationProvider(
+            service,
             // The default provider also posts artwork-loaded updates through its callback.
             // Keep those updates on the same notification ID as the initial notification.
-            .setNotificationId(MEDIA_NOTIFICATION_ID)
-            .setChannelId(NotificationHelper.CHANNEL_ID)
-            .build()
-            .also {
-                LogUtils.i(
-                    "AudioPlayerNotificationProvider",
-                    "DefaultMediaNotificationProvider built with Channel ID: ${NotificationHelper.CHANNEL_ID}",
-                )
-            }
+            NotificationIdProvider { MEDIA_NOTIFICATION_ID },
+            NotificationHelper.CHANNEL_ID,
+            DEFAULT_CHANNEL_NAME_RESOURCE_ID,
+        ) {
+            // "<chapter> · <author>": the default is the author alone, and nothing at all for a book without one.
+            override fun getNotificationContentText(metadata: MediaMetadata): CharSequence? = metadata.subtitle ?: metadata.artist
+        }
 
     override fun createNotification(
         mediaSession: MediaSession,

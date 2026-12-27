@@ -161,10 +161,18 @@ public class TvPlaybackFragment : PlaybackSupportFragment() {
         // Load book into player
         lifecycleScope.launch {
             val chapters = booksRepository.getChapters(book.id).first()
-            val filePaths = chapters.mapNotNull { chapter -> chapter.fileUrl }
+            val playlistItems =
+                chapters.mapNotNull { chapter ->
+                    chapter.fileUrl?.let { path ->
+                        com.jabook.app.jabook.audio
+                            .PlaylistItem(path, chapter.id, chapter.startMs, chapter.endMs, chapter.title)
+                    }
+                }
+            val filePaths = playlistItems.map { it.path }
             if (filePaths.isNotEmpty()) {
                 audioPlayerController.loadBook(
                     filePaths = filePaths,
+                    playlistItems = playlistItems,
                     initialChapterIndex = book.currentChapterIndex,
                     initialPosition = book.currentPosition.inWholeMilliseconds,
                     autoPlay = true,

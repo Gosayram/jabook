@@ -175,7 +175,7 @@ internal class ServiceIntentHandler(
                     true
                 }
                 AudioPlayerService.ACTION_PLAY -> {
-                    service.play()
+                    service.playOrResumeLastBook()
                     true
                 }
                 AudioPlayerService.ACTION_PAUSE -> {
@@ -187,7 +187,7 @@ internal class ServiceIntentHandler(
                     if (player.isPlaying) {
                         service.pause()
                     } else {
-                        service.play()
+                        service.playOrResumeLastBook()
                     }
                     true
                 }
@@ -218,7 +218,7 @@ internal class ServiceIntentHandler(
                     if (player.isPlaying) {
                         service.pause()
                     } else {
-                        service.play()
+                        service.playOrResumeLastBook()
                     }
                     notifyWidgetUpdated(action)
                     true

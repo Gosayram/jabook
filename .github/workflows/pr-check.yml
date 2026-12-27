@@ -18,7 +18,7 @@ concurrency:
 jobs:
   lint-and-compile:
     runs-on: ubuntu-latest
-    # Lint + Hilt + compile + both test suites + coverage; the test task itself stops at 20 min.
+    # Lint + beta APK + both test suites + coverage; the test task itself stops at 20 min.
     timeout-minutes: 75
     env:
       GRADLE_OPTS: >-
@@ -71,11 +71,10 @@ jobs:
       - name: Lint Kotlin code
         run: make lint-kotlin
 
-      - name: Validate Hilt dependency graph
-        run: make hilt-graph-check
-
-      - name: Compile Kotlin code
-        run: make compile
+      # Hilt graph, resources, dexing and packaging. One flavor is enough: they differ only in id and resources.
+      # Prod code is compiled by the tests below.
+      - name: Assemble beta debug
+        run: make build-debug FLAVOR=beta
 
       - name: Run unit tests
         run: make test-ci

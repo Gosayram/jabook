@@ -94,9 +94,7 @@ class PlayerStateRestoreHandlerTest {
                     RestoredBootstrapSnapshot(
                         positionMs = 1000L,
                         chapterIndex = 1,
-                        playbackSpeed = 1.0f,
                         sleepTimerMode = PlayerStateSnapshotPolicy.MODE_IDLE,
-                        hasRestoredSpeed = false,
                     ),
                 )
             val handler = createHandler(bootstrap = restoredBootstrap, settingsRepository = settingsRepository)
@@ -118,7 +116,6 @@ class PlayerStateRestoreHandlerTest {
             bookId = "book-1",
             savedStateHandle = SavedStateHandle(),
             settingsRepository = settingsRepository,
-            userPreferencesRepository = mock(),
             sleepTimerRepository = mock(),
             playbackPositionRepository = mock(),
             sleepTimerState = MutableStateFlow(com.jabook.app.jabook.compose.domain.model.SleepTimerState.Idle),

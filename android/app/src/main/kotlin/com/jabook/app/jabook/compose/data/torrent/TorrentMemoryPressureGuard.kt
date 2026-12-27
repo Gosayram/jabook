@@ -37,7 +37,7 @@ public class TorrentMemoryPressureGuard
         public fun onTrimMemory(level: Int): Boolean {
             if (!isCritical(level)) return false
 
-            session.pauseForMemoryPressure()
+            session.saveStateForMemoryPressure()
             return true
         }
 

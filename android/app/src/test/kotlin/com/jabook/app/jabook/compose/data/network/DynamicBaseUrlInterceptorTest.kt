@@ -21,6 +21,8 @@ import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okhttp3.mockwebserver.Dispatcher
@@ -79,6 +81,19 @@ class DynamicBaseUrlInterceptorTest {
         assertEquals(listOf(mirrorA, mirrorA, mirrorA, mirrorB), env.serverDispatcher.receivedHosts.toList())
         assertTrue(env.healthProbes.get() > 0)
         assertEquals(mirrorB, env.mirrorManager.getCurrentMirrorDomain())
+    }
+
+    @Test
+    fun `a POST is never replayed on another mirror`() {
+        val env = startEnvironment(autoSwitchEnabled = true, customMirrors = listOf(mirrorB), healthyHosts = setOf(mirrorB))
+        env.awaitMirrorSettled()
+        env.serverDispatcher.successHost = mirrorB
+
+        // The login form carries the password: past the failure threshold it must still not reach mirror B.
+        val codes = (1..3).map { env.sendRequest("login_password=x".toRequestBody()).use { response -> response.code } }
+
+        assertEquals(listOf(500, 500, 500), codes)
+        assertEquals(listOf(mirrorA, mirrorA, mirrorA), env.serverDispatcher.receivedHosts.toList())
     }
 
     @Test
@@ -190,7 +205,7 @@ class DynamicBaseUrlInterceptorTest {
             }
         }
 
-        fun sendRequest(): Response =
+        fun sendRequest(postBody: RequestBody? = null): Response =
             client
                 .newBuilder()
                 .addInterceptor(DynamicBaseUrlInterceptor(mirrorManager, NoOpLoggerFactory))
@@ -199,6 +214,7 @@ class DynamicBaseUrlInterceptorTest {
                     Request
                         .Builder()
                         .url("http://$mirrorA:${server.port}/forum/index.php")
+                        .apply { postBody?.let(::post) }
                         .build(),
                 ).execute()
     }

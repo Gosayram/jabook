@@ -15,6 +15,7 @@
 package com.jabook.app.jabook.compose.data.torrent
 
 import android.content.Context
+import android.os.Build
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
@@ -50,7 +51,6 @@ import org.libtorrent4j.Vectors
 import org.libtorrent4j.alerts.AddTorrentAlert
 import org.libtorrent4j.alerts.Alert
 import org.libtorrent4j.alerts.AlertType
-import org.libtorrent4j.alerts.BlockFinishedAlert
 import org.libtorrent4j.alerts.DhtErrorAlert
 import org.libtorrent4j.alerts.ListenFailedAlert
 import org.libtorrent4j.alerts.MetadataFailedAlert
@@ -156,6 +156,7 @@ public class TorrentSessionManager
             // magnet-less-metadata torrent sits in DOWNLOADING_METADATA forever and is
             // re-added as a zombie on every session restore.
             private const val METADATA_TIMEOUT_MS = 90_000L
+            private const val METADATA_CHECK_STEP_MS = 5_000L
 
             // Event-driven resume saves (pause/finish/stop) lose everything since the
             // last event on a crash — a periodic checkpoint bounds that loss to 5 min.
@@ -224,7 +225,6 @@ public class TorrentSessionManager
                         AlertType.STATE_CHANGED.swig(),
                         AlertType.TORRENT_FINISHED.swig(),
                         AlertType.TORRENT_ERROR.swig(),
-                        AlertType.BLOCK_FINISHED.swig(),
                         AlertType.PIECE_FINISHED.swig(),
                         AlertType.DHT_ERROR.swig(),
                         AlertType.STATE_UPDATE.swig(),
@@ -256,7 +256,6 @@ public class TorrentSessionManager
                             is PerformanceAlert -> {
                                 logger.d { "PERFORMANCE: ${alert.message()}" }
                             }
-                            is BlockFinishedAlert -> handleBlockFinished(alert)
                             is PieceFinishedAlert -> handlePieceFinished(alert)
                             is DhtErrorAlert -> handleDhtError(alert)
                             is StateUpdateAlert -> handleStateUpdate(alert)
@@ -378,6 +377,10 @@ public class TorrentSessionManager
                     }
 
                 val params = createSessionParams(settings)
+                // Android 17: libtorrent's multi-threaded file I/O aborts the system MediaProvider (FUSE),
+                // which kills this app too.
+                // shortcut: single-threaded disk I/O, drop it when a fixed MediaProvider ships
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) params.setPosixDiskIO()
                 // Use SessionManager(false) like libretorrent - this prevents automatic alert listener
                 // which can cause NoSuchMethodError with some libtorrent4j versions
                 session =
@@ -489,7 +492,7 @@ public class TorrentSessionManager
                 // Check if already added
                 if (torrents.containsKey(hash)) {
                     logger.w { "Torrent already added: $hash" }
-                    return Result.failure(IllegalStateException("Torrent already added"))
+                    return Result.failure(TorrentAlreadyAddedException())
                 }
 
                 // Store topicId if provided
@@ -907,16 +910,17 @@ public class TorrentSessionManager
          * race session shutdown or a second trim callback.
          */
         @Synchronized
-        public fun pauseForMemoryPressure() {
+        public fun saveStateForMemoryPressure() {
             val activeSession = session ?: return
 
             try {
-                activeSession.pause()
+                // No SessionManager.pause(): nothing resumes the session, so every download stood still until the
+                // app was restarted.
                 val state = activeSession.saveState()
                 statePersistenceScope.launch {
                     persistSessionState(state)
                 }
-                logger.w { "Paused torrent session and saved native state after critical memory pressure" }
+                logger.w { "Saved native torrent session state after critical memory pressure" }
             } catch (e: Exception) {
                 logger.e({ "Failed to guard torrent session after critical memory pressure" }, e)
             }
@@ -1377,7 +1381,21 @@ public class TorrentSessionManager
                 // Metadata timeout guard: magnet added without metadata must not linger forever.
                 if (torrentInfo == null) {
                     sessionScope.launch {
-                        kotlinx.coroutines.delay(METADATA_TIMEOUT_MS)
+                        // Only time spent running counts: a magnet held for Wi-Fi, queued or paused by the user
+                        // cannot get its metadata and must not fail for it.
+                        var remainingMs = METADATA_TIMEOUT_MS
+                        while (remainingMs > 0) {
+                            kotlinx.coroutines.delay(METADATA_CHECK_STEP_MS)
+                            val current = torrents[hash] ?: return@launch
+                            val paused =
+                                runCatching {
+                                    current
+                                        .getFlags()
+                                        .and_(org.libtorrent4j.TorrentFlags.PAUSED)
+                                        .non_zero()
+                                }.getOrDefault(false)
+                            if (!paused) remainingMs -= METADATA_CHECK_STEP_MS
+                        }
                         val h = torrents[hash]
                         if (h != null && h.isValid) {
                             val hasMetadata =
@@ -1561,7 +1579,8 @@ public class TorrentSessionManager
 
                 WorkManager.getInstance(context).enqueueUniqueWork(
                     LibraryScanWorker.WORK_NAME,
-                    ExistingWorkPolicy.KEEP,
+                    // Not KEEP: a scan already running may have passed this folder, and the book would be missing.
+                    ExistingWorkPolicy.APPEND_OR_REPLACE,
                     workRequest,
                 )
                 lastLibrarySyncTriggerAtMs = nowMs
@@ -1668,15 +1687,7 @@ public class TorrentSessionManager
             }
         }
 
-        private var lastBlockFinishedUpdateTimeMs: Long = 0L
         private var lastPieceFinishedUpdateTimeMs: Long = 0L
-
-        private fun handleBlockFinished(alert: BlockFinishedAlert) {
-            val now = System.currentTimeMillis()
-            if (now - lastBlockFinishedUpdateTimeMs < 1000L) return
-            lastBlockFinishedUpdateTimeMs = now
-            updateDownloads()
-        }
 
         private fun handlePieceFinished(alert: PieceFinishedAlert) {
             try {
@@ -1702,12 +1713,13 @@ public class TorrentSessionManager
             // DHT errors are usually non-critical, just log them
         }
 
+        /**
+         * The session posts this about once a second with the torrents whose status changed. It covers what finished blocks
+         * do not: a stalled download or a seeding torrent kept showing its last speed and peers.
+         */
         private fun handleStateUpdate(alert: StateUpdateAlert) {
             try {
-                val message = alert.message()
-                logger.d { "State update: $message" }
-                // State updates can be frequent, so we don't update downloads on every one
-                // The state changed alert will handle that
+                if (alert.status().isNotEmpty()) updateDownloads()
             } catch (e: Exception) {
                 logger.e({ "Error handling state update alert" }, e)
             }
@@ -1862,3 +1874,6 @@ private fun org.libtorrent4j.TorrentHandle.resumeManaged() {
     setFlags(org.libtorrent4j.TorrentFlags.AUTO_MANAGED)
     resume()
 }
+
+/** The torrent is in the download list already; not an error for the user. */
+public class TorrentAlreadyAddedException : IllegalStateException("Torrent already added")

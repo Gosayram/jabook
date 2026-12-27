@@ -113,6 +113,7 @@ import com.jabook.app.jabook.compose.core.navigation.NavigationClickGuard
 import com.jabook.app.jabook.compose.core.util.AdaptiveUtils
 import com.jabook.app.jabook.compose.core.util.HtmlToAnnotatedString
 import com.jabook.app.jabook.compose.core.util.LocalWindowSizeClass
+import com.jabook.app.jabook.compose.core.util.rememberNotificationPermissionRequest
 import com.jabook.app.jabook.compose.designsystem.component.ErrorScreen
 import com.jabook.app.jabook.compose.designsystem.component.JabookSnackbarHost
 import com.jabook.app.jabook.compose.designsystem.component.LoadingScreen
@@ -264,6 +265,19 @@ public fun TopicScreen(
     }
 }
 
+/** The page is hidden behind a site check: says why details are missing and opens the check. */
+@Composable
+private fun SiteCheckNotice(onOpen: () -> Unit) {
+    androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
+            Text(stringResource(R.string.siteCheckNotice), style = MaterialTheme.typography.bodyMedium)
+            androidx.compose.material3.TextButton(onClick = onOpen, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(R.string.siteCheckOpen))
+            }
+        }
+    }
+}
+
 /**
  * Content displaying topic details.
  */
@@ -288,18 +302,22 @@ private fun TopicDetailsContent(
     val contentPadding = AdaptiveUtils.getContentPaddingOrDefault(windowSizeClass)
     val itemSpacing = AdaptiveUtils.getItemSpacingOrDefault(windowSizeClass)
 
+    val siteBlocked by viewModel.siteBlocked.collectAsStateWithLifecycle()
     var showDownloadMenu by rememberSaveable { mutableStateOf(false) }
+    val requestNotificationPermission = rememberNotificationPermissionRequest()
     val listState = rememberLazyListState()
 
     // Auto-load more comments when the outer list is scrolled to the bottom.
     // Comments are flattened into this list (a nested LazyColumn inside an item would
     // be measured with infinite max height and crash — see ExpandableComments).
-    LaunchedEffect(listState, commentsExpanded, isLoadingMoreComments, hasMorePages) {
+    // isLoadingMoreComments is not a key: a failed load at the bottom of the list would restart this and load again,
+    // endlessly while offline. The ViewModel ignores calls while it is loading.
+    LaunchedEffect(listState, commentsExpanded, hasMorePages) {
         snapshotFlow { listState.canScrollForward to listState.isScrollInProgress }
             .distinctUntilChanged()
             .filter { (canScrollForward, isScrolling) -> !canScrollForward && !isScrolling }
             .collect {
-                if (commentsExpanded && hasMorePages && !isLoadingMoreComments) {
+                if (commentsExpanded && hasMorePages) {
                     viewModel.loadMoreComments()
                 }
             }
@@ -314,6 +332,10 @@ private fun TopicDetailsContent(
         // Hero: cover beside the full title, author and narrator — the list card's facts are never lost on opening.
         item(key = "header") {
             TopicHeader(details = details, isCompact = isCompact)
+        }
+
+        if (siteBlocked) {
+            item(key = "siteCheck") { SiteCheckNotice(onOpen = { viewModel.openSiteCheck() }) }
         }
 
         // Primary action right under the hero
@@ -349,10 +371,12 @@ private fun TopicDetailsContent(
                                     )
                                 },
                                 onClick = {
-                                    viewModel.downloadTorrentRelease(
-                                        details.magnetUrl,
-                                        details.torrentUrl,
-                                    )
+                                    requestNotificationPermission {
+                                        viewModel.downloadTorrentRelease(
+                                            details.magnetUrl,
+                                            details.torrentUrl,
+                                        )
+                                    }
                                     showDownloadMenu = false
                                 },
                             )
@@ -369,7 +393,7 @@ private fun TopicDetailsContent(
                                     )
                                 },
                                 onClick = {
-                                    viewModel.downloadViaMagnet()
+                                    requestNotificationPermission { viewModel.downloadViaMagnet() }
                                     showDownloadMenu = false
                                 },
                             )

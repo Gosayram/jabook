@@ -348,10 +348,6 @@ public class BackupService
             val userPrefs = userPreferencesRepository.userData.first()
             val protoSettings = protoSettingsRepository.userPreferences.first()
 
-            // Defaults for empty values
-            val defaultDownloadPath: String =
-                "JabookAudio"
-
             val defaultMirrors = MirrorManager.DEFAULT_MIRRORS.map { "https://$it" }
 
             // FIX: Get ACTUAL current mirror from MirrorManager instead of guessing
@@ -367,8 +363,8 @@ public class BackupService
                 normalizeChapterTitles = userPrefs.normalizeChapterTitles,
                 wifiOnlyDownload = protoSettings.wifiOnlyDownload,
                 autoLoadCoversOnCellular = protoSettings.autoLoadCoversOnCellular,
-                // Use default if empty
-                downloadPath = protoSettings.downloadPath.ifEmpty { defaultDownloadPath },
+                // Empty means the default folder
+                downloadPath = protoSettings.downloadPath,
                 // FIXED: Use actual mirror from MirrorManager
                 currentMirror = actualMirror.ifEmpty { defaultMirrors.first() },
                 autoSwitchMirror = protoSettings.autoSwitchMirror,
@@ -430,6 +426,7 @@ public class BackupService
                     title = entity.title,
                     author = entity.author,
                     lastPosition = entity.currentPosition,
+                    chapterIndex = entity.currentChapterIndex,
                     duration = entity.totalDuration,
                     coverPath = entity.coverUrl,
                     totalProgress = entity.totalProgress,
@@ -439,7 +436,7 @@ public class BackupService
                     rewindDuration = entity.rewindDuration,
                     forwardDuration = entity.forwardDuration,
                     // Save activity timestamps
-                    lastPlayedTimestamp = playerState?.lastPlayedTimestamp ?: 0L,
+                    lastPlayedTimestamp = entity.lastPlayedDate ?: playerState?.lastPlayedTimestamp ?: 0L,
                     completedTimestamp = playerState?.completedTimestamp ?: 0L,
                     // Torrent metadata from torrent_downloads (joined by topicId/path).
                     // magnetUrl stays null: torrent_downloads stores the info-hash, not the magnet URI.
@@ -559,7 +556,8 @@ public class BackupService
                 protoSettingsRepository.applyBackupSettings(
                     wifiOnly = settings.wifiOnlyDownload,
                     autoLoadCoversOnCellular = settings.autoLoadCoversOnCellular,
-                    downloadPath = settings.downloadPath,
+                    // Older backups stored the default as this relative name, which is not a usable folder.
+                    downloadPath = settings.downloadPath.takeIf { it != "JabookAudio" }.orEmpty(),
                     selectedMirror = settings.currentMirror,
                     autoSwitchMirror = settings.autoSwitchMirror,
                     limitDownloadSpeed = settings.limitDownloadSpeed,
@@ -607,7 +605,8 @@ public class BackupService
                 books.forEach { backup ->
                     val existing = dao.getBookById(backup.id)
                     if (existing != null) {
-                        val localTimestamp = existing.lastPlayedDate ?: existing.addedDate
+                        // Never played here: a fresh scan's addedDate is newer than any backup and would reject it.
+                        val localTimestamp = existing.lastPlayedDate ?: 0L
                         val incomingTimestamp =
                             backup.lastPlayedTimestamp
                                 .takeIf { it > 0 }
@@ -629,7 +628,7 @@ public class BackupService
                             bookId = backup.id,
                             position = backup.lastPosition,
                             progress = backup.totalProgress,
-                            chapterIndex = 0,
+                            chapterIndex = backup.chapterIndex,
                             timestamp =
                                 backup.lastPlayedTimestamp
                                     .takeIf {
@@ -669,6 +668,7 @@ public class BackupService
                                 description = null,
                                 totalDuration = backup.duration,
                                 currentPosition = backup.lastPosition,
+                                currentChapterIndex = backup.chapterIndex,
                                 totalProgress = backup.totalProgress,
                                 downloadStatus = "NOT_DOWNLOADED",
                                 addedDate = backup.addedDate,

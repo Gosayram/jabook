@@ -74,7 +74,7 @@ class ServiceIntentHandlerTest {
         nowMs += 50L
         handler.handleStartCommand(intent, flags = 0, startId = 2)
 
-        verify(service, times(1)).play()
+        verify(service, times(1)).playOrResumeLastBook()
     }
 
     @Test
@@ -92,7 +92,7 @@ class ServiceIntentHandlerTest {
         nowMs += 50L
         handler.handleStartCommand(secondIntent, flags = 0, startId = 2)
 
-        verify(service, times(2)).play()
+        verify(service, times(2)).playOrResumeLastBook()
     }
 
     @Test
@@ -148,7 +148,7 @@ class ServiceIntentHandlerTest {
         assertTrue(telemetryMessages.single().contains("widgetId=41"))
         assertTrue(telemetryMessages.single().contains("deduplicated=true"))
 
-        verify(service, times(1)).play()
+        verify(service, times(1)).playOrResumeLastBook()
     }
 
     @Test
@@ -220,7 +220,7 @@ class ServiceIntentHandlerTest {
         handler.handleStartCommand(Intent(AudioPlayerService.ACTION_FORWARD), flags = 0, startId = 45)
         handler.handleStartCommand(Intent(AudioPlayerService.ACTION_STOP), flags = 0, startId = 46)
 
-        verify(service, times(1)).play()
+        verify(service, times(1)).playOrResumeLastBook()
         verify(service, times(1)).pause()
         verify(service, times(1)).next()
         verify(service, times(1)).previous()
@@ -237,6 +237,6 @@ class ServiceIntentHandlerTest {
         handler.handleStartCommand(Intent(AudioPlayerService.ACTION_PLAY_PAUSE), flags = 0, startId = 48)
 
         verify(service, times(1)).pause()
-        verify(service, times(1)).play()
+        verify(service, times(1)).playOrResumeLastBook()
     }
 }

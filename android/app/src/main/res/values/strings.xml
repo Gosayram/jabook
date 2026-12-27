@@ -147,6 +147,8 @@
     <string name="timeoutError">Request took too long. Please check your connection and try again.</string>
     <!-- Server error message -->
     <string name="serverError">Server is temporarily unavailable. Please try again later or choose another mirror.</string>
+    <string name="siteRefusedRequest">RuTracker refused the request. Sign in, try again later or choose another mirror.</string>
+    <string name="failedToLoadData">Could not load the data</string>
     <!-- Title for recent searches section -->
     <string name="recentSearches">Recent Searches</string>
     <!-- Title for search examples section -->
@@ -447,7 +449,7 @@
     <string name="equalizer_preset_car">Car</string>
     <string name="equalizer_preset_male_narrator">Male Narrator</string>
     <string name="equalizer_preset_female_narrator">Female Narrator</string>
-    <string name="equalizer_preset_car_mode">Car Mode</string>
+    <string name="equalizer_preset_car_mode">Car, clear speech</string>
     <string name="equalizer_preset_night_listening">Night Listening</string>
     <string name="equalizer_preset_headphones_budget">Budget Headphones</string>
     <string name="equalizer_preset_speaker_phone">Speaker Phone</string>
@@ -471,7 +473,7 @@
     <!-- Title for speech enhancer setting -->
     <string name="speechEnhancerTitle">Speech Enhancer</string>
     <!-- Description for speech enhancer setting -->
-    <string name="speechEnhancerDescription">Improve speech clarity and reduce sibilance</string>
+    <string name="speechEnhancerDescription">Clearer speech: less rumble, more voice presence, steadier volume</string>
     <!-- Title for auto volume leveling setting -->
     <string name="autoVolumeLevelingTitle">Auto Volume Leveling</string>
     <!-- Description for auto volume leveling setting -->
@@ -2437,7 +2439,7 @@
     <!-- Appearance -->
     <string name="appearance">Appearance</string>
     <!-- Automatically play next chapter when current ends -->
-    <string name="automaticallyPlayNextChapterWhenCurrentEnds">Auto-play next chapter on completion</string>
+    <string name="automaticallyPlayNextChapterWhenCurrentEnds">When a chapter ends, start the next one right away</string>
     <!-- Auto-play next chapter -->
     <string name="autoplayNextChapter">Auto-play next chapter</string>
     <!-- Backup of Jabook settings and data -->
@@ -2563,7 +2565,7 @@
     <string name="sendDiagnosticsDescription">Crash reports and usage statistics, without book titles</string>
     <!-- Privacy Policy placeholder -->
     <!-- Required to download torrents -->
-    <string name="requiredToDownloadTorrents">Required to download torrents</string>
+    <string name="requiredToDownloadTorrents">Sign in to download from RuTracker</string>
     <!-- Restore settings and library from backup -->
     <string name="restoreSettingsAndLibraryFromBackup">Restore settings and library from backup</string>
 
@@ -2659,6 +2661,7 @@
     <string name="deleteAction">Delete</string>
     <string name="files">Files</string>
     <string name="formatFormat">Format: %s</string>
+    <string name="torrentAlreadyInDownloads">Already in your downloads</string>
     <string name="mirrorAlreadyAddedError">This mirror is already added</string>
 
     <!-- Debug Section - RuTracker -->
@@ -2881,11 +2884,9 @@
     <string name="search_rutracker">Search RuTracker</string>
     <string name="search_query">Search query</string>
     <string name="enter_search_query">Enter search query to find audiobooks</string>
-    <string name="recently_indexed_title">Recently indexed</string>
-    <string name="recently_indexed_subtitle">by index date, not release date</string>
+    <string name="recently_indexed_title">New releases</string>
+    <string name="recently_indexed_subtitle">by publication date on RuTracker</string>
 
-    <!-- Filters and Sorting -->
-    <string name="filters_and_sort">Filters &amp; Sort</string>
     <string name="apply_filters">Apply</string>
     <string name="reset_filters">Reset</string>
     <string name="filter_by">Filter by:</string>
@@ -2959,7 +2960,6 @@
     <string name="deleteAllConfirmation">Are you sure you want to delete all downloads? This cannot be undone.</string>
     <!-- Button to confirm delete -->
     <string name="deleteButton">Delete</string>
-    <string name="results_from_cache">Results from cache</string>
     <!-- Debug Screen Strings -->
     <string name="mirrorsHealthTitle">Mirror Health</string>
     <string name="reachable">Reachable</string>
@@ -2975,7 +2975,7 @@
     <string name="downloadsStorage">Downloads Storage</string>
     <string name="storageUsedFormat">%s used</string>
     <!-- Placeholder description for login screen -->
-    <string name="login_description_placeholder">Sign in to access your library</string>
+    <string name="login_description_placeholder">Sign in to download releases from RuTracker</string>
     <!-- Separator text 'or' -->
     <string name="or">Or</string>
 
@@ -3103,8 +3103,6 @@
     <string name="streamingBufferLabel">Streaming (%1$s)</string>
     <string name="no_active_downloads">No active downloads</string>
     <string name="storageUsedLabel">%1$s used • %2$s free</string>
-    <string name="storageLegendAudiobooks">Audiobooks</string>
-    <string name="storageLegendDownloading">Downloading</string>
     <string name="downloadNarratedBy">Reads: %1$s</string>
     <string name="downloadChaptersProgress">%1$d/%2$d chapters</string>
     <string name="downloadsHistorySection">History (%1$d)</string>
@@ -3273,6 +3271,11 @@
     <string name="playbackErrorFileNotFound">Audio file not found. Check that the SD card or folder is available, then rescan the library.</string>
     <string name="playbackErrorBadFile">The audio file is damaged or its format is not supported</string>
     <string name="statsBufferStreaming">%1$s (streaming)</string>
+    <string name="statsMono">Mono</string>
+    <string name="statsStereo">Stereo</string>
+    <string name="statsKbps">%1$d kbps</string>
+    <string name="statsKhz">%1$.1f kHz</string>
+    <string name="statsSeconds">%1$d s</string>
     <string name="statsBufferLocal">%1$s (local)</string>
     <string name="playerShareByFormat">%1$s by %2$s</string>
     <string name="autoBookmarkSleepTimer">Stopped here</string>
@@ -3347,4 +3350,14 @@
         <item quantity="one">%1$d sharing</item>
         <item quantity="other">%1$d sharing</item>
     </plurals>
+    <string name="siteCheckTitle">RuTracker check</string>
+    <string name="siteCheckText">The site asks you to confirm you are not a robot or to sign in. Do it below and this window will close by itself.</string>
+    <string name="siteCheckNotice">RuTracker asks for a check. Saved details of this release are shown for now.</string>
+    <string name="siteCheckOpen">Pass the check</string>
+    <string name="visualizerStyleTitle">Player visualizer</string>
+    <string name="visualizerStyleDesc">The style of the sound animation. Choosing one turns it on (needs the microphone permission)</string>
+    <string name="visualizerWave">Wave</string>
+    <string name="visualizerBars">Bars</string>
+    <string name="visualizerCircle">Circle</string>
+    <string name="visualizerMinimal">Minimal</string>
 </resources>

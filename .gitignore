@@ -269,3 +269,5 @@ scripts/.venv/
 
 # Python cache
 __pycache__/
+# make release-notes
+release-notes.md

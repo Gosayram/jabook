@@ -18,10 +18,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jabook.app.jabook.compose.core.util.rethrowCancellation
 import com.jabook.app.jabook.compose.data.network.MirrorManager
+import com.jabook.app.jabook.compose.data.network.SiteCheck
 import com.jabook.app.jabook.compose.domain.model.AuthStatus
 import com.jabook.app.jabook.compose.domain.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -33,7 +35,20 @@ public class WebViewViewModel
     constructor(
         private val authRepository: AuthRepository,
         private val mirrorManager: MirrorManager,
+        private val siteCheck: SiteCheck,
     ) : ViewModel() {
+        public val siteCheckUrl: StateFlow<String?> = siteCheck.dialogUrl
+
+        public fun closeSiteCheck(): Unit = siteCheck.close(isPassed = false)
+
+        /** Hands the cookies of the passed check over to the app's own requests, then closes the dialog. */
+        public fun passSiteCheck(url: String) {
+            viewModelScope.launch {
+                authRepository.syncCookiesFromWebView(url)
+                siteCheck.close(isPassed = true)
+            }
+        }
+
         /** Only first-party, HTTPS RuTracker pages may participate in login. */
         public fun isTrustedAuthenticationUrl(url: String): Boolean = Companion.isTrustedAuthenticationUrl(url)
 
@@ -64,6 +79,9 @@ public class WebViewViewModel
                         parsed.host in TRUSTED_AUTH_HOSTS
                 )
             }
+
+            /** A forum page other than the sign-in form. */
+            public fun isSiteCheckPassed(url: String): Boolean = isTrustedAuthenticationUrl(url) && "/forum/" in url && "login.php" !in url
 
             private val TRUSTED_AUTH_HOSTS = MirrorManager.DEFAULT_MIRRORS.toSet()
         }
