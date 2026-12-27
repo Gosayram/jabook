@@ -1,19 +1,8 @@
 # ============================================================================
-# Utility Scripts — changelog, copyright, l10n, strings, report
+# Utility Scripts — copyright, l10n, strings, report
 # ============================================================================
 
 ## Utility (hack/)
-
-.PHONY: changelog
-changelog: ## Generate CHANGELOG.md from git history (git-cliff, falls back to hack script)
-	@if command -v git-cliff >/dev/null 2>&1; then \
-		echo "🔄 Generating CHANGELOG.md via git-cliff (cliff.toml)..."; \
-		git-cliff --config cliff.toml --output CHANGELOG.md; \
-	else \
-		echo "🔄 git-cliff not found, falling back to hack/generate-changelog.sh..."; \
-		bash hack/generate-changelog.sh; \
-	fi
-	@echo "✅ CHANGELOG.md generated"
 
 .PHONY: module-graph
 module-graph: ## Generate module dependency graph (dot)

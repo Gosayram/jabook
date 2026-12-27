@@ -4,6 +4,26 @@
 
 ## Release
 
+# VERSION given on the command line (the Makefile itself always sets it from .release-version).
+RELEASE_VERSION = $(if $(filter command,$(origin VERSION)),$(VERSION))
+
+.PHONY: release-prepare
+release-prepare: ## Move [Unreleased] of CHANGELOG.md to the next version, or VERSION=x.y.z, and set .release-version
+	@python3 scripts/release.py prepare $(RELEASE_VERSION)
+
+.PHONY: release
+release: ## Check main and push its release tag (VERSION=x.y.z optional); GitHub then builds and publishes prod
+	@python3 scripts/release.py tag $(RELEASE_VERSION)
+
+.PHONY: release-4pda
+release-4pda: ## Print the 4PDA post made from CHANGELOG.md (VERSION=x.y.z optional)
+	@python3 scripts/release.py 4pda $(RELEASE_VERSION)
+
+.PHONY: check-changelog
+check-changelog: ## Check CHANGELOG.md (Keep a Changelog); with VERSION=x.y.z also that it is ready to publish
+	@python3 -m unittest discover -s scripts -p "test_release.py" 2>&1 | tail -n 1 | grep -qx OK || { echo "❌ scripts/test_release.py failed"; exit 1; }
+	@python3 scripts/release.py check $(RELEASE_VERSION)
+
 # 300 commits x 300 characters stays under GitHub's 125 000-character limit for a release text.
 .PHONY: release-notes
 release-notes: ## Write release-notes.md: the commits since the previous tag
