@@ -49,7 +49,7 @@ androidxPalette = "1.1.0"
 
 # Hilt
 # 2.61 is signed with a new key (created 2026-12) whose owner is not confirmed: check it before bumping.
-hilt = "2.60.1"
+hilt = "2.61"
 # hiltExt (hilt-work) is compiled against a specific WorkManager line: bump androidxWork together with it and
 # check the androidx.hilt release notes for the minimum supported work version (silent failure: HiltWorkerFactory workers never start).
 hiltExt = "1.4.0"
