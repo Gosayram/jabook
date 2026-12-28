@@ -69,7 +69,7 @@ re2j = "1.8"
 
 # Image Loading
 # 3.7.0 is built with Kotlin 2.5, whose metadata Hilt 2.60.1 cannot read: bump together with Hilt.
-coil3 = "3.6.0"
+coil3 = "3.7.0"
 
 # Serialization
 protobuf = "4.37.1"
