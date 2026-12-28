@@ -6,7 +6,7 @@ minSdk = "30"
 targetSdk = "37"
 
 # Kotlin
-kotlin = "2.4.10"
+kotlin = "2.5.0"
 ksp = "2.3.16"
 kotlinxCoroutines = "1.11.0"
 kotlinxCollectionsImmutable = "0.5.2"
